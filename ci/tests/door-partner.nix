@@ -562,6 +562,18 @@ let
       p = overAtA short1 (_: true) (np.enum [ "a" ]);
       vals = attrVals;
     };
+    # the override at the partner's own parameters only, on the `attrsWith` embedding path; `own` is the coherent
+    # type at those parameters, the membership the partner's check is owed over
+    hzPA = enumOf gt.attrsOf np.attrsOf // {
+      p = overAt np.attrsOf short1 isA (np.enum [ "a" ]);
+      own = np.attrsOf (np.enum [ "a" ]);
+      vals = attrVals;
+    };
+    hzPLA = enumOf gt.lazyAttrsOf np.lazyAttrsOf // {
+      p = overAt np.lazyAttrsOf short1 isA (np.enum [ "a" ]);
+      own = np.lazyAttrsOf (np.enum [ "a" ]);
+      vals = attrVals;
+    };
     nShort = {
       p = np.attrsOf shortList;
       G = gt.attrsOf (gt.listOf np.int);
@@ -807,6 +819,34 @@ let
         "GGPG"
         "GPGG"
       ];
+  ownOverrides =
+    builtins.concatMap
+      (
+        p:
+        builtins.concatMap
+          (w: [
+            "${p}/${w}/a"
+            "${p}/${w}/ab"
+            "${p}/${w}/b"
+            "${p}/${w}/xaa"
+          ])
+          [
+            "GP"
+            "PG"
+          ]
+      )
+      [
+        "hzPA"
+        "hzPLA"
+      ];
+  # nixpkgs' twin's value, except where the value is a member of the partner's own parameters (computed by nixpkgs'
+  # engine over `own`) that the partner's check rejects: the twin serves those only by dropping the check
+  ownRefusals =
+    cells:
+    let
+      owed = readCells (c: npe [ c.f.own ] c.v != "REFUSED" && !(short1 c.v)) cells;
+    in
+    builtins.mapAttrs (_: builtins.mapAttrs (s: v: if owed.${s} then "REFUSED" else v)) (twin cells);
   readAll = engine: builtins.mapAttrs (_: r: engine (builtins.elemAt r 0) (builtins.elemAt r 1));
   # every declaration list of length 2, 3 and 4 over the bare type and its two door returns, in every order
   seqs =
@@ -945,6 +985,14 @@ in
     test-an-override-in-an-attrtag-tag-of-a-door-return-own-join-reads-nixpkgs-refusal = {
       expr = bothDoors (map (w: "AT/${w}/a") eitherWords);
       expected = twin (map (w: "AT/${w}/a") eitherWords);
+    };
+    # an override at the partner's own parameters beside gen's `attrsOf` / `lazyAttrsOf`: the pair's join is
+    # nixpkgs' coherent one, so `a`, `b` and `ab` read the twin's value in both orders; `xaa`, inside the partner's
+    # own parameters and rejected by its check, is refused. RED (refused) where the door return's relation is asked
+    # at its own payload and its override refuses the pair; RED (served) where the meet drops the partner's check
+    test-a-door-return-overriding-at-its-own-attrswith-parameters-reads-nixpkgs-value-and-keeps-its-check = {
+      expr = bothDoors ownOverrides;
+      expected = ownRefusals ownOverrides;
     };
     # three and four declarations: a door return gen reads whole stays gen's partner
     test-a-payload-dependent-door-return-at-three-and-four-declarations-reads-nixpkgs-value = {
