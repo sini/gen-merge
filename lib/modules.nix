@@ -6470,15 +6470,15 @@ let
   # prices. Container nodes count as nested trees do (`containerNode`, den-hoag-tm9sm), and there
   # the price falls on enumeration alone: a read through the fold stops at the first undefined
   # container node, whose value is its type's empty value or else refuses as undefined, never a
-  # fold. `noun` names the refused position.
+  # fold. `noun` names the refused position: "nested tree" or "container node", a plain string, so
+  # the choice of clause interns no attribute name at load.
   emptyRunRefusal =
     noun: loc:
     "gen-merge: `evalModuleTree': option `${showOption loc}' holds a ${noun} with no definition inside ${toString interface.importedTypeWalkFuel} enclosing ${noun}s that have none either: ${
-      {
-        "nested tree" = "a nesting type that holds itself grows undefined trees";
-        "container node" = "a container type that holds itself grows undefined container nodes";
-      }
-      .${noun}
+      if noun == "nested tree" then
+        "a nesting type that holds itself grows undefined trees"
+      else
+        "a container type that holds itself grows undefined container nodes"
     } without end, and the walk refuses past its fuel of ${toString interface.importedTypeWalkFuel} rather than hang. Define the position, or reach the recursion through a container whose keys are data (`attrsOf', `listOf')";
 
   # The declared options of a tree, in declaration order, each with the definitions the realizer
