@@ -9352,6 +9352,87 @@ in
           };
         };
         down = d: v: if d == 0 then v else down (d - 1) v.x;
+        # A consumer's stepped container holding itself at the key `a` (`stepRoot`'s shape,
+        # `ci/tests/nesting-keys.nix`). `minting`: the split states `a` with no definition there, so
+        # a container node mints a container node over an empty seed with no tree between; else it
+        # keys `a` from the definitions only. `recCOf true` hands an undefined `a` to its own threaded
+        # fold rather than to `gm.mergeDefs`.
+        recC = recCOf false;
+        recCOf =
+          servesEmpty: minting:
+          let
+            self = t.defineType {
+              name = "recC";
+              elemType = self;
+              carries.element = self;
+              recarry = _: self;
+              substructure = {
+                declares = _: { };
+                modules = null;
+                rebuild = _: self;
+              };
+              inherit split;
+              mergeDefs = {
+                __functor = _: foldWith (e: gm.mergeDefs e.loc e.type e.defs);
+                threaded =
+                  ev:
+                  foldWith (
+                    e:
+                    let
+                      at = ev // {
+                        position = ev.position ++ e.step;
+                      };
+                    in
+                    if servesEmpty && e.defs == [ ] then
+                      e.type.mergeDefs.threaded at e.loc [ ]
+                    else
+                      gm.mergeDefs e.loc (e.type // { mergeDefs = e.type.mergeDefs.threaded at; }) e.defs
+                  );
+              };
+            };
+            split =
+              loc: defs:
+              let
+                ds = builtins.concatMap (
+                  d:
+                  if builtins.isAttrs d.value && d.value ? a then
+                    [
+                      {
+                        inherit (d) file;
+                        value = d.value.a;
+                      }
+                    ]
+                  else
+                    [ ]
+                ) defs;
+              in
+              if minting || ds != [ ] then
+                [
+                  {
+                    step = [ "a" ];
+                    loc = loc ++ [ "a" ];
+                    defs = ds;
+                    type = self;
+                  }
+                ]
+              else
+                [ ];
+            foldWith =
+              foldElement: loc: defs:
+              builtins.listToAttrs (
+                map (e: {
+                  name = builtins.head e.step;
+                  value = foldElement e;
+                }) (split loc defs)
+              );
+          in
+          self;
+        # `n` levels of `a` over an empty leaf
+        nestA = n: if n == 0 then { } else { a = nestA (n - 1); };
+        enumerate =
+          type: defs:
+          builtins.length
+            (genMergeCore.evalModuleTreeExposed { modules = host type defs; })._evaluation.allNodeIds;
         called =
           type: field: loc:
           "^gen-merge: `${type}'${
@@ -9385,6 +9466,55 @@ in
           expectedError = {
             type = "ThrownError";
             msg = "^gen-merge: `evalModuleTree': option `x' holds a nested tree with no definition inside 32 enclosing nested trees that have none either: a nesting type that holds itself grows undefined trees without end, and the walk refuses past its fuel of 32 rather than hang[.] Define the position, or reach the recursion through a container whose keys are data [(]`attrsOf', `listOf'[)]$";
+          };
+        };
+        # The same growth through container nodes alone (den-hoag-tm9sm): a container node minting a
+        # container node over an empty seed, with no tree between, is refused by the same name. `recC`
+        # is a container node only while `canNest` answers `true` at its fuel's exhaustion
+        # (den-hoag-03kig); a move of that answer reds these cells.
+        test-container-growth-over-empty-seeds-names-the-fuel = {
+          expr = enumerate (recC true) [ ];
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: `evalModuleTree': option `o([.]a){33}' holds a container node with no definition inside 32 enclosing container nodes that have none either: a container type that holds itself grows undefined container nodes without end, and the walk refuses past its fuel of 32 rather than hang[.] Define the position, or reach the recursion through a container whose keys are data [(]`attrsOf', `listOf'[)]$";
+          };
+        };
+        test-container-growth-over-empty-seeds-refuses-catchably = {
+          expr = (builtins.tryEval (enumerate (recC true) [ ])).success;
+          expected = false;
+        };
+        # THE READ PLANE: a read through the fold does not descend undefined container nodes, so the
+        # fuel prices enumeration alone here. A container node's value over no definitions is its
+        # type's empty value or this refusal, never a fold, so even a fold that hands its undefined
+        # element to the element's own fold (`recCOf true`) stops at the first undefined level.
+        test-a-container-read-stops-at-the-first-undefined-node = {
+          expr = builtins.attrNames (gm.evalModuleTree { } (host (recCOf true true) [ { } ])).config.o.a;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: option `o[.]a' has no definitions after priority resolution$";
+          };
+        };
+        # A definition resets the run: over a chain defined 34 deep, the type-driven growth is refused
+        # 33 levels past the last definition, never at the fuel's depth.
+        test-container-growth-counts-from-the-last-definition = {
+          expr = enumerate (recC true) [ (nestA 34) ];
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: `evalModuleTree': option `o([.]a){67}' holds a container node with no definition inside 32 enclosing container nodes that have none either: .* rather than hang[.] .*$";
+          };
+        };
+        # The control: the same container keyed from its definitions enumerates, defined and not, and
+        # a defined chain deeper than the fuel is never refused.
+        test-a-self-holding-container-keyed-by-data-enumerates = {
+          expr = {
+            undefined = (builtins.tryEval (enumerate (recC false) [ ])).success;
+            defined = (builtins.tryEval (enumerate (recC false) [ { a.a = { }; } ])).success;
+            deep = (builtins.tryEval (enumerate (recC false) [ (nestA 34) ])).success;
+          };
+          expected = {
+            undefined = true;
+            defined = true;
+            deep = true;
           };
         };
         # Item 1: a nesting type's called fold refuses.

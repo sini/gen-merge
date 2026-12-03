@@ -2971,6 +2971,9 @@ ruling 2026-09-28, arm (B)). The fold reads a child through the node's own recor
   holds itself, on an option left undefined, would otherwise grow undefined trees without end.
   **The price:** an undefined chain of 32 or more directly typed nesting levels is refused even where
   it is finite, since recursion and depth cannot be told apart (OQ15 (c), *defaulted, reversible*).
+  Container nodes count as nested trees do. Through them the price falls on enumeration alone: a
+  read through the fold stops at the first undefined container node, whose value is its type's
+  empty value or else refuses as undefined, never a fold.
 - **The `type` chain has no fuel.** Each `type` child holds its own, as each nixpkgs `base` holds a
   `moduleType` whose `base` is another, so the family is unbounded and only laziness bounds a read: a
   hop to a `type` child restarts the empty-seed run at 0, and a read that never ends aborts uncatchably,

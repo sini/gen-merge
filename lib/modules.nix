@@ -6345,11 +6345,21 @@ let
   # run as `emptyRun`: `0` where the seed is non-empty, else its host's own `emptyRun` plus one (a
   # root counts `0`). Where it would exceed `importedTypeWalkFuel` (the S2 walk's bound), the walk
   # refuses at that key. THE STATED PRICE: an undefined chain of `importedTypeWalkFuel` or more
-  # directly typed nesting levels is refused even where it is finite; Nix has no reference equality,
-  # so recursion and depth cannot be told apart, and the fuel is the bound S2 already prices.
+  # directly typed nesting levels is refused even where it is finite; Nix has no reference
+  # equality, so recursion and depth cannot be told apart, and the fuel is the bound S2 already
+  # prices. Container nodes count as nested trees do (`containerNode`, den-hoag-tm9sm), and there
+  # the price falls on enumeration alone: a read through the fold stops at the first undefined
+  # container node, whose value is its type's empty value or else refuses as undefined, never a
+  # fold. `noun` names the refused position.
   emptyRunRefusal =
-    loc:
-    "gen-merge: `evalModuleTree': option `${showOption loc}' holds a nested tree with no definition inside ${toString interface.importedTypeWalkFuel} enclosing nested trees that have none either: a nesting type that holds itself grows undefined trees without end, and the walk refuses past its fuel of ${toString interface.importedTypeWalkFuel} rather than hang. Define the position, or reach the recursion through a container whose keys are data (`attrsOf', `listOf')";
+    noun: loc:
+    "gen-merge: `evalModuleTree': option `${showOption loc}' holds a ${noun} with no definition inside ${toString interface.importedTypeWalkFuel} enclosing ${noun}s that have none either: ${
+      {
+        "nested tree" = "a nesting type that holds itself grows undefined trees";
+        "container node" = "a container type that holds itself grows undefined container nodes";
+      }
+      .${noun}
+    } without end, and the walk refuses past its fuel of ${toString interface.importedTypeWalkFuel} rather than hang. Define the position, or reach the recursion through a container whose keys are data (`attrsOf', `listOf')";
 
   # The declared options of a tree, in declaration order, each with the definitions the realizer
   # routed to it. ONE ROUTING: `mergeTree` already ran this descent once to
@@ -6462,7 +6472,7 @@ let
           (
             r:
             if emptyRun >= interface.importedTypeWalkFuel && r.defs == [ ] then
-              throw (emptyRunRefusal r.loc)
+              throw (emptyRunRefusal "nested tree" r.loc)
             else
               # `nestedPosition`'s record, and what the child's own evaluation reads besides (the v10
               # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
@@ -7564,8 +7574,12 @@ let
               def = 0;
               inherit (d) at;
             }) r.defs;
+            # `nestedGroups`' fuel refusal, on the field the dispatch reads before minting this node:
+            # a container node minting one over an empty seed has no tree between to refuse it
             mode =
-              if r ? container then
+              if r.defs == [ ] && p.emptyRun >= interface.importedTypeWalkFuel then
+                throw (emptyRunRefusal "container node" r.loc)
+              else if r ? container then
                 "container"
               else
                 positionMode {

@@ -449,7 +449,9 @@ is not resolved by the evaluation (arm (B), owner ruling 2026-09-28).
   re-homing's own recognition (`importedRehomeAt` through `recognitionDoor`), never the functor name
   alone.
 - Growth over empty seeds past `importedTypeWalkFuel` refuses by name (OQ15 (c), *defaulted,
-  reversible*). Its price: an undefined chain that deep refuses even where it is finite.
+  reversible*). Its price: an undefined chain that deep refuses even where it is finite. Container
+  nodes count as nested trees do; through them the price is enumeration's alone, since a read
+  through the fold stops at the first undefined container node.
 - A child's PUBLISHED module set (`moduleType`, `getSubModules`, the base of `extendModules`) is nixpkgs'
   `regularModules`, built in `typeOver` from the `_module.args` record's own grouping (`_own`); the
   evaluation's own module list is unchanged. ★ An evaluation passed a `root` must be
