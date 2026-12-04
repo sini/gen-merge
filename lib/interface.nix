@@ -9160,6 +9160,9 @@ let
   # `ci/tests/interface.nix`'s `test-the-option-type-tag-is-uttered-in-exactly-one-unit` asserts the
   # exact file list, and a second file naming the literal fails it by name.
   isOptionType = v: isAttrs v && (v._type or null) == "option-type";
+  # The tag itself, for a hot site that tests a head inline instead of calling `isOptionType` (a call
+  # thunks its argument): `mergeAnythingDefs`' unminted-record carry (den-hoag-jv430 U4.1).
+  optionTypeTag = "option-type";
 
   # typeDefect — why a value standing where a TYPE is demanded is not one, or `null` when it is.
   # The engine asks it only where it folds a value against the type and nothing answered the
@@ -9942,6 +9945,7 @@ in
     importedTypeWalkFuel
     importedWrapped
     isOptionType
+    optionTypeTag
     rewritesCheck
     stampOk
     keepStamp

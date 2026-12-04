@@ -2681,13 +2681,11 @@ let
   # nixpkgs' `anything` serves them, and a refusal would move served cells to refused (ADR-0039,
   # the parity-defect rule (2)). `closuresFirst`, not the bare `==`: a record is cyclic, and two
   # distinct constructions differ at the closure prefix before `==` reaches the back-edge.
-  # These are bound once here so the plain-attrset path allocates no per-call `let` or lambda: a
-  # plain attrset head pays one `_type` read, behind the `? __mint` test the minted arm already
-  # makes. Neighbours on this function: den-hoag-h76uk (the list arm), den-hoag-z9m0f (an arm
-  # before the attrset arm) and den-hoag-vf9yh (the `__mint` test, which `unminted` restates).
-  unminted = v: interface.isOptionType v && !(v ? __mint);
-  recordKey = v: interface.closuresFirst [ v ] v;
-  sameRecord = k0: d: unminted d.value && recordKey d.value == k0;
+  # Cost: one `_type` read and no extra fixed allocation on the plain path. A plain attrset head
+  # fails the inline `_type` test (against `interface.optionTypeTag`, the tag's one utterance) behind the `? __mint` test the minted arm already makes; the
+  # sameness test's bindings are allocated only once the head is an unminted record. Neighbours on
+  # this function: den-hoag-h76uk (the list arm), den-hoag-z9m0f (an arm before the attrset arm)
+  # and den-hoag-vf9yh (the `__mint` test, which this arm restates).
   mergeAnythingDefs =
     loc: defs:
     if defs == [ ] then
@@ -2719,13 +2717,22 @@ let
       #     the cycle and overflows the stack uncatchably — the residue `mergeLeaf` already states for
       #     a leaf, extended here to whole attrsets.
       #   · An option-type record carrying no `__mint` is carried whole when every definition is
-      #     provably the first's value (`unminted`, above); several distinct records are rebuilt.
+      #     provably the first's value; several distinct records are rebuilt.
       #   · Other values carrying NO `__mint` are still rebuilt, so their compared limbs still do not
       #     survive transport (`{ f = g; }`, a plain function).
       if (head defs).value ? __mint && all (d: d.value ? __mint) defs then
         mergeLeaf loc defs
       else if
-        unminted (head defs).value && all (sameRecord (recordKey (head defs).value)) (tail defs)
+        ((head defs).value._type or null) == interface.optionTypeTag
+        && !((head defs).value ? __mint)
+        && (
+          let
+            unminted = v: interface.isOptionType v && !(v ? __mint);
+            key = v: interface.closuresFirst [ v ] v;
+            k0 = key (head defs).value;
+          in
+          all (d: unminted d.value && key d.value == k0) (tail defs)
+        )
       then
         (head defs).value
       else
