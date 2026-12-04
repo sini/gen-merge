@@ -105,7 +105,7 @@
           # or a cell group (named below, each with its own controls). Unset, every block runs and the plane is
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
-          cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort engine-option-names mt-regress
+          cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
@@ -325,6 +325,26 @@
           evalArm undeclared-gen-diverges
           [ "$rc" -ne 0 ] || die undeclared-gen-diverges "expected a death, got exit 0 with '$val'"
           grep -q 'infinite recursion encountered' "$TMPDIR/err" || die undeclared-gen-diverges "death is not the infinite-recursion channel"
+          endblk; fi
+
+          if sel nullor-chain; then blk nullor-chain 2
+          # den-hoag-yt6hx P-kmax, FINITE PARITY EVIDENCE: `nullOr^2000 int` holding 5 serves 5 on gen and on nixpkgs,
+          # one common k on every evaluator family: a floor on gen's frames per hop, bounded about 500 links below
+          # gen's serve ceiling on each family. EVIDENCE ONLY, never gated here: the standalone serve ceilings read
+          # at gen-merge 2f10ff9a2 (gen 2497, Determinate 2495; nixpkgs 4997, Determinate 4994).
+          chains="nullor-chain-gen:2000 nullor-chain-nixpkgs:2000"
+          chainFails=""
+          for cell in $chains; do
+            arm=''${cell%%:*} chainK=''${cell#*:}
+            evalArm "$arm"
+            if [ "$rc" -ne 0 ]; then
+              chainFails="$chainFails; $arm: expected exit 0 (nullOr^$chainK int holding 5), got $rc: $(grep -m1 -E 'error' "$TMPDIR/err" || true)"
+            elif [ "$val" != 5 ]; then
+              chainFails="$chainFails; $arm: expected value 5 at k = $chainK, got '$val'"
+            fi
+          done
+          chainK=""
+          [ -z "$chainFails" ] || die nullor-chain "$evaluatorFamily:''${chainFails#; }"
           endblk; fi
 
           if sel engine-option-names; then blk engine-option-names 12
@@ -680,12 +700,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "92" ] || die runner "expected 92 evaluations, ran $ran"
-            echo "tests-process: 92 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "94" ] || die runner "expected 94 evaluations, ran $ran"
+            echo "tests-process: 94 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 92 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 94 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

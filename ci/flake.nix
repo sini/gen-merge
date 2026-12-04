@@ -241,6 +241,8 @@
         # P5's scanner: one generated error-plane cell per (public operation, wrong-shape arm), and
         # its exceptions register beside it.
         ./tests-error-p5-scan.nix
+        # `tests/null-chain-witness.nix`'s K-lcyc finite unfolding evidence, by its message.
+        ./tests-error-null-chain.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.

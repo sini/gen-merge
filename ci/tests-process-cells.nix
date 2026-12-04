@@ -1003,6 +1003,28 @@ let
     value-chain-root = valueChain false 100 (builtins.fromJSON chainK);
     value-chain-group = valueChain true 100 (builtins.fromJSON chainK);
     value-chain-group-unheld = valueChain true 0 (builtins.fromJSON chainK);
+    # den-hoag-yt6hx P-kmax, FINITE PARITY EVIDENCE: `nullOr^k int` holding 5, served, on gen and on nixpkgs at the
+    # runner's one common k (`chainK`), bounded with margin below gen's serve ceiling. The ceilings themselves
+    # (gen about half of nixpkgs') are evidence, never a cell.
+    nullor-chain-gen =
+      let
+        nest = n: if n == 0 then m.types.int else m.types.nullOr (nest (n - 1));
+      in
+      (eval [
+        { options.s = m.mkOption { type = nest (builtins.fromJSON chainK); }; }
+        { s = 5; }
+      ]).config.s;
+    nullor-chain-nixpkgs =
+      let
+        np = import "${nixpkgsSrc}/lib";
+        nest = n: if n == 0 then np.types.int else np.types.nullOr (nest (n - 1));
+      in
+      (np.evalModules {
+        modules = [
+          { options.s = np.mkOption { type = nest (builtins.fromJSON chainK); }; }
+          { config.s = 5; }
+        ];
+      }).config.s;
     catch-group =
       let
         np = import "${nixpkgsSrc}/lib";
