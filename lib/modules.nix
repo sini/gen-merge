@@ -10010,7 +10010,11 @@ let
           # own, so which member a value is cannot be read off the declaration), and the whole
           # freeform layer, and a foreign module set its declaration does not place at the position
           # (`importedHeldAt`: a container forwarding its element's `getSubModules`, or option records
-          # stating no `loc`), at a declared position and as a gen container's element alike. A
+          # stating no `loc`), at a declared position and as a gen container's element alike. A raw
+          # foreign record's `getSubOptions` that reaches no function (a functor set, `applicability`
+          # verdict `false`) is not read for the declaration either: the walk reads its rebuild over
+          # its own module set, the type nixpkgs' declaration merge holds there
+          # (`interface.importedWalkDeclares`, at the two reads below, `edAt` and the module-set arm). A
           # position whose declaration places an instance there and whose value is not one (nixpkgs'
           # `deferredModuleWith` holds a module) is refused by name, never skipped: no declaration
           # field says so. The refusal domain is the MINTED instances of this option tree, which is
@@ -10153,7 +10157,7 @@ let
                           elemDecl element
                         else
                           let
-                            d = elemSub.declares (loc ++ [ ph ]);
+                            d = interface.importedWalkDeclares element elemSub (loc ++ [ ph ]);
                           in
                           if element ? substructure || interface.importedHeldAt (loc ++ [ ph ]) d then d else { };
                     in
@@ -10181,7 +10185,7 @@ let
                       [ ]
                     else
                       let
-                        decl = sub.declares loc;
+                        decl = interface.importedWalkDeclares ty sub loc;
                       in
                       # A gen record states its module set by its own construction; a foreign one is
                       # asked where the set sits, and one holding it below its position is not walked.

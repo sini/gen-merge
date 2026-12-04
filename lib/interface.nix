@@ -1558,6 +1558,44 @@ let
         rebuild = t.substSubModules or (_m: null);
       };
 
+  # THE WARM IDENTITY WALK'S READ OF WHAT A TYPE DECLARES (den-hoag-2b0bx), handed the type and its
+  # `importedSubstructure`. Every type answers its own `declares`, except a raw foreign record whose
+  # `getSubOptions` is a functor set reaching no function (gen-prelude's `applicability`, verdict
+  # `false`): that field is the docs read alone, since nixpkgs' value path never reads it and an
+  # instance's declarations are those of the module set the record states. So the walk reads the
+  # record's rebuild over that set (`substSubModules`), as nixpkgs' declaration merge holds it
+  # (`evalSingleOptionDecl`, `fixupOptionType`) and as `fixupModuleSets` reads a redeclared option,
+  # each module located as `mergeOptionDecls` hands it (`attrTag`'s rebuild destructures
+  # `{ _file, imports }`), at nixpkgs' label for a module stating no file (`unknownModule`): a type
+  # record states no location, and the unmodified record's own modules read the same label. A rebuild
+  # that states no callable declaration (no `substSubModules`, or one returning no type record) is not
+  # read: the record's own field is called, the class the walk read before.
+  # Only a `false` verdict takes the rebuild, the builtin tested first, as `importedOwnSubstructure`
+  # guards its rewritten rebuild: a chain the verdict's fuel does not reach is applied as given.
+  importedWalkFile = "<unknown-file>";
+  importedWalkDeclares =
+    t: sub:
+    # a stated `substructure` first, binding nothing: a gen record or a door copy pays the call alone
+    if t ? substructure then
+      sub.declares
+    else if !((t.getSubOptions or null) ? __functor) then
+      sub.declares
+    else if (prelude.applicability t.getSubOptions).verdict != false then
+      sub.declares
+    else
+      let
+        rebuilt = sub.rebuild (
+          map (m: {
+            _file = importedWalkFile;
+            imports = [ m ];
+          }) sub.modules
+        );
+      in
+      if isAttrs rebuilt && (rebuilt ? substructure || isFunction (rebuilt.getSubOptions or null)) then
+        (importedSubstructure rebuilt).declares
+      else
+        sub.declares;
+
   # The rebuild of a nesting type for an option-group declared beneath it (nixpkgs'
   # `optionTreeToOption`): the type over the group's module, stating no `specialArgs`, as nixpkgs'
   # converted declaration (`submoduleWith { specialArgs = { }; }`) states none. A foreign
@@ -9919,6 +9957,7 @@ in
     foreignValueMeta
     importedFold
     importedHeldAt
+    importedWalkDeclares
     importedMerge
     importedRawFold
     importedMergeReason

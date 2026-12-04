@@ -14,6 +14,7 @@
   evalRequest,
   genMerge,
   genMergeCore,
+  interface,
   nixpkgsLib,
   ...
 }:
@@ -445,6 +446,78 @@ let
     getSubOptions = {
       __functor = _self: prefix: npSub.getSubOptions prefix;
     };
+  };
+
+  # ══ 2b0bx fixtures — A `getSubOptions` THAT REACHES NO FUNCTION ═══════════════════════════════
+  #
+  # A functor set returning 5 (gen-prelude `applicability` verdict `false`) on a raw nixpkgs record. nixpkgs'
+  # value path never calls the field: its declaration merge holds the record's rebuild over its own module set,
+  # and the warm walk reads that rebuild (`interface.importedWalkDeclares`). X2 is the record as gen `attrsOf`'s
+  # element (`edAt`), X4 the record at the position (the module-set arm). Every RED below was driven by a planted
+  # mutant of `importedWalkDeclares` in a scratch tree (den-hoag-2b0bx SR build): K-blind (verdict `false` read
+  # blind) reds the `elem`/`mod` move arms, their refusal-text cells and the `chain31`/`chain32`/`attrTag` rows;
+  # K-null (the rebuild at verdict `null`) reds `chain33Blind`; K-copy (no `substructure` test) reds `stated`;
+  # K-wrap (the module set handed unlocated) reds `attrTag`; K-label (the modules labelled other than nixpkgs'
+  # `<unknown-file>`) reds `declaredAt`; K-rebuild (no test on the rebuilt value) and K-field (the rebuild at
+  # `importedSubstructure`'s field) red the `testsError.warm` cells that name them.
+  f5 = {
+    __functor = _: 5;
+  };
+  mkChain = k: base: if k == 0 then base else { __functor = _: mkChain (k - 1) base; };
+  overSub = g: npSub // { getSubOptions = g; };
+  overMod = g: strip (nixpkgsLib.types.nullOr npSub) // { getSubOptions = g; };
+  elemRow =
+    ty:
+    placeRow {
+      ty = t.attrsOf ty;
+      a.p = silk;
+      b.p = satin;
+    };
+  modRow =
+    ty:
+    placeRow {
+      inherit ty;
+      a = silk;
+      b = satin;
+    };
+  npRead =
+    ty: v:
+    (nixpkgsLib.evalModules {
+      modules = [
+        { options.h = nixpkgsLib.mkOption { type = ty; }; }
+        { config.h = v; }
+      ];
+    }).config.h;
+  placedOf =
+    d: builtins.mapAttrs (_: o: { inherit (o) loc declarations; }) (removeAttrs d [ "_module" ]);
+  walkDeclares = ty: interface.importedWalkDeclares ty (interface.importedSubstructure ty);
+  # a gen record stating its own `declares` (none) beside a raw verdict-`false` published field
+  statedCopy = hostSub // {
+    substructure = hostSub.substructure // {
+      declares = _prefix: { };
+    };
+    getSubOptions = f5;
+  };
+  tagType = nixpkgsLib.types.attrTag { a = nixpkgsLib.mkOption { type = npSub; }; };
+  tagRow =
+    ty:
+    placeRow {
+      inherit ty;
+      a.a = silk;
+      b.a = satin;
+    };
+  warmRefused = {
+    warm = false;
+    cold = true;
+    eq = false;
+  };
+  movedAt = at: {
+    type = "ThrownError";
+    msg = "^gen-memo\\.identitiesHeld: minted identity moved on a warm re-compose at '${at}' \\(kind 'thimble', was 'thimble:${builtins.hashString "sha256" "silk"}', now 'thimble:${builtins.hashString "sha256" "satin"}', re-merged declarations: h, 1 instance\\(s\\) moved\\)$";
+  };
+  notAFunction = {
+    type = "TypeError";
+    msg = "attempt to call something which is not a function but an integer";
   };
 in
 {
@@ -1670,6 +1743,94 @@ in
       };
     };
 
+    # A `getSubOptions` THAT REACHES NO FUNCTION IS NOT READ FOR THE DECLARATION: the walk reads the record's
+    # rebuild over its own module set, the type nixpkgs' declaration merge holds there, so the instance is walked
+    # where the unmodified record walks it (the `…Orig` rows), at `h.p` as gen `attrsOf`'s element and at `h` at the
+    # position. The warm hold serves nixpkgs' own value, and equals cold on values and provenance; the declarations
+    # read are the unmodified record's, at its locs and with its labels (`<unknown-file>`). The moved identity's
+    # refusal text is on `flake.testsError.warm`.
+    test-a-getSubOptions-reaching-no-function-is-walked-through-the-rebuild = {
+      expr = {
+        elem = elemRow (overSub f5);
+        elemOrig = elemRow npSub;
+        mod = modRow (overMod f5);
+        modOrig = modRow (strip (nixpkgsLib.types.nullOr npSub));
+        elemValue = jsonEq (warmOf (anchored (t.attrsOf (overSub f5)) { p = silk; }) placeOther).config.h (
+          npRead (nixpkgsLib.types.attrsOf (overSub f5)) { p = silk; }
+        );
+        modValue = jsonEq (warmOf (anchored (overMod f5) silk) placeOther).config.h (
+          npRead (overMod f5) silk
+        );
+        elemOracle = byteOracle (anchored (t.attrsOf (overSub f5)) { p = silk; }) placeOther;
+        modOracle = byteOracle (anchored (overMod f5) silk) placeOther;
+        elemDeclares = placedOf (
+          walkDeclares (overSub f5) [
+            "h"
+            "<name>"
+          ]
+        );
+        modDeclares = placedOf (walkDeclares (overMod f5) [ "h" ]);
+        declaredAt = (walkDeclares (overMod f5) [ "h" ]).spool.declarations;
+      };
+      expected = {
+        elem = placeWalked;
+        elemOrig = placeWalked;
+        mod = placeWalked;
+        modOrig = placeWalked;
+        elemValue = true;
+        modValue = true;
+        elemOracle = true;
+        modOracle = true;
+        elemDeclares = placedOf (
+          npSub.getSubOptions [
+            "h"
+            "<name>"
+          ]
+        );
+        modDeclares = placedOf ((strip (nixpkgsLib.types.nullOr npSub)).getSubOptions [ "h" ]);
+        declaredAt = ((strip (nixpkgsLib.types.nullOr npSub)).getSubOptions [ "h" ]).spool.declarations;
+      };
+    };
+
+    # ONLY A `false` VERDICT TAKES THE REBUILD, AND ONLY ON A RAW RECORD. A set pattern the pushed set cannot bind
+    # and chains of 31 and 32 steps ending at 5 are `false`, and walk as the unmodified record does. A functor
+    # reaching a function (`two`) answers its own field; one whose body throws throws, both as before. A chain of
+    # 33 steps exhausts the verdict's fuel (`null`) and is applied as given, so one ending at a function returning
+    # no option states no declaration and is not walked, both arms served. A record stating `substructure` answers
+    # its own `declares` (here none), whatever its published field. `attrTag`'s rebuild destructures located
+    # modules (`{ _file, imports }`), and the overridden record walks as the unmodified one.
+    test-only-a-getSubOptions-reaching-no-function-takes-the-rebuild = {
+      expr = {
+        unbindable = modRow (overMod {
+          __functor = { absent }: 5;
+        });
+        chain31 = modRow (overMod (mkChain 31 5));
+        chain32 = modRow (overMod (mkChain 32 5));
+        two = modRow (overMod {
+          __functor = _: { __functor = _: npSub.getSubOptions; };
+        });
+        throws = modRow (overMod {
+          __functor = _: throw "2b0bx: a functor body that throws";
+        });
+        chain33Blind = modRow (overMod (mkChain 33 (_p: { })));
+        stated = modRow statedCopy;
+        attrTag = jsonEq (tagRow (tagType // { getSubOptions = f5; })) (tagRow tagType);
+      };
+      expected = {
+        unbindable = placeWalked;
+        chain31 = placeWalked;
+        chain32 = placeWalked;
+        two = placeWalked;
+        throws = {
+          hold = warmRefused;
+          move = warmRefused;
+        };
+        chain33Blind = bothServed;
+        stated = bothServed;
+        attrTag = true;
+      };
+    };
+
     # A MODULE WHERE THE DECLARATION PLACES AN INSTANCE IS REFUSED WARM, BY NAME. nixpkgs'
     # `deferredModuleWith` places its static modules' options at its position, so its declaration
     # declares `id_hash` there; the value is a module, which no declaration field says. The walk does
@@ -2226,6 +2387,95 @@ in
         type = "ThrownError";
         msg = "^gen-merge: `evalModuleTree' at option `h': the warm identity walk reads the option as an instance \\(its declaration declares `id_hash'\\), and the value there is a set without `id_hash': the type declared there holds its module set somewhere its declaration does not say$";
       };
+    };
+
+    # A `getSubOptions` THAT REACHES NO FUNCTION: the moved identity is refused in the unmodified record's words,
+    # at `h.p` as gen `attrsOf`'s element and at `h` at the position (the hold arms are on `flake.tests.warm`,
+    # `test-a-getSubOptions-reaching-no-function-is-walked-through-the-rebuild`), each beside the unmodified record.
+    test-a-getSubOptions-reaching-no-function-refuses-the-moved-element =
+      let
+        ed =
+          (warmOf (anchored (t.attrsOf (overSub f5)) { p = silk; }) [
+            {
+              _file = "place-edit";
+              config.h = mkForce { p = satin; };
+            }
+          ]).config;
+      in
+      {
+        expr = builtins.deepSeq ed ed;
+        expectedError = movedAt "h\\.p";
+      };
+    test-the-unmodified-element-refuses-the-moved-element =
+      let
+        ed =
+          (warmOf (anchored (t.attrsOf npSub) { p = silk; }) [
+            {
+              _file = "place-edit";
+              config.h = mkForce { p = satin; };
+            }
+          ]).config;
+      in
+      {
+        expr = builtins.deepSeq ed ed;
+        expectedError = movedAt "h\\.p";
+      };
+    test-a-getSubOptions-reaching-no-function-refuses-the-moved-instance =
+      let
+        ed =
+          (warmOf (anchored (overMod f5) silk) [
+            {
+              _file = "place-edit";
+              config.h = mkForce satin;
+            }
+          ]).config;
+      in
+      {
+        expr = builtins.deepSeq ed ed;
+        expectedError = movedAt "h";
+      };
+    test-the-unmodified-record-refuses-the-moved-instance =
+      let
+        ed =
+          (warmOf (anchored (strip (nixpkgsLib.types.nullOr npSub)) silk) [
+            {
+              _file = "place-edit";
+              config.h = mkForce satin;
+            }
+          ]).config;
+      in
+      {
+        expr = builtins.deepSeq ed ed;
+        expectedError = movedAt "h";
+      };
+    # A record whose rebuild states no callable declaration (`substSubModules` returning no type record) is not
+    # read through it: the walk calls the record's own field and aborts, the class it read before. The container
+    # states no module set (`getSubModules = null`), so no mount reads the element's rebuild and the walk alone
+    # reaches it (K-rebuild reds it: the walk goes blind and serves; and K-field, whose field-level rebuild tests no
+    # rebuilt value). nixpkgs never rebuilds at such a root and serves there: an open residue, not this read's.
+    test-a-getSubOptions-reaching-no-function-without-a-rebuild-aborts =
+      let
+        noRebuild = npSub // {
+          substSubModules = _m: null;
+          getSubOptions = f5;
+        };
+      in
+      {
+        expr =
+          (warmOf (anchored (t.attrsOf noRebuild // { getSubModules = null; }) { p = silk; }) placeOther)
+          .config.h.p.spool;
+        expectedError = notAFunction;
+      };
+    # A chain of 33 steps exhausts the verdict's fuel and is applied as given: one ending at 5 aborts as before.
+    test-a-getSubOptions-chain-past-the-fuel-is-applied-as-given = {
+      expr = (warmOf (anchored (overMod (mkChain 33 5)) silk) placeOther).config.h.spool;
+      expectedError = notAFunction;
+    };
+    # The field itself is not classified: the published read of the record as gen `listOf`'s element calls it and
+    # aborts as before (K-field reds it: the rebuild at the field serves the names).
+    test-the-published-read-of-a-getSubOptions-reaching-no-function-is-unchanged = {
+      expr = builtins.attrNames ((t.listOf (overSub f5)).getSubOptions [ "x" ]);
+      expectedError = notAFunction;
     };
   };
 }
