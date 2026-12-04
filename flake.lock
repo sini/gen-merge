@@ -233,11 +233,11 @@
         "gen-prelude": "gen-prelude_6"
       },
       "locked": {
-        "lastModified": 1796417780,
-        "narHash": "sha256-MAXxu5sxkRhdV+0MtiM8FhZ+/EpsHbhheQxJ75whEpA=",
+        "lastModified": 1796421759,
+        "narHash": "sha256-AXIBbo8E0u5rpQdXiCUqjoNNgJNEiXEOHnQmaFLdcKo=",
         "owner": "sini",
         "repo": "gen-types",
-        "rev": "73e7a32745459a2474c6081d5b375b5e242773de",
+        "rev": "794e75237e112f4c9f54b088d2640e63e882fb67",
         "type": "github"
       },
       "original": {

@@ -1,7 +1,7 @@
 # A COMPOSITE'S IDENTITY (den-hoag-6orb8 U2). gen-merge's composites carry the identity fields built
 # by gen-types' exported identity half, so two constructions of one composite over one component are
 # one type, directly and after transport through `anything`; a composite's constructor is spelled in
-# this library's namespace, so gen-types' own `listOf`/`option`/`attrsOf` stay other types; a `//` copy
+# this library's namespace, so gen-types' own `checkedListOf`/`checkedOption`/`checkedAttrsOf` stay other types; a `//` copy
 # is refused at `typeEq` by the completion stamp; and identity and a redeclaration's value are two
 # questions: one binding declared twice is one type, and its value is the type's own relation's, the one
 # nixpkgs `lib.evalModules` serves.

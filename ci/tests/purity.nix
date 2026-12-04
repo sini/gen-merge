@@ -286,7 +286,6 @@ in
     );
     expected = [
       "lib/module-own-text.nix"
-      "lib/types-allowlist.nix"
       "lib/undeclared-text.nix"
     ];
   };

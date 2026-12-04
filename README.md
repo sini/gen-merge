@@ -1181,8 +1181,8 @@ A name it shares undeclared with the strategies refuses **per name** too: it ans
 linkset's named refusal when demanded, and every other name still publishes, so the protocol plus
 `{ inherit (lib.types) str nullOr; }` publishes `str` and `listOf` and refuses at `nullOr`. A declared
 name refuses by name as well when the vocabulary's value there is live: the link keeps no record of
-what it shadows, so it admits a shadow only over a tombstone, a value that refuses when reached,
-and the shipped gen-types keeps one at each allowlisted name. nixpkgs'
+what it shadows, so it admits a shadow only over a value that refuses when reached. The shipped
+allowlist is empty, since the shipped gen-types shares no name with the strategies. nixpkgs'
 entire `lib.types`, which carries no protocol, is refused whole at construction. The allowlist is gen-merge's own declaration, so an entry is stale
 only when it names nothing gen-merge exports; an entry naming a name the vocabulary lacks is
 inapplicable, and whether the shipped gen-types still collides at each entry is a CI cell. The

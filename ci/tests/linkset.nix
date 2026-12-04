@@ -41,15 +41,6 @@ let
       { options.p = overV.mkOption { type = overV.types.str; }; }
       { p = v; }
     ]).config.p;
-  # The same vocabulary padded with every allowlist name (`foreign-leaf-check.nix`'s `compat` shape).
-  padded = V // {
-    inherit (np) attrs listOf attrsOf;
-  };
-
-  # ROSTER HYGIENE (claim (ii)): every allowlist entry still names a collision WITH THE SHIPPED
-  # ROSTER. It lives here because this is where the roster is pinned; `lib/` sees only an argument.
-  rosterMissing = roster: builtins.filter (n: !(roster ? ${n})) (builtins.attrNames allowlist);
-
   L = {
     library = "gen-types";
     exports = {
@@ -400,31 +391,30 @@ in
     };
   };
 
-  # EACH ALLOWLIST NAME, REMOVED ALONE from a vocabulary carrying all of them, leaves a namespace
-  # that publishes. The live half of the pair is the padded vocabulary itself.
-  flake.tests.linkset.test-each-allowlist-name-is-droppable-from-the-vocabulary = {
-    expr = {
-      padded = ok (builtins.attrNames (genMergeWith padded).types);
-      dropped = builtins.mapAttrs (
-        n: _: ok (builtins.attrNames (genMergeWith (removeAttrs padded [ n ])).types)
-      ) allowlist;
-    };
+  # ROSTER HYGIENE — the shipped allowlist is empty because the shipped gen-types shares no name with
+  # the strategies (den-hoag-ufv7b). The planted vocabulary carrying `listOf` is the same-run control
+  # that the shared-name predicate can fire.
+  flake.tests.linkset.test-the-shipped-roster-shares-no-name-with-the-strategies = {
+    expr =
+      let
+        right = import ../../lib/types-link.nix {
+          strategies = import ../../lib/types.nix {
+            inherit prelude;
+            core = throw "linkset roster: the right side's names were read through `core`";
+            types = throw "linkset roster: the right side's names were read through `types`";
+          };
+        };
+        shared = v: builtins.attrNames (builtins.intersectAttrs right.exports v);
+      in
+      {
+        allowlist = builtins.attrNames allowlist;
+        shipped = shared genTypes;
+        planted = shared (genTypes // { listOf = genTypes.checkedListOf; });
+      };
     expected = {
-      padded = true;
-      dropped = builtins.mapAttrs (_: _: true) allowlist;
-    };
-  };
-
-  # ROSTER HYGIENE — the shipped gen-types still collides at every allowlist entry; the planted drift
-  # (one name removed) is the same-run control that the predicate can fire.
-  flake.tests.linkset.test-every-allowlist-entry-names-a-shipped-roster-collision = {
-    expr = {
-      shipped = rosterMissing genTypes;
-      plantedDrift = rosterMissing (removeAttrs genTypes [ "listOf" ]);
-    };
-    expected = {
+      allowlist = [ ];
       shipped = [ ];
-      plantedDrift = [ "listOf" ];
+      planted = [ "listOf" ];
     };
   };
 
@@ -447,9 +437,9 @@ in
   };
 
   # THE PUBLISHED LINK ADMITS A SHADOW ONLY OVER A TOMBSTONE (den-hoag-y9vzt, owner arm (D)). The
-  # three shipped entries admit, because each loser is gen-types' tombstone; the same vocabulary
-  # serving a live checker at each allowlisted name refuses there, so the allowlist alone admits
-  # nothing. `mergeExports`, which keeps the retention record, still admits a live loser.
+  # shipped allowlist is empty (den-hoag-ufv7b), so the strategies answer at their own names and a
+  # vocabulary serving a live checker at one refuses there; a planted entry admits only a loser that
+  # refuses when reached. `mergeExports`, which keeps the retention record, still admits a live loser.
   flake.tests.linkset.test-link-admits-a-shadow-only-over-a-tombstone = {
     expr =
       let
@@ -509,9 +499,8 @@ in
 
   # den-hoag-7gp66 O4 (R10 rule 3): gen-types publishes its checkers as `checkedListOf`,
   # `checkedAttrsOf` and `checkedOption`, and `checkedAttrs` (den-hoag-y9vzt), which reach `types`
-  # through the union, and keeps the old names as refused-by-name tombstones, so the three entries
-  # still decide an overlap: this library's option type answers at each, and the shadowed value is
-  # the tombstone.
+  # through the union. It publishes none of the old names (den-hoag-ufv7b), so this library's option
+  # type answers at each with no overlap to decide.
   flake.tests.linkset.test-checked-composites-reach-the-union = {
     expr = {
       checked = map (n: genMerge.types ? ${n}) [
@@ -525,7 +514,7 @@ in
         "attrsOf"
         "attrs"
       ];
-      shadowedRefuses = map (n: refuses (builtins.typeOf genTypes.${n})) [
+      vocabularyHolds = map (n: genTypes ? ${n}) [
         "listOf"
         "attrsOf"
         "attrs"
@@ -543,10 +532,10 @@ in
         true
         true
       ];
-      shadowedRefuses = [
-        true
-        true
-        true
+      vocabularyHolds = [
+        false
+        false
+        false
       ];
     };
   };

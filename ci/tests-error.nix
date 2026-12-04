@@ -7399,12 +7399,31 @@ in
         };
       };
       # A declared shadow over a LIVE left value refuses by name, whatever the allowlist says
-      # (den-hoag-y9vzt): the vocabulary serves `checkedAttrs` at `attrs`, which is allowlisted.
+      # (den-hoag-y9vzt): the left serves `checkedAttrs` at `attrs`, and a planted entry declares it.
       test-a-shadow-over-a-live-value-refuses-by-name = {
-        expr = (genMergeWith (genTypes // { attrs = genTypes.checkedAttrs; })).types.attrs;
+        expr =
+          (genLinkset.link {
+            left = {
+              library = "the supplied `types` vocabulary";
+              exports.attrs = genTypes.checkedAttrs;
+            };
+            right = {
+              library = "gen-merge";
+              exports.attrs = genMerge.types.attrs;
+            };
+            allow.attrs.ground = "a planted entry: the right side wins here";
+          }).attrs;
         expectedError = {
           type = "ThrownError";
           msg = "^linkset: 'gen-merge' shadows a live value of 'the supplied `types` vocabulary' at name 'attrs'\\.";
+        };
+      };
+      # With the shipped (empty) allowlist the same vocabulary's `attrs` is an undeclared collision.
+      test-a-vocabulary-name-shared-with-a-strategy-is-undeclared = {
+        expr = (genMergeWith (genTypes // { attrs = genTypes.checkedAttrs; })).types.attrs;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^linkset: undeclared export collision between 'the supplied `types` vocabulary' and 'gen-merge' at name 'attrs'\\.";
         };
       };
     };
