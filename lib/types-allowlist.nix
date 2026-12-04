@@ -24,10 +24,4 @@
     (den-hoag-y9vzt), and what it keeps at this name is a refused-by-name tombstone: the entry
     exists for that tombstone and retires with it.
   '';
-  option.ground = ''
-    ★ THE WEAKEST ENTRY, AND IT SAYS SO. This library's `option` is a bare alias for
-    `nullOr`, so what shadows gen-types' name is an alias rather than a distinct construct.
-    gen-types' parametric predicate is `checkedOption` now, and its old name here is a
-    refused-by-name tombstone; this entry exists only for that tombstone and retires with it.
-  '';
 }

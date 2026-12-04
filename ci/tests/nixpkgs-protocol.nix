@@ -2274,7 +2274,7 @@ in
         expected = {
           family = [ ];
           hand = [ ];
-          cells = 220;
+          cells = 180;
         };
       };
 

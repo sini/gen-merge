@@ -2373,7 +2373,7 @@ and an undeclared key under the union is refused by name as at a container eleme
 tree-union family a real `lib.evalModules` serves 138, each equal to nixpkgs' fold of the same
 construction over its own `(evalModules …).type`, and refuses 42, each one nixpkgs refuses too: a
 string definition reaching the tree's fold inside a container, or refused by nixpkgs' own check under
-`nullOr`/`option` alone. A caller fold that closes over a union lexically, carrying no member, folds
+`nullOr` alone. A caller fold that closes over a union lexically, carrying no member, folds
 it by its called form, and the tree refuses by name.
 
 **Its fold is one value, and where no report is carried it refuses.** The tree is a child of the one

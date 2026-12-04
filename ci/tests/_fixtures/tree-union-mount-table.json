@@ -35,10 +35,6 @@
     "module": "SERVED",
     "string": "SERVED"
   },
-  "attrsOf.option": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
   "attrsOf.postFold": {
     "module": "SERVED",
     "string": "REFUSED"
@@ -76,10 +72,6 @@
     "string": "SERVED"
   },
   "eitherL.oneOfR": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
-  "eitherL.option": {
     "module": "SERVED",
     "string": "SERVED"
   },
@@ -123,10 +115,6 @@
     "module": "SERVED",
     "string": "SERVED"
   },
-  "eitherR.option": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
   "eitherR.postFold": {
     "module": "SERVED",
     "string": "SERVED"
@@ -166,10 +154,6 @@
   "lazyAttrsOf.oneOfR": {
     "module": "SERVED",
     "string": "SERVED"
-  },
-  "lazyAttrsOf.option": {
-    "module": "SERVED",
-    "string": "REFUSED"
   },
   "lazyAttrsOf.postFold": {
     "module": "SERVED",
@@ -211,10 +195,6 @@
     "module": "SERVED",
     "string": "SERVED"
   },
-  "listOf.option": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
   "listOf.postFold": {
     "module": "SERVED",
     "string": "REFUSED"
@@ -255,10 +235,6 @@
     "module": "SERVED",
     "string": "SERVED"
   },
-  "nullOr.option": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
   "nullOr.postFold": {
     "module": "SERVED",
     "string": "REFUSED"
@@ -296,10 +272,6 @@
     "string": "SERVED"
   },
   "oneOfL.oneOfR": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
-  "oneOfL.option": {
     "module": "SERVED",
     "string": "SERVED"
   },
@@ -343,57 +315,9 @@
     "module": "SERVED",
     "string": "SERVED"
   },
-  "oneOfR.option": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
   "oneOfR.postFold": {
     "module": "SERVED",
     "string": "SERVED"
-  },
-  "option": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
-  "option.attrsOf": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
-  "option.eitherL": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
-  "option.eitherR": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
-  "option.lazyAttrsOf": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
-  "option.listOf": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
-  "option.nullOr": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
-  "option.oneOfL": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
-  "option.oneOfR": {
-    "module": "SERVED",
-    "string": "SERVED"
-  },
-  "option.option": {
-    "module": "SERVED",
-    "string": "REFUSED"
-  },
-  "option.postFold": {
-    "module": "SERVED",
-    "string": "REFUSED"
   },
   "postFold": {
     "module": "SERVED",
@@ -430,10 +354,6 @@
   "postFold.oneOfR": {
     "module": "SERVED",
     "string": "SERVED"
-  },
-  "postFold.option": {
-    "module": "SERVED",
-    "string": "REFUSED"
   },
   "postFold.postFold": {
     "module": "SERVED",

@@ -2312,7 +2312,7 @@ let
       in
       if foreign == null then true else foreign v;
 
-  # nullOr / option — a MERGE-aware nullable (NOT a gen-types verify-only `option`, which would drop
+  # nullOr — a MERGE-aware nullable (NOT gen-types' verify-only `checkedOption`, which would drop
   # a wrapped merge-type's behaviour, e.g. a ref field's coercion). Every definition null serves
   # null; none null merges through the element type (leaf verify or ref/submodule merge, via
   # mergeDefs); null beside a value is refused by name, as nixpkgs' `nullOr` refuses it.
@@ -2420,7 +2420,6 @@ let
         };
       }
     );
-  option = nullOr;
 
   # `either a b`'s own relation over a partner that offers its member pair: both members merge
   # pairwise or the pair refuses. Bound at file level, not inside `either`, so it costs a gen × gen
@@ -2952,7 +2951,6 @@ in
     partialAttrsOf
     deferredModule
     nullOr
-    option
     either
     oneOf
     raw

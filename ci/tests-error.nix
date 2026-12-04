@@ -1277,11 +1277,12 @@ in
             msg = "^gen-merge: the option `o' has a type `tally' whose `merge' returned a value outside it: expected type 'tally' but value \"x\" is of type 'string'$";
           };
         };
-        test-the-positional-form-names-the-options-first-form = {
+        # gen-types owns the message; this library pins only that its `typedef` door refuses
+        test-a-name-in-the-options-place-is-refused-by-gen-types-typedef = {
           expr = gm.types.typedef "tally" builtins.isInt;
           expectedError = {
             type = "ThrownError";
-            msg = "gen-types: typedef: the positional form `typedef \"tally\" <predicate>` is retired; the options come first";
+            msg = "^gen-types: typedef: ";
           };
         };
       };
@@ -3853,7 +3854,7 @@ in
     # cell against nixpkgs' fold of the same construction over nixpkgs' own `(evalModules …).type`,
     # and a REFUSED one, which nixpkgs refuses too, by its message. Every refused cell is a string
     # definition: inside a container it reaches the tree's own fold, whose domain guard refuses it
-    # before the nested evaluation, naming the position; under `nullOr`/`option` alone nixpkgs'
+    # before the nested evaluation, naming the position; under `nullOr` alone nixpkgs'
     # check refuses it first. `ci/tests/nixpkgs-protocol.nix` pins the same family's parity in gen's
     # own evaluation.
     flake.testsError.tree-type =
@@ -3892,7 +3893,7 @@ in
             options.s = gm.mkOption { inherit type; };
           };
         # A refused cell's position: one segment per container the construction nests the tree in.
-        # A construction of `nullOr`/`option` alone never reaches the tree's fold: nixpkgs' own
+        # A construction of `nullOr` alone never reaches the tree's fold: nixpkgs' own
         # check refuses the string first. A `listOf` names its element by nixpkgs `listOf`'s
         # segment.
         mountCell =
@@ -3908,7 +3909,7 @@ in
               else
                 [ ];
             # `postFold` adds no step and no check of its own, so it is transparent here as `nullOr` is
-            nullableOnly = builtins.all (f: f == "nullOr" || f == "option" || f == "postFold") parts;
+            nullableOnly = builtins.all (f: f == "nullOr" || f == "postFold") parts;
             recorded = table.${c.construction}.${c.definition};
           in
           {

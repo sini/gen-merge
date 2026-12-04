@@ -960,7 +960,6 @@ in
     lazyAttrsOf
     deferredModule
     nullOr
-    option
     either
     oneOf
     raw

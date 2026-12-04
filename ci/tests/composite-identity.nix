@@ -125,7 +125,7 @@ in
         listOf = t.typeEq (t.listOf t.int) (t.listOf t.int);
         attrsOf = t.typeEq (t.attrsOf t.int) (t.attrsOf t.int);
         lazyAttrsOf = t.typeEq (t.lazyAttrsOf t.int) (t.lazyAttrsOf t.int);
-        nullOr = t.typeEq (t.nullOr t.int) (t.option t.int);
+        nullOr = t.typeEq (t.nullOr t.int) (t.nullOr t.int);
         either = t.typeEq (t.either t.int t.str) (t.either t.int t.str);
         oneOf =
           t.typeEq

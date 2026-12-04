@@ -69,12 +69,6 @@ let
       mk = ts: x: ts.nullOr x;
       wrap = v: v;
     };
-    # nixpkgs has no `option`; its reference side is `nullOr`, which is what gen's `option` is.
-    option = {
-      of = "option";
-      mk = ts: x: (ts.option or ts.nullOr) x;
-      wrap = v: v;
-    };
     listOf = {
       of = "listOf";
       mk = ts: x: ts.listOf x;
