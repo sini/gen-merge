@@ -91,7 +91,8 @@ let
     (evenFoldOver t.int)
     t.int
   ];
-  # what a meet over a FOREIGN join is: met, no mark, a decision (self true, a twin false) and no identity
+  # what a meet over a FOREIGN join is: met, no mark, a decision (self true, a twin refused by name: neither carries a
+  # mint and the two are not provably one value, den-hoag-jv430 Q3 "A") and no identity
   compared =
     tys:
     let
@@ -307,7 +308,7 @@ in
           met = true;
           minted = false;
           self = true;
-          twin = false;
+          twin = "REFUSED";
           identity = "REFUSED";
         };
       in
@@ -357,14 +358,14 @@ in
         expected = [
           {
             minted = false;
-            twin = false;
+            twin = "REFUSED";
             valueMeta = {
               a = 2;
             };
           }
           {
             minted = false;
-            twin = false;
+            twin = "REFUSED";
             valueMeta = {
               a = 2;
             };

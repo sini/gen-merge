@@ -945,11 +945,15 @@ The carry fold's stated costs, all of them `mergeLeaf`'s:
   twice, sends `==` round the cycle and overflows the stack uncatchably: the cyclic-value abort
   in [Known byte-mode boundaries](#known-byte-mode-boundaries-deliberate), extended to whole
   attrsets.
-- **Unmarked values are still rebuilt.** A value carrying no `__mint` takes the per-key rebuild, so
-  its compared parts do not survive transport: a record with no mark (a nixpkgs composite, a custom
-  `mkOptionType`) carried through `anything` can give `typeEq` `false` on upstream Nix and
-  Determinate, and so does `==` on `{ f = g; }`. gen-merge's own composites carry `__mint` and are
-  carried whole, so `listOf int` is itself after transport on all three evaluators.
+- **Option-type records are carried whole too.** A record with `_type = "option-type"` and no mark (a
+  nixpkgs type, a custom `mkOptionType`) is carried as `__mint` carriers are, so one definition is
+  the original record after transport on all three evaluators, and declares an option as it does.
+  Several definitions are compared closures first: one record defined twice is carried, and two
+  different records are rebuilt per key, as before, which is what nixpkgs' `anything` serves.
+- **Other unmarked values are still rebuilt.** A value carrying no `__mint` that is not an option-type
+  record takes the per-key rebuild, so its compared parts do not survive transport: `==` on
+  `{ f = g; }` is `false` on upstream Nix and Determinate. gen-merge's own composites carry `__mint`
+  and are carried whole, so `listOf int` is itself after transport on all three evaluators.
 
 **The `types` argument is the gen-types library**, bound by its roster key, and not a pluggable leaf
 vocabulary. The core builds every exported type through gen-types' check-witness protocol

@@ -2673,6 +2673,21 @@ let
   # the door. A refusal names the FULL path — `mergeLeaf` reports through `showOption loc` — so a
   # conflict under a nested key names that key rather than the option root, which is the same
   # `loc ++ [ k ]` descent nixpkgs' `(attrsOf anything).merge` makes.
+  #
+  # An option-type record carrying no `__mint` (nixpkgs' types and an `mkOptionType` record,
+  # `_type = "option-type"`) is carried whole when every definition is provably the first's value
+  # (den-hoag-jv430 U4.1): one definition, or several equal to the first closures first. Several
+  # records that are not provably one value are rebuilt per key, as before, and never refused here:
+  # nixpkgs' `anything` serves them, and a refusal would move served cells to refused (ADR-0039,
+  # the parity-defect rule (2)). `closuresFirst`, not the bare `==`: a record is cyclic, and two
+  # distinct constructions differ at the closure prefix before `==` reaches the back-edge.
+  # These are bound once here so the plain-attrset path allocates no per-call `let` or lambda: a
+  # plain attrset head pays one `_type` read, behind the `? __mint` test the minted arm already
+  # makes. Neighbours on this function: den-hoag-h76uk (the list arm), den-hoag-z9m0f (an arm
+  # before the attrset arm) and den-hoag-vf9yh (the `__mint` test, which `unminted` restates).
+  unminted = v: interface.isOptionType v && !(v ? __mint);
+  recordKey = v: interface.closuresFirst [ v ] v;
+  sameRecord = k0: d: unminted d.value && recordKey d.value == k0;
   mergeAnythingDefs =
     loc: defs:
     if defs == [ ] then
@@ -2703,10 +2718,16 @@ let
       #   · A hand-written `__mint` on a freshly built CYCLIC value, defined twice, sends `==` round
       #     the cycle and overflows the stack uncatchably — the residue `mergeLeaf` already states for
       #     a leaf, extended here to whole attrsets.
-      #   · Values carrying NO `__mint` are still rebuilt, so their compared limbs still do not survive
-      #     transport (a nixpkgs composite, an `mkOptionType` record, or `{ f = g; }`).
+      #   · An option-type record carrying no `__mint` is carried whole when every definition is
+      #     provably the first's value (`unminted`, above); several distinct records are rebuilt.
+      #   · Other values carrying NO `__mint` are still rebuilt, so their compared limbs still do not
+      #     survive transport (`{ f = g; }`, a plain function).
       if (head defs).value ? __mint && all (d: d.value ? __mint) defs then
         mergeLeaf loc defs
+      else if
+        unminted (head defs).value && all (sameRecord (recordKey (head defs).value)) (tail defs)
+      then
+        (head defs).value
       else
         let
           byKey = defsByKey defs;

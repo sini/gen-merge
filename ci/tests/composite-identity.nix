@@ -285,7 +285,8 @@ in
     };
     # TWINS IN ONE `anything` SLOT ARE REFUSED (`mergeAnythingDefs`' stated cost, now reaching gen-merge's
     # composites): two constructions are `==`-unequal records carrying `__mint`. One value defined twice
-    # folds, and a nixpkgs composite (no `__mint`) is still rebuilt.
+    # folds, and two nixpkgs composites (no `__mint`) are still rebuilt; one nixpkgs value defined twice
+    # is carried whole (den-hoag-jv430 U4.1), so its `check` is the original's on every evaluator.
     test-twins-in-one-anything-slot-refuse = {
       expr = {
         twoConstructions = anyTwice (t.listOf t.int) (t.listOf t.int);
@@ -295,11 +296,25 @@ in
           in
           anyTwice x x;
         noMint = anyTwice (np.listOf np.int) (np.listOf np.int);
+        noMintOneValueCheck =
+          let
+            x = np.listOf np.int;
+            r =
+              (gm.evalModuleTree { } [
+                { options.k = gm.mkOption { type = t.anything; }; }
+                { config.k = x; }
+                { config.k = x; }
+              ]).config.k.check
+                [ 1 ];
+            v = tryEval (deepSeq r r);
+          in
+          if v.success then v.value else "REFUSED";
       };
       expected = {
         twoConstructions = "REFUSED";
         oneValue = "list of signed integer";
         noMint = "list of signed integer";
+        noMintOneValueCheck = true;
       };
     };
     # ★ den-hoag-6orb8 A1: A COMPOSITE'S RECORD IS TOTAL UNDER `deepSeq`. The identity fields carry no

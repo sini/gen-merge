@@ -267,7 +267,8 @@ let
   # ★ ENUMERATED EXCEPTION TO TOTALITY (ADR-0025 item 1). The `==` can still abort, depending on
   # interning order, where the prefix is EQUAL and the value then reaches a back-edge before a
   # difference: (1) a GRAFT — every closure slot shared and another attribute holding distinct
-  # cyclic data, which only a hand `//` of such data onto one construction produces; (2) a record at
+  # cyclic data, which only a hand `//` of such data onto one construction produces (transport
+  # through `anything` does not: it carries an option-type record whole); (2) a record at
   # a position `records` does not name, which caller content open to any shape can hold. (2) is not
   # a contrived position: it is ORDINARY MODULE CONTENT — a module in a component whose grammar
   # fixes no record position (declared `records = [ ]`), or a facet's `module`, that declares an
