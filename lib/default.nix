@@ -80,7 +80,7 @@ let
   # establishing what the next one reads, returning the REASON rather than throwing it, so the
   # message is a value a cell can assert instead of text `tryEval` discards.
   #
-  # The terms are the names this library actually uses and no others — `eval`, `buildRoots`,
+  # The terms are the names this library actually uses and no others — `eval`, `mkRoots`,
   # `vertex`, `empty`. A door quantifying over gen-scope's whole surface would refuse a conformant
   # partner for a name nothing here demands; a door naming fewer would let one through to abort
   # inside the knot, which is the state it exists to end.
@@ -95,12 +95,12 @@ let
         # `empty` is a graph VALUE; the other three are applied. Both lists are ordered so the
         # message is stable across evaluations rather than in whatever order the record was built.
         applied = [
-          "buildRoots"
+          "mkRoots"
           "eval"
           "vertex"
         ];
         missing = builtins.filter (n: !(s ? ${n})) (applied ++ [ "empty" ]);
-        # `buildRoots` and `eval` are gen-scope DOORS (functors, den-hoag-7gp66 P2), which
+        # `mkRoots` and `eval` are gen-scope DOORS (functors, den-hoag-7gp66 P2), which
         # `builtins.isFunction` reads as `false`; the prelude's reader is the functor-aware one.
         unapplicable = builtins.filter (n: !prelude.isFunction s.${n}) applied;
       in

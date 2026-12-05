@@ -4747,7 +4747,7 @@ in
     # combinator carrying one refusal anywhere in it. These cells read the text.
     flake.testsError.one-evaluator = {
       # ★ THE DOOR NAMES THE TERMS IT DID NOT FIND, at the CONSTRUCTION call, instead of letting a
-      # non-evaluator through to die as `attribute 'buildRoots' missing` somewhere inside the knot —
+      # non-evaluator through to die as `attribute 'mkRoots' missing` somewhere inside the knot —
       # an interpreter error naming a gen-merge line, uncatchable by the caller and silent about
       # which of its dependencies was wrong. The refusal is a value the door RETURNS and the
       # construction raises, which is what makes the text assertable at all.
@@ -4755,7 +4755,7 @@ in
         expr = builtins.deepSeq (genMergeWithScope { eval = x: x; }).evalModuleTree null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: declares a `scope' with no buildRoots, vertex, empty — the evaluator terms this engine drives the module-tree knot through$";
+          msg = "^gen-merge: declares a `scope' with no mkRoots, vertex, empty — the evaluator terms this engine drives the module-tree knot through$";
         };
       };
       # The `null` arm is separate because it is the one a caller reaches by wiring a dependency
