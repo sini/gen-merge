@@ -160,6 +160,213 @@ let
         ({ lib, ... }: { config.x = lib.optionalString true "served"; })
       ])
     ]).s.x;
+
+  # ── THE NO-LIB RESIDUAL (den-hoag-61r97, ADR-0039 rule (1)) ────────────────────────────────────
+  # The 39 matrix shapes where nixpkgs serves a `lib` read and the engine built with none refuses it.
+  # The readers and doors are the respec-v1 matrix probe's, ported verbatim with its key fixed to
+  # `lib`, its `show.lib` as `tag` and its engine as `eval`: functor readers, root arguments `SA`,
+  # submodule argument `kw`. The ids are the matrix's cell names. The list is explicit, never a
+  # product over the axes: a product reaches cells that serve on both engines and are not law cells.
+  residualIds = {
+    "" = [
+      "root_Cname"
+      "root_Dname"
+      "sub_C"
+      "sub_Dname"
+      "subW_C"
+      "subW_Cname"
+      "subW_D"
+      "subW_Dname"
+      "aos_C"
+      "aos_Cname"
+      "aos_Dname"
+      "ext_C"
+      "ext_Cname"
+      "ext_Dname"
+      "bridge_C"
+      "bridge_Cname"
+      "bridge_Dname"
+      "decl_D"
+    ];
+    "ma:" = [
+      "root_D"
+      "sub_D"
+      "subW_D"
+      "aos_D"
+      "ext_D"
+      "bridge_D"
+    ];
+    "sa:" = [
+      "sub_C"
+      "sub_Cname"
+      "sub_Dname"
+      "subW_C"
+      "subW_Cname"
+      "subW_D"
+      "subW_Dname"
+      "aos_C"
+      "aos_Cname"
+      "aos_D"
+      "aos_Dname"
+      "bridge_C"
+      "bridge_Cname"
+      "bridge_D"
+      "bridge_Dname"
+    ];
+  };
+  residual = builtins.concatLists (
+    builtins.attrValues (
+      builtins.mapAttrs (
+        inlet:
+        map (
+          id:
+          let
+            m = builtins.match "(.*)_(.*)" id;
+          in
+          {
+            inherit inlet;
+            door = builtins.elemAt m 0;
+            reader = builtins.elemAt m 1;
+            # `sa:` reads `sa-`, `ma:` reads `ma-`
+            name = (if inlet == "" then "" else "${builtins.substring 0 2 inlet}-") + id;
+          }
+        )
+      ) residualIds
+    )
+  );
+  # One residual shape on engine `E`: a string naming what the read received.
+  residualCell =
+    E: c:
+    let
+      str =
+        default:
+        E.mkOption {
+          type = E.types.str;
+          inherit default;
+        };
+      closedDecl = {
+        options.x = str "v";
+      };
+      fnOf = body: {
+        __functor = _: body;
+        __functionArgs = {
+          lib = false;
+        };
+      };
+      readers = {
+        D = fnOf (a: {
+          options = builtins.seq (tag a.lib) { x = str (tag a.lib); };
+        });
+        C = [
+          closedDecl
+          (fnOf (a: {
+            config.x = tag a.lib;
+          }))
+        ];
+        # a nixpkgs-only name, value stratum and declaration stratum
+        Cname = [
+          closedDecl
+          ({ lib, ... }: { config.x = lib.optionalString true "served"; })
+        ];
+        Dname = (
+          { lib, ... }:
+          {
+            options.x = str (builtins.typeOf (lib.mkEnableOption "e"));
+          }
+        );
+      };
+      asList = m: if builtins.isList m then m else [ m ];
+      SA = {
+        k0 = "r";
+      };
+      root =
+        sa: mods:
+        (eval E {
+          specialArgs = sa;
+          class = "nixos";
+          modules = mods;
+        }).config;
+      sub = mods: {
+        options.s = E.mkOption {
+          type = E.types.submodule mods;
+          default = { };
+        };
+      };
+      subW = wa: mods: {
+        options.s = E.mkOption {
+          type =
+            if E.types ? submoduleWith then
+              E.types.submoduleWith {
+                modules = mods;
+                specialArgs = {
+                  kw = "w";
+                }
+                // wa;
+              }
+            else
+              (E.types.submodule mods).withArgs ({ kw = "w"; } // wa);
+          default = { };
+        };
+      };
+      aos = mods: [
+        {
+          options.s = E.mkOption {
+            type = E.types.attrsOf (E.types.submodule mods);
+            default = { };
+          };
+        }
+        { config.s.a = { }; }
+      ];
+      doors = sa: wa: {
+        root = mods: (root sa mods).x;
+        sub = mods: (root sa [ (sub mods) ]).s.x;
+        subW = mods: (root sa [ (subW wa mods) ]).s.x;
+        aos = mods: (root sa (aos mods)).s.a.x;
+        ext =
+          mods:
+          (
+            (eval E {
+              specialArgs = sa;
+              class = "nixos";
+              modules = [ ];
+            }).extendModules
+              { modules = mods; }
+          ).config.x;
+        bridge =
+          mods:
+          (N.evalModules {
+            specialArgs = sa;
+            class = "nixos";
+            modules = [
+              {
+                options.s = N.mkOption {
+                  type = E.types.submodule mods;
+                  default = { };
+                };
+              }
+            ];
+          }).config.s.x;
+      };
+      # the declaration-only door: gen's `declaredOptions`, nixpkgs' `options.x.default`
+      declOnly =
+        sa: mods:
+        if E ? evalModuleTree then
+          (E.declaredOptions { specialArgs = sa; } mods).x.default
+        else
+          (E.evalModules {
+            specialArgs = sa;
+            modules = mods;
+          }).options.x.default;
+      maMod = {
+        config._module.args.lib = mark "ma";
+      };
+      sa = if c.inlet == "sa:" then SA // { lib = mark "sa"; } else SA;
+      extra = if c.inlet == "ma:" then [ maMod ] else [ ];
+    in
+    if c.door == "decl" then
+      declOnly sa [ readers.D ]
+    else
+      (doors sa { }).${c.door} (extra ++ asList readers.${c.reader});
 in
 {
   flake.tests.lib-instantiation = {
@@ -223,4 +430,29 @@ in
       expected = false;
     };
   };
+
+  # Two cells per residual shape, over the one `residualCell`, so each is the other's live control: a
+  # construction that throws for an unrelated reason reds the instance cell rather than passing the pin.
+  # `test-inst-<id>` is VERIFIED PARITY: the engine built with nixpkgs' `lib` reads what nixpkgs reads.
+  # `test-nolib-refuses-<id>` is an EXPECTED REFUSAL / OPEN DEFECT, not compatibility: the engine built
+  # with none injects none (ADR-0039), so a read nixpkgs serves stays refused there, an open defect
+  # under rule (1) until gen serves it.
+  flake.tests.lib-instantiation-residual = builtins.listToAttrs (
+    builtins.concatMap (c: [
+      {
+        name = "test-inst-${c.name}";
+        value = {
+          expr = residualCell G c;
+          expected = residualCell N c;
+        };
+      }
+      {
+        name = "test-nolib-refuses-${c.name}";
+        value = {
+          expr = (builtins.tryEval (residualCell genMerge c)).success;
+          expected = false;
+        };
+      }
+    ]) residual
+  );
 }
