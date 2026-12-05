@@ -44,7 +44,6 @@ let
     filter
     map
     mapAttrs
-    attrNames
     sort
     ;
 
@@ -101,43 +100,38 @@ let
   # its OWN file (`definitionOf`), so no fold pairs a file after a discharge.
   dischargeIn =
     file: v:
-    if isProperty v then
-      if v._type == "merge" then
-        concatMap (dischargeIn file) v.contents
-      else if v._type == "if" then
-        (if v.condition then dischargeIn file v.content else [ ])
-      else if v._type == "override" then
-        # Stamp the override priority but keep `content` LAZY — do NOT recurse into it. nixpkgs
-        # `dischargeProperties` never descends into an mkOverride's content (its override case is the
-        # bare `[ def ]` fall-through); the priority is read off the wrapper and the value is forced
-        # only if this def wins `filterOverrides`. Recursing here forced every override-wrapped def —
-        # including a LOSING option default whose body throws (den's host `intoAttr` default
-        # `{…}.${config.class}` for `class == "droid"`), which must be dropped, not evaluated.
-        [
-          {
-            inherit file;
-            inherit (v) priority;
-            value = v.content;
-          }
-        ]
-      else if v._type == "definition" then
-        [ (definitionOf v) ]
-      else
-        [
-          {
-            inherit file;
-            priority = defaultPriority;
-            value = v;
-          }
-        ]
-    else
+    # A property-free value, or a property this algebra does not interpret, is one bare def.
+    if
+      !(isProperty v)
+      || v._type != "merge" && v._type != "if" && v._type != "override" && v._type != "definition"
+    then
       [
         {
           inherit file;
           priority = defaultPriority;
           value = v;
         }
-      ];
+      ]
+    else if v._type == "merge" then
+      concatMap (dischargeIn file) v.contents
+    else if v._type == "if" then
+      (if v.condition then dischargeIn file v.content else [ ])
+    else if v._type == "override" then
+      # Stamp the override priority but keep `content` LAZY — do NOT recurse into it. nixpkgs
+      # `dischargeProperties` never descends into an mkOverride's content (its override case is the
+      # bare `[ def ]` fall-through); the priority is read off the wrapper and the value is forced
+      # only if this def wins `filterOverrides`. Recursing here forced every override-wrapped def —
+      # including a LOSING option default whose body throws (den's host `intoAttr` default
+      # `{…}.${config.class}` for `class == "droid"`), which must be dropped, not evaluated.
+      [
+        {
+          inherit file;
+          inherit (v) priority;
+          value = v.content;
+        }
+      ]
+    else
+      [ (definitionOf v) ];
   # A `definition` record (nixpkgs' `mkDefinition`) IS a definition: its own file, its own value, and
   # nothing below it is discharged but the one override level nixpkgs' `filterOverrides'` strips.
   definitionOf =
@@ -376,24 +370,16 @@ let
       b
     else
       a
-      // (
-        let
-          bNames = attrNames b;
-        in
-        builtins.listToAttrs (
-          map (k: {
-            name = k;
-            value =
-              if a ? ${k} then
-                mkMerge [
-                  a.${k}
-                  b.${k}
-                ]
-              else
-                b.${k};
-          }) bNames
-        )
-      );
+      // mapAttrs (
+        k: bv:
+        if a ? ${k} then
+          mkMerge [
+            a.${k}
+            bv
+          ]
+        else
+          bv
+      ) b;
 
   # ── THE BAND A CONTRIBUTOR'S OWN EVALUATION RESOLVED A LEAF AT (den-hoag-zakjg U1, ADR-0029) ──
   # Contributor-local resolution: each contributor resolves its own leaves, and a leaf MOVES only

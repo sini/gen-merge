@@ -6897,8 +6897,8 @@ let
   # relativised (`__stockCheck`, read by `meetOf`), and `extra` (`holds`, a foreign `verify`). Each of
   # the three producers (`meetOf`'s record, its foreign-`verify` record, `metWith`'s held record) lays
   # the fields into the record it already builds, each a selection, rather than copying that record once
-  # more (ADR-0032: one `//` per met record is its measured marginal). The record is completed there
-  # (`retied`'s stamp), and it declares its completion and no check witness: its `_checkWitness` is the
+  # more (ADR-0032: one `//` per met record is its measured marginal). The record is completed there,
+  # and it declares its completion and no check witness: its `_checkWitness` is the
   # join's, which is how every later step reads it as owed (`metWith`), so the pair states the meet's
   # debt and not what its mark was minted over. The producers mint only over a join gen-merge constructed,
   # one stating the mint's mark (`? __mint`, as `carriedMint` asks): over a foreign join the met record
@@ -8611,16 +8611,6 @@ let
         stampOk (builtins.intersectAttrs reads t // { __typeSelf = f; })
       )
     );
-  retied =
-    r:
-    let
-      s = r // {
-        __typeSelf = _: s;
-        ${if types ? typeWitness then "__witness" else null} = types.typeWitness;
-        __stampReads = stampReads;
-      };
-    in
-    s;
   # The tag a demoted copy's `__mint` carries; the export reads it to keep the stale witness.
   copyMint = {
     unmintable = {
@@ -9955,7 +9945,6 @@ in
     reachesModuleSet
     mayFoldNested
     bridge
-    exportBridge
     emptyAccessor
     importedCarried
     importedOffered
@@ -9973,7 +9962,6 @@ in
     importedRawFold
     importedMergeReason
     joinRenames
-    replacesVerify
     departsWithinCarrier
     keyOf
     wrapsKeyOf
@@ -9982,7 +9970,6 @@ in
     moduleOwnTypeAdmits
     moduleLeafSubOptions
     freeformSubOptions
-    importedPartner
     importedRebuilds
     importedSubstructure
     importedGroupRebuild

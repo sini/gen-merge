@@ -7,9 +7,9 @@
 # mechanically verifiable: it statically flags the known boundaries.
 #
 #   1. order-pass          — a def carrying an `_type = "order"` marker (`mkOrder`/`mkBefore`/`mkAfter`).
-#                            nixpkgs sorts order-defs by `priority` before merge; gen-merge's priority
-#                            subset drops that pass (README "The priority subset"), so the marker is
-#                            carried as an ordinary value and silently mis-orders.
+#                            nixpkgs sorts order-defs by `priority` before merge, and gen-merge runs
+#                            the same pass (`sortProperties`, lib/priority.nix). The finding is still
+#                            reported; retiring it moves shipped lint cells and is its own change.
 #   2. options-introspection — a module FUNCTION whose formals include `options`. Byte-mode `.options`
 #                            is a minimal descriptor map (the merged decl tree), not the reference
 #                            `options` structure (no per-node `_type`/`loc`/`declarations`).
@@ -80,7 +80,7 @@ let
     attrNames
     attrValues
     foldl'
-    concatStringsSep
+    head
     optional
     length
     any
@@ -234,14 +234,10 @@ let
       # ── construct 2: a function module whose formals include `options` ──
       optionsArgFindings =
         e:
-        if e.fn && isFunction e.module && ((functionArgs e.module) ? options) then
-          [
-            (mkFinding "options-introspection" [ ] e.file
-              "a module function takes an `options` formal; the byte-mode `.options` is a minimal descriptor map, not the reference-engine `options` structure"
-            )
-          ]
-        else
-          [ ];
+        optional (e.fn && isFunction e.module && ((functionArgs e.module) ? options)) (
+          mkFinding "options-introspection" [ ] e.file
+            "a module function takes an `options` formal; the byte-mode `.options` is a minimal descriptor map, not the reference-engine `options` structure"
+        );
 
       # ── construct 4 (+ unverifiable): per-module option-type findings ──
       typeFindings =
@@ -258,14 +254,11 @@ let
                   "option type names `functionTo`, which is intentionally omitted from the byte-mode type surface"
                 )
               ]
-            else if r.exhausted then
-              [
-                (mkFinding "unverifiable" l.loc e.file
-                  "option type nests deeper than the lint's type-walk fuel (${toString typeWalkDepth}); cannot decide `functionTo` — treated as non-portable rather than silently accepted"
-                )
-              ]
             else
-              [ ]
+              optional r.exhausted (
+                mkFinding "unverifiable" l.loc e.file
+                  "option type nests deeper than the lint's type-walk fuel (${toString typeWalkDepth}); cannot decide `functionTo` — treated as non-portable rather than silently accepted"
+              )
           else
             [ ]
         ) (optionLeaves (e.module.options or { }));
@@ -331,14 +324,10 @@ let
             # flag a def whose discharged values include an order marker. Never descends past here.
             concatMap (
               d:
-              if any isOrderMarker (map (x: x.value) (dischargeProperties d.value)) then
-                [
-                  (mkFinding "order-pass" lk d.file
-                    "def carries an order marker (`mkOrder`/`mkBefore`/`mkAfter`, `_type = \"order\"`); the order pass is outside the byte-mode surface"
-                  )
-                ]
-              else
-                [ ]
+              optional (any isOrderMarker (map (x: x.value) (dischargeProperties d.value))) (
+                mkFinding "order-pass" lk d.file
+                  "def carries an order marker (`mkOrder`/`mkBefore`/`mkAfter`, `_type = \"order\"`); the order pass is outside the byte-mode surface"
+              )
             ) defs
         ) keys;
       orderFindings = descend allOptions [ ] rootPushed;
@@ -351,29 +340,15 @@ let
           inherit (e) file;
         }) (filter (l: l.leaf ? type) (optionLeaves (e.module.options or { })))
       ) attrsetEntries;
-      byLoc = foldl' (
-        acc: x:
-        let
-          key = showLoc x.loc;
-          prev =
-            acc.${key} or {
-              inherit (x) loc;
-              files = [ ];
-            };
-        in
-        acc
-        // {
-          ${key} = {
-            inherit (prev) loc;
-            files = prev.files ++ [ x.file ];
-          };
-        }
-      ) { } typedLeaves;
+      byLoc = builtins.groupBy (x: showLoc x.loc) typedLeaves;
       typeMergeFindings = concatMap (
-        v:
-        optional (length v.files >= 2) (
-          mkFinding "type-merge" v.loc v.files
-            "option `${showLoc v.loc}' is declared with a type in more than one module; on the TYPE the engines agree on every declaration list of foreign types (both fold the declared types as the reference engine brackets them, the later type deciding, and refuse when it answers nothing; gen-merge also refuses where a gen-native relation does), and both engines refuse the redeclaration outright when both declarations carry any of `default'/`example'/`description'/`apply' (the reference engine's `bothHave' guard, which runs BEFORE the types are combined at all, and this engine's twin of it)"
+        xs:
+        let
+          inherit (head xs) loc;
+        in
+        optional (length xs >= 2) (
+          mkFinding "type-merge" loc (map (x: x.file) xs)
+            "option `${showLoc loc}' is declared with a type in more than one module; on the TYPE the engines agree on every declaration list of foreign types (both fold the declared types as the reference engine brackets them, the later type deciding, and refuse when it answers nothing; gen-merge also refuses where a gen-native relation does), and both engines refuse the redeclaration outright when both declarations carry any of `default'/`example'/`description'/`apply' (the reference engine's `bothHave' guard, which runs BEFORE the types are combined at all, and this engine's twin of it)"
         )
       ) (attrValues byLoc);
 

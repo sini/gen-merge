@@ -90,7 +90,6 @@ let
   inherit (builtins) isFunction functionArgs;
   inherit (priority)
     dischargeProperties
-    dischargePropertiesAt
     dischargeDefAt
     dischargeIn
     filterOverrides
@@ -984,7 +983,7 @@ let
   # its own module set), and on a record stating a module set its own evaluation's outputs too
   # (`interface.sameValue.subject`). The comparison runs only on the path where a witnessed rewrite would be dropped;
   # a record with no witness short-circuits. The kept value publishes nixpkgs' phrase (`interface.sameValue.kept`).
-  # `interface.replacesVerify`, restated inline for cost: this is asked of both operands of every step
+  # `replacesVerify` (lib/interface.nix), restated inline for cost: this is asked of both operands of every step
   verifySlice = builtins.intersectAttrs { verify = null; };
   dropsWrappedCheck =
     m: o:
@@ -2683,18 +2682,6 @@ let
       throw "gen-merge: the option `${showOption loc}' is read-only, but it is defined more than once (the engine defines it too); defined in ${concatStringsSep ", " (prelude.unique defined)}"
     else
       null;
-  # Each engine-owned `_module.<k>` an evaluation's modules declare, judged; `realized` reads it only
-  # on the branches where a module declares `options._module`.
-  moduleOwnJudged =
-    sitesAt: prefix: allOptions: leafSub: pushed: freeformDeclared: k:
-    moduleOwnRedeclared {
-      sites = moduleOwnSites sitesAt prefix allOptions leafSub k;
-      loc = prefix ++ [
-        "_module"
-        k
-      ];
-      inherit pushed freeformDeclared;
-    } k;
   # An accepted re-declaration's `apply`, the last one stated (the ordered fold), or the identity.
   moduleOwnApply =
     sites:
@@ -3041,13 +3028,6 @@ let
       "k" + builtins.unsafeDiscardStringContext (toString m.key)
     else
       "a" + importer.key + ":" + toString i;
-  moduleIdOf =
-    treeId: group: key:
-    scope.mintNtaId {
-      host = treeId;
-      name = "modules";
-      inherit group key;
-    };
   # An element's `nta` coordinates in its tree, and its minted id. An anonymous module's key names
   # its importer's minted id, which is the element that reached it (`importer`), or the tree.
   moduleCoords =
@@ -3069,7 +3049,11 @@ let
     let
       c = moduleCoords treeId e;
     in
-    moduleIdOf treeId c.group c.key;
+    scope.mintNtaId {
+      host = treeId;
+      name = "modules";
+      inherit (c) group key;
+    };
 
   # THE IDENTITY-KEYED CLOSURE, the graph's own: one level of it is the modules one importer names,
   # each applied through the caller's `callM`, as the element the closure keys (`moduleKeyOf`).
@@ -5767,29 +5751,21 @@ let
   # Under `lazyAttrsOf`'s fold (`ev.under`, set by that fold alone), a position the key walk made a
   # CONTAINER NODE (`containerAt`, den-hoag-9d80v) is not folded inline: it is read off that node,
   # whose own fold is this one at the same `loc`, over the same definitions.
-  mergeDefsThreaded =
-    ev: loc: type:
+  # Applied to its fold once, at the two bindings below, so a call allocates what a twin spelled out does.
+  threadedWith =
+    fold: ev: loc: type:
     let
       t = interface.homedAt "evalModuleTree" loc type;
     in
-    mergeDefs loc (
+    fold loc (
       if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
         threadedUnder ev loc t
       else
         threadedAs ev t
     );
+  mergeDefsThreaded = threadedWith mergeDefs;
   # The threaded twin of `mergeDefsPartial` (den-hoag-fjdnf): the same accessor rule, folding partially.
-  mergeDefsThreadedPartial =
-    ev: loc: type:
-    let
-      t = interface.homedAt "evalModuleTree" loc type;
-    in
-    mergeDefsPartial loc (
-      if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
-        threadedUnder ev loc t
-      else
-        threadedAs ev t
-    );
+  mergeDefsThreadedPartial = threadedWith mergeDefsPartial;
   # The fold's half of the walk's container-node rule (`keyWalk`): a container `containerAt` holds
   # at an exact container's element (`exactAt`, never the walk's own root), other than an
   # attribute-keyed one (`keyedOverAt`), is read off its node.
@@ -5821,22 +5797,32 @@ let
         && !(keyedOverMemberAt loc t.carries.element)
       )
     );
-  # Would this element key over-approximately (`keyedOverAt`), looked through `nullOr`, which adds no
-  # step? Over any other element an `attrsOf` keys over-approximately itself: an element that is a
-  # container is then a node in the over-approximating regime, one per inner element, read by the
-  # fold through the element's own mark (`interface.mayFoldNested`), so no lazy unit is minted twice.
+  # An element's predicate, looked through `nullOr`, which adds no step: would it key
+  # over-approximately (`keyedOverAt`), or is it a container (`containerAt`)? Over any other element
+  # an `attrsOf` keys over-approximately itself: an element that is a container is then a node in the
+  # over-approximating regime, one per inner element, read by the fold through the element's own mark
+  # (`interface.mayFoldNested`), so no lazy unit is minted twice.
   # Here and in `containerAt`, `keyWalk` and `unionKeys`, a container is told by what it CARRIES: a
   # record NAMED `nullOr` or `attrsOf` stating no `carries.element` (a foreign one re-homing does not
   # recognise) reads as any foreign record does (den-hoag-i3kma).
-  keyedOverMemberAt =
-    loc: t0:
+  # Bound once per predicate (the two bindings below): a walk that passed `pred` at every step would
+  # allocate one more env per step than a walk written out per predicate.
+  throughNullOr =
+    pred:
     let
-      m = interface.homedAt "evalModuleTree" loc t0;
+      go =
+        loc: t0:
+        let
+          m = interface.homedAt "evalModuleTree" loc t0;
+        in
+        if isAttrs m && (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
+          go loc m.carries.element
+        else
+          pred loc m;
     in
-    if isAttrs m && (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
-      keyedOverMemberAt loc m.carries.element
-    else
-      keyedOverAt loc m;
+    go;
+  keyedOverMemberAt = throughNullOr keyedOverAt;
+  containerMemberAt = throughNullOr containerAt;
   # THE FOLD'S HALF OF THE CONTAINER NODE, at gen's `defineType` door (S1 arm (v) generalized,
   # den-hoag-t1j4z Case B, ADR-0039). The walk mints a node under every over-approximating container
   # that adds a step (`keyWalk`); WHAT it minted at a position is the evaluation accessor's
@@ -6097,15 +6083,6 @@ let
       else
         !((t.mergeDefs.container or null) == "nullOr" && t ? carries.element) && t ? split
     );
-  containerMemberAt =
-    loc: t0:
-    let
-      m = interface.homedAt "evalModuleTree" loc t0;
-    in
-    if isAttrs m && (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
-      containerMemberAt loc m.carries.element
-    else
-      containerAt loc m;
 
   # The member a union's fold folds through: `choose`, repeated through nested unions; `null` where
   # no member takes every definition (the fold's refusal).
@@ -6202,64 +6179,57 @@ let
       # not (den-hoag-t1j4z, ADR-0039). It is walked as the root is. Below a step it is a container
       # node (the next arm).
       keyWalk null group t pos loc defs
-    else if under != null && containerAt loc t then
-      [
-        {
-          key = pos;
-          type = t;
-          member = t;
-          container = true;
-          inherit loc defs;
-        }
-      ]
-    else if under == null && pos != [ ] && keyedOverAt loc t && containerAt loc t then
-      # KEYED OVER-APPROXIMATELY: an attribute-keyed container at an exact container's element. Its
-      # candidate keys are its definitions' attribute names, with no definedness pass, and its
-      # elements are walked in the over-approximating regime (`under = "lazyAttrsOf"`), whose
-      # positions key without forcing their definitions, and whose container elements are nodes
-      # (none of them keys over-approximately, `keyedOverAt`). The key set is taken over the container's own
-      # domain, through its fold's door (`admitsAll` over `admits`): a position with a definition
-      # outside it is refused by name where it is read, before any key under it is read, so it has
-      # none.
-      if admitsAll t.admits defs then
-        let
-          # Each key's definitions, grouped once (as `mergeTree`'s `defsByKey`), in `defs`' order, so
-          # each key is answered by a lookup rather than a scan of `defs`.
-          defsByKey = builtins.zipAttrsWith (_: vs: vs) (
-            map (
-              d:
-              mapAttrs (k: value: {
-                inherit (d) file;
-                inherit value;
-                at = d.at ++ [ k ];
-              }) d.value
-            ) defs
-          );
-        in
-        concatMap (
-          k:
-          keyWalk "lazyAttrsOf" group (interface.homedAt "evalModuleTree" (loc ++ [ k ]) t.carries.element) (
-            pos ++ [ k ]
-          ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
-        ) (attrNames defsByKey)
+    else if pos != [ ] && containerAt loc t then
+      # Below the walk's own root (`pos != [ ]`, which `under != null` implies past the arm above).
+      if under == null && keyedOverAt loc t then
+        # KEYED OVER-APPROXIMATELY: an attribute-keyed container at an exact container's element. Its
+        # candidate keys are its definitions' attribute names, with no definedness pass, and its
+        # elements are walked in the over-approximating regime (`under = "lazyAttrsOf"`), whose
+        # positions key without forcing their definitions, and whose container elements are nodes
+        # (none of them keys over-approximately, `keyedOverAt`). The key set is taken over the container's own
+        # domain, through its fold's door (`admitsAll` over `admits`): a position with a definition
+        # outside it is refused by name where it is read, before any key under it is read, so it has
+        # none.
+        if admitsAll t.admits defs then
+          let
+            # Each key's definitions, grouped once (as `mergeTree`'s `defsByKey`), in `defs`' order, so
+            # each key is answered by a lookup rather than a scan of `defs`.
+            defsByKey = builtins.zipAttrsWith (_: vs: vs) (
+              map (
+                d:
+                mapAttrs (k: value: {
+                  inherit (d) file;
+                  inherit value;
+                  at = d.at ++ [ k ];
+                }) d.value
+              ) defs
+            );
+          in
+          concatMap (
+            k:
+            keyWalk "lazyAttrsOf" group (interface.homedAt "evalModuleTree" (loc ++ [ k ]) t.carries.element) (
+              pos ++ [ k ]
+            ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
+          ) (attrNames defsByKey)
+        else
+          [ ]
       else
-        [ ]
-    else if under == null && pos != [ ] && containerAt loc t then
-      # KEYED WHERE READ: any other container at an exact container's element (a union's `choose`, a
-      # foreign container's own merge, a list's indices, which are the positions its definedness
-      # pass leaves, another split container's own `split`, or an `attrsOf` over a container, whose
-      # element's keys are that element's data). Under an exact container it is a CONTAINER NODE,
-      # whose own walk runs only when the position is read, so no sibling's read forces or splits its
-      # definitions (`unionNodeAt`).
-      [
-        {
-          key = pos;
-          type = t;
-          member = t;
-          container = true;
-          inherit loc defs;
-        }
-      ]
+        # KEYED WHERE READ: a container in the over-approximating regime (`under != null`), or any
+        # other container at an exact container's element (a union's `choose`, a foreign container's
+        # own merge, a list's indices, which are the positions its definedness pass leaves, another
+        # split container's own `split`, or an `attrsOf` over a container, whose element's keys are
+        # that element's data). Under an exact container it is a CONTAINER NODE,
+        # whose own walk runs only when the position is read, so no sibling's read forces or splits its
+        # definitions (`unionNodeAt`).
+        [
+          {
+            key = pos;
+            type = t;
+            member = t;
+            container = true;
+            inherit loc defs;
+          }
+        ]
     else if under == null && t ? choose && containerAt loc t then
       # At the walk's own root (an option's position, or a node's) the position IS the one read, and
       # a union holding a container member is keyed by the member its `choose` takes, as its fold is.
@@ -9321,7 +9291,14 @@ let
                       in
                       foldl' (
                         acc: k:
-                        builtins.seq (moduleOwnJudged sitesAt prefix allOptions leafSub pushed freeformDeclared k) acc
+                        builtins.seq (moduleOwnRedeclared {
+                          sites = moduleOwnSites sitesAt prefix allOptions leafSub k;
+                          loc = prefix ++ [
+                            "_module"
+                            k
+                          ];
+                          inherit pushed freeformDeclared;
+                        } k) acc
                       ) allOptions moduleOwnKeys
                     else
                       throw "gen-merge: option `${
@@ -9332,7 +9309,15 @@ let
                   else
                     foldl'
                       (
-                        acc: k: builtins.seq (moduleOwnJudged sitesAt prefix allOptions null pushed freeformDeclared k) acc
+                        acc: k:
+                        builtins.seq (moduleOwnRedeclared {
+                          sites = moduleOwnSites sitesAt prefix allOptions null k;
+                          loc = prefix ++ [
+                            "_module"
+                            k
+                          ];
+                          inherit pushed freeformDeclared;
+                        } k) acc
                       )
                       (
                         allOptions
@@ -10694,10 +10679,9 @@ let
   evalModuleTreeUnchecked = evalModuleTreeWith knotRoot true false;
   # The same, with the gen-scope evaluation on the result as `_evaluation` (this library's suites).
   evalModuleTreeExposed = evalModuleTreeWith knotExposed true false;
-  # A NESTED evaluation, made by a nesting type's called fold (`lib/types.nix` `submodule`): it
-  # mints nothing, because its tree is a position of the evaluation that holds it.
-  evalModuleTreeNested = evalModuleTreeWith knotNested true false;
-  # The two above over a module set their caller closes with the name placeholder.
+  # The root evaluation, and a NESTED one made by a nesting type's called fold (`lib/types.nix`
+  # `submodule`), which mints nothing because its tree is a position of the evaluation that holds it,
+  # each over a module set its caller closes with the name placeholder.
   evalModuleTreeClosed = closedRoot true false;
   evalModuleTreeNestedClosed = closedTree knotNested true false;
 
@@ -10738,7 +10722,6 @@ in
     # called fold makes (lib/types.nix): each builds its record literally, so the door's caller check
     # has nothing to decide. Not published.
     evalModuleTreeUnchecked
-    evalModuleTreeNested
     evalModuleTreeClosed
     evalModuleTreeNestedClosed
     evalModuleTreeExposed
@@ -10864,7 +10847,6 @@ in
     # the graph-read path's node-by-node agreement check, for its own cell (`module-graph.nix`)
     alignedGraph
     warmDecide
-    declLeafPaths
     moduleDefFootprint
     ;
 }

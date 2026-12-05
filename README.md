@@ -2158,7 +2158,7 @@ met record whose operands owe no merged-value `verify` names its gen join's `ver
 the join's check is still that `verify`'s witness; any other record's `verify` is read only past its check. A gen x gen step whose answer carries both
 operands owes nothing and is
 answered before the meet is built, except to a `//` copy whose `verify` no completion vouches for
-(`interface.replacesVerify`: it replaced its completion's `verify`, or states one with no completion
+(`replacesVerify` in `lib/interface.nix`: it replaced its completion's `verify`, or states one with no completion
 stamp). Its `check`, witness and relation are still its base's, so no relation carries that `verify`, and
 the step owes the copy its `check` per definition, any it rewrote included, and its `verify` once, on the
 merged value, as a foreign operand's is owed: a definition alone is not the value it refines.
@@ -2477,7 +2477,7 @@ mark from a forged one without comparing functions. Pinned by
 `ci/tests/door-as-itself-states-check.nix`.
 
 **A `//` copy's `verify` is read inside a foreign container.** A copy whose `verify` no completion
-vouches for (`interface.replacesVerify`) still publishes its base's `check`, and a nixpkgs container's
+vouches for (`replacesVerify` in `lib/interface.nix`) still publishes its base's `check`, and a nixpkgs container's
 fold reads an element's `check` alone, so declared alone under one the value its `verify` rejects was
 served, where gen's own fold reads that `verify` bare and under a gen container. A foreign container
 holding such a copy at any depth (`interface.owedCopyBelow`, a walk bounded as `canNest`'s is and

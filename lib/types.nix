@@ -54,7 +54,6 @@ let
     showOption
     setDefaultModuleLocation
     defsAsModules
-    isPathString
     isModuleValue
     refusingOutside
     interface
@@ -929,22 +928,19 @@ let
             twinRefuses = element ? typeMergeRel && ((element.typeMergeRel stated).twinRefuses or false);
           }
       else if partnerElem == null then
-        let
-          # A partner stated under the construction this one embeds in DOES state its element, beside
-          # parameters gen does not carry; its join refused above, so the refusal names that element.
-          embeddedElem = interface.embeddedOffered embedding "element" other;
-        in
-        if embeddedElem == null then
+        # A partner stated under the construction this one embeds in DOES state its element (`stated`),
+        # beside parameters gen does not carry; its join refused above, so the refusal names that element.
+        if stated == null then
           { refused = "`${name}' and a partner that states no element type of its own"; }
-        else if mergeElemTypes element embeddedElem == null then
-          elementRefusal embeddedElem
+        else if mergeElemTypes element stated == null then
+          elementRefusal stated
         else if foreignJoin ? adHocChecked then
           {
-            refused = "`${name}' over `${nameOf element}' and a partner over `${nameOf embeddedElem}' whose own relation joins this pair with an ad-hoc `type // { check = ...; }' override, which the v2 merge protocol refuses";
+            refused = "`${name}' over `${nameOf element}' and a partner over `${nameOf stated}' whose own relation joins this pair with an ad-hoc `type // { check = ...; }' override, which the v2 merge protocol refuses";
           }
         else
           {
-            refused = "`${name}' over `${nameOf element}' and a partner over `${nameOf embeddedElem}' whose own relation does not join this one's parameters";
+            refused = "`${name}' over `${nameOf element}' and a partner over `${nameOf stated}' whose own relation does not join this one's parameters";
           }
       else
         let
