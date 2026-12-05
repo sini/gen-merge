@@ -162,7 +162,7 @@ den-hoag-olrmz): its `check` is the verify's one-definition projection, its `mer
 
 **`warmDecision` record**: `{ mode = "warm"|"cold"; inert = <bool>; reason = <string|null>; strict = <bool>; reused = [<loc-string>]; remerged = { <loc-string> = <reason>; }; modules = { clean; dirty; edited; }; }`.
 
-**`__` keys crossing the boundary** (R12 stated contracts; the census that reads these lines takes the
+**`__` and `_` keys crossing the boundary** (R12 stated contracts; the census that reads these lines takes the
 first line of each).
 
 - `__witness` — writer `identified` and `deferredModule` (`lib/types.nix`), and `restamp` and `keepStamp` (`lib/interface.nix`), at each tie of `__typeSelf`, holding the vocabulary's `typeWitness` where it publishes one; read by gen-algebra `conservativeEq`:
@@ -192,12 +192,70 @@ first line of each).
   the list there costs a thunk per module entry (the tests-process `graph-cost` cell's bound). Cells:
   `key-eq.test-closure-keys-are-published` (the list, and the `key` member's dedup) and
   `key-eq.test-closure-keys-are-the-fast-paths-tests` (the list equals the fast path's inline names).
-- `__moduleKey` — writer gen-schema `mkSchemaEntryType` (`lib/entry-type.nix`, binding `keyEqRecord`, on the kind value's functor record), reader `nodeKeyOf` and `meetKeyOf` (`lib/modules.nix`):
+- `__moduleKey` — writers gen-schema `mkSchemaEntryType` (`lib/entry-type.nix`, binding `keyEqRecord`, on the kind value's functor record) and gen-aspects (`lib/types.nix`, `keyedConstruction`), reader `nodeKeyOf` and `meetKeyOf` (`lib/modules.nix`), published in `moduleSyntax.functorRecord`; read by gen (`ci/lib-door.nix`, `kindId`, a kind's node):
   a `__functor` module's graph node, read before the module is applied (`null` names no node). The
   reference key is `__keyEq.key` where stated, else the result's `key`; `disabledModules` names a
   record node by its result's `key`, positionally where it has none. The plain-list fast path walks
   any list holding a record naming its node, so a record-key-only construction reached twice dedups
   (OQ-V5, den-hoag-declaration-stratum-keyed-own-result-options-gbhb3).
+- `__pureModule` — writer `pureModule` (`lib/modules.nix`, exported), reader `classifyModule` and `configOf` (`lib/modules.nix`), published in `moduleSyntax.structured` and `moduleSyntax.shorthandMeta`; pinned by gen-bind (`ci/tests/functor-module.nix`: a bound module loses the marker):
+  the author's clean-module assertion on a `__functor` module, read before the module is applied. It
+  classifies the wrapper's own content entry `marked-pure`, which the engine trusts; entries its
+  `imports` reach classify independently. A module key, never config. The hazard a lying marker
+  carries is stated at `pureModule`.
+- `__reservedKeys` — writers gen-schema `mkSchemaEntryTypeCore` (`lib/entry-type.nix`) and gen-aspects `mkType` (`lib/schema.nix`), each on a definition's functor record, reader `reservedHits` and `moduleEntries` (`lib/modules.nix`), published in `moduleSyntax.structured`, `moduleSyntax.shorthandMeta` and `moduleSyntax.functorRecord`, which both writers test (`mergeReadsRecordReservation`):
+  `{ names = { <name> = <refusal text>; … }; exempt = [ <attribute path> … ]; }`, the reservation scope
+  (den-hoag-8x97u). Each name is refused by name in every module the marked one imports, through every
+  route the collector follows; the marked module's own top level is not checked, and a nested marker
+  replaces the inherited one for its closure. It is read off the content, else off a `__functor`
+  module's record (den-hoag-r05lc). A malformed marker is refused by name. The foreign-mount leak is
+  den-hoag-r05lc's.
+- `__meetJoin` — writer `meetOf` (`lib/interface.nix`, on the met record), readers `mergeDeclaredTypes` (`lib/modules.nix`), `metWith`, `checkedFold`, `importedFold`, `joinRenames` and `foreignValueMeta` (`lib/interface.nix`) and `completeParametric` (`lib/default.nix`):
+  the join a met record was built over. The next step of a declaration fold asks the carrier for it,
+  and a met record over a foreign join answers `valueMeta` with its join's. Merge-internal: no roster
+  member carries it, and gen-demo's `met-option-type-is-one-type` cell reads it.
+- `__verifyProjection` — writer `rebuildClosed.verifiedMerge.projection` (`lib/interface.nix`, on the v2 check functor it builds), readers `importedFold`, `carryBy`, `carriedAtDepth`, `carriedCopy`, `doorUnread`, `meetOf`, `metWith` and `rebuildClosed` (`lib/interface.nix`), `threadedAs` (`lib/modules.nix`) and `isValid` (`lib/types.nix`); read by gen-schema `mkRefinedType` (`lib/refined.nix`, `inBase`):
+  the type's own check, without the verify the projection conjoins. A fold that judges `verify`
+  itself reads the check through it (`check.__verifyProjection or check`), so a definition is not
+  verified twice.
+- `__phraseWithin` — writer `exportTypeWith` (`lib/interface.nix`, on every exported type), reader `phraseOfMember` (`lib/interface.nix`), declared in `deriveClasses.derived`:
+  `b: phrase`, the type's own description renderer within budget `b`. A container reads a gen
+  member's phrase through it, never through its stated fields.
+- `_protoLeafMerge` — writer `exportTypeWith` (`lib/interface.nix`), readers `importedFold` and `importedRawFold`, stripped by `importType0` (`lib/interface.nix`), declared in `deriveClasses.tied`:
+  `true` where the gen record states no `mergeDefs`, so the merge the export published is the
+  boundary's leaf fold, not the type's. Read on the foreign path, where a completed record stripped
+  of its gen half would otherwise re-enter the core's fold through the type.
+- `_substSubModulesWitness` — writer `exportTypeWith` (`lib/interface.nix`, beside `substSubModules`), readers `importedOwnSubstructure` and `rebuildClosed`, stripped by `importType0` (`lib/interface.nix`), declared in `deriveClasses.derived`:
+  the rebuild the export published. A copy whose `substSubModules` no longer equals it rewrote the
+  rebuild (gen-schema's `refined`), and that rebuild is the copy's own; one that still equals it is
+  the base's, carried stale. The pair is constructed as the check-witness pair is.
+- `__declared` — writer `carriedCopy` (`lib/interface.nix`, on the copy's functor), readers `meetOf`, `metWith` and `exportTypeWith`, stripped by `stampOk` (`lib/interface.nix`):
+  the declaration a door copy stands for, beside its completion's `type`. nixpkgs hands a
+  redeclaration's relation only the partner's functor, so the functor carries it. gen-aspects'
+  guard-record marker spells the same key with another meaning (a homonym, rule H).
+
+**nixpkgs' module-system keys** (rule N: the keys are nixpkgs', and gen-merge holds their
+protocol here).
+
+- `_type` — writers nixpkgs' protocol tags (`"merge"`, `"if"`, `"override"`, `"order"`, `"option"`, `"option-type"`, `"definition"`, `"configuration"`, `"flake"`), written and read across `lib/`; also carried by gen-aspects (`lib/types.nix`, `lib/facts.nix`), gen-class (`lib/contract.nix`, `lib/apply.nix`, `lib/gate.nix`), gen-graph (`lib/declared-edges.nix`), gen-product (`lib/chain.nix`), gen-rules (`lib/walk.nix`, `lib/defunctionalize.nix`), gen-schema (`lib/entry-type.nix`, `lib/bridge.nix`, `lib/instance.nix`), gen-scope (`lib/cascade.nix`, `lib/eval.nix`, `lib/folds.nix`), gen-types (ci), gen-view (ci), gen-memo (ci) and gen (`ci/mkgenlibs-eval.nix`, `ci/pins-compose.nix`):
+  the tag nixpkgs' module system reads to tell a property, an option, a type or an evaluation from a
+  plain value. gen-merge writes and reads it with nixpkgs' meanings and adds none.
+- `_module` — writers nixpkgs' module system (`config._module`: `args`, `check`, `freeformType`, `specialArgs`), gen-merge's evaluation (`lib/modules.nix`); also carried by gen-aspects (`lib/types.nix`), gen-bind (`lib/arg-env.nix`, `lib/merge-strategy.nix`), gen-schema (`lib/entry-type.nix`, `lib/instance.nix`, `lib/strict.nix`), gen-rules (ci), gen-memo (ci) and gen-scope (examples):
+  nixpkgs' engine-owned configuration subtree. A shorthand module's `_module` is config; beside
+  `config` or `options` it is refused by name, as in nixpkgs.
+- `_file` — writers nixpkgs' module system (a module's provenance, `_file` on a module and on each definition), gen-merge's collector (`lib/modules.nix`); also carried by gen-bind (`lib/identity.nix`, `lib/module-convention.nix`), gen-rules (`lib/defunctionalize.nix`), gen-schema (`lib/entry-type.nix`, `lib/eval-schema.nix`), gen-aspects (ci), gen-view (ci) and gen (`ci/perf-bench.nix`):
+  the file a module or a definition is attributed to, inherited along the import edge as nixpkgs
+  inherits it.
+- `_class` — writers nixpkgs' module system (a module's class), read by `removal` (`lib/modules.nix`) against the evaluation's class and listed in `moduleSyntax.structured` and `moduleSyntax.shorthandMeta`; also read by gen-rules (`lib/defunctionalize.nix`, `fullFormKeys`):
+  the class a module declares; a module whose class differs from the evaluation's is refused, as
+  nixpkgs refuses it. A caller's `specialArgs._class` is the argument a module reads, never the
+  class it is held to.
+- `_freeformOptions` — writer `freeformSubOptions` (`lib/interface.nix`), nixpkgs' `submoduleWith` sub-option name for a freeform type's declarations; read by gen-aspects (ci):
+  the freeform type's own sub-options, published beside the declared ones where nixpkgs publishes
+  them.
+- `_internal` — writer `foreignValueMeta` (`lib/interface.nix`), nixpkgs' `valueMeta._internal` (`mergeDefinitions`' v2-merge metadata, `_internal.type`):
+  the type beside a v2 merge's own metadata. gen-merge serves it only where it projects the fold.
+  gen-schema's `_internal` export and gen-scope's example spelling are other meanings.
 
 ## Entry points by task
 
