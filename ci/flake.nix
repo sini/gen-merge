@@ -76,6 +76,9 @@
       # The gen-types FLAKE itself, for the one cell asserting that passing it where its `lib` belongs
       # refuses by name (tests-error.nix, `linkset-vocabulary`).
       genTypesFlake = gen-types;
+      # gen-algebra, the library gen-types is built over, for the cells handing its `either` (a combinator record,
+      # not a type) to this library's `either` (tests/member-read.nix, tests-error-member-read.nix).
+      genAlgebra = import "${inputs.gen-types.inputs.gen-algebra}/lib";
       # ADR-0008 item 2 — the ONE incremental plane. Bound once, same substrate precedent as
       # `prelude` above: every `../lib` instance this file builds shares this one `genMemo`.
       genMemo = gen-memo.lib;
@@ -228,6 +231,7 @@
           modulesShLib
           genMemo
           genTypesFlake
+          genAlgebra
           genScope
           interface
           differential
@@ -243,6 +247,8 @@
         ./tests-error-p5-scan.nix
         # `tests/null-chain-witness.nix`'s K-lcyc finite unfolding evidence, by its message.
         ./tests-error-null-chain.nix
+        # A union's checked membership: a member that is no type, refused at `check` and named at the fold.
+        ./tests-error-member-read.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.

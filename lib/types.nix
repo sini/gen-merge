@@ -2298,19 +2298,72 @@ let
       # stated beside it is domain too (den-hoag-zdp46)
       t.verify v == null
       && (!(t ? admits) || t.admits v)
-      && (!(t ? _checkWitness && t ? check) || t.check == t._checkWitness || interface.admitsCarried t v)
+      && (
+        !(t ? _checkWitness && t ? check)
+        || t.check == t._checkWitness
+        ||
+          (
+            t ? mergeDefs.headJudge
+            && (t ? carries.alternatives || (t.mergeDefs.container or null) == "nullOr" && t ? carries.element)
+          )
+          && builtins.isString (checkedMembership t v)
+        || interface.admitsCarried t v
+      )
       # a `check` on a record carrying no witness is a foreign one, and its fold applies it (`modules.nix` `ownFold`,
       # den-hoag-w68ud); a leaf's curried one rides beside its completion stamp
       && (t ? _checkWitness || !(t ? check) || t ? __typeSelf || t.check v)
     else if t ? admits then
       t.admits v
-      && (!(t ? _checkWitness && t ? check) || t.check == t._checkWitness || interface.admitsCarried t v)
+      && (
+        !(t ? _checkWitness && t ? check)
+        || t.check == t._checkWitness
+        ||
+          (
+            t ? mergeDefs.headJudge
+            && (t ? carries.alternatives || (t.mergeDefs.container or null) == "nullOr" && t ? carries.element)
+          )
+          && builtins.isString (checkedMembership t v)
+        || interface.admitsCarried t v
+      )
       && (t ? _checkWitness || !(t ? check) || t.check v)
     else
       let
         foreign = interface.importedAdmits t;
       in
       if foreign == null then true else foreign v;
+
+  # A UNION'S CHECKED MEMBERSHIP, AS A VALUE (P3 row 34): `true` or `false`, or the defect of the first member that is no
+  # type which `v`'s path reaches. One walk, composed through each member union's own. The published `check` refuses a
+  # defect loc-less (`lib/interface.nix` `exportTypeWith`); a fold reading a check defers it to its own fold, which names
+  # the option (`isValid`, `checkedFold`).
+  checkedMembership =
+    t: v:
+    let
+      read =
+        m:
+        if !(m ? verify || m ? admits || m ? check) && interface.typeDefect m != null then
+          interface.typeDefect m
+        else if
+          (
+            m ? mergeDefs.headJudge
+            && (m ? carries.alternatives || (m.mergeDefs.container or null) == "nullOr" && m ? carries.element)
+          )
+        then
+          if !(m ? _checkWitness && m ? check) || m.check == m._checkWitness then
+            checkedMembership m v
+          else
+            (x: if builtins.isString x then x else m.check v) (checkedMembership m v)
+        else
+          isValid m v;
+    in
+    if t ? carries.alternatives then
+      (x: if x == true || builtins.isString x then x else read (elemAt t.carries.alternatives 1)) (
+        read (head t.carries.alternatives)
+      )
+    else if v == null then
+      true
+    else
+      read t.carries.element;
 
   # nullOr — a MERGE-aware nullable (NOT gen-types' verify-only `checkedOption`, which would drop
   # a wrapped merge-type's behaviour, e.g. a ref field's coercion). Every definition null serves
@@ -2962,6 +3015,8 @@ in
     mkSubmodule
     # The whole-value judgement, published at the library's top level. Not a type, so not in `types`.
     verifyValue
+    # a union's checked membership, read by the boundary's folds (`lib/interface.nix`). Not a type.
+    checkedMembership
     ;
   # The published door: a caller's record enters here, so a `//` copy of a completed record is read as
   # the copy it is (`interface.keepStamp`), as the raw record holds its witnesses (den-hoag-59gnz C2).

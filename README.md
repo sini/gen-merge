@@ -2376,6 +2376,18 @@ string definition reaching the tree's fold inside a container, or refused by nix
 `nullOr` alone. A caller fold that closes over a union lexically, carrying no member, folds
 it by its called form, and the tree refuses by name.
 
+**A union's `check` refuses a member that is no type.** `either` and `nullOr` read their members by
+checked membership: a member that is neither a type of this library nor a foreign protocol record (a
+scalar, a function, gen-algebra's `either` combinator) makes `check` refuse by name, catchably
+(`gen-merge: a definition is folded through an element type that …`), where nixpkgs' own `either`
+aborts uncatchably. A member reached first that takes the value answers, so the check is path-local.
+A fold reaching the same member names the option (`` option `p' is folded through … ``), also through a
+foreign rewrite over the union (nixpkgs' `addCheck`, a `//` copy), which reads checked membership as a
+value and defers the refusal to the fold. A union is recognised by its role and its fold: `either` by
+`carries.alternatives` beside `mergeDefs.headJudge`, `nullOr` by its fold's container tag beside
+`carries.element`. A hand `//` record that drops a union's `carries` states no role, so a containing
+union reads it by membership (`ci/tests/member-read.nix`, `ci/tests-error-member-read.nix`).
+
 **Its fold is one value, and where no report is carried it refuses.** The tree is a child of the one
 evaluation that holds it (below), so the fold READS it rather than evaluating it. `mergeDefs.threaded`
 is the strict fold: every site that carries no undeclared report — a container element (`attrsOf`,
