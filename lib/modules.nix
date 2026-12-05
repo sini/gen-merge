@@ -7379,7 +7379,7 @@ let
   # The roots are built once for the library rather than per call: the node set is a constant.
   knotId = "module-tree";
   knotAttr = "result";
-  knotScope = scope.buildRoots {
+  knotScope = scope.mkRoots {
     parentGraph = scope.vertex knotId;
     importGraph = scope.empty;
     decls.${knotId} = { };
@@ -7401,11 +7401,11 @@ let
   # (B), `childTree`). Carrying the `nta` costs a constant per `scope.eval`
   # (the registry crossing the door); a root pays it once for every tree it holds.
   knotKindName = "module-tree";
-  knotScopeMinting = scope.buildRoots {
+  knotScopeMinting = scope.mkRoots {
     parentGraph = scope.vertex knotId;
     importGraph = scope.empty;
     decls.${knotId} = { };
-    types.${knotId} = knotKindName;
+    kindById.${knotId} = knotKindName;
     kinds = scope.mkKinds [
       (scope.mkKind {
         # A CANDIDATE (`childTree`) holds no nested tree of its own: its record answers as a
