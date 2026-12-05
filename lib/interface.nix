@@ -1141,7 +1141,22 @@ let
   checkedFold =
     t: fold: loc: defs:
     let
-      bad = filter (d: !(t.check d.value)) defs;
+      # a union's own check is its checked membership; this fold names the option, so it reads membership (a defect
+      # is the fold's), and through a rewritten check it defers a defect to the fold the same way
+      bad = filter (
+        d:
+        if
+          !(
+            t ? mergeDefs.headJudge
+            && (t ? carries.alternatives || (t.mergeDefs.container or null) == "nullOr" && t ? carries.element)
+          )
+        then
+          !(t.check d.value)
+        else if t.check == t._checkWitness then
+          !(t.admits d.value)
+        else
+          !(builtins.isString (constructors.checkedMembership t d.value) || t.check d.value)
+      ) defs;
     in
     # `adHocChecked` with the coherence mark read first, on a witnessed record: the law enforces an ad-hoc override
     # as a check over a module set alone, so this fold refuses it by name, as nixpkgs' coherence guard does
@@ -9560,7 +9575,27 @@ let
             else if t ? verify then
               (v: t.verify v == null)
             else if t ? admits then
-              t.admits
+              (
+                if
+                  (
+                    t ? mergeDefs.headJudge
+                    && (t ? carries.alternatives || (t.mergeDefs.container or null) == "nullOr" && t ? carries.element)
+                  )
+                then
+                  (
+                    v:
+                    (
+                      x:
+                      if builtins.isString x then
+                        throw "gen-merge: a definition is folded through an element type that ${x}"
+                      else
+                        x
+                    )
+                      (constructors.checkedMembership t v)
+                  )
+                else
+                  t.admits
+              )
             else
               (_: true)
           )
