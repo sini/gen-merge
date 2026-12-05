@@ -3998,8 +3998,9 @@ let
     # door's return (`defineType`'s) is closed, the check already standing in it, so a check laid relative to it judged
     # nothing (den-hoag-dyagb). A functor naming a gen record (a descriptor whose functor names the door's own return)
     # names no foreign constructor, and there the base is `t`'s own join, the author's relation. Membership in the base
-    # is judged at every depth: its `check`, which reads a container at its own depth only, and its own merge of the
-    # value as one definition, forced. A RETURN RE-ENTERED THROUGH A SECOND DOOR stays closed by construction
+    # is asked only of a value `t`'s check rejects (`joined`): its `check`, which reads a container at its own depth
+    # only, and, where its functor states a payload, its own merge of the value as one definition, forced. A RETURN
+    # RE-ENTERED THROUGH A SECOND DOOR stays closed by construction
     # (den-hoag-dyagb): a door that completes `r` again derives its exported `typeMerge` from the gen data
     # `exportClasses` names (`typeMergeRel`, or `retainedRelation`) and its `substSubModules` from `substructure`, so
     # those data are closed as the exported fields are, and a completion derives the closed rebuild again. A gen record,
@@ -4084,9 +4085,16 @@ let
             o
             // {
               check = {
-                # membership in the base judged at every depth: `b`'s own merge of the value as one definition, forced;
-                # an override base's head is its v2 merge's `headError`, as `eitherChosen` asks a v2 member, never its
-                # check, which is the debt
+                # `t`'s check is asked first, and membership only of a value it rejects, as the `params` arm and `meetOf`
+                # ask (den-hoag-xsfn4): an accepted value is forced no further than the check reads. Membership is the
+                # base's head and, where the base's functor states a payload, `b`'s own merge of the value as one
+                # definition, forced. An override base's head is its v2 merge's `headError`, as `eitherChosen` asks a v2
+                # member, never its check, which is the debt. A base whose functor states no payload is judged by its
+                # head alone. For a foreign base its payload is its own parameters (ADR-0039 reading 5), so it states
+                # none a join can widen; for a gen base that a null payload states none a join widens is measured, not
+                # read from the payload (`checkedAttrsOf`, `checkedListOf`, `union` and `struct` are null-payload and
+                # state parameters, and no join of them widens): `caller-check-membership`'s widening cell moves if
+                # one does
                 __functor =
                   _: v:
                   let
@@ -4106,20 +4114,23 @@ let
                           b.check v
                       )
                       && (
-                        let
-                          r = builtins.tryEval (
-                            builtins.deepSeq (b.merge
-                              [ "<base>" ]
-                              [
-                                {
-                                  file = "<base>";
-                                  value = v;
-                                }
-                              ]
-                            ) true
-                          );
-                        in
-                        r.success && r.value
+                        ((b.functor or { }).payload or null) == null
+                        || (
+                          let
+                            r = builtins.tryEval (
+                              builtins.deepSeq (b.merge
+                                [ "<base>" ]
+                                [
+                                  {
+                                    file = "<base>";
+                                    value = v;
+                                  }
+                                ]
+                              ) true
+                            );
+                          in
+                          r.success && r.value
+                        )
                       );
                   in
                   if params then
@@ -4186,7 +4197,7 @@ let
                       verdict
                     )
                   else
-                    !member || t.check v;
+                    t.check v || !member;
                 isV2MergeCoherent = true;
               };
             };

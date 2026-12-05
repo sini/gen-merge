@@ -553,8 +553,9 @@
           # mint fields. den-hoag-x5kcl lowered box by 3: a type's export allocates nothing it does not decide,
           # and by 2 more: the empty values a constructor states are bound once (den-hoag-o24ji).
           # den-hoag-stage3-rolesmet-nestedtypes-xr243 lowered s2 by 4: one value compares a module-set record without its
-          # own evaluation's outputs.
-          for bound in val:347 box:693 s2:865 s3:462; do
+          # own evaluation's outputs. den-hoag-xsfn4 lowered s3 by 6: a door's closure asks the caller's check
+          # before membership, so an accepted value forces no base merge.
+          for bound in val:347 box:693 s2:865 s3:456; do
             mode=''${bound%%:*} max=''${bound#*:}
             thunksOf "met-cost-$mode-100"
             [ "$val" = "100" ] || die "met-cost-$mode-100" "expected value 100, got '$val'"
