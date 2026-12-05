@@ -165,8 +165,8 @@ den-hoag-olrmz): its `check` is the verify's one-definition projection, its `mer
 **`__` and `_` keys crossing the boundary** (R12 stated contracts; the census that reads these lines takes the
 first line of each).
 
-- `__witness` — writer `identified` and `deferredModule` (`lib/types.nix`), and `restamp` and `keepStamp` (`lib/interface.nix`), at each tie of `__typeSelf`, holding the vocabulary's `typeWitness` where it publishes one; read by gen-algebra `conservativeEq`:
-  the declaration of the fields that witness a record's mark, which gen-types owns (`typeWitness`:
+- `__witness`: its contract line is gen-algebra's. Here it is written by `identified` and `deferredModule` (`lib/types.nix`), and `restamp` and `keepStamp` (`lib/interface.nix`), at each tie of `__typeSelf`, holding the vocabulary's `typeWitness` where it publishes one:
+  the declaration of the fields that witness a record's mark, whose spellings gen-types publishes (`typeWitness`:
   the completion stamp `__typeSelf`, the check witness `_checkWitness`). Every tie declares it, and the
   export's re-tie (`exported`) inherits it through `//`. A vocabulary publishing no declaration
   declares nothing, as `stampOk` stamps nothing there; the key is conditional, so an empty record never
