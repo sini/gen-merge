@@ -5663,11 +5663,16 @@ let
         mergeDefs =
           if type.mergeDefs ? threadedReported then
             {
-              # the strict fold owes the record's check under the provenance test below, as the check branch
-              # does; `reported` stays the record's own reporting fold, which the reporting caller reads
+              # the strict fold owes the record's check where a wrapper rewrote it (the check branch's own test, gen-types'
+              # `rewritesCheck` restated inline for cost, judged as that branch judges it), and under the provenance test
+              # below, as the check branch does
               __functor =
                 _:
-                if
+                if type ? _checkWitness && type ? check && type.check != type._checkWitness then
+                  interface.checkedFold (
+                    if type.check ? __verifyProjection then type // { check = type.check.__verifyProjection; } else type
+                  ) (type.mergeDefs.threaded ev)
+                else if
                   type ? _checkWitness
                   && type ? check
                   && type ? nests
@@ -5676,7 +5681,16 @@ let
                   interface.checkedFold type (type.mergeDefs.threaded ev)
                 else
                   type.mergeDefs.threaded ev;
-              reported = type.mergeDefs.threadedReported ev;
+              # `reported` is the record's own reporting fold, which the reporting caller reads: a rewritten check is
+              # judged over it, and a rewritten fold alone keeps it raw, since it then serves nixpkgs' value
+              reported =
+                if type ? _checkWitness && type ? check && type.check != type._checkWitness then
+                  s:
+                  interface.checkedFold (
+                    if type.check ? __verifyProjection then type // { check = type.check.__verifyProjection; } else type
+                  ) (type.mergeDefs.threadedReported ev s)
+                else
+                  type.mergeDefs.threadedReported ev;
             }
           # A `check` a foreign wrapper rewrote is carried onto the threaded fold HERE, before the
           # record is re-bound to the fields below, which do not include it (den-hoag-4ifgb).

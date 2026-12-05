@@ -2834,8 +2834,9 @@ exported `merge`. A stock `either`/`oneOf`/`nullOr` re-homed over the gen module
 it and the rewritten one is evaluated. `addCheck (either tree str) p` and the
 `oneOf` twin refuse as nixpkgs does; over `nullOr` gen-merge is stricter than nixpkgs, which erases the
 check at declaration. The `eitherTree`, `oneOfTree` and `nullOrTree` rows of
-`test-the-residue-is-the-bare-tree-and-the-offered-tree` in `ci/tests/check-carriage.nix` pin all
-three as refused, and **The price extended to a lost `check`** below states what is still lost.
+`test-a-check-over-a-union-of-the-tree-or-against-the-offered-tree-is-refused` in
+`ci/tests/check-carriage.nix` pin all three as refused, and **A check over an evaluation's own type**
+below states that a check over the bare tree is carried too.
 
 **A check a wrapper states is carried.** nixpkgs refines a domain
 on the descriptor's `check` (`addCheck t p`, `t // { check = …; }`, and `nonEmptyListOf`, which is
@@ -2882,10 +2883,17 @@ domain, so it is evaluated like any other: a failing one refuses and a passing o
 `inherit`, or passed through `mapAttrs` keeps the same `check` record and reads as its own on Nix,
 Determinate and Lix. Pinned by `ci/tests/check-carriage.nix` and
 `ci/tests-error.nix` (`check-carriage.*`).
-**The price extended to a lost `check`**: a check over
-the bare tree itself is not carried, and is lost silently: the declared leaf folds the tree through its
-threaded fold, which reads no rewritten `check`, and nixpkgs erases it too
-(`test-the-residue-is-the-bare-tree`). The gen-types composites (`ts.refined (addCheck ts.int p) …`) read the
+**A check over an evaluation's own type** is carried
+too: an `addCheck` or a `//` `check` over `(evalModuleTree …).type`, an `admits` or `check` copy of it
+through `mkOptionType`, and an `admits` copy of it through `types.defineType`, is judged by both members
+of the tree's threaded fold, the reporting one the option's own fold reads and the strict one an
+element's reads. A definition it rejects is refused as the checked fold at the option and as the element
+of a gen or stock `listOf`, `attrsOf` or `lazyAttrsOf` and of a stock `nullOr`, and one it keeps is
+served, as is the declared default; the tests pin the option and the gen `listOf` and `attrsOf` element
+(`test-an-evaluations-type-narrowed-by-a-check-serves-what-it-keeps`, and `check-carriage.*` in
+`ci/tests-error.nix`). In gen's engine a dropped check is gen's. nixpkgs' own `evalModules` rebuilds the
+`addCheck` and `//` copies through its own `substSubModules` drop; a gen door copy mounted there is gen's,
+and is not pinned here. The gen-types composites (`ts.refined (addCheck ts.int p) …`) read the
 witness through the same protocol and carry or refuse such a member; what stays silent there is a
 bare gen-types checker with its `check` rewritten, which has no witness (gen-types' residue R1).
 **And a parametric leaf redeclared with a wrapped twin** refuses: an option declared once with a

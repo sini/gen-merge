@@ -1186,8 +1186,8 @@ let
   # per fold (hub perf-bench's `wideFreeform` and `deepSubmodule` alloc ratchets). A rewritten
   # `check` is a function (`addCheck`'s `x: t.check x && p x`) or another record's, and compares
   # unequal. A record with no witness (a foreign descriptor) is not asked. A check rewritten over the
-  # bare tree is not carried at its declared leaf, whose threaded fold reads none, and nixpkgs erases
-  # it there too (the enumerated residue, README "The prices, stated"). A record re-bound by selection (`t // { inherit (t) check; }`) keeps the same
+  # bare tree is carried too: both members of its threaded fold judge it (`modules.nix` `threadedAs`),
+  # though nixpkgs' own engine erases it in its rebuild. A record re-bound by selection (`t // { inherit (t) check; }`) keeps the same
   # record and reads as its own on every evaluator. Four per-fold sites restate the test inline for
   # cost (`importedFold`, `modules.nix` `ownFold` and `threadedAs`, `types.nix` `isValid`), and the
   # library's construction door holds their spelling to this test (`lib/default.nix`).

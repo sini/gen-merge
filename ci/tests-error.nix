@@ -9722,7 +9722,78 @@ in
           expr = hosted (adHoc (np.either owedCopy np.str)) { a = 1; };
           expectedError = adHocAt "s[.]y" (np.either (np.attrsOf np.int) np.str);
         };
-      };
+        # A check over the bare tree is carried: its threaded fold judges a rewritten check on both members,
+        # the reporting one the option's own fold reads and the strict one an element's reads.
+        test-a-rewritten-check-over-the-bare-tree-refuses-as-the-checked-fold = {
+          expr = opt (np.addCheck tree no) { a = 5; };
+          expectedError = carried npSub;
+        };
+        test-a-passing-rewritten-check-over-the-bare-tree-is-served = {
+          expr =
+            (cfg {
+              modules = [
+                { options.s = gm.mkOption { type = np.addCheck tree (_: true); }; }
+                {
+                  s = {
+                    a = 5;
+                  };
+                }
+              ];
+            }).s;
+          expected = {
+            a = 5;
+          };
+        };
+      }
+      # AN EVALUATION'S OWN TYPE NARROWED BY A CHECK (den-hoag-eval-type-admits-copy-door-reset-c12u3): an `admits`
+      # or `check` copy of the tree through `mkOptionType`, an `admits` copy through `defineType`, nixpkgs'
+      # `addCheck` and a raw `//` check copy each refuse a definition the narrowing rejects, as the checked fold, at
+      # the option and as a `listOf` and an `attrsOf` element. In gen's engine a dropped check is gen's (ADR-0039).
+      # `../tests/check-carriage.nix` holds the values each keeps.
+      // (
+        let
+          n = v: builtins.isAttrs v && (v.a or 0) != 5;
+          narrowedCheck = tree // {
+            check = v: tree.check v && n v;
+          };
+          narrowed = {
+            an-admits-copy-through-mkOptionType = gm.mkOptionType (tree // { admits = n; });
+            an-addCheck = np.addCheck tree n;
+            a-check-copy-through-mkOptionType = gm.mkOptionType narrowedCheck;
+            an-admits-copy-through-defineType = t.defineType (tree // { admits = n; });
+            a-raw-check-copy = narrowedCheck;
+          };
+          positions = {
+            option = {
+              w = T: T;
+              v = x: x;
+              loc = "s";
+            };
+            a-listOf-element = {
+              w = t.listOf;
+              v = x: [ x ];
+              loc = ''s[.]"\[definition 1-entry 1\]"'';
+            };
+            an-attrsOf-element = {
+              w = t.attrsOf;
+              v = x: { k = x; };
+              loc = "s[.]k";
+            };
+          };
+        in
+        builtins.listToAttrs (
+          builtins.concatMap (
+            m:
+            map (p: {
+              name = "test-${m}-of-an-evaluations-type-refuses-what-it-rejects-as-${p}";
+              value = {
+                expr = opt (positions.${p}.w narrowed.${m}) (positions.${p}.v { a = 5; });
+                expectedError = carriedAt positions.${p}.loc npSub;
+              };
+            }) (builtins.attrNames positions)
+          ) (builtins.attrNames narrowed)
+        )
+      );
 
     # A FOREIGN `addCheck` OVER A MODULE SET (den-hoag-8ip0d; `../tests/module-set-carriage.nix` holds
     # the values). At the top the refusal is the checked fold's, naming the option and the file; at a

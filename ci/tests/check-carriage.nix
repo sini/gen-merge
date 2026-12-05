@@ -6,8 +6,7 @@
 # (`verify` | `admits`), so a rewritten `check` over a gen record (member A) and a stock container
 # re-homed as gen's own (member B) were folded without it: a value the declared type forbids, served
 # silently. Each refusal below is paired with its passing twin (a carry that refused everything
-# would pass the first alone), and the residue the landing leaves is pinned as a value, so a change
-# to it is seen rather than read as a fix.
+# would pass the first alone).
 #
 # The cells whose subject is a refusal's MESSAGE live on `testsError` (`../tests-error.nix`, group
 # `check-carriage`).
@@ -795,16 +794,16 @@ in
           };
         };
       };
-    # THE RESIDUE (README "The prices, stated"): a check over the bare tree, served, as pinned here.
-    # A stock `either`/`oneOf`/`nullOr` over the bare tree is NOT in it: the tree's `check` is its
-    # module-value domain, so the rewritten check over the union is carried (member B) and refuses,
-    # as nixpkgs does for `either`/`oneOf` and stricter than nixpkgs for `nullOr`. Nor is the same
-    # check stated against the bare tree a container offers: the tree is a type built at the
-    # crossing site, so the stated element and the offered one are two records, and that is refused
-    # by name, as it is over `submodule` (stricter than nixpkgs, which ignores the stated check).
-    test-the-residue-is-the-bare-tree = {
+    # A check over the bare tree is carried (`../tests-error.nix` `check-carriage` refuses it; the cell
+    # after this one serves what it keeps), and so is one over a stock `either`/`oneOf`/`nullOr` of it:
+    # the tree's `check` is its module-value domain, so the rewritten check over the union is carried
+    # (member B) and refuses, as nixpkgs does for `either`/`oneOf` and stricter than nixpkgs for
+    # `nullOr`. Nor is the same check stated against the bare tree a container offers: the tree is a
+    # type built at the crossing site, so the stated element and the offered one are two records, and
+    # that is refused by name, as it is over `submodule` (stricter than nixpkgs, which ignores the
+    # stated check).
+    test-a-check-over-a-union-of-the-tree-or-against-the-offered-tree-is-refused = {
       expr = {
-        bareTree = opt (ac tree no) m;
         eitherTree = accepted (ac (np.either tree np.str) no) m;
         oneOfTree = accepted (ac (np.oneOf [
           tree
@@ -817,13 +816,74 @@ in
         ];
       };
       expected = {
-        bareTree = m;
         eitherTree = false;
         oneOfTree = false;
         nullOrTree = false;
         statedCheckOverOfferedTree = false;
       };
     };
+    # AN EVALUATION'S OWN TYPE NARROWED BY A CHECK: an `admits` or `check` copy of the bare tree through
+    # `mkOptionType`, an `admits` copy through `defineType`, nixpkgs' `addCheck` and a raw `//` check copy.
+    # In gen's engine a dropped check is gen's (ADR-0039), so both members of the tree's threaded fold, the
+    # strict one and the reporting one the option's own fold reads, judge the rewritten check: each serves
+    # a value it keeps at the option and as a `listOf` / `attrsOf` element, and the declared default on no
+    # definition. Its refusals, by message, are `../tests-error.nix` `check-carriage`'s. The intact tree
+    # serves the value they reject, and a refusal elsewhere still refuses (the controls).
+    test-an-evaluations-type-narrowed-by-a-check-serves-what-it-keeps =
+      let
+        n = v: builtins.isAttrs v && (v.a or 0) != 5;
+        narrowed = {
+          doorAdmits = gm.mkOptionType (tree // { admits = n; });
+          addCheck = ac tree n;
+          doorCheck = gm.mkOptionType (tree // { check = v: tree.check v && n v; });
+          defineType = gt.defineType (tree // { admits = n; });
+          raw = tree // {
+            check = v: tree.check v && n v;
+          };
+        };
+        kept = {
+          a = 1;
+        };
+        at = T: V: {
+          option = opt T V;
+          listOf = opt (gt.listOf T) [ V ];
+          attrsOf = opt (gt.attrsOf T) { k = V; };
+        };
+        servedAt = V: {
+          option = V;
+          listOf = [ V ];
+          attrsOf = {
+            k = V;
+          };
+        };
+        empty =
+          T:
+          (gm.evalModuleTree { } [
+            { options.s = gm.mkOption { type = T; }; }
+          ]).config.s;
+      in
+      {
+        expr = {
+          kept = builtins.mapAttrs (_: T: at T kept) narrowed;
+          default = builtins.mapAttrs (_: empty) narrowed;
+          intact = at tree m;
+          controls = {
+            int = accepted gt.int "s";
+            subAddCheck = accepted (ac sub n) m;
+            subDoor = accepted (gm.mkOptionType (sub // { admits = n; })) m;
+          };
+        };
+        expected = {
+          kept = builtins.mapAttrs (_: _: servedAt kept) narrowed;
+          default = builtins.mapAttrs (_: _: { a = 0; }) narrowed;
+          intact = servedAt m;
+          controls = {
+            int = false;
+            subAddCheck = false;
+            subDoor = false;
+          };
+        };
+      };
     # An ad-hoc `// { check }` on a v2 union stating no module set is refused by name declared once, at the root and
     # in a stock host alike (den-hoag-spb8r, den-hoag-vjxra; `../tests-error.nix` holds the refusals). Declared
     # twice it is met as two types are met (the redeclaration meet), so the value it admits is served, evaluated:
