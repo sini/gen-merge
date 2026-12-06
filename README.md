@@ -2158,11 +2158,16 @@ payload: its rejected value is refused in every order, at the top and under gen'
 A declaration met first by a join of its own tree is owed whole until a later join widens its parameters,
 and is relativised to them once there; a join stating no parameters where the declaration states some
 widens none.
-The parameter test does not ask whose parameters the answer
-states, so an answer stating a payload that is not a join over this operand's parameters still certifies
-it: beside `number` or `pathLike`, whose own answer states one, and under a container relation
-transplanted onto another container, which answers a join over the relation's parameters rather than its
-holder's, such an operand's check is still dropped, an open defect. **`wraps` is the meet's
+The parameter test asks for a fresh join: an answer's payload certifies an operand only where no
+operand of the meet has the answer's check witness. A payload a leaf states on its own answer is that
+leaf's parameters, so the one `number` or `pathLike` states on its own answer certifies no other operand: an
+author record borrowing either one's relation keeps its own check beside that leaf in either order, and
+so does a second construction of the leaf's name, met first or between the leaf and a wrapper's copy of
+it. A container join carries its operands whatever their witnesses. The certificate is still read as
+presence, not as the construction a relation was written for: a container relation transplanted onto
+another container answers a fresh join over the relation's parameters rather than its holder's, and two
+records borrowing one leaf's relation without that leaf meet as a fresh join, so in either such an
+operand's check is still dropped, an open defect. **`wraps` is the meet's
 declared-base surface**: a record naming the record whose constructor and parameters its own are; its
 own check stays owed. The meet reads an operand's parameters (`shapeOf`) and the stock it is owed
 relative to (`relativised`) off the innermost declared base, so gen-schema's `refined B rs`, whose
