@@ -1002,12 +1002,13 @@ let
     if m == null then
       null
     else if !(dropsWrappedCheck m a || dropsWrappedCheck m b) then
-      # a gen relation's answer carries a certified operand where it is that operand's own construction (one
-      # check witness) or a fresh join, stating parameters and neither operand's own construction: nothing is
-      # owed, and nothing is allocated (`metWith`'s first test, inline, and its scope; reached past the operand's own
-      # witness test, the partner's makes the payload disjunct `interface.freshJoin` over the pair). `m ? carries` comes first: it answers
-      # a container join without forcing that join's functor or witness. `statesPayload` is read through
-      # `interface`, which alone utters the payload's protocol name.
+      # a gen relation's answer carries a certified operand where it is a container join, that operand's own
+      # construction (one check witness), or a fresh join, stating parameters and neither operand's own
+      # construction: nothing is owed, and nothing is allocated (`metWith`'s first test, inline, and its scope;
+      # reached past the operand's own witness test, the partner's makes the payload disjunct `metWith`'s fresh-join
+      # test over the pair). `m ? carries` comes first: it answers a container join without forcing that join's
+      # functor or witness. `statesPayload` is read through `interface`, which alone utters the payload's protocol
+      # name.
       if
         m ? typeMergeRel
         && (

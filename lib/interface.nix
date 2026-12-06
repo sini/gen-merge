@@ -6901,12 +6901,6 @@ let
   # which declines it, and by the leaf relation, which refuses it where it decides (lib/types.nix
   # `nullaryRel`).
   statesPayload = t: ((t.functor or { }).payload or null) != null;
-  # Whether a join `m` of the operands `os` is a FRESH join: it states a payload and is no operand's own construction
-  # (no operand's check witness is `m`'s). A payload-stating answer that IS an operand's construction is that operand's
-  # leaf answer, its payload that operand's own parameters, so it certifies no other operand's check
-  freshJoin =
-    m: os:
-    statesPayload m && builtins.all (o: (o._checkWitness or null) != (m._checkWitness or null)) os;
 
   # ── THE MEET'S IDENTITY (owner-ruled 2026-10-14: mint the meet) ────────────
   # A met record is a gen-merge CONSTRUCTION, `gen-merge.meet`, over its join and the operands it owes,
@@ -7169,17 +7163,17 @@ let
   # The answer of every type merge: `m` met with each operand whose check it does not carry.
   #  - A gen operand's construction certificate (`typeMergeRel.exact`) says its relation is gen's, not that
   #    `m` carries its check. It is read against `m`: the operand is carried where `m` is its own construction
-  #    (one check witness, compared by `==` as the check-witness protocol compares it), `m` is a container join
-  #    (`carries`: its rebuild re-carries each role's check one role down, asked first, as `mergeTypesBy` asks it, so
-  #    two calls of one container construction are carried whatever their witnesses), or `m` is a fresh join
-  #    (`freshJoin`): it states a payload, a join a parametric relation built over its operands' parameters, and
-  #    is no operand's own construction. A leaf answer carries one construction's check, its own, and a payload
-  #    it states is that construction's parameters (gen's `number` and `pathLike` state one on their own
-  #    answer), so an author record reusing gen's relation over its own check, a gen record holding another
-  #    construction's relation, and a second construction of the same name each owe theirs. Otherwise only a
-  #    foreign operand, a witnessed rewrite (a wrapper's check, or a met record), or a foreign answer can owe
-  #    one (`mayOwe`, asked before any comparison: a certified step compares nothing). An operand that IS `m`
-  #    owes nothing.
+  #    (one check witness, compared by `==` as the check-witness protocol compares it), where `m` is a container
+  #    join (`carries`: its rebuild re-carries each role's check one role down; asked first, as `mergeTypesBy`
+  #    asks it, so two calls of one container construction are carried whatever their witnesses), or where `m`
+  #    is a fresh join (`statesPayload m` and no operand's check witness is `m`'s): it states a payload, a join
+  #    a parametric relation built over its operands' parameters, and is no operand's own construction. A leaf
+  #    answer carries one construction's check, its own, and a payload it states is that construction's
+  #    parameters (gen's `number` and `pathLike` state one on their own answer), so an author record reusing
+  #    gen's relation over its own check, a gen record holding another construction's relation, and a second
+  #    construction of the same name each owe theirs. Otherwise only a foreign operand, a witnessed rewrite (a
+  #    wrapper's check, or a met record), or a foreign answer can owe one (`mayOwe`, asked before any
+  #    comparison: a certified step compares nothing). An operand that IS `m` owes nothing.
   #    The certificate is still read as presence: it does not ask WHICH construction a relation was written
   #    for, so a container relation transplanted onto another container answers a fresh join over the
   #    relation's parameters, not its holder's, and two records borrowing one leaf's relation without it meet
@@ -7256,7 +7250,11 @@ let
             !(o ? check || o ? admits)
             ||
               o ? typeMergeRel.exact
-              && (m ? carries || ((o._checkWitness or null) == (m._checkWitness or null)) || freshJoin m os)
+              && (
+                m ? carries
+                || ((o._checkWitness or null) == (m._checkWitness or null))
+                || statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
+              )
           )
           && !(rewritesCheck o)
           && !(replacesVerify o)
@@ -7277,7 +7275,8 @@ let
           # demands its own kept folds); the debt is owed by its checks alone
           answers = if rewrites == null then null else rewrites.answers or null;
           # the first test's fresh-join read, once per meet: forced only where an owed operand's witness is not the join's
-          isFreshJoin = freshJoin m os;
+          isFreshJoin =
+            statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os;
           mayOwe =
             o:
             # a held operand owes nothing at a thread-free meet over a held carrier that states it holds it (`holds`: its
@@ -7941,7 +7940,7 @@ let
               else
                 [ (metWith.anything.ctorOf set (filter keep) minPrio) ];
             readPair = meets != false || !(m ? typeMergeRel);
-            # a certified set: owed whole beside a join stating no relation, carried whole by a FRESH join (`freshJoin`: one
+            # a certified set: owed whole beside a join stating no relation, carried whole by a FRESH join (one
             # stating a payload that is no operand's own construction), and otherwise decided by witness: a set stating none
             # is carried exactly by a join stating none
             structuring =
