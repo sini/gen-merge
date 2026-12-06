@@ -7407,9 +7407,7 @@ let
             else if rewrites == null || !(rewrites ? own) then
               rel notM
             else if rewrites ? bNames then
-              metWith.anything.refuseUnreconciledMint meets m mayOwe (
-                statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
-              ) completeExport rewrites.bNames
+              metWith.anything.refuseUnreconciledMint meets m mayOwe os completeExport rewrites.bNames
               # the step's own operands relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
               ++ builtins.concatLists (
                 builtins.genList (
@@ -7923,9 +7921,9 @@ let
       # A node holding a pending declaration is owed committed against `m` (`close`), as the fold records it (lib/modules.nix
       # `structuring`); that view is read here, and never recorded
       refuseUnreconciledMint =
-        meets: m: mayOwe: isFreshJoin: vocabularyDefect: d:
+        meets: m: mayOwe: os: vocabularyDefect: d:
         if isAttrs m && d.pending != [ ] then
-          metWith.anything.refuseUnreconciledMint meets m mayOwe isFreshJoin vocabularyDefect (
+          metWith.anything.refuseUnreconciledMint meets m mayOwe os vocabularyDefect (
             metWith.anything.close null m d // { pending = [ ]; }
           )
         else
@@ -7944,15 +7942,17 @@ let
                 [ (metWith.anything.ctorOf set (filter keep) minPrio) ];
             readPair = meets != false || !(m ? typeMergeRel);
             # a certified set: owed whole beside a join stating no relation, carried whole by a FRESH join (one
-            # stating a payload that is no operand's own construction), and otherwise decided by witness: a set stating none
-            # is carried exactly by a join stating none
+            # stating a payload that is no operand's own construction: no operand of the meet, `os`, has `m`'s witness), and
+            # otherwise decided by witness: a set stating none is carried exactly by a join stating none
             structuring =
               set: minPrio:
               if set.n == 0 then
                 [ ]
               else if readPair then
                 refuseParametricMerge set minPrio
-              else if isFreshJoin then
+              else if
+                statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
+              then
                 [ ]
               else if set.inlineOwn == 0 then
                 (if (m._checkWitness or null) == null then [ ] else refuseParametricMerge set minPrio)
