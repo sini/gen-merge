@@ -12511,7 +12511,10 @@ in
     # driven red per read (`metWith`'s first test, its `mayOwe`, `mergeTypesBy`'s inline test), each alone. The
     # `number` and `pathLike` cells: a leaf answer stating a payload is that leaf's own construction, whose payload
     # certifies no other operand. RED (each): any payload-stating answer read as a join, so the borrower's or the
-    # same-name construction's check was dropped beside the leaf it names.
+    # same-name construction's check was dropped beside the leaf it names. The two three-declaration cells put the
+    # same-name construction between `number` and a wrapper's copy of it: the pair beside it meets, so it is owed
+    # through the met accumulator's debt, whose certified set a payload carries whole only as a fresh join. RED
+    # (each): that debt arm read the payload alone, so `number`'s own answer carried the construction.
     flake.testsError.author-check-certification =
       let
         np = nixpkgsLib.types;
@@ -12589,6 +12592,8 @@ in
           inherit (t.pathLike) merge;
         };
         number = "signed integer or floating point number";
+        # a wrapper's copy of `number`, keeping its check witness
+        ac2 = np.addCheck t.number (v: v != 2);
       in
       {
         test-a-borrowed-relation-keeps-its-author-check-after-gen-int = refused "signed integer" [
@@ -12707,6 +12712,22 @@ in
           tpl
           t.pathLike
         ] "s";
+        test-a-same-name-definetype-between-an-addcheck-copy-and-gen-number-keeps-its-check =
+          refused number
+            [
+              ac2
+              tn
+              t.number
+            ]
+            1;
+        test-a-same-name-definetype-between-gen-number-and-an-addcheck-copy-keeps-its-check =
+          refused number
+            [
+              t.number
+              tn
+              ac2
+            ]
+            1;
       };
     # nixpkgs' `definition` record (ci/tests/definition-record.nix): a refusal names the RECORD's file,
     # not the enclosing module's, on an option and on a module argument (nixpkgs names `/r/B.nix` and
