@@ -7567,9 +7567,6 @@ let
           # same pair: its earlier operand and the accumulator, by `own`'s read of each (the accumulator's `mergeDefs`, which
           # demands its own kept folds); the debt is owed by its checks alone
           answers = if rewrites == null then null else rewrites.answers or null;
-          # the first test's fresh-join read, once per meet: forced only where an owed operand's witness is not the join's
-          isFreshJoin =
-            statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os;
           mayOwe =
             o:
             # a held operand owes nothing at a thread-free meet over a held carrier that states it holds it (`holds`: its
@@ -7600,7 +7597,11 @@ let
                 !(o ? check || o ? admits)
                 ||
                   o ? typeMergeRel.exact
-                  && (m ? carries || ((o._checkWitness or null) == (m._checkWitness or null)) || isFreshJoin)
+                  && (
+                    m ? carries
+                    || ((o._checkWitness or null) == (m._checkWitness or null))
+                    || statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
+                  )
               )
               || !(m ? typeMergeRel)
               || (o ? _checkWitness && o ? check && o.check != o._checkWitness)
@@ -7699,7 +7700,9 @@ let
             else if rewrites == null || !(rewrites ? own) then
               rel notM
             else if rewrites ? bNames then
-              metWith.anything.refuseUnreconciledMint meets m mayOwe isFreshJoin completeExport rewrites.bNames
+              metWith.anything.refuseUnreconciledMint meets m mayOwe (
+                statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
+              ) completeExport rewrites.bNames
               # the step's own operands relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
               ++ builtins.concatLists (
                 builtins.genList (
