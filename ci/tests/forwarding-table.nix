@@ -1,4 +1,4 @@
-# WHICH NIXPKGS CONTAINERS FORWARD THEIR ELEMENT IS ONE TABLE, DERIVED FROM NIXPKGS (den-hoag-j2ryo).
+# WHICH NIXPKGS CONTAINERS FORWARD THEIR ELEMENT IS ONE TABLE, DERIVED FROM NIXPKGS.
 #
 # `lib/interface.nix` `sameValue.foreignForwarding` states, per nixpkgs constructor, the role its sub-protocol reads
 # forward to, whether the forward adds a `getSubOptions` segment, and the roles its `getSubModules` forces. Whether

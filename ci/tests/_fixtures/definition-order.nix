@@ -1,4 +1,4 @@
-# Definition ORDER inside nesting types (den-hoag-yjmwc): a type's own module (`q`) against the seed definitions
+# Definition ORDER inside nesting types: a type's own module (`q`) against the seed definitions
 # (`def`, `def2`). `eng`: `np` is nixpkgs' `evalModules` over nixpkgs' types (the reference), `gm` gen-merge's
 # `evalModuleTree` over gen's nesting types and leaves, `br` nixpkgs' `evalModules` over gen's nesting types (the
 # export bridge), `gmnp` gen-merge's engine over nixpkgs' types. Read by ci/tests/gen-nesting-definition-order.nix.

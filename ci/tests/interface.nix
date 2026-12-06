@@ -544,7 +544,7 @@ in
 
     # THE NAMELESS RECORD. Fields the record's own attribute presence decides are published by name,
     # so a record stating no `name`, `deprecated` or `mergeDefs` must still read `raw`, no deprecation
-    # and a leaf fold, through the export and through its functor alike (den-hoag-c7jkw.2 x5).
+    # and a leaf fold, through the export and through its functor alike.
     test-a-nameless-record-is-published-as-raw = {
       expr =
         let

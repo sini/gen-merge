@@ -1,4 +1,4 @@
-# THE PUBLISHED MODULE SET, PER SITE THAT PLACES A NAME MODULE (den-hoag-1k5mi), on three engines: nixpkgs'
+# THE PUBLISHED MODULE SET, PER SITE THAT PLACES A NAME MODULE, on three engines: nixpkgs'
 # `evalModules` over nixpkgs' types (np, the reference), gen-merge's `evalModuleTree` over gen's types (gm), and
 # nixpkgs' `evalModules` over gen's nesting types (bx, the export bridge). Read by the value cells
 # (`../published-module-set.nix`) and the refusal cells (`../../tests-error.nix`, `published-module-set`).

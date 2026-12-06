@@ -1,4 +1,4 @@
-# The DECLARATION half of nested trees as `nta` children (den-hoag-n6dh7 Unit 2.1, spec
+# The DECLARATION half of nested trees as `nta` children (spec
 # `2026-09-22-gen-scope-nta-spec.md` v9): what a type SAYS about the nested trees its value holds,
 # before any evaluation reads it. The discharge twin and its addresses (U2-j), each container's
 # `split` and the position step it states, the nesting predicates (`isNesting`, `canNest`,

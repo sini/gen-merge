@@ -1,5 +1,4 @@
-# A check a nixpkgs wrapper states over a gen record survives gen-merge's fold and re-home
-# (den-hoag-4ifgb, den-hoag-q3yjf).
+# A check a nixpkgs wrapper states over a gen record survives gen-merge's fold and re-home.
 #
 # nixpkgs states a domain as the descriptor's `check` and refines it there: `addCheck t p` rewrites
 # `check`, and `nonEmptyListOf` is `addCheck (listOf t) (l: l != [ ])`. gen reads its own datum
@@ -153,12 +152,12 @@ in
       };
     };
 
-    # A `//` COPY'S `verify` IS ENFORCED INSIDE A NIXPKGS CONTAINER (den-hoag-dyww5). The copy publishes its
+    # A `//` COPY'S `verify` IS ENFORCED INSIDE A NIXPKGS CONTAINER. The copy publishes its
     # base's `check`, and a foreign container's fold reads an element's `check` alone, so declared alone
     # under any nixpkgs container the value its `verify` rejects was served, while bare and under a gen
     # container it is refused. Each wrapper's row reads the rejected value and its passing twin, `submodule`
     # and `attrTag` included, whose interiors are nixpkgs' own option evaluation, read at the nested option
-    # (den-hoag-dk6zg, the cells below). The residue is pinned as a value: `coercedTo` over a container
+    # (the cells below). The residue is pinned as a value: `coercedTo` over a container
     # holding the copy, and a record outside the stock vocabulary whose `nestedTypes` hold it (`box`), are
     # refused whole; on
     # `coercedTo`'s coercion side under a container the copy is read as its head, as both engines read a
@@ -366,12 +365,12 @@ in
         };
       };
 
-    # A `//` COPY'S `verify` IS ENFORCED INSIDE A NIXPKGS SUBMODULE, AT THE OPTION'S OWN READ (den-hoag-dk6zg).
+    # A `//` COPY'S `verify` IS ENFORCED INSIDE A NIXPKGS SUBMODULE, AT THE OPTION'S OWN READ.
     # nixpkgs' option evaluation reads an option's `check` alone, so a copy declared inside a stock
     # `submodule` (or as an `attrTag` tag) was served at the value its `verify` rejects. Each reach is read at
     # the rejected value and its passing twin; `lazy` reads `y` beside a sibling whose type is an error, which
     # nixpkgs never forces while only `y` is read, so the guard judges an option only where it is read.
-    # `freeform` pins OPEN DEFECT D4 on den-hoag-dk6zg as a value: a copy below a freeform type is still served.
+    # `freeform` pins OPEN DEFECT D4 as a value: a copy below a freeform type is still served.
     test-a-verify-copy-inside-a-nixpkgs-submodule-is-enforced-at-its-read =
       let
         C = gt.int // {
@@ -448,12 +447,12 @@ in
         };
       };
 
-    # THE GUARD READS ONLY WHAT NIXPKGS' OWN READ FORCES, AND JUDGES THE VALUE BEFORE `apply` (den-hoag-dk6zg v1).
+    # THE GUARD READS ONLY WHAT NIXPKGS' OWN READ FORCES, AND JUDGES THE VALUE BEFORE `apply`.
     # `served` rows are working cells: an `apply` above a nested submodule or container that restructures or drops
     # the value, and a type member nixpkgs never forces (an `either`'s unchosen right member, `coercedTo`'s coerced
     # `either`), each at nixpkgs' value. `refused` rows are reaches through `either`, `oneOf`, `coercedTo` and
     # `attrListOf`, at the root and nested, and below a `coercedTo`'s final member, where the copy's rejected value
-    # was served. `open` pins the silent residue this landing leaves as OPEN DEFECTS on den-hoag-dk6zg (a value, so
+    # was served. `open` pins the silent residue this landing leaves as OPEN DEFECTS (a value, so
     # a change to it is seen): a copy read through a sibling's cross-read inside the evaluation (D1), and below a
     # freeform type (D4). `open.nonStockRead` pins the OPEN DEFECT that a copy below a hand-rolled record outside
     # nixpkgs' vocabulary, whose merge reads it, is served inside a stock submodule at a value the copy rejects; its
@@ -589,7 +588,7 @@ in
               v.y = "s";
             };
             # a record renamed by a `//` is still its constructor (its functor's name, as nixpkgs' `defaultTypeMerge`
-            # reads it, den-hoag-j2ryo): the copy below it is enforced as below the record it renames
+            # reads it): the copy below it is enforced as below the record it renames
             coercedFinalListOfRenamed = {
               t = sub (np.coercedTo np.str (_: [ 7 ]) (np.listOf C) // { name = "renamed"; });
               v.y = [ 7 ];
@@ -666,13 +665,13 @@ in
           };
         };
       };
-    # A `//` COPY OVER A GEN CONTAINER IS ENFORCED INSIDE A NIXPKGS SUBMODULE TOO (den-hoag-89s7p). A gen container
+    # A `//` COPY OVER A GEN CONTAINER IS ENFORCED INSIDE A NIXPKGS SUBMODULE TOO. A gen container
     # folds its own `verify`, but a copy's `merge` is its base's and never reads the `verify` it replaced, so the copy
     # is the guard's as the `int` copy above is: at the option's own read, and as a stock container's element or an
     # `attrTag` tag below it. Each copy is read at the rejected value and its passing twin over every reach; `lazy`
     # reads one attribute of a `lazyAttrsOf` copy whose `verify` asks only for a key, beside a value nixpkgs never
     # forces, and `sibling` reads the copy beside a sibling whose type is an error. A container over a gen nesting
-    # element is not covered (den-hoag-rpuk2).
+    # element is not covered.
     test-a-verify-copy-over-a-gen-container-inside-a-nixpkgs-submodule-is-enforced-at-its-read =
       let
         copy = c: c.t // { verify = v: if v == c.bad then "rejected by the copy" else null; };
@@ -907,13 +906,13 @@ in
         };
       };
     # An ad-hoc `// { check }` on a v2 union stating no module set is refused by name declared once, at the root and
-    # in a stock host alike (den-hoag-spb8r, den-hoag-vjxra; `../tests-error.nix` holds the refusals). Declared
+    # in a stock host alike (`../tests-error.nix` holds the refusals). Declared
     # twice it is met as two types are met (the redeclaration meet), so the value it admits is served, evaluated:
     # over a gen `either` of a submodule, over a stock one through the `mkOptionType` door, and over leaves.
     # A nixpkgs `addCheck` over a stock union whose `merge` is overridden (`//`) is NOT the ad-hoc override: the
     # declared record is not v2, so nixpkgs folds it with no coherence guard, and the re-home carries its check
-    # marked coherent (den-hoag-vjxra). It is served, as at the root before; the value still ignores the `merge`
-    # override where nixpkgs honours it, an open defect (den-hoag-eyqu1) not pinned here.
+    # marked coherent. It is served, as at the root before; the value still ignores the `merge`
+    # override where nixpkgs honours it, an open defect not pinned here.
     test-an-addCheck-over-a-merge-overridden-stock-union-is-served =
       let
         mfs = a: a // { merge = loc: defs: a.merge loc (builtins.tail defs); };

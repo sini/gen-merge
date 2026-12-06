@@ -1,4 +1,4 @@
-# den-hoag-q6d1z: the foreign chain below a node, under merges that reshape what each key holds
+# The foreign chain below a node, under merges that reshape what each key holds
 # (`uniq (lazyAttrsOf (R …))`, the stock `lazyAttrsOf`'s merge overridden). Each cell is a type
 # `t`, a definition `m` of option `s`, and a read `r` of the merged `s`. Read by
 # `nesting-keys-foreign-chain-reshaped` in both planes: a served cell where nixpkgs serves the
@@ -195,7 +195,7 @@ let
       s.foo.j.k.a = 1;
       s.bar = if config.s.foo.j.k.a == 1 then { j.k.a = 2; } else { };
     };
-  # the read tree's own definition is conditional on the read tree (den-hoag-i4j0n)
+  # the read tree's own definition is conditional on the read tree
   selfFoo =
     { config, ... }:
     {

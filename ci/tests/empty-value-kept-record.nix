@@ -1,4 +1,4 @@
-# THE EMPTY VALUE IS THE ONE NIXPKGS READS: the `emptyValue` of the record nixpkgs KEEPS (den-hoag-omf1j). With
+# THE EMPTY VALUE IS THE ONE NIXPKGS READS: the `emptyValue` of the record nixpkgs KEEPS. With
 # no surviving definition nixpkgs reads `type.emptyValue` (`mergeDefinitions`' `mergedValue`) off the declared
 # option's record after `fixupOptionType` (one declaration: `substSubModules` over `getSubModules` where that is
 # non-null) or after `mergeOptionDecls`' `typeMerge` (two declarations: the functor's rebuild). So a `//` over
@@ -86,7 +86,7 @@ let
       gen = ev gm;
       np = ev nixpkgsLib;
     };
-  # BELOW A FOREIGN ROOT THAT REBUILDS, A TAG IT DOES NOT REACH (den-hoag-ubinn): nixpkgs' `attrTag` rebuilds only the
+  # BELOW A FOREIGN ROOT THAT REBUILDS, A TAG IT DOES NOT REACH: nixpkgs' `attrTag` rebuilds only the
   # tags stating a module set, so below a tag stating none (a union, a nulled copy) the record is the one written,
   # and its `//` over `emptyValue` is read. Gen records there are folded by the foreign merge through the bridge.
   ovs = {
@@ -445,7 +445,7 @@ in
       };
       expected = same [ ];
     };
-    # THE ROOT'S FIX-UP REACHES ONLY THROUGH STEPS STATING A MODULE SET (den-hoag-vy14u): a union (`either`, `oneOf`)
+    # THE ROOT'S FIX-UP REACHES ONLY THROUGH STEPS STATING A MODULE SET: a union (`either`, `oneOf`)
     # or a nulled copy states none, so nixpkgs rebuilds nothing below it and reads the record as written there.
     # One discharged key under a lazy container reads its element's empty value.
     test-below-either-listOf-sub-emptyValue-none-refuses = {
@@ -497,7 +497,7 @@ in
       };
       expected = same "EV";
     };
-    # A FUNCTION BODY NOTHING DEFINED READS THE ELEMENT RECORD AS WRITTEN (den-hoag-kc84t): below a union, nixpkgs'
+    # A FUNCTION BODY NOTHING DEFINED READS THE ELEMENT RECORD AS WRITTEN: below a union, nixpkgs'
     # `functionTo` merges the body against the record a wrapper between them (`uniq`, `coercedTo`) hands it, the one
     # written with its `//`, over a key the attrsOf level mints
     test-below-either-functionTo-uniq-listOf-sub-emptyValue-value-serves = {
@@ -556,7 +556,7 @@ in
       };
       expected = same [ ];
     };
-    # THE FREEFORM PLANE IS FIXED UP FROM NO ROOT (den-hoag-6dxwr): nixpkgs' `freeformConfig` merges the plane by its
+    # THE FREEFORM PLANE IS FIXED UP FROM NO ROOT: nixpkgs' `freeformConfig` merges the plane by its
     # `freeformType` and nothing fixes that type up, so one declaration keeps the record written (a `//` over its
     # `emptyValue` honoured, a module set stated or not), and several keep their join (`mergeOptionDecls`).
     test-freeform-listOf-sub-emptyValue-value-serves = {

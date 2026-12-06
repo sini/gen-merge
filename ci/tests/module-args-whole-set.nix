@@ -1,16 +1,16 @@
-# A WHOLE `_module.args` DEFINITION UNDER A PROPERTY SERVES NIXPKGS' VALUE (den-hoag-b44rx). nixpkgs' override pass
+# A WHOLE `_module.args` DEFINITION UNDER A PROPERTY SERVES NIXPKGS' VALUE. nixpkgs' override pass
 # runs over each module's whole definition, the engine's own `extendModules`, `moduleType` and position `name`
 # among them at the default priority: `mkForce { q = 1; }` serves `{ q }` alone, and `mkDefault { q = 1; }` loses
 # to the engine's own definitions. One cell per form × position × read nixpkgs serves (`test-<form>-<pos>-<read>`),
 # gen's value against nixpkgs' (`./_fixtures/module-args-whole-set.nix`); the reads nixpkgs leaves undefined
-# refuse by name (`../tests-error.nix`). `lib` is outside: the engine is built with no `lib` (den-hoag-6v35f).
+# refuse by name (`../tests-error.nix`). `lib` is outside: the engine is built with no `lib`.
 # RED before the landing: every forced form's `keys` and child `nameVal`, and `dflt`/`odflt`'s `keys` (served the
 # engine's arguments beside the set, or the set beside the engine's).
 #
 # Stated departure, both sides pinned:
 #   iff  `_module.args = mkIf false { q = 1; }`: nixpkgs drops `q` from the keys; gen keeps the key, whose read
 #        refuses as every definition disabled. A condition at the default stays per key so that deciding the keys
-#        forces no condition (`conditional-*`), and this cell stays open on den-hoag-b44rx.
+#        forces no condition (`conditional-*`), and this cell stays open.
 
 { genMerge, nixpkgsLib, ... }:
 

@@ -108,8 +108,8 @@ let
   # An undecided name is BOUND TO ITS REFUSAL rather than taking the namespace with it, decided per
   # name and lazily: the spine is the two export sets' own, and a name's collision is read when it is.
   #
-  # ★ A DECLARED COLLISION IS ADMITTED ONLY OVER A REGISTERED TOMBSTONE (owner-ruled 2026-10-18,
-  # den-hoag-y9vzt arm (D)). This link carries no retention record, so it may shadow only what loses
+  # ★ A DECLARED COLLISION IS ADMITTED ONLY OVER A REGISTERED TOMBSTONE (owner-ruled 2026-10-18).
+  # This link carries no retention record, so it may shadow only what loses
   # nothing: a left value that is a throw. The allowlist is this library's register of those names, and
   # the value test keeps the register from admitting a live one. Leijen's remedy is then met by
   # construction: the shadowed value was a refusal, and the successor it names is still published by
@@ -155,7 +155,7 @@ in
   # Cardelli's decides admission, Leijen's decides what admission costs. The record is never
   # removable: a shadow whose loser is unreachable is a silent drop wearing a declaration. `link`,
   # which keeps no record, reads this ruling as admitting only a loser that retains nothing, a
-  # registered tombstone (den-hoag-y9vzt, owner arm (D) 2026-10-18); `mergeExports` admits any
+  # registered tombstone (owner arm (D) 2026-10-18); `mergeExports` admits any
   # declared loser because it keeps the record.
   #
   # ★ AN UNDECLARED COLLISION REFUSES PER NAME. Each overlap the allowlist does not name is bound to

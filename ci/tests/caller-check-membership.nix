@@ -1,5 +1,5 @@
 # A PUBLISHED DOOR'S CLOSURE ASKS THE CALLER'S CHECK BEFORE MEMBERSHIP, AND A BASE WHOSE FUNCTOR STATES NO PAYLOAD IS
-# JUDGED BY ITS HEAD ALONE (den-hoag-xsfn4). `rebuildClosed.own`'s `joined` owes a caller's check relative to the base's
+# JUDGED BY ITS HEAD ALONE. `rebuildClosed.own`'s `joined` owes a caller's check relative to the base's
 # own parameters (ADR-0039, THE MEET). It asked membership first, and membership forced the base's merge of the value
 # whole under `tryEval`: an `abort` in an attribute neither the base nor the check reads aborted where nixpkgs serves,
 # and a `throw` there read as "not a member" and served a value the check rejects. Each cell declares the option through

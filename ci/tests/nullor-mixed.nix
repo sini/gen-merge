@@ -1,4 +1,4 @@
-# `nullOr` over a MIXED definition set — null beside a value — has nixpkgs' answer (den-hoag-azdne).
+# `nullOr` over a MIXED definition set — null beside a value — has nixpkgs' answer.
 # nixpkgs' `nullOr` reports a head error for it ("defined both null and not null"); dropping the
 # nulls and merging the rest through the element served a value nixpkgs refuses. Each cell is
 # measured against `nixpkgsLib.evalModules` in the same run, so the expected value is nixpkgs' own,
@@ -128,7 +128,7 @@ in
       };
     };
     # As a union's first member, nixpkgs' `nullOr` head error passes the set to the later member. A
-    # union asks its member pointwise unless the member states a head judgement (den-hoag-e6m9d), so
+    # union asks its member pointwise unless the member states a head judgement, so
     # the cell admits nixpkgs' answer OR a refusal, and never the element's answer over the non-null
     # definitions. `taker` accepts every definition, so nixpkgs' answer and the refusal differ where
     # it is the later member; the `mount` row is nixpkgs' `either` holding the gen `nullOr`, which

@@ -1,4 +1,4 @@
-# gen-merge: an entry door's copy question (`interface.departsOnlyOutside`, den-hoag-6foy1) is asked of the
+# gen-merge: an entry door's copy question (`interface.departsOnlyOutside`) is asked of the
 # fields the door reads, less the fields a record's own evaluation decides (`interface.ownEvaluation`), and
 # forces no other cell. On Nix and Determinate a whole-record stamp forces every cell, so inside a registry
 # knot the door aborted uncatchably; Lix answered by identity. Tripwires are `abort`: the stamp's comparison

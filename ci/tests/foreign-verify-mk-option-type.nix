@@ -1,4 +1,4 @@
-# A FOREIGN record's `verify` through the published `mkOptionType` (den-hoag-xj4tw). A nixpkgs record copied with gen's
+# A FOREIGN record's `verify` through the published `mkOptionType`. A nixpkgs record copied with gen's
 # `verify` (`np.int // { verify }`) is imported by `mkOptionType`, and nixpkgs re-derives the declared type through the
 # return's rebuilds: the later declaration's `typeMerge` at a redeclaration, and `substSubModules` at a module set's
 # fixup. Those rebuilds are the nixpkgs constructor's own, closed by `rebuildClosed.own` over the record's check alone,
@@ -6,9 +6,9 @@
 # in nixpkgs' `lib.evalModules`; every refusal stands beside a definition the `verify` admits, and every row is also read
 # through the published `defineType`, which closes the same record under its rebuilds with its `verify` carried.
 # Red at gen-merge main 81cbdd9: `redeclared`, `fixup`, `gen-record`. `union` is green at main and the control that the
-# carriage is stated where a union reads it (red where the `verify` is carried on the merge alone: J7's arm,
-# den-hoag-jyisy spec v0). `gen-record` is also red where the carriage is stated for foreign records alone and a gen
-# record keeps its `verify` on the merge (PF, den-hoag-xj4tw spec gate v0): one carriage states every record's `verify`.
+# carriage is stated where a union reads it (red where the `verify` is carried on the merge alone: J7's arm).
+# `gen-record` is also red where the carriage is stated for foreign records alone and a gen
+# record keeps its `verify` on the merge (PF): one carriage states every record's `verify`.
 { genMerge, nixpkgsLib, ... }:
 let
   gm = genMerge;

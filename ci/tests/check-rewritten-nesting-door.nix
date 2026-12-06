@@ -1,4 +1,4 @@
-# A check-rewritten gen nesting record through the `mkOptionType` door crosses as itself (den-hoag-n8ssa).
+# A check-rewritten gen nesting record through the `mkOptionType` door crosses as itself.
 #
 # `np.addCheck G p` and `G // { check }` over a gen nesting type G state a check on a record that is still
 # a nesting record (`nests` + `mergeDefs.threaded`). `mkOptionType` of one used to rebuild it with the

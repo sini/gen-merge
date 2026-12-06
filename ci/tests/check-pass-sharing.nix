@@ -1,4 +1,4 @@
-# THE CHECK PASSES ALLOCATE LESS AND KEEP EVERY ANSWER (den-hoag-c7jkw.3, den-hoag-83wmp): the
+# THE CHECK PASSES ALLOCATE LESS AND KEEP EVERY ANSWER: the
 # declaration guard's spine walk, the closed-set stratum, the declaration-plane misuse walk, the
 # orphan refusal's grouping and the order pass's marker scan (`lib/modules.nix`) each drop an
 # allocation their answer never read. The refusals through the same sites are pinned on
@@ -11,7 +11,7 @@
 # forces the stratum-1 fold's throwing sibling (`declared-lazy-…`), and on `testsError` changes
 # which of two throwing declarations refuses. That fold is `declarationsOf`, read through the core:
 # the public door reads the value path's declarations, whose guard forces the sibling as nixpkgs'
-# `.options` does (den-hoag-qqywn).
+# `.options` does.
 { genMerge, genMergeCore, ... }:
 let
   gm = genMerge;

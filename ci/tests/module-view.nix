@@ -1,4 +1,4 @@
-# THE MODULE-VISIBLE `_module` VIEW (den-hoag-eoka4). Inside a module, `config._module` carries the four
+# THE MODULE-VISIBLE `_module` VIEW. Inside a module, `config._module` carries the four
 # keys nixpkgs' `internalModule` declares, in every evaluation: `args`, `check` (the strictness that
 # governs this evaluation's refusal), `freeformType` (the resolved one, or `null`) and `specialArgs` (the
 # caller's set, through a re-declared `type` or `apply`). Each expected value is nixpkgs' `evalModules` on

@@ -1,4 +1,4 @@
-# A gen nesting record copied with a `verify` is folded threaded at the option binding (den-hoag-jgr98).
+# A gen nesting record copied with a `verify` is folded threaded at the option binding.
 #
 # The engine's option binding answered a record stating `verify` without threading it, as a gen leaf. A gen
 # submodule copied with a `verify` (`S // { verify }`, or a container of one) still folds by its threaded
@@ -7,7 +7,7 @@
 # asks for the threaded sibling, not for `verify`, and `threadedAs` keeps the `verify` the rich fold applies to
 # the merged value. Used raw, that is the whole verdict. Through `defineType` and `mkOptionType` the copy
 # publishes a one-definition projection of its `verify` as its own check witness, for foreign readers; gen's
-# readers see it unrewritten and read the `verify` on the merged value too (den-hoag-d74w0, owner arm (ii)). Each served cell is paired with its refusing twin: a
+# readers see it unrewritten and read the `verify` on the merged value too (owner arm (ii)). Each served cell is paired with its refusing twin: a
 # binding that dropped the `verify` would pass the first alone.
 {
   genMerge,
@@ -147,7 +147,7 @@ in
       expected = everyOn rawDoor (f: f) 2 served;
     };
     # Through `defineType` and `mkOptionType`, a value whose surviving definitions `p` also admits is served
-    # (the door judges the definitions that survive the merge as well: den-hoag-d74w0; the losing definition of
+    # (the door judges the definitions that survive the merge as well; the losing definition of
     # `force` fails `p` and is not judged).
     test-a-door-completed-verify-copy-serves-a-value-its-surviving-definitions-admit = {
       expr = tableOn completingDoors (f: f) 2 1;

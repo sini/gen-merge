@@ -60,14 +60,14 @@
   showOption,
   showConflict,
   mergeDescriptorDefault,
-  # The nested tree's door and gen's own containers (den-hoag-n6dh7 items 5, 7), each read lazily:
+  # The nested tree's door and gen's own containers, each read lazily:
   # the engine above supplies both, closing a loop this unit otherwise keeps a chain.
   nestedTreeAt,
   emptyTreeAt,
   mergeDefsThreaded,
   constructors,
   # gen-types' library, for the check-witness protocol it owns (`witnessRecord`, `rewritesCheck`):
-  # this unit builds and reads the witness through it and defines neither (den-hoag-ydro3).
+  # this unit builds and reads the witness through it and defines neither.
   types,
 }:
 let
@@ -84,13 +84,13 @@ let
     map
     ;
   # The two readers are the BUILTINS, stated rather than taken from gen-prelude: gen-prelude's
-  # `isFunction`/`functionArgs` became nixpkgs' functor-aware readers (den-hoag-7gp66 P2-OQ15 arm
-  # (i)), and every site here keeps the meaning it had, a functor read as an attrset. No site here
+  # `isFunction`/`functionArgs` became nixpkgs' functor-aware readers,
+  # and every site here keeps the meaning it had, a functor read as an attrset. No site here
   # decides the function-ness of a definition or a default, so none takes nixpkgs' reading.
   inherit (builtins) isFunction;
   inherit (types) rewritesCheck witnessRecord;
 
-  # THE THREAD MARKER (den-hoag-threadedforeign-substsubmodules-abort-srpix): what `threadedForeign`
+  # THE THREAD MARKER: what `threadedForeign`
   # hands a foreign `substSubModules`. nixpkgs types that argument as a module list, built as
   # `mergeOptionDecls` builds one (`setDefaultModuleLocation`): `[ { _file; imports = [ m ]; } ]`.
   # The marker is one such item whose import is an inert function module carrying the element
@@ -182,7 +182,7 @@ let
     ];
   };
 
-  # ── WHAT A DERIVATION DOES WITH EACH FIELD OF ITS BASE (den-hoag-5kic) ─────────────────────────
+  # ── WHAT A DERIVATION DOES WITH EACH FIELD OF ITS BASE ─────────────────────────
   # `types.deriveType` re-completes a SOURCE record cut from a completed base, and which fields cross
   # into it is this partition, as data beside `exportFields` for the reason `exportClasses` is: a
   # field gen's vocabulary gains and nobody classifies fails a cell by name (`ci/tests/derive-type.nix`
@@ -196,7 +196,7 @@ let
   #   identity  — the base's mint and what reads it (ADR-0034): a derivation is not its base, and
   #               never inherits them.
   #   derived   — this boundary's own output, re-derived when the source is exported again (except a witnessed rewrite of
-  #               `check`, the source's stated check, den-hoag-59gnz C1): the
+  # `check`, the source's stated check): the
   #               fourteen protocol fields and the two witnesses published beside them, gen-types'
   #               check witness and the rebuild's.
   #   datum     — the derivation's own record of what it was derived from.
@@ -248,7 +248,7 @@ let
     datum = [ "__derivation" ];
   };
 
-  # ── THE COMPARISON SUBJECT OF A VALUE THAT CAN CARRY A TYPE RECORD (den-hoag-bfc0k) ────────────
+  # ── THE COMPARISON SUBJECT OF A VALUE THAT CAN CARRY A TYPE RECORD ────────────
   # An exported record is CYCLIC — `exportType` publishes `functor.type` as the record itself — and
   # Nix `==` walks an attrset in symbol-interning order, so a bare `==` between two distinct records
   # recurses until the evaluator aborts, uncatchably, whenever `functor` is interned before the first
@@ -285,13 +285,13 @@ let
   #
   # A member of `records` that is not an attrset carries no closures and contributes `{ }`: a grammar
   # position declared to hold a type can hold a caller's string or lambda (`type = "str"`, the NixOS
-  # spelling), and `intersectAttrs` over it is an evaluator type error that `tryEval` does not catch
-  # (den-hoag-6b5ia). Such a value has no back-edge, so the `==` over `v` decides it.
+  # spelling), and `intersectAttrs` over it is an evaluator type error that `tryEval` does not catch.
+  # Such a value has no back-edge, so the `==` over `v` decides it.
   closuresOf =
     let
       # `exportFields` less `description` and `descriptionClass`: a type's PHRASE is data by the protocol, and a nesting
       # type's phrase reads its own evaluation's declarations (`unroledNested`), so testing it for a closure would evaluate
-      # the module set it describes (den-hoag-olrmz). A literal, as the `assert` below spells the same twelve, and bound
+      # the module set it describes. A literal, as the `assert` below spells the same twelve, and bound
       # inside this binding: built from `exportFields` it cost an evaluation that compares a record ~1.8 KB, and as a slot
       # beside it one thunk per evaluation
       fields = {
@@ -347,15 +347,15 @@ let
   # stating a module set, without its own evaluation's outputs (`sameValue.subject`). The phrase is
   # display data by the protocol, never what makes two records one value (two records departing only there fold, check
   # and merge alike), and for a nesting type it is an output of its own module set's declarations, so comparing it
-  # evaluates the module set it describes (den-hoag-olrmz N1, arm (a)). `sameValue a b` decides it; `sameValue.kept m
+  # evaluates the module set it describes. `sameValue a b` decides it; `sameValue.kept m
   # a b` is what a pair that is one value merges to: its first operand, which carries every check either states,
   # publishing the phrase nixpkgs' merge publishes in either declaration order, the join's (`m`, nixpkgs' functor
-  # rebuild) where the two phrases differ (owner-ruled 2026-10-12, den-hoag-olrmz F1). Each phrase field is read
+  # rebuild) where the two phrases differ (owner-ruled 2026-10-12). Each phrase field is read
   # lazily, so the merge step never forces one. The two share one binding, so the library's load pays for one. An
   # ad-hoc override (`adHocChecked`) is no type of the algebra, so it gets no idempotence: its pair is met as two values
   # are (`metWith`), the constructor's join owing its check.
   sameValue = {
-    # ── WHICH NIXPKGS CONTAINERS FORWARD THEIR ELEMENT: ONE TABLE (den-hoag-j2ryo) ─────────────────────
+    # ── WHICH NIXPKGS CONTAINERS FORWARD THEIR ELEMENT: ONE TABLE ─────────────────────
     # nixpkgs decides it in each constructor's own body, never by a name: `listOf` states
     # `getSubModules = elemType.getSubModules` and `substSubModules = m: listOf (elemType.substSubModules m)`.
     # A record carries that decision sealed in its closures, and this library takes no nixpkgs, so the decision
@@ -373,7 +373,7 @@ let
     #             NOT stepped: stepping it spends the fuel on a finite chain nixpkgs serves, and refuses it
     #             (ADR-0039 rule 2 forbids that move). So a cycle through it alone aborts uncatchably, at parity
     #             with nixpkgs' twin, which aborts too, where one through `listOf` refuses by name. The fuel's
-    #             refusal of a finite chain nixpkgs serves is an open defect (rule 1), on den-hoag-sqmc7.
+    #             refusal of a finite chain nixpkgs serves is an open defect (rule 1).
     # A member of `sameValue`, beside `modules` (the module set its `reads` reach), so the library's load pays no
     # binding for it.
     foreignForwarding = {
@@ -429,7 +429,7 @@ let
         spine = false;
       };
     };
-    # ★ THE MODULE SET A DECLARATION STATES (den-hoag-y4w78). nixpkgs reads a declaration's module set off its
+    # ★ THE MODULE SET A DECLARATION STATES. nixpkgs reads a declaration's module set off its
     # `getSubModules` alone (`mergeOptionDecls` collects a declaration's set only where it is not `null`, and
     # `fixupOptionType` mounts a type stating `null` as it is), so a declaration stating `null` contributes no module
     # to its option. A `//` copy that core a record's module set (`// { getSubModules = null; }`) carries its base's
@@ -444,7 +444,7 @@ let
         null
       else
         (importedSubstructure t).modules;
-    # A door's return states no module set where its input states none (den-hoag-y4w78): a door re-derives every
+    # A door's return states no module set where its input states none: a door re-derives every
     # protocol field from the record's gen data, and the module set it re-derives is the substructure the input's copy
     # carried, not the `null` it states. The return is the same departure, stated over the door's record.
     # A record forwarding its module set to an element (a container) is answered LAZILY: its `getSubModules` is its
@@ -471,14 +471,13 @@ let
     # `closuresFirst`'s subject over the record less what one value never forces: its phrase, and, on a record stating
     # a module set (`evaluatesOwnRoles`, ADR-0014's laziness recogniser), the outputs of its own evaluation
     # (`ownEvaluation`), as the doors' copy tests leave them (`doorUnread`). nixpkgs' fold never reads them; read on a
-    # partly merged declared type they evaluate a module set no evaluation holds, refusing a sibling's definition
-    # (den-hoag-stage3-rolesmet-nestedtypes-xr243). The module set decides each and the subject compares the set, so
+    # partly merged declared type they evaluate a module set no evaluation holds, refusing a sibling's definition.
+    # The module set decides each and the subject compares the set, so
     # only a `//` copy departing at them alone answers otherwise. The prefix is taken over the same record, so it
     # never probes them on the record compared; a module-set element nested in it is fenced by the prefix's closures.
     # Its `emptyValue` is left out there too: the module set evaluated over no definitions, decided by the set the
     # subject compares, and deep, so `==` over two evaluations of one set forces their options; outside
-    # `ownEvaluation`, whose fields a door's WHNF read forces, because `emptyValue`'s WHNF forces nothing
-    # (den-hoag-7fb0k).
+    # `ownEvaluation`, whose fields a door's WHNF read forces, because `emptyValue`'s WHNF forces nothing.
     subject =
       v:
       let
@@ -515,10 +514,10 @@ let
         a
         // {
           # nixpkgs' join is its functor's rebuild, which states the constructor's module set: a kept operand stating
-          # none (a nulled copy) publishes the join's (den-hoag-y4w78)
+          # none (a nulled copy) publishes the join's
           ${if a ? getSubModules then "getSubModules" else null} =
             if a.getSubModules == null then m.getSubModules or null else a.getSubModules;
-          # and the rebuild's empty value, never a `//` the rebuild drops (den-hoag-omf1j)
+          # and the rebuild's empty value, never a `//` the rebuild drops
           ${if a ? emptyValue then "emptyValue" else null} = keptEmpty m;
           ${if a ? description then "description" else null} =
             if a.description == b.description or null then a.description else m.description or a.description;
@@ -576,7 +575,7 @@ let
   # (`joinRenames`). A ROW IS A CLAIM THAT THIS TYPE'S CHECK IS THE PARTNER'S AT THE EMBEDDED
   # PARAMETERS: both orders answer with the partner's record, so a row whose checks part swaps them.
   #
-  # ★ A ROW IS REACHED BY THE CONSTRUCTION IT STANDS FOR, NEVER BY A NAME (den-hoag-n8cpq). A type's
+  # ★ A ROW IS REACHED BY THE CONSTRUCTION IT STANDS FOR, NEVER BY A NAME. A type's
   # name is the caller's wherever the vocabulary takes one (gen-types' `enum`, `struct`, `typedef`,
   # `mkOptionType`), so a name-keyed row served `enum "path" [ … ]` as nixpkgs' `path` with its own
   # check dropped. Every row is handed to the export (`types.nix` `defineEmbedded`) and to the
@@ -587,7 +586,7 @@ let
   # published `defineType` and `mkOptionType` hand none, so no caller-written record reaches a row:
   # a type of no row publishes under its own name, as before.
   embeddings = {
-    # gen-types' `enum` (den-hoag-n8cpq item 2): nixpkgs' `enum` is gen-types' `enum` under no name,
+    # gen-types' `enum`: nixpkgs' `enum` is gen-types' `enum` under no name,
     # both checks `elem v <members>`. Its parameter is an INSTANCE's, so this is the row's template:
     # the completion of the vocabulary's `enum` states it at the members it hands the constructor
     # (`default.nix` `completeParametric`), never read off a payload or a name.
@@ -748,7 +747,7 @@ let
   # parameter is decided by (ADR-0034's MINTED regime), read under the completion stamp exactly as
   # `embedsOf` reads a leaf's, so a raw `//` copy keeping its base's mark reaches none. The stamp
   # detects a raw copy and a copy re-completed through the published `defineType`, which keeps the
-  # stale stamp a copy arrives with (`keepStamp`, den-hoag-59gnz).
+  # stale stamp a copy arrives with (`keepStamp`).
   completedMintOf =
     t:
     let
@@ -863,7 +862,7 @@ let
   # `check` on one is refused by name (`adHocFold`). A submodule-bearing v2 type keeps the checked fold,
   # an ad-hoc `check` included, which is enforced as any `check` is: nixpkgs rebuilds such a type at
   # declaration (`substSubModules`), which erases the override silently, and a silent erasure is the
-  # one answer this side does not reproduce (den-hoag-ukitj, owner-ruled 2026-10-09).
+  # one answer this side does not reproduce (owner-ruled 2026-10-09).
   importedFold =
     t:
     # gen-types' `rewritesCheck`, restated inline for cost: a call here is an environment on every
@@ -890,7 +889,7 @@ let
       )
     else if t._protoLeafMerge or false then
       null
-    # ★ A FOLD A GEN LEAF STATES (den-hoag-6orb8 U3). A gen-types record not yet completed here (its
+    # ★ A FOLD A GEN LEAF STATES. A gen-types record not yet completed here (its
     # `verify` and completion stamp, no gen relation) carrying the protocol's `merge` (`typedef { merge; }`)
     # folds as nixpkgs' `mergeDefinitions` folds a `mkOptionType`: each definition passes the type before
     # the fold, blamed on its file; `merge loc` must be a function before `defs` is applied; and the
@@ -922,7 +921,7 @@ let
     else if isV2 t && (t.getSubModules or null) == null then
       v2Fold t
     # a foreign `check` beside a stated `admits` judges each definition with it, as the import's domain conjoins them
-    # (`importedAdmits`, den-hoag-zdp46)
+    # (`importedAdmits`)
     else if checksDefs t then
       (if t ? admits then checkedFold (t // { check = v: t.check v && t.admits v; }) else checkedFold t) (
         importedRawFold t
@@ -987,14 +986,14 @@ let
   # judges beyond that call (`throughout`). Like nixpkgs' it is pre-`apply`. An ad-hoc `check` refuses here
   # as its fold does (`adHocFold`). Below a module set (`sets`) it is the same call over definitions the type's
   # `check` admits, as `importedFold` checks a module set's (`checkedFold`), and each configuration in it is the
-  # merged value that call returned, behind the guard gen's fold puts on that value. Everywhere else it is refused by name (den-hoag-xroc7: open defects under ADR-0039's parity-defect
+  # merged value that call returned, behind the guard gen's fold puts on that value. Everywhere else it is refused by name (open defects under ADR-0039's parity-defect
   # rule): a record gen constructed (`own`, below) states no such metadata, below a gen record the metadata's merged
   # values would be a second evaluation without the checks gen's fold enforces there, and so would a module set
   # below an option of a configuration, whose value gen's guard folds again (`guardedAt`).
   foreignValueMeta = {
     # a record gen constructs: a completion (`__typeSelf`, a met record over a gen join among them) or a relation
     # (`typeMergeRel`); every record gen constructs states one of the two. One predicate, read here and by the engine's
-    # declaration classifier (den-hoag-2tna3); a slot of this functor rather than a binding, which the load would pay
+    # declaration classifier; a slot of this functor rather than a binding, which the load would pay
     own = x: x ? __typeSelf || x ? typeMergeRel;
     __functor =
       self: sets: t: loc: defs:
@@ -1014,7 +1013,7 @@ let
       in
       if self.own t then
         throw "gen-merge: the option `${showOption loc}' does not answer `valueMeta': its type `${describe t}' is gen-merge's own, which states no v2-merge metadata"
-      # a met record over a FOREIGN join is COMPARED, so not gen's own (den-hoag-k4f4g): its metadata is its join's, with
+      # a met record over a FOREIGN join is COMPARED, so not gen's own: its metadata is its join's, with
       # the met record as its type, served only where the meet admits every definition: each passes its check, and its
       # v2 merge, if it states one, reports no `headError` (a check or `verify` owed by another declaration)
       else if t ? __meetJoin then
@@ -1186,13 +1185,13 @@ let
         concatStringsSep ", " (map (d: "`${d.file}'") bad)
       }";
 
-  # ── A CHECK A FOREIGN WRAPPER STATED OVER A GEN RECORD (den-hoag-4ifgb) ─────────────────────────
+  # ── A CHECK A FOREIGN WRAPPER STATED OVER A GEN RECORD ─────────────────────────
   # On this side a type's domain is a gen datum (`verify` | `admits`) and the published `check` is
   # derived from it; nixpkgs refines a domain on the descriptor (`addCheck t p`, `t // { check }`),
   # so a gen record so wrapped states its domain twice and the two disagree. `exportType` binds its
   # `check` once and publishes it beside `_checkWitness`, which holds the same value, so a rewritten
   # `check` is detected BY CONSTRUCTION, never by comparing functions. The protocol is gen-types':
-  # `witnessedCheck` builds the pair and `rewritesCheck` is the test (den-hoag-ydro3, owner-ruled
+  # `witnessedCheck` builds the pair and `rewritesCheck` is the test (owner-ruled
   # arm (ii)), and this unit defines neither. The published `check` is a
   # functor RECORD, as nixpkgs publishes its own v2 checks (`{ __functor; isV2MergeCoherent; }`, the
   # same device for the same question: was this `check` rewritten by `// { check }`?), and the
@@ -1216,16 +1215,16 @@ let
   importedEmpty = t: if (t.emptyValue or { }) ? value then { inherit (t.emptyValue) value; } else { };
 
   # The empty value nixpkgs reads: the `emptyValue` of the record nixpkgs KEEPS, so a `//` over a
-  # record's protocol field is honoured where nixpkgs honours it and dropped where nixpkgs drops it
-  # (den-hoag-omf1j). A declared option's record stating a module set is rebuilt by `fixupOptionType`
+  # record's protocol field is honoured where nixpkgs honours it and dropped where nixpkgs drops it.
+  # A declared option's record stating a module set is rebuilt by `fixupOptionType`
   # (`substSubModules` over its `getSubModules`), so the rebuild's field is read; any other record's own.
   # A record carrying no foreign field (the engine's own bound records) states its empty value in
   # gen's word alone.
   # The rebuild reaches a record only from a ROOT that states a module set: a single-element step stating none
   # (`either`, `oneOf`, a nulled copy) states none for its root too, so every record below it is the one written there.
   # This read is position-free and answers as if the root rebuilt; the record written is read where the root is known,
-  # the positions an evaluation's accessor (`modules.nix` `evAt`) folds (`threadedAs`' `whenEmpty`, den-hoag-vy14u), and
-  # at the bridge, whose accessor states the answer (`rootRebuilds`; den-hoag-ubinn). The called fold (`mergeOption`)
+  # the positions an evaluation's accessor (`modules.nix` `evAt`) folds (`threadedAs`' `whenEmpty`), and
+  # at the bridge, whose accessor states the answer (`rootRebuilds`). The called fold (`mergeOption`)
   # knows no root. gen's fix-up of a foreign `attrTag` root reaches a tag stating no set, and its re-mint there keeps the
   # record's own `emptyValue` (`writtenSlice`). A multi-child step (`attrTag`) states a set when any child does, so a root
   # test reaches only single-element spines.
@@ -1246,7 +1245,7 @@ let
 
   importedDeprecation = t: t.deprecationMessage or null;
 
-  # A type's HEAD JUDGEMENT over a definition set (den-hoag-e6m9d): `null` when it takes them
+  # A type's HEAD JUDGEMENT over a definition set: `null` when it takes them
   # whole, else why not. It is what nixpkgs' `merge.v2` reports as `headError` beyond the pointwise
   # check: a gen record states it beside its fold (`mergeDefs.headJudge`, published by the union
   # constructors), a foreign v2 type answers through its own `headError`, and any other type judges
@@ -1287,7 +1286,7 @@ let
 
   # The value predicate, as a gen-shaped one. A gen leaf's own `check` is CURRIED and must never be
   # applied as `v -> bool`, which is why `verify` is preferred rather than merely tried first.
-  # A foreign `check` is the domain, conjoined with an `admits` the record states beside it (den-hoag-zdp46); a gen
+  # A foreign `check` is the domain, conjoined with an `admits` the record states beside it; a gen
   # leaf's curried `check` (beside `verify` and gen's witness or stamp, `checksDefs` restated inline) is not, and its
   # `verify` is.
   importedAdmits =
@@ -1424,7 +1423,7 @@ let
   # The three sub-protocol answers, as gen's `substructure`. A type that answers none of them is a
   # leaf and gets a leaf's three answers — it declares nothing, it has NO module-set concept (which
   # is what `null` says, and the only thing it says), and it has nothing to rebuild.
-  # ── THE SPINE: A FORWARDING CONTAINER'S MODULE SET AND DECLARATIONS, WITHIN FUEL (den-hoag-iaram) ─
+  # ── THE SPINE: A FORWARDING CONTAINER'S MODULE SET AND DECLARATIONS, WITHIN FUEL ─
   # A one-element container answers `getSubModules` and `getSubOptions` with its element's, the
   # second under the segment it adds. Both are observations of the TYPE, with no value to consume, so
   # on a cycle through containers alone (`r = nullOr (listOf r)`, contractive, so every value
@@ -1447,11 +1446,11 @@ let
   # container is refused on these two reads where it was answered, and so is a cycle passing through a
   # stock foreign container whose override stops forwarding (base answered the override). Both are
   # refusals by name. The finite chain is refused where nixpkgs serves it: an open defect (ADR-0039
-  # rule 1), carried on den-hoag-sqmc7. ★ THE ESCAPE HATCH (S2's posture, den-hoag-n6dh7): a record whose `substructure`
+  # rule 1). ★ THE ESCAPE HATCH (S2's posture): a record whose `substructure`
   # states no `forward` answers for itself, so stating a container's substructure ends the walk there.
   # So does one stating `forward` but carrying no element (a `carries` given by hand over a constructed
-  # container): a container is told by what it carries (den-hoag-i3kma), and its own substructure,
-  # which its fold reads, is its answer (den-hoag-l4bv5).
+  # container): a container is told by what it carries, and its own substructure,
+  # which its fold reads, is its answer.
   forwardStep =
     e:
     if !(isAttrs e) then
@@ -1493,7 +1492,7 @@ let
       in
       st != null && forwardsModuleSet st.element
     );
-  # ── A CARRIAGE GEN CANNOT READ (den-hoag-l4bv5) ─────────────────────────────────────────────────
+  # ── A CARRIAGE GEN CANNOT READ ─────────────────────────────────────────────────
   # A gen type's `carries` states what it wraps by role, written by its constructor beside the `recarry`,
   # `substructure` and fold it states over the same parameter, and the readers below take the role they ask
   # for as present. A `carries` stated by hand (a `//` over a constructed type, or a descriptor's own) can
@@ -1573,7 +1572,7 @@ let
         rebuild = t.substSubModules or (_m: null);
       };
 
-  # THE WARM IDENTITY WALK'S READ OF WHAT A TYPE DECLARES (den-hoag-2b0bx), handed the type and its
+  # THE WARM IDENTITY WALK'S READ OF WHAT A TYPE DECLARES, handed the type and its
   # `importedSubstructure`. Every type answers its own `declares`, except a raw foreign record whose
   # `getSubOptions` is a functor set reaching no function (gen-prelude's `applicability`, verdict
   # `false`): that field is the docs read alone, since nixpkgs' value path never reads it and an
@@ -1707,7 +1706,7 @@ let
     else
       "<a name of type ${builtins.typeOf t.name}>";
 
-  # ── THE IDENTITY A RELATION KEYS ON (den-hoag-5kic) ─────────────────────────────────────────────
+  # ── THE IDENTITY A RELATION KEYS ON ─────────────────────────────────────────────
   # A type's `name` is its VALUE VOCABULARY, the word its messages speak, and for every type a
   # constructor builds it is also the identity a relation decides on. A DERIVATION
   # (`types.deriveType`) keeps its base's name and carries its own identity in `__derivation.id`, so a
@@ -1855,18 +1854,18 @@ let
           false
         # A gen nesting type's relation unions module SETS and descends into no type, so the walk
         # stops there as it does at a foreign record evaluating its own roles: its carried modules
-        # are not types and are not forced (den-hoag-iaram, the gen relation's pre-flight).
+        # are not types and are not forced (the gen relation's pre-flight).
         else if evaluatesOwnRoles t || isNesting t then
           true
         # A gen record carrying its element alone (a one-element container) steps straight to it, the
-        # node `importedWrapped` would list alone, without building that list (den-hoag-iaram: the
+        # node `importedWrapped` would list alone, without building that list (the
         # walk is the gen relation's pre-flight on every redeclaration, so its per-level constant is
         # paid there). A record with more than one role takes the general arm.
         else if t ? carries.element && attrNames t.carries == [ "element" ] then
           go (fuel - 1) t.carries.element
         # A record that wraps nothing (no `carries`, no `nestedTypes`) is a leaf, decidable at once:
         # `importedWrapped` would answer `[ ]` for it, so the walk answers without building that list
-        # (den-hoag-c7uhw: every declared-type fold step asks this of both operands). `{ }` stands on
+        # (every declared-type fold step asks this of both operands). `{ }` stands on
         # the left as in `importType0`: `==` first asks whether its LEFT operand is a derivation, which
         # would force a `nestedTypes.type` member the general arm does not force first.
         else if !(t ? carries) && { } == (t.nestedTypes or { }) then
@@ -1876,7 +1875,7 @@ let
     in
     go importedTypeWalkFuel;
 
-  # ── A RECORD WHOSE `nestedTypes` IS AN OUTPUT OF ITS OWN EVALUATION (den-hoag-a0c4z) ─────────────
+  # ── A RECORD WHOSE `nestedTypes` IS AN OUTPUT OF ITS OWN EVALUATION ─────────────
   # nixpkgs' `submoduleWith` states `nestedTypes = optionalAttrs (freeformType != null) { … }` with
   # `freeformType = base._module.freeformType`, `base` the type's own module set evaluated with NO
   # definitions. Any read of that field, even `? elemType` or `== { }`, is a checked `evalModules` of
@@ -1891,7 +1890,7 @@ let
   # LAZINESS ONLY. What it carries is never read off the payload. `getSubModules` is read only once
   # the payload test holds: a container forwards it to its element, and is never asked.
   #
-  # ★ THE GEN RECOGNISER, outside the rider (it reads no payload; den-hoag-60hql): a record stating
+  # ★ THE GEN RECOGNISER, outside the rider (it reads no payload): a record stating
   # `carries.moduleSet` in gen's own carrying spelling states `nestedTypes` as a function of that set
   # too (a gen submodule's freeform is its module set evaluated, and gen-merge's import of a nixpkgs
   # submodule keeps that field as `unroledNested`), so a copy re-entering this door (gen-schema's
@@ -1922,7 +1921,7 @@ let
       && (t.getSubModules or null) != null
     );
 
-  # ── NESTING-NESS, AND THE TWO PREDICATES THAT READ IT (den-hoag-n6dh7 item 1, item 5) ─────────
+  # ── NESTING-NESS, AND THE TWO PREDICATES THAT READ IT ─────────
   # A NESTING TYPE is one whose value is a nested module tree: it states that tree as data (`nests`,
   # the module set and arguments its nested evaluation takes) and folds through the evaluation's
   # accessor (`mergeDefs.threaded`, the sibling of its called fold). ONE binding, and every reader of
@@ -2025,7 +2024,7 @@ let
     else
       [ ];
 
-  # ★ THE DECLARED OPT-OUT (S2, RULED (i) with the escape hatch, den-hoag-n6dh7 2026-09-27; the
+  # ★ THE DECLARED OPT-OUT (S2, RULED (i) with the escape hatch, 2026-09-27; the
   # pattern is ADR-0023's "declared opt-out as the interim"). An author states the answer the walk
   # below cannot reach by setting `declaresNesting = false` on the foreign type — the container or
   # the self-referential element, either one. It is taken at its word: that type answers `false`
@@ -2123,12 +2122,12 @@ let
   # live above this unit, so this answers the recognition and the rebuild over gen's own
   # constructor happens where they are in scope.
   #
-  # ★ A STOCK CONTAINER WHOSE OVERRIDE NIXPKGS' MOUNT KEEPS IS NOT RECOGNISED (below, den-hoag-e12ro).
-  # den-hoag-n6dh7's stated price (owner, 2026-09-25: an overridden `merge` cannot be told from the stock
+  # ★ A STOCK CONTAINER WHOSE OVERRIDE NIXPKGS' MOUNT KEEPS IS NOT RECOGNISED (below).
+  # The stated price (owner, 2026-09-25: an overridden `merge` cannot be told from the stock
   # one, and is re-homed silently) stands only where the test below does not tell the override: there
-  # the record is still re-homed and loses the override silently, an open defect recorded on
-  # den-hoag-1as3r. A record the test does tell threads, and its `declAt` is refused by name, the price
-  # den-hoag-1as3r arm (iii) states (owner, 2026-10-09: `declAt` kept → refused). The classes are
+  # the record is still re-homed and loses the override silently, an open defect.
+  # A record the test does tell threads, and its `declAt` is refused by name, the price
+  # the owner states (2026-10-09: `declAt` kept → refused). The classes are
   # enumerated below.
   #
   # ★ A RECOGNISED RECORD WHOSE PAYLOAD OFFERS A DIFFERENT ELEMENT THAN IT STATES IS REFUSED BY NAME
@@ -2155,7 +2154,7 @@ let
         keys = if isAttrs payload then attrNames payload else [ ];
         roles = statedRoles t;
       in
-      # ★ AN OVERRIDE NIXPKGS' MOUNT KEEPS IS THE RECORD'S OWN FOLD (den-hoag-e12ro; ADR-0039's serve half,
+      # ★ AN OVERRIDE NIXPKGS' MOUNT KEEPS IS THE RECORD'S OWN FOLD (ADR-0039's serve half,
       # ADR-0025 item 1). nixpkgs folds a record by `merge.v2` where it states one and by its `merge`
       # otherwise. A record stating no `v2` whose own functor rebuilds one that states it (this lib's
       # constructor folds by v2) is a `//` override of that constructor's fold, whatever its `check` (an
@@ -2165,11 +2164,11 @@ let
       # stating a module set whose rebuild forwards the override is therefore not one of the six: it threads
       # (`threadedForeign`) and its own merge folds it, as nixpkgs' does. Asked inline, last, and only of a
       # record the payload test recognises; the functor and the rebuild only of a record whose merge states
-      # no `v2`. NOT DETECTED, OPEN DEFECTS recorded on den-hoag-1as3r, each re-homed and losing its override
+      # no `v2`. NOT DETECTED, OPEN DEFECTS, each re-homed and losing its override
       # silently: (1) an override spelled in `merge.v2` (the record states a `v2`, as the stock one does),
       # `addCheck`-wrapped or not; (2) any override on a release whose constructor states no `v2`: every
       # container on nixpkgs 25.05, and `nullOr` on nixos-25.11 and nixos-26.05; (3) an `either` or `oneOf`,
-      # which states no module set and so cannot thread (den-hoag-p06j3): unrecognised, it would refuse the
+      # which states no module set and so cannot thread: unrecognised, it would refuse the
       # override that preserves the value (`t // { merge = loc: defs: t.merge loc defs; }`) where re-homing
       # serves it.
       if
@@ -2281,7 +2280,7 @@ let
     else
       "gen-merge: `${door}'${if loc == null then "" else " at option `${showOption loc}'"}: ";
 
-  # ── HOMING: WHAT A TYPE BOUND TO A POSITION FOLDS AS (den-hoag-n6dh7 item 5; gate C9) ──────────
+  # ── HOMING: WHAT A TYPE BOUND TO A POSITION FOLDS AS ──────────
   # The type itself when it is gen's own — it states `carries`, is a nesting type, or is a checker
   # stating `verify` — and gen's own container when it is one of the six stock foreign containers
   # (`importedRehome` above) and MAY nest or holds an owed copy (a stock container over no nesting
@@ -2291,12 +2290,12 @@ let
   # so a self-referential stock type is unfolded only as deep as a fold reaches. Otherwise the type
   # itself — UNLESS IT DECLARES A GEN NESTING ELEMENT. Then the container outside the six is
   # rebuilt through its own `substSubModules` so the evaluation threads to the nested tree
-  # (`threadedForeign`, den-hoag-f8mgj arm (T)), and where that rebuild does not state the element it
+  # (`threadedForeign`), and where that rebuild does not state the element it
   # is THE IMPORT REFUSAL (OQ11 (d)), by name, before any fold is taken. `door` names what the caller
   # invoked (7gp66 R6): `evalModuleTree` at the engine's sites, which also carry the option's `loc`,
   # and `mkOptionType` at `importType`, which keeps the refusal (`importType`).
   #
-  # ★ THE STATED PRICE OF OQ11 (d) (owner, 2026-09-25, den-hoag-n6dh7): a foreign container that
+  # ★ THE STATED PRICE OF OQ11 (d) (owner, 2026-09-25): a foreign container that
   # forwards to a gen nesting type it does NOT declare is unobservable, and becomes a silent
   # standalone evaluation through the bridge (`bridge`, below). So does a type carrying the declared
   # opt-out `declaresNesting = false`, by name.
@@ -2323,13 +2322,13 @@ let
               else
                 constructors.${r.container} (homedAt door loc r.element);
           in
-          # ★ THE RECORD'S OWN `check` RIDES ON THE REBUILD (den-hoag-4ifgb M-B): a functor rebuilds
+          # ★ THE RECORD'S OWN `check` RIDES ON THE REBUILD: a functor rebuilds
           # the container and its element, and a refinement `{ x : F e | p x }` is not part of the
           # functor, so `addCheck` over a stock container is rebuilt away unless carried. A foreign
           # record has no witness, so a rewritten check cannot be told from the stock one; the
           # record's check is carried on every re-home, and gen's own fold applies it as a
           # rewritten check (`checkedFold`). One that reaches the nested tree reads the tree's
-          # `check`, its module-value domain (den-hoag-f8mgj arm Q).
+          # `check`, its module-value domain.
           # Stated where a fold asks it too: nixpkgs' fold reads `merge.v2`'s `headError`, never `check`, so the
           # check rides there as nixpkgs' `addCheck` places it, after the rebuild's own (`verifiedMerge.lifted`).
           # It is one lazy binding in the one update: gen's fold never asks `merge.v2`, so it pays that binding alone.
@@ -2357,13 +2356,13 @@ let
       else
         t;
 
-  # ── A VERIFY INSIDE A NIXPKGS SUBMODULE, READ WHERE NIXPKGS READS (den-hoag-dk6zg) ──────────────────────────
+  # ── A VERIFY INSIDE A NIXPKGS SUBMODULE, READ WHERE NIXPKGS READS ──────────────────────────
   # A stock nixpkgs submodule's nested evaluation reads each option's `check` alone, so a `//` copy declared inside
   # it is not read there. Its merge is kept, its headError untouched, and its value served with each option guarded
   # AT ITS OWN READ (`guardedConfig`), on what nixpkgs' read of that option checks: its final definitions, before
   # `apply`, along the members nixpkgs forces. A freeform value is nixpkgs' own: its definitions are internal to
   # nixpkgs' `freeformConfig` and its merged value is not a definition, so a copy below a freeform type is served
-  # (den-hoag-dk6zg OPEN DEFECT D4), as is one read through a sibling's cross-read inside the evaluation (D1).
+  # (OPEN DEFECT D4), as is one read through a sibling's cross-read inside the evaluation (D1).
   guardedSubmodule =
     t:
     if !(isStockSubmodule t) || t ? __guardedSubmodule then
@@ -2398,7 +2397,7 @@ let
   # copy of one does not: its `merge` is its base's and never reads the `verify` it replaced (`replacesVerify`), so
   # it is judged as the copy, here and in `frontierCompleted`. A plain gen container states no `verify`, so it is
   # asked `? verify` first and pays no call. A copy of a gen container over a gen nesting element (`listOf
-  # (submodule …)`) is reached by neither binding and is still served (an open defect, den-hoag-rpuk2).
+  # (submodule …)`) is reached by neither binding and is still served (an open defect).
   guardedAt =
     o: v:
     if !(isAttrs o) then
@@ -2640,7 +2639,7 @@ let
     && x ? functor.payload.modules
     && !(x ? carries || x ? verify);
 
-  # ── A VERIFY THE FOREIGN FOLD CANNOT READ (den-hoag-dyww5) ─────────────────────────────────────────
+  # ── A VERIFY THE FOREIGN FOLD CANNOT READ ─────────────────────────────────────────
   # A `//` copy whose `verify` no completion vouches for (`replacesVerify`) publishes its base's `check`, and
   # a foreign container's fold reads an element's `check` alone (nixpkgs `mergeDefinitions`), so below one
   # the copy's `verify` is read by no one, where gen's own fold reads it bare and under a gen container. So
@@ -2743,7 +2742,7 @@ let
     else
       homedAt door loc e;
   # A foreign container re-homing does not recognise, rebuilt by its own functor over its element completed,
-  # and restricted by its own `check` as every foreign rebuild is (`carryBy`, den-hoag-4ifgb M-B). A record
+  # and restricted by its own `check` as every foreign rebuild is (`carryBy`). A record
   # whose functor rebuilds nothing but whose merged value is typed by the copy itself (nixpkgs `coercedTo`'s
   # `finalType`) keeps its own fold, its merged value restricted by the copy completed, as gen's spine
   # restricts a merged value by its `verify`; one whose copy is on its coercion side alone (`coercedType`)
@@ -2765,7 +2764,7 @@ let
     in
     if isAttrs x && x ? merge && x ? check then
       # the record's own empty value rides on its functor's rebuild, as its check does: the functor rebuilds the
-      # constructor, not a `//` over it (nixpkgs `nonEmptyListOf`'s `{ }` over `listOf`'s) (den-hoag-omf1j)
+      # constructor, not a `//` over it (nixpkgs `nonEmptyListOf`'s `{ }` over `listOf`'s)
       carryBy false t (if t ? emptyValue then x // { inherit (t) emptyValue; } else x)
     else if e == null && replacesVerify final && !(owedCopyAt coerced) && t ? merge then
       valueRestrictedBy (completedElement door loc final) t
@@ -2969,7 +2968,7 @@ let
   # them: the fold re-asks the walk's own predicate where the mark is set (`modules.unionNodeAt`).
   # Bounded by `importedTypeWalkFuel` and `true` AT EXHAUSTION, `canNest`'s posture: a wrong `true`
   # marks a position that folds no union, which allocates the mark and nothing else, where an
-  # unbounded descent through a cycle of containers alone never returns (den-hoag-iaram).
+  # unbounded descent through a cycle of containers alone never returns.
   mayFoldNested =
     let
       go =
@@ -3031,7 +3030,7 @@ let
     in
     go importedTypeWalkFuel;
 
-  # ── THE ROOT FIX-UP: WHERE NIXPKGS REBUILDS A TYPE, GEN DOES (den-hoag-threadedforeign-parity-residue-0hew4, den-hoag-gijly) ─
+  # ── THE ROOT FIX-UP: WHERE NIXPKGS REBUILDS A TYPE, GEN DOES ─
   # nixpkgs' `fixupOptionType` mounts a declared option's type as `t.substSubModules` over the
   # declaration's module set when `t.getSubModules` is non-null, and `t` otherwise, at the option's
   # ROOT only; the rebuild reaches what the root's own `substSubModules` forwards to, and nothing
@@ -3040,14 +3039,14 @@ let
   #   - one declaring NO gen nesting element is mounted as that rebuild, whose merge is the one
   #     served, and its own `check` rides on it (`carriedCheck`); a rebuild that is not an option
   #     type is refused by name (`rootRebuildRefusal`); the rebuild is judged before any read of the
-  #     record's roles, so a copied submodule's `nestedTypes` is never forced (den-hoag-2lmky);
+  #     record's roles, so a copied submodule's `nestedTypes` is never forced;
   #   - one declaring a gen nesting element its marker rebuild does not thread (`threadsAt`) is
   #     mounted as that rebuild where the result declares no gen nesting element; otherwise its
   #     homing threads or refuses by name as before.
   # `site` is the caller's own record, read only past the presence tests (`isOptionRoot`). A gen
   # record (`substructure`, `carries`, `verify`, a nesting type) is gen's own fold, unchanged.
-  # The mount's cost, and its measured out (den-ag-design
-  # reports/den-hoag-gijly-oq2-mount-cost-scout-v0.md, gen-merge 359a36f, nix/Determinate/Lix): on
+  # The mount's cost, and its measured out (gen-merge 359a36f,
+  # nix/Determinate/Lix): on
   # stock submodule roots, against nixpkgs' own evaluation of the same workload, the full mount costs
   # +4.8% thunks and +2.5-3.7% bytes. The alternative, skipping the rebuild for a recognised intact
   # v2 record (`unifiedR`), is 10% cheaper than nixpkgs there, and saves nothing on `attrsOf
@@ -3055,7 +3054,7 @@ let
   # detects, any record whose `substSubModules`, `getSubModules` or functor payload differs from its
   # rebuild, an override assembled from stock parts included (`ySub // intersectAttrs {
   # substSubModules = null; } donor` reads as intact). Adopting it needs a fresh owner reading, and
-  # its ADR-0025 item 1 exception must name that whole class (den-hoag-gijly).
+  # its ADR-0025 item 1 exception must name that whole class.
   homedRootAt =
     door: loc: site: t:
     # presence first, with no binding: every option's root passes here, and a gen root or a leaf
@@ -3104,7 +3103,7 @@ let
   # containers alone, one that crossed or a foreign one no gen constructor built and no door crossed? nixpkgs'
   # `fixupOptionType` rebuilds a gen container over a foreign set through the root's forward,
   # `substSubModules` over the declaration's located set, so the root is mounted as one carrying a crossed
-  # set is (`mountOf`), and its element's modules are located at the declaring file (den-hoag-kjcpb). Where
+  # set is (`mountOf`), and its element's modules are located at the declaring file. Where
   # that mount is not taken (the freeform group, a rebuild declaring a gen nesting element) the root is
   # folded as before.
   #
@@ -3141,10 +3140,10 @@ let
   homedRootFixed =
     let
       # The mount over a module set: the door record's own rebuild with the record's own `check` riding on
-      # it (`carriedCheck`, den-hoag-4ifgb M-B), built from the record handed in, or the container rebuilt
+      # it (`carriedCheck`), built from the record handed in, or the container rebuilt
       # over its element's (`recarry`, the container's own rebuild over another payload). A door record
       # that is a nixpkgs container rebuilds with its element's check carried (`carriedAtDepth`), as the
-      # same container declared twice does: its root's check alone is not its element's (den-hoag-uf3lg).
+      # same container declared twice does: its root's check alone is not its element's.
       mountOf =
         t: m:
         if t ? substructure.mount then
@@ -3234,7 +3233,7 @@ let
               ) typed;
             in
             # nixpkgs' `fixupOptionType` keeps the merged type as it is where the declarations state no module set
-            # (`opt.options == [ ]`, nixpkgs d17afff): the copies' carried sets, never an empty rebuild (den-hoag-b9fl0)
+            # (`opt.options == [ ]`, nixpkgs d17afff): the copies' carried sets, never an empty rebuild
             if own == [ ] then t else s own
           else
             s (
@@ -3330,8 +3329,8 @@ let
       else
         homedAt door loc t;
 
-  # THE RECORD'S OWN `check` RIDES ON THE ROOT'S REBUILD, as on every re-home (den-hoag-4ifgb M-B,
-  # `homedAt`): a refinement `{ x : F e | p x }` is not part of the functor, so `addCheck` over a
+  # THE RECORD'S OWN `check` RIDES ON THE ROOT'S REBUILD, as on every re-home
+  # (`homedAt`): a refinement `{ x : F e | p x }` is not part of the functor, so `addCheck` over a
   # module-set root is rebuilt away unless carried. The rebuild's own `check` stays, so the domain is
   # the meet of the two; a v2 merge reads it as the coherent check its constructor would ship.
   # `r` restricted by the owed record `o`'s check, or refused by name where `o` is an override: the carriage
@@ -3399,7 +3398,7 @@ let
         # a v2 record's `merge` judges its own definitions where nixpkgs reads it, inside a foreign container's fold
         # and at a root alike (`mergeDefinitions` reads only `merge.v2`'s `headError`, never `check`), so the owed checks
         # ride on its `headError` too, as nixpkgs' `addCheck` places its own: the `check` above is marked coherent, and
-        # the mark is true only where the `headError` judges it (den-hoag-jyisy). An owed `verify` is the element's to
+        # the mark is true only where the `headError` judges it. An owed `verify` is the element's to
         # read on its merged value; a root states it for gen's fold (`rebuildClosed.verify`)
         // (
           if isV2 r then
@@ -3448,7 +3447,7 @@ let
       else
         { }
     );
-  # THE SAME CARRIAGE OVER A DECLARATION LIST AND AT EVERY DEPTH (den-hoag-8ip0d). `carriedAtDepth true ts
+  # THE SAME CARRIAGE OVER A DECLARATION LIST AND AT EVERY DEPTH. `carriedAtDepth true ts
   # r` is the rebuild `r` restricted by every check in `ts` (the records it was rebuilt from) that it
   # cannot carry, its element rebuilt over the same carriage of their elements; `carriedAtDepth false t
   # m` is `t.substSubModules m` with its element so carried, as `fixupOptionType`'s rebuild forwards to
@@ -3457,19 +3456,19 @@ let
   # over the authored module sets is carried again. A gen record
   # stating its own check owes nothing where gen's constructor built that check and the rebuild as one
   # (gen relations are exact); a foreign one is owed unconditionally, since a foreign wrapper states no
-  # witness (`homedAt`'s carriage, den-hoag-4ifgb M-B, reads it the same way). A MOUNTED record — a module
+  # witness (`homedAt`'s carriage reads it the same way). A MOUNTED record — a module
   # set that crossed the `mkOptionType` door (`crossedRoot`'s class: the `mount` mark, no `verify`, a
   # module set) — is owed too, though the completion states a gen relation: its check and its rebuild
   # crossed as two values gen did not build as one, so its rebuild is not known to carry its check, and
   # the mount rides that check on it when the record is declared alone (`homedRootFixed`'s `mountOf`).
-  # A redeclaration owes it for the same reason (den-hoag-aux3h). The walk descends through a record
+  # A redeclaration owes it for the same reason. The walk descends through a record
   # that owes nothing itself to an element that does, a gen container's included (`owesIn`). An owed
   # AD-HOC override (`type // { check = ...; }`) of a type stating no module set is refused by name at
-  # any depth (`adHocFold`, den-hoag-ku5dt Q1), as it is alone: the carried record is that override, so
+  # any depth (`adHocFold`), as it is alone: the carried record is that override, so
   # each reader that folds it refuses it. Over a module set the override is owed as any check is. A
   # module set copied with a `// { verify }` is owed too: no rebuild reads `verify`, so a redeclaration would
-  # drop it where the copy declared alone refuses (den-hoag-y4w78); so is such a copy stating no module set while it
-  # carries one, whose carried set a declaration list stating none mounts (den-hoag-b9fl0). The carried record states that `verify`,
+  # drop it where the copy declared alone refuses; so is such a copy stating no module set while it
+  # carries one, whose carried set a declaration list stating none mounts. The carried record states that `verify`,
   # read once on the MERGED value as gen's fold reads a copy's own; folded into each definition's check, it
   # would refuse two definitions whose merged value it admits. A record stating a RETAINED relation (a gen
   # completion over a relation the author stated, `retainedRelation`) is owed as well: its join is the
@@ -3531,10 +3530,10 @@ let
             x = rebuiltOverAt "element" e r;
           in
           # the phrase is the rebuild's own, the record nixpkgs serves here: a constructor stating its own over its
-          # container's (`nonEmptyListOf`) keeps it through the re-carry (den-hoag-wz0un). `r` is the record nixpkgs'
+          # container's (`nonEmptyListOf`) keeps it through the re-carry. `r` is the record nixpkgs'
           # fold reads here (as written where no nixpkgs rebuild reached it, else that rebuild or join), so the re-mint
           # keeps its fields that carry no check (`writtenSlice`), as `rebuild` and `sameValue.kept` keep their record's
-          # `emptyValue` (den-hoag-omf1j, den-hoag-y4w78; den-hoag-f5twc)
+          # `emptyValue`
           if isAttrs x then
             x
             // {
@@ -3710,8 +3709,8 @@ let
       # value declared twice, carried over its own check is re-handed (ADR-0014). A foreign join is rebuilt per
       # evaluation, so a mint over it is no identity over a total preimage (ADR-0034's MINTED): its twins would still
       # be refused, and nixpkgs' `valueMeta` would be refused with them (ADR-0039). It stays COMPARED, the join's
-      # regime, as `meetOf`'s producers do (den-hoag-k4f4g). A single-record re-carry below a container is not yet
-      # minted (den-hoag-k4f4g §3b).
+      # regime, as `meetOf`'s producers do. A single-record re-carry below a container is not yet
+      # minted.
       carriedMint =
         ts: j: os: x:
         if
@@ -3770,7 +3769,6 @@ let
               in
               # the functor rebuilds the constructor, not a `//` over it: the empty value is the one nixpkgs' own
               # rebuild states (`nonEmptyListOf`'s `{ }` over `listOf`'s), read only where an empty value is read
-              # (den-hoag-omf1j)
               if isAttrs y then y // { emptyValue = (t.substSubModules m).emptyValue or { }; } else y;
         in
         if fuel > 0 && owesIn fuel e && isList (e.getSubModules or null) && isAttrs x then
@@ -3789,7 +3787,7 @@ let
     in
     top: if top then go true importedTypeWalkFuel else rebuild importedTypeWalkFuel;
 
-  # ── A FOREIGN RECORD CROSSING THE PUBLISHED `defineType`, CLOSED UNDER ITS OWN REBUILDS (den-hoag-ukitj M2, dw8d3) ──
+  # ── A FOREIGN RECORD CROSSING THE PUBLISHED `defineType`, CLOSED UNDER ITS OWN REBUILDS ──
   # The foreign protocol re-derives a type from its rebuilds: `substSubModules` at a declaration's fixup and `typeMerge`
   # at a redeclaration, each the constructor's own, and neither carries a check or a `verify` the record states beyond
   # the constructor. So the record is returned with every check it states kept, its rebuilds answering it again with
@@ -3804,11 +3802,11 @@ let
       self: t:
       if !(isAttrs t) then
         t
-      # a record stating no relation crosses as itself, its check stated where nixpkgs' fold reads it (den-hoag-v4cw1)
+      # a record stating no relation crosses as itself, its check stated where nixpkgs' fold reads it
       else if !(t ? typeMerge) then
         if isV2 t then t // { merge = self.verifiedMerge.lifted t.check t.merge; } else t
       # a record whose functor's type IS it (a constant constructor's own record, which its rebuild returns) has nothing
-      # to carry, so it crosses as itself, its check stated where nixpkgs' fold reads it (den-hoag-v4cw1)
+      # to carry, so it crosses as itself, its check stated where nixpkgs' fold reads it
       else if
         !(isList (t.getSubModules or null))
         && !(t ? verify)
@@ -3839,7 +3837,6 @@ let
                 if moduleSet || !top then
                   carryBy false o r
                 # a top record stating no module set is the caller's, its check stated where nixpkgs' fold reads it
-                # (den-hoag-v4cw1)
                 else if isV2 r then
                   r // { merge = rebuildClosed.verifiedMerge.lifted t.check r.merge; }
                 else
@@ -3888,7 +3885,7 @@ let
             };
         in
         close true t;
-    # WHETHER A REBUILD DROPS NOTHING THE RECORD STATES (den-hoag-dw8d3 F2): `kept t == kept j`, the rebuild `j` IS the
+    # WHETHER A REBUILD DROPS NOTHING THE RECORD STATES: `kept t == kept j`, the rebuild `j` IS the
     # record `t` at every field a fold reads, `check`, `merge`, `nestedTypes` and `typeMerge` each one value with the
     # record's by the pointer of its slot (as `verifySlice` compares one, so every evaluator answers alike). No function
     # is compared; a rebuild that is not provably the record is carried
@@ -3941,7 +3938,7 @@ let
           { }
       );
     # a gen container's element `r` rebuilt over its declared element `e`: the check and the `verify` `e` states beyond
-    # its rebuild carried on it, since a `//` copy's rebuild is its base's (den-hoag-umpfd: nixpkgs' fixup rebuilds a gen
+    # its rebuild carried on it, since a `//` copy's rebuild is its base's (nixpkgs' fixup rebuilds a gen
     # container through this binding). The check is owed where `e` rewrote it (`rewritesCheck`, the witness pair) and,
     # as `carriedAtDepth` owes one, wherever `e` is foreign, stating no witness; it rides as `carryBy` lays one, per
     # definition, beside the rebuild's own. A `verify` is read on the merged value
@@ -3955,7 +3952,7 @@ let
             r;
       in
       if e ? verify && isAttrs r then rebuildClosed.verify false e.verify c else c;
-    # A DOOR'S RETURN FOR A RECORD NO MINT VOUCHES FOR, ITS `verify` ON THE MERGED VALUE (den-hoag-5f99v): a door
+    # A DOOR'S RETURN FOR A RECORD NO MINT VOUCHES FOR, ITS `verify` ON THE MERGED VALUE: a door
     # re-completing a record stating `verify` with no completion stamp (a nixpkgs record's `// { verify }` copy, or a
     # copy of a door's import) returns an export whose `check` is that `verify` read per definition and whose fold
     # never reads it on the merged value; `rebuildClosed.door` answers minted records only. So the return states `t`'s
@@ -3975,7 +3972,7 @@ let
         // {
           # the coherence `t` declared: `adHocChecked`'s predicate without its module-set clause, so an unmarked
           # `// { check }` copy of a v2 type reads incoherent to nixpkgs' guard as it does raw (ADR-0039 ledger,
-          # 2026-11-24, den-hoag-8irpj); a non-v2 record states no v2 fold, so its check stays coherent
+          # 2026-11-24); a non-v2 record states no v2 fold, so its check stays coherent
           check = {
             __functor = _: t.check;
             isV2MergeCoherent = !(isV2 t) || (t.check.isV2MergeCoherent or false);
@@ -4000,7 +3997,7 @@ let
           else
             { }
         );
-    # ★ A DOOR'S RETURN FOR A CALLER'S FOREIGN RECORD, CLOSED UNDER ITS REBUILDS (den-hoag-d61ws). A door that imports,
+    # ★ A DOOR'S RETURN FOR A CALLER'S FOREIGN RECORD, CLOSED UNDER ITS REBUILDS. A door that imports,
     # re-homes or derives from a foreign record `t` returns gen's record `r` carrying `t`'s check, and nixpkgs
     # re-derives a declared type through `r`'s rebuilds (`substSubModules` at the fixup, the later declaration's
     # `typeMerge` at a redeclaration, and gen's `substructure.rebuild` below a gen container), each its constructor's,
@@ -4012,12 +4009,12 @@ let
     # parameters, is not `t`'s to judge (`joined`). The base is the constructor `t`'s functor names (`importedPartner`),
     # the one field no closure rewrites, joined with itself as that constructor joins: never `t`'s own join, which for a
     # door's return (`defineType`'s) is closed, the check already standing in it, so a check laid relative to it judged
-    # nothing (den-hoag-dyagb). A functor naming a gen record (a descriptor whose functor names the door's own return)
+    # nothing. A functor naming a gen record (a descriptor whose functor names the door's own return)
     # names no foreign constructor, and there the base is `t`'s own join, the author's relation. Membership in the base
     # is asked only of a value `t`'s check rejects (`joined`): its `check`, which reads a container at its own depth
     # only, and, where its functor states a payload, its own merge of the value as one definition, forced. A RETURN
-    # RE-ENTERED THROUGH A SECOND DOOR stays closed by construction
-    # (den-hoag-dyagb): a door that completes `r` again derives its exported `typeMerge` from the gen data
+    # RE-ENTERED THROUGH A SECOND DOOR stays closed by construction:
+    # a door that completes `r` again derives its exported `typeMerge` from the gen data
     # `exportClasses` names (`typeMergeRel`, or `retainedRelation`) and its `substSubModules` from `substructure`, so
     # those data are closed as the exported fields are, and a completion derives the closed rebuild again. A gen record,
     # and a descriptor that is no option type, is returned as it is; a gen record a caller checked is closed by the
@@ -4025,7 +4022,7 @@ let
     # `own`, `joined`, `rebuild`), so its load pays no symbol for them. A member of `rebuildClosed`.
     imported =
       t: r: if t ? typeMergeRel || !(isOptionType t) || !(isAttrs r) then r else rebuildClosed.own t r;
-    # ★ A CALLER-CHECKED VERIFY COPY STATES ITS `verify` IN ITS CHECK BEFORE ITS CLOSURE (den-hoag-fzbap): the doors'
+    # ★ A CALLER-CHECKED VERIFY COPY STATES ITS `verify` IN ITS CHECK BEFORE ITS CLOSURE: the doors'
     # `verify` arm re-completes a checked `// { verify }` copy `carriedCopy` cannot return as itself (a door's import of
     # a nixpkgs record, which has no mint; a gen record whose `merge` nixpkgs' `addCheck` replaced), and the completion
     # publishes the caller's check as its witnessed rewrite, where nixpkgs reads it per definition with the copy's
@@ -4047,7 +4044,7 @@ let
               isV2MergeCoherent = true;
             };
       };
-    # ★ A GEN RECORD A CALLER CHECKED, CLOSED BEFORE A DOOR COMPLETES IT (den-hoag-1b55t): `imported`'s closure with no
+    # ★ A GEN RECORD A CALLER CHECKED, CLOSED BEFORE A DOOR COMPLETES IT: `imported`'s closure with no
     # guard, `r`'s rebuilds and gen data closed over `t`'s check, relative to `t`'s base. A caller's check laid on a gen
     # record (nixpkgs' `addCheck`, or `// { check }`) is a `//` copy, so the record's rebuilds and gen data ride into it
     # closed over its earlier checks only; a door completing it derives every exported field from those data, and
@@ -4057,11 +4054,11 @@ let
     # (`departsOnlyOutside { check = null; }`: a copy departing elsewhere, a `// { description }`, is not closed again).
     # The closure runs BEFORE the completion, so the stamp the completion ties is tied over the closed record, and none
     # is forged (ADR-0034). The doors' `verify` arm, which answers before that test, hands a checked `// { verify }`
-    # copy it re-completes to `own` too, over its `stated` check, and `own` states the record's `verify` on every rebuild it answers
-    # (den-hoag-jyisy, den-hoag-xj4tw); a checked gen `nullOr` of a keyed nixpkgs submodule declared twice keeps its
+    # copy it re-completes to `own` too, over its `stated` check, and `own` states the record's `verify` on every rebuild it answers;
+    # a checked gen `nullOr` of a keyed nixpkgs submodule declared twice keeps its
     # check through `carryBy`'s root carriage. Still residue: `deriveType` over a checked verify copy of a gen `nullOr` of
-    # a keyed nixpkgs submodule, in gen's engine, drops the laid check declared twice (den-hoag-grkfk).
-    # Each join is decided on the join itself, the record nixpkgs' coherence guard judges (den-hoag-kr84r): a join that
+    # a keyed nixpkgs submodule, in gen's engine, drops the laid check declared twice.
+    # Each join is decided on the join itself, the record nixpkgs' coherence guard judges: a join that
     # is an ad-hoc override again (a v2 record whose functor rebuilds it) is refused by name, and a coherent join owes
     # `t`'s check on the values `t`'s own parameters admit, which for a v2 override are those its v2 merge was built at.
     own =
@@ -4102,7 +4099,7 @@ let
             // {
               check = {
                 # `t`'s check is asked first, and membership only of a value it rejects, as the `params` arm and `meetOf`
-                # ask (den-hoag-xsfn4): an accepted value is forced no further than the check reads. Membership is the
+                # ask: an accepted value is forced no further than the check reads. Membership is the
                 # base's head and, where the base's functor states a payload, `b`'s own merge of the value as one
                 # definition, forced. An override base's head is its v2 merge's `headError`, as `eitherChosen` asks a v2
                 # member, never its check, which is the debt. A base whose functor states no payload is judged by its
@@ -4221,7 +4218,7 @@ let
         # below the root (`rebuildClosed.verify`: a v2 merge reads it on the merged value in `headError`, where a
         # union choosing its member reads a rejection; a non-v2 one is lifted, its own check per definition).
         # Neither a foreign constructor's rebuild nor a gen completion's, which this closure replaces, states a
-        # `verify` the record states beyond it (den-hoag-jyisy, den-hoag-xj4tw)
+        # `verify` the record states beyond it
         owed =
           if t ? verify then
             x:
@@ -4341,7 +4338,7 @@ let
       r
       // rebuild o r
       # a return that publishes `t`'s own `merge` (a re-home returning `t` as itself) states `t`'s check where nixpkgs'
-      # fold reads it (den-hoag-v4cw1); told by the slot as `kept` tells a rebuild that IS the record, an `==` over the
+      # fold reads it; told by the slot as `kept` tells a rebuild that IS the record, an `==` over the
       # `merge` slot that is equal by its pointer, so a spurious equal only states the check again
       // {
         ${if r ? merge then "merge" else null} =
@@ -4352,7 +4349,7 @@ let
           else
             r.merge;
       };
-    # ★ A STAMPED NESTING RECORD A PUBLISHED DOOR RETURNS AS ITSELF, FACING NIXPKGS' EVALUATION (den-hoag-olrmz). A
+    # ★ A STAMPED NESTING RECORD A PUBLISHED DOOR RETURNS AS ITSELF, FACING NIXPKGS' EVALUATION. A
     # record the doors return with no `carriedCopy` admission, stating a `verify` over a module set below it, publishes
     # the foreign half `carriedCopy` publishes: the one-definition projection as its union-dispatch `check`, the `verify`
     # on its merged value (`verifiedMerge`, a non-v2 fold `lifted` with its own check per definition, so nixpkgs judges
@@ -4464,7 +4461,7 @@ let
     # a record's rebuild is the one its completion's export published (`_substSubModulesWitness`), closed over that
     # completion, so it cannot carry a `verify` the record states beyond it; a rewritten one is the record's own
     stale = r: { w = r._substSubModulesWitness or null; } == { w = r.substSubModules or null; };
-    # ★ A `verify` STATED WHERE A FOLD ASKS MEMBERSHIP (den-hoag-dw8d3). `verifiedMerge vf m` is `m` with `vf` read once on
+    # ★ A `verify` STATED WHERE A FOLD ASKS MEMBERSHIP. `verifiedMerge vf m` is `m` with `vf` read once on
     # its merged value: a v2 merge states a rejection where nixpkgs' `addCheck` states its check, in `headError` after its
     # base's, so a union choosing its member by `headError` moves on to the next one, and its value refuses by name for a
     # reader that takes the value past the `headError` (gen's called forms do); a wrapper over one reads its `headError`
@@ -4472,7 +4469,7 @@ let
     # base, for a reader that judges a definition set itself (`importedHeadJudge`). `verifiedMerge.lifted` states a
     # non-v2 merge in the v2 protocol, which is the only one with a channel for a merged-value judgement.
     # `verifiedMerge.projection own vf base` is the check a reader asking membership per definition is given (nixpkgs'
-    # union over a non-v2 member, den-hoag-d74w0 arm (ii)): `own`, then `vf` on `base`'s merge of the definition alone
+    # union over a non-v2 member): `own`, then `vf` on `base`'s merge of the definition alone
     # (a refusal there is `false`); gen's folds read `own` (`__verifyProjection`) and the merged value's `verify`.
     # A member of `rebuildClosed`, so the library's load pays nothing for it.
     verifiedMerge = {
@@ -4620,9 +4617,9 @@ let
   #     (`deferredModuleWith`), relabels it, or drops `getSubModules` from its rebuild. A sibling
   #     whose `getSubModules` is not a list states no module set, and the walk does not ask it:
   #     `s marker` is the walk's own call, one nixpkgs never makes, and an override that reads its
-  #     stock rebuild's `null` aborts on it uncatchably (den-hoag-87nvk). The sibling still receives
+  #     stock rebuild's `null` aborts on it uncatchably. The sibling still receives
   #     whatever the container's own rebuild hands it, which this does not decide: one that stores a
-  #     module set while stating none is an open defect at `threadedForeign` (den-hoag-87nvk).
+  #     module set while stating none is an open defect at `threadedForeign`.
   # A sibling's answer is a value, read to weak head normal form only; a rebuild that reads the
   # marker as modules meets its import, which throws the import refusal (`threadMarker`), so a
   # consumer the declarations do not show still refuses by name, never folding an empty module.
@@ -4682,7 +4679,7 @@ let
     # walk's own refusals (exhaustion, the marker's import) are the import refusal already
     go importedTypeWalkFuel t r;
 
-  # ── AN UNRECOGNISED CONTAINER THREADS THROUGH ITS OWN REBUILD (den-hoag-f8mgj, owner-ruled arm (T)) ─
+  # ── AN UNRECOGNISED CONTAINER THREADS THROUGH ITS OWN REBUILD (owner-ruled arm (T)) ─
   # A foreign container outside the six, declaring a gen nesting element, is rebuilt by its own
   # `substSubModules`, handed a module list that carries a marker (`threadMarker`). Every stock
   # container's rebuild calls its element's `substSubModules`, and a gen element answers the marker
@@ -4698,8 +4695,8 @@ let
   # container that drops its argument would otherwise reach the nested tree through the bridge, a
   # second ROOT evaluation outside this one graph, which loses one graph (ADR-0012), the declared
   # identity of the tree's options (ADR-0034's rider, ADR-0025 item 1) and costs an evaluation per
-  # tree. ★ AN OPEN DEFECT, NOT A PRICE (the owner's parity-defect rule, 2026-10-09, rule 1; OQ1 arm
-  # (a), 2026-10-10; carried on den-hoag-p06j3): where nixpkgs serves the shape (a foreign `either` or
+  # tree. ★ AN OPEN DEFECT, NOT A PRICE (the owner's parity-defect rule, 2026-10-09, rule 1; ruled
+  # 2026-10-10): where nixpkgs serves the shape (a foreign `either` or
   # `oneOf` holding a gen submodule below `coercedTo` or `uniq`, or a hand-rolled container that
   # does not thread), the refusal stays until gen serves it. No threading door lands: nixpkgs' own
   # rebuild cannot change, and a carrier on the gen element fails the delivery check and leaks. A
@@ -4720,8 +4717,8 @@ let
   # above, and the second has no predicate here. Inside it sits a position the declarations do not
   # show whose merge STORES the handed list (`deferredModule`): its value carries the marker item,
   # silent on inspection, and refuses by name where the list is evaluated (the marker's import).
-  # ★ AN OPEN DEFECT, NOT A PRICE (the owner's parity-defect rule, 2026-10-09, rule 1; arm (a),
-  # 2026-10-10; carried on den-hoag-87nvk): a DECLARED sibling whose `getSubModules` does not show
+  # ★ AN OPEN DEFECT, NOT A PRICE (the owner's parity-defect rule, 2026-10-09, rule 1; ruled
+  # 2026-10-10): a DECLARED sibling whose `getSubModules` does not show
   # the module set it stores (`deferredModuleWith` stating `null`) is not asked by `threadsAt`, and a
   # container that rebuilds it hands it the marker. It is SILENT on inspection (gen reads `<gen-merge
   # thread marker>` where nixpkgs reads `static`; rule 4 ranks it first) and refused by name where
@@ -4770,16 +4767,16 @@ let
         # fold read it as a key with no element folded under it
         // (if lvT != null then { emptyValue.value.__genTEmpty = true; } else { })
       );
-      # ── A CHAIN KEYED BY ITS STATED STEPS (den-hoag-fozin, den-hoag-rlskz; ADR-0039's serve half,
+      # ── A CHAIN KEYED BY ITS STATED STEPS (ADR-0039's serve half,
       # ADR-0025 item 1) ─
       # A LEVEL is a chain of step-free wrappers (`unique`, `coercedTo`, `nullOr`: each folds its
       # element at its own loc, as gen's `nullOr` states with `forward = null`), then ONE
       # `attrsWith` step (any placeholder, lazy or strict). Below it sits either
-      #   · on a LAZY step, step-free wrappers, then a gen element that may nest (`one`,
-      #     den-hoag-fozin): the functors state every capture site sits one key below the fold's
+      #   · on a LAZY step, step-free wrappers, then a gen element that may nest (`one`):
+      #     the functors state every capture site sits one key below the fold's
       #     result, so the split keys the result's attribute names, which forces no element, and
       #     reads a site only when its element is read;
-      #   · on either step, any other record that may nest (`node`, den-hoag-rlskz, den-hoag-i01nx):
+      #   · on either step, any other record that may nest (`node`):
       #     the functors state each key holds that record's fold, so each key is a CONTAINER NODE
       #     whose own walk is the record's level, read off the fold's result at that key only, and
       #     whose value is this chain's fold read at that key. A key's siblings are never forced to
@@ -4791,7 +4788,7 @@ let
       # site, which forces what nixpkgs' strict merge forces and no more, and the run stays the
       # authority there. Off a level (`null`) the eager `sitesOf` walk stays.
       #
-      # A LIST LEVEL (den-hoag-obi4j): a `listOf` step over a record that may nest, and is not a gen
+      # A LIST LEVEL: a `listOf` step over a record that may nest, and is not a gen
       # element, is a node level whose positions are the segments nixpkgs' merge names
       # (`[definition n-entry m]`). Its functor does not state them and its result does not hold
       # them, so they are keyed from the DEFINITIONS the step folds, by gen's own `listOf` split (the
@@ -4807,33 +4804,33 @@ let
       # stock, and keep the eager walk; so do a definition a `coercedTo` above the step coerces and
       # a result that is not a list (`at`).
       #
-      # ★ AN OPEN DEFECT (parity-defect rule 1; formerly enumerated under ADR-0025 item 1;
-      # den-hoag-i01nx, den-hoag-obi4j; carried on den-hoag-zm7rd): where a `listOf` step is not a
+      # ★ AN OPEN DEFECT (parity-defect rule 1; formerly enumerated under ADR-0025 item 1):
+      # where a `listOf` step is not a
       # level by that rule, a record that may nest below it is walked eagerly, and aborts uncatchably
       # where nixpkgs serves with an element whose own tree reads the read tree: a list below or above
       # any `unique` (`uniq (listOf (lazyAttrsOf e))` with a key below the list `mkIf` on the read
       # tree), a list on a chain with any overridden or `addCheck` record, and a list below a
       # `coercedTo` that coerces one of its definitions or one at a keyed level above it.
       #
-      # ★ THE STATED PRICE, an extension of den-hoag-n6dh7's (owner-accepted 2026-09-25: a stock
+      # ★ THE STATED PRICE, an extension of the stock-container price (owner-accepted 2026-09-25: a stock
       # container whose `merge` was overridden cannot be told from the stock one, since Nix cannot
       # compare functions): the steps are TRUSTED from the functor names, at each level. The
       # run stays the authority over which tree sits at which key. A tree the merge folds under a key
       # not its own (keys renamed, swapped or fanned out) is the host's child at its declaring
       # position where the levels are keyed from the definitions, else at the read position, read
-      # where the merge put it (`movedRead`, den-hoag-lif3n, den-hoag-i4j0n); two entries of the
+      # where the merge put it (`movedRead`); two entries of the
       # result at one loc are each keyed at their own entry (`entryAt`). So a chain whose
       # stock-named `attrsWith` step, lazy or strict, has a merge that holds no element's tree at a
       # key read (one key deeper) is refused by name at the key read (`statedStepRefusal`), where
-      # nixpkgs serves it — that refusal is an OPEN DEFECT (parity-defect rule 1), carried on
-      # den-hoag-zm7rd, not part of the price; one whose result is not an attrset keeps the eager
+      # nixpkgs serves it — that refusal is an OPEN DEFECT (parity-defect rule 1),
+      # not part of the price; one whose result is not an attrset keeps the eager
       # walk (below the option's own strict step, keyed over definitions, it is refused by name). The
       # same trust reaches a node's REGIME: a node keys its elements exactly where its stated
       # record's NAME says it does (`keysExactly`), so a stock-named `attrsOf`, `listOf` or `nullOr`
       # whose merge was overridden to a lazy one is keyed exactly, as its name states.
       #
-      # ★ AN OPEN DEFECT, NOT A PRICE (owner's parity-defect rule, 2026-10-09, rule 1; carried on
-      # den-hoag-zm7rd): a merge that reads its elements' values. The capture fold runs the merge over
+      # ★ AN OPEN DEFECT, NOT A PRICE (owner's parity-defect rule, 2026-10-09, rule 1):
+      # a merge that reads its elements' values. The capture fold runs the merge over
       # site records, so a merge deciding placement on a value places as the records lead it. A moved
       # read re-runs the threaded fold over this evaluation's values at the read path (`qRead`) and
       # serves the element the capture placed there; an element that fold reached otherwise, placed
@@ -4984,7 +4981,7 @@ let
                           key = x.key + 1;
                           # unguarded: `forwardStep` answers `null` for a record stating `forward` but no
                           # `carries.element`, and this read then aborts as it did before that answer existed;
-                          # no cell reaches it (den-hoag-l4bv5)
+                          # no cell reaches it
                           e = (forwardStep x.e).element;
                         }
                       ]
@@ -4992,7 +4989,7 @@ let
                       [ ];
                 }
               );
-              # SEEN STOCK (den-hoag-obi4j): `x` is what its own functor builds, as far as its fold is concerned: its
+              # SEEN STOCK: `x` is what its own functor builds, as far as its fold is concerned: its
               # `merge` and `substSubModules`, and each attribute of a record `merge`, are bound where a fresh
               # build binds them (a `//` override binds them where it is written); no function is compared
               seen =
@@ -5090,7 +5087,7 @@ let
         else
           lv;
       lvT = levels true t;
-      # ── THE OPTION'S OWN STRICT STEP OVER A STOCK LAZY STEP (den-hoag-i01nx v1, arm OV) ─
+      # ── THE OPTION'S OWN STRICT STEP OVER A STOCK LAZY STEP (arm OV) ─
       # A strict step at the option's own level whose element is a stock container gen re-homes,
       # directly over the gen element (`lazyAttrsOf e`), is keyed as gen keys `attrsOf (lazyAttrsOf
       # e)`: its keys by gen's own `attrsOf` split over the option's definitions (definedness, as
@@ -5156,7 +5153,7 @@ let
         el: loc: r:
         map (k: {
           step = [ k ];
-          # the site found at `k`, whichever key's it is: its loc and its definitions (den-hoag-lif3n)
+          # the site found at `k`, whichever key's it is: its loc and its definitions
           loc =
             let
               v = r.${k};
@@ -5342,7 +5339,7 @@ let
                       if un then
                         # the merge, over this evaluation's values, reached an element the same merge over
                         # the definitions' sites does not hold at the key read: placed there, or read
-                        # while deciding placement (den-hoag-lif3n)
+                        # while deciding placement
                         "${doorAt door eloc}the option type `${nameOf t}' reads its elements' values in its merge, "
                         + "and over this evaluation's values it reached this element, placed at the key read or read "
                         + "while deciding placement, where the same merge over the definitions' sites holds another "
@@ -5352,7 +5349,7 @@ let
                         + "to is then evaluated standalone"
                       else if at.other or false then
                         # the merge read an element whose own position the same
-                        # merge over the definitions' sites gave to another element (den-hoag-lif3n)
+                        # merge over the definitions' sites gave to another element
                         "${doorAt door eloc}the option type `${nameOf t}' reads its elements' values in its merge, "
                         + "and the same merge over the definitions' sites put another element at this element's own "
                         + "position, so no nested tree of this evaluation is this element's there. Declare a merge "
@@ -5360,7 +5357,7 @@ let
                         + "the type and take the stated price: a nested tree it forwards to is then evaluated "
                         + "standalone"
                       else if at.sharedLoc or false then
-                        # a loc two entries of the result share (den-hoag-lif3n)
+                        # a loc two entries of the result share
                         "${doorAt door eloc}the option type `${nameOf t}' folds two entries of its result at this "
                         + "loc, so no one nested tree is this loc's, and its merge read an element here. Declare the "
                         + "entries at distinct locs, or state `declaresNesting = false' on the type and take the "
@@ -5454,7 +5451,7 @@ let
         # `i` (`es`), read off it as the node at that entry (`finishAt`, `heldAt`). A stock chain's
         # fold keeps the split's ranks wherever the level stands (`seen`), so no input seen reaches
         # an outcome of its own here: it states the rank premise where an element is read, and
-        # refuses at the position READ (q6d1z's rule) should a chain ever break it (den-hoag-obi4j)
+        # refuses at the position READ (q6d1z's rule) should a chain ever break it
         else if lv != null && lv ? es then
           builtins.genList (
             i:
@@ -5537,7 +5534,7 @@ let
       # for it. A site under another key (the merge moved it) is the moved read: below a node keyed
       # from the result, the node's child at its path `p` in the node's result, which the node's split
       # keys there (`movedRead`), or, on a chain with no list level, the threaded fold's own answer
-      # at the read path (`qRead`) (den-hoag-lif3n, den-hoag-i4j0n).
+      # at the read path (`qRead`).
       heldAt =
         rd: base: k: p: r: x:
         if isAttrs r then
@@ -5592,8 +5589,7 @@ let
           v;
       # The capture sites of `v`, each with its path in `v`, in `sitesOf`'s order; `sharedAt`, the locs
       # two of them share (`{ }` where none is, read off one name table); `entryAt`, the steps of an
-      # entry at a shared loc: the loc's own, then a marker no attribute step or index spells
-      # (den-hoag-lif3n).
+      # entry at a shared loc: the loc's own, then a marker no attribute step or index spells.
       sitesAt =
         p: v:
         if isAttrs v then
@@ -5699,7 +5695,7 @@ let
       # (`coercedTo`, `attrsWith`) folds by `merge.v2` and never reads the record's `check`. A check
       # that reaches the nested tree (`unique`'s is its element's, `coercedTo`'s calls
       # `finalType.check`) reads the tree's `check`, its module-value domain, which reads only the
-      # value (den-hoag-f8mgj arm Q). The verdict names the container, never its `description`,
+      # value. The verdict names the container, never its `description`,
       # which reads the element's and so the tree's refusing one.
       nt = t.nestedTypes or { };
       checkedThreaded = checkedFold {
@@ -5754,7 +5750,7 @@ let
                     null
                   else
                     map (x: if under base x.site.loc != null then stepOf base x.site.loc else x.path) (sitesAt [ ] rB);
-                # off a node, a loc two entries of the result share places no element (den-hoag-lif3n): the
+                # off a node, a loc two entries of the result share places no element: the
                 # eager split keys each entry at its own position there, and below a node it keys none
                 shared = if checked then { } else sh;
                 sub =
@@ -5835,7 +5831,6 @@ let
             else if i.onLevel && i.lv ? node && st != [ ] && i.sub ? ${head st} then
               # an element whose own node the capture gave another key's tree, at steps that node's eager
               # split did not key: a merge reading its elements' values placed it otherwise there
-              # (den-hoag-lif3n)
               (
                 if
                   i.sub.${head st}.lv == null
@@ -6052,7 +6047,7 @@ let
     + "at a position the merge returns as a value, or state `declaresNesting = false' on the type and "
     + "take the stated price: a nested tree it forwards to is then evaluated standalone";
 
-  # The stated-step refusal's text (den-hoag-fozin): a chain keyed by the step its functors state,
+  # The stated-step refusal's text: a chain keyed by the step its functors state,
   # whose merge folded no element of its own at the key read, `at`.
   statedStepRefusal =
     door: at: t:
@@ -6082,7 +6077,7 @@ let
     containerNodes = false;
     # Asked with an accessor (`threadedAs`' `whenEmpty`), does the fix-up rebuild the record here? The accessor's own
     # `rootRebuilds`, which this record does NOT state: an accessor built from it (`bridge // { rootRebuilds = …; }`)
-    # states its answer, and one that states none is refused, never handed a default (den-hoag-ubinn)
+    # states its answer, and one that states none is refused, never handed a default
     child =
       site:
       if site ? containerNodes then
@@ -6091,7 +6086,7 @@ let
       else
         nestedTreeAt site.nests.calledMode site;
     # Its child for an EMPTY VALUE: the tree over none, never a merge at a position, which is the one
-    # place nixpkgs evaluates a nested tree named by the placeholder (den-hoag-hnz4t).
+    # place nixpkgs evaluates a nested tree named by the placeholder.
     emptyChild = site: emptyTreeAt site.nests.calledMode site;
   };
   # The accessor an empty value folds through: the bridge's, wherever its `emptyChild` rides, and
@@ -6161,7 +6156,7 @@ let
   # So a foreign join is taken only where it keeps each operand's stated NAME at every depth the
   # operand wraps a type; otherwise the pair refuses.
   #
-  # ★ A REDECLARATION IS THE MEET (den-hoag-l1j4q, owner-ruled 2026-10-06). Read as a join, `port ∥
+  # ★ A REDECLARATION IS THE MEET (owner-ruled 2026-10-06). Read as a join, `port ∥
   # int → int` is an upper bound; read as the meet, which is the ruled reading, it drops `port`'s
   # check. A join this witness takes is met at the step (`lib/modules.nix` `mergeTypesBy`, through
   # `metWith`), and a relation's `meets` answer at `declaredPair` is met by the same function. A join
@@ -6781,7 +6776,7 @@ let
           null;
     in
     # A row's LIST parameter (an `enum`'s members) is this type's own content, so a join that does not
-    # keep every element of it drops this type's check, whatever names it keeps (den-hoag-n8cpq item 2).
+    # keep every element of it drops this type's check, whatever names it keeps.
     if
       joined == null
       || joinRenames joined self
@@ -6905,7 +6900,7 @@ let
   # `nullaryRel`).
   statesPayload = t: ((t.functor or { }).payload or null) != null;
 
-  # ── THE MEET'S IDENTITY (den-hoag-hnd82 Q1, owner-ruled 2026-10-14: mint the meet) ────────────
+  # ── THE MEET'S IDENTITY (owner-ruled 2026-10-14: mint the meet) ────────────
   # A met record is a gen-merge CONSTRUCTION, `gen-merge.meet`, over its join and the operands it owes,
   # so its identity is structural through the one mint (ADR-0034), as a composite's is (`lib/types.nix`
   # `identified`): one tag per member, a member sealed where its own identity is, `__sealed` beside the
@@ -6918,7 +6913,7 @@ let
   # join's, which is how every later step reads it as owed (`metWith`), so the pair states the meet's
   # debt and not what its mark was minted over. The producers mint only over a join gen-merge constructed,
   # one stating the mint's mark (`? __mint`, as `carriedMint` asks): over a foreign join the met record
-  # is COMPARED (den-hoag-k4f4g). Each field is guarded inline by `types ? mkIdentity` and that mark, as
+  # is COMPARED. Each field is guarded inline by `types ? mkIdentity` and that mark, as
   # `identified` is: a binding for the guard would cost every load a thunk. The witness IS bound once, a
   # trade: +1 load thunk for -1 thunk on every met record.
   metWitness = {
@@ -6936,7 +6931,7 @@ let
       // extra
     ) [ ] (self.name or "meet");
 
-  # ── THE MEET (den-hoag-l1j4q, owner-ruled 2026-10-06) ──────────────────────────────────────────
+  # ── THE MEET (owner-ruled 2026-10-06) ──────────────────────────────────────────
   # A redeclared option accepts a definition only where EVERY declared check accepts it. `meetOf j os`
   # is the join `j` (the carrier: its fold, name, functor) restricted by each check in `os`, published as
   # a witnessed rewrite (`check` is not `_checkWitness`), so every later step sees it as owed.
@@ -6950,7 +6945,7 @@ let
       # record, its `verify`. Where its `check` is the witness its verify published, `verify` is read
       # alone, as `ov` reads it: that saves one check call per value, and no measured verdict moves
       # (a `verify` no completion states, `replacesVerify`, a foreign operand's or a gen copy's, is owed on
-      # the merged value, `vf`, instead: that operand's domain is its check alone, den-hoag-5f99v)
+      # the merged value, `vf`, instead: that operand's domain is its check alone)
       dom =
         o:
         let
@@ -7112,7 +7107,7 @@ let
       ids = metIdentity j (metWith.anything.freeformLeaf os) { } met;
     in
     # a `verify` no completion's check states: a foreign operand's, or a gen `//` copy's that replaced its completion's
-    # (`replacesVerify`). A definition alone is not the value it refines (den-hoag-5f99v). The test is spelled inline
+    # (`replacesVerify`). A definition alone is not the value it refines. The test is spelled inline
     # here and in `vf`, which only the verified record binds: a binding in this `let` is paid by every meet (ADR-0032)
     if !(builtins.any (o: o ? verify && (!(o ? typeMergeRel) || replacesVerify o)) os) then
       met
@@ -7138,7 +7133,7 @@ let
           verify = vf;
           # stated where a fold asks membership: a v2 merge's rejection in `headError`, so a union choosing its member by
           # it moves on to the next one; a non-v2 join is lifted, its own check per definition, as `rebuildClosed.verify`
-          # lifts one (den-hoag-5f99v)
+          # lifts one
           check =
             if met.merge ? v2 then
               met.check
@@ -7176,14 +7171,14 @@ let
   #    The payload test does not ask WHOSE parameters: an answer stating a payload that is not a join over
   #    this operand's parameters still certifies it (gen's `number` and `pathLike` state one on their own
   #    answer; a container relation transplanted onto another container answers a join over the relation's
-  #    parameters, not its holder's). That residue is an open defect (den-hoag-n4djd).
+  #    parameters, not its holder's). That residue is an open defect.
   #  - A module set's join is the union of its declarations, itself the meet of what they declare, and its
   #    own check is the module shape: its records are never compared (a comparison would evaluate their
   #    modules). Every check it does not carry rides on it instead, as the declaration list's fixup carries
   #    a root (`carriedAtDepth`): a witnessed rewrite's, a foreign wrapper's, a mounted record's. The step
   #    carries it HERE, at every step, because the fixup reaches only a root and its containers' elements:
   #    a union's member (`either` states no module set) is a step no fixup runs on, and the freeform plane's
-  #    steps are carried before its merge's fixup runs (den-hoag-78k2m, `lib/modules.nix` `mergeTypeDefs`). Carried here, the meet holds at every step by itself, which is the induction the
+  #    steps are carried before its merge's fixup runs (`lib/modules.nix` `mergeTypeDefs`). Carried here, the meet holds at every step by itself, which is the induction the
   #    redeclaration law states (`lib/modules.nix` `mergeTypesBy`). Over a FOREIGN join, which states no
   #    relation, the owed conjunction REPLACES the join's own check rather than conjoining it, as at a
   #    root (`carryBy`): a foreign join stricter than its operands' conjunction is not kept stricter
@@ -7192,8 +7187,8 @@ let
   #    is those constructors' law over them, as nixpkgs' `enum` unions its values: that operand is owed
   #    RELATIVISED to its own parameters, `v: o.check v || !(stock o).check v`, where `stock o` is its
   #    constructor rebuilt from its functor (`__stockCheck`, read inline by `meetOf`). A wrapper's check
-  #    is not in `stock o`, so it stays owed, while the union holds. The parameters are a TREE (den-hoag-
-  #    kbiu2): each node's functor payload less the roles it carries, and its elements' trees, so
+  #    is not in `stock o`, so it stays owed, while the union holds. The parameters are a TREE:
+  #    each node's functor payload less the roles it carries, and its elements' trees, so
   #    `nullOr (enum [a])`, `unique`, `either` and `oneOf` over an enum widen as the bare enum does. The
   #    trees must name the same constructors at every node, and a node where they differ must state the
   #    operand's parameters: a nullary node states none, and a join that changes one changes the
@@ -7236,7 +7231,6 @@ let
     # own domain the two forms agree. A tree whose shape states no parameter at any node is owed whole, as main's own step
     # (`widens`) owes it. That is not "no join widens it": `shapeOf` erases a payload that is not an attrset (an enum whose
     # payload is its value list), so such a functor's own parameters are unread here as at main's step, main's open defect
-    # (den-hoag-e2wfn)
     # `rewrites` (lib/modules.nix `mergeDeclaredTypes`): a step owing a met accumulator's debt owes `rewrites.xs` = `rewrites.ds` (the
     # debt, each record already relativised at its own step, owed as it is) ++ `rewrites.own` (the step's own earlier operand)
     metWith =
@@ -7480,7 +7474,7 @@ let
           # its value is demanded position by position as the served value is: an attribute or list element of the
           # served value forces the same position of each operand's value, and a leaf forces it whole. The met value
           # is served where every declaration's admission (its check and its own fold) accepts it, as lazily as the
-          # carrier's (den-hoag-wsnn0 v1), and never refused for a refusal of a declaration's spelling, which a
+          # carrier's, and never refused for a refusal of a declaration's spelling, which a
           # served pair would move from served to refused (ADR-0039, parity rule (2)).
           let
             met = meetOf m once;
@@ -7718,7 +7712,7 @@ let
     # a step owing `rewrites` owes, at a role, the role each owed declaration carries, never the accumulated carrier's own met role
     # the helpers the meet with a thread and the fold read, a set forced only where one is read
     anything = {
-      # ── THE OWED SET (den-hoag-redeclaration-beside-foreign-slope-vhcac): a fold's debt owed as ONE operand. `meetOf` owes
+      # ── THE OWED SET: a fold's debt owed as ONE operand. `meetOf` owes
       # each operand by its declared domain, relative to its own parameters where a join widened them (`fn`), and by its
       # `verify` read once on the merged value where no completion states it (`lint`); both are conjunctions, so the
       # debt's are folded ONE DECLARATION AT A TIME as the fold folds it (`elemsOf`): a step owing k declarations owes one
@@ -8521,7 +8515,7 @@ let
   # relation's answer AS THE DECIDER only (`vetoes = false`): nixpkgs asks the later operand, so the
   # step does (`declaredPair`). Against a gen-native partner it still vetoes; that is a hold while the
   # leaf relation, deciding, keys a stated-relation partner by type name where nixpkgs keys by functor
-  # name (den-hoag-6ylun), not a law. The predicate is spelled at each refusal, so an answer allocates
+  # name, not a law. The predicate is spelled at each refusal, so an answer allocates
   # nothing for it.
   foreignRel =
     t: other:
@@ -8569,7 +8563,7 @@ let
   # nixpkgs' would, to a descriptor stating the one required formal, `name`; without that guard a
   # record answering neither vocabulary would gain a fold and stop being refused. A descriptor
   # stating a fold in either vocabulary is imported as written, and so is one stating `verify` — a
-  # gen leaf, whose no-fold default stays the engine's `mergeLeaf` (den-hoag-sezf R-4).
+  # gen leaf, whose no-fold default stays the engine's `mergeLeaf`.
   #
   # ★ The guard is decided HERE, before `importType` is entered, and not passed to it as a thunk.
   # Forcing the descriptor inside `importType` would put this frame under every level of a chain of
@@ -8602,8 +8596,8 @@ let
   # and SERVES, but UNMINTED (an orchestrator default of arm (c), 2026-10-03), keeping the stale
   # witness, so gen-types' `typeEq` refuses it by name (owner Q3 ruling "A": the comparison site
   # refuses an unminted pair by name). Nothing is refused at import. The published `mkOptionType`
-  # returns a copy departing within its carrier before it reaches this boundary (`carriedCopy`,
-  # den-hoag-r23mj). A vocabulary publishing no `stampOk` stamps nothing.
+  # returns a copy departing within its carrier before it reaches this boundary (`carriedCopy`).
+  # A vocabulary publishing no `stampOk` stamps nothing.
   # the declaration slot a door writes (`carriedCopy`) is the door's, as a door projection's witness is: the stamp
   # compares the functor without it, every other cell by the pointer `//` kept
   stampOk =
@@ -8614,7 +8608,7 @@ let
       (types.stampOk or (_: true)) t;
   # whether `t` agrees with its completion at the fields `reads` holds, and nowhere else: ONE `stampOk` over
   # the two projections, each carrying one shared completion witness, so only the domain's cells are forced
-  # and a field present on one side only changes the projection's name set (den-hoag-6foy1)
+  # and a field present on one side only changes the projection's name set
   stampHoldsOver =
     reads: t:
     !(isAttrs t && t ? __typeSelf)
@@ -8645,8 +8639,8 @@ let
     else
       let
         # a record whose `check` a wrapper rewrote is guarded by its check witness at every identity
-        # reader (`rewritesCheck`, den-hoag-ydro3) and keeps its mark as the join's carrier; a copy
-        # departing only at fields this door does not read keeps its completion's (den-hoag-59gnz C3)
+        # reader (`rewritesCheck`) and keeps its mark as the join's carrier; a copy
+        # departing only at fields this door does not read keeps its completion's
         copy = src ? __typeSelf && !(rewritesCheck src) && !(departsOnlyOutside importReads src);
         s = r // {
           __typeSelf = if copy then src.__typeSelf else (_: s);
@@ -8656,7 +8650,7 @@ let
         };
       in
       s;
-  # WHAT EACH ENTRY DOOR READS (den-hoag-59gnz C3), derived from the partitions above, never listed here. A
+  # WHAT EACH ENTRY DOOR READS, derived from the partitions above, never listed here. A
   # re-completion (`defineType`) reads the fields gen's fold reads (the behaviour, tied, identity and
   # datum classes, and gen-types' check-witness pair, which `rewritesCheck` reads) and re-derives every
   # other protocol field from them. The import door (`mkOptionType`) also reads every protocol field
@@ -8681,7 +8675,7 @@ let
       )
   );
   # WHAT A COMPLETION'S IDENTITY COVERS, stated on the record it completes for gen-types' member tag
-  # (`__stampReads`, den-hoag-6d5r3): the fields gen's fold reads (`completionReads`), less the one that
+  # (`__stampReads`): the fields gen's fold reads (`completionReads`), less the one that
   # is an output of the record's own evaluation (`unroledNested`, the a0c4z rule: no walk reads it).
   # Every other field is metadata or derived from these, so a member departing only there is the type
   # its mark names, and none of them is forced to decide it.
@@ -8689,7 +8683,7 @@ let
   # ★ THE FIELDS THAT ARE AN OUTPUT OF A RECORD'S OWN EVALUATION (gen-merge a0c4z), on a record whose
   # `nestedTypes` is (`evaluatesOwnRoles`): its module set's declarations decide each of them, so forcing
   # one to WHNF evaluates the module set, and inside a registry knot that is an uncatchable infinite
-  # recursion on Nix and Determinate, which force every cell `==` compares (den-hoag-6foy1). No entry
+  # recursion on Nix and Determinate, which force every cell `==` compares. No entry
   # door's copy test asks them (`restamp`'s `copy`, `keepStamp`'s `stale`, `carriedCopy`'s `doorUnread`). Each is derived from the module
   # set the mint covers, and gen's fold reads none of them. The price: on such a record, a copy departing
   # only at these fields is the same type to `typeEq` at both doors, its forged value carried, its `idOf`
@@ -8707,7 +8701,7 @@ let
         value = null;
       }) (filter (n: !(builtins.elem n exportClasses.nameCarried)) exportFields)
     );
-  # ★ A RECORD WHOSE `verify` NO COMPLETION VOUCHES FOR (den-hoag-ndgcz): a `//` copy that replaced a
+  # ★ A RECORD WHOSE `verify` NO COMPLETION VOUCHES FOR: a `//` copy that replaced a
   # completed record's `verify`, or a record stating one with no completion stamp. Its `check` and
   # witness can still be its base's, so `rewritesCheck` cannot see it, and the relation it inherited
   # answers for its base's verify only. One slice of each record, compared by the pointer of its slot as
@@ -8734,13 +8728,13 @@ let
   # re-completion door re-states (`carriedCopy`). The engine reads a gen record's relation at its
   # `typeMergeRel` wherever one is stated (`lib/modules.nix` `relationMergeWithin`), so `typeMerge` reaches
   # gen's engine only through a foreign container's relation asking its element's exported field; there a
-  # carried copy's met relation keeps its check (den-hoag-5kzqp, its gate's `npwrap.nix`).
+  # carried copy's met relation keeps its check (its gate's `npwrap.nix`).
   carrierTolerated = exportClasses.nameCarried ++ [
     "check"
     "verify"
     "typeMerge"
   ];
-  # ★ A `//` COPY A RE-COMPLETION DOOR CARRIES AS IT IS (den-hoag-5kzqp). A copy of a completed gen record
+  # ★ A `//` COPY A RE-COMPLETION DOOR CARRIES AS IT IS. A copy of a completed gen record
   # departing from its completion only where `joinRenames`' `bare` reads it as that completion (`check`,
   # `verify`, name-carried fields) already holds everything a door would derive but its foreign `check`:
   # its row, functor, relation and fold are its completion's, and re-deriving them from the gen datum alone
@@ -8748,7 +8742,7 @@ let
   # makes the copy its own record to every carrier reader. So the door returns it as it is, and where its
   # `verify` replaced its completion's it publishes the copy's declared domain, as the engine reads one
   # declaration alone (`meetOf`'s `dom`). For a verify-only copy that domain is a one-definition PROJECTION
-  # published as its own check witness (den-hoag-d74w0, owner arm (ii)): a foreign engine enforces it per
+  # published as its own check witness (owner arm (ii)): a foreign engine enforces it per
   # definition, every gen reader sees the pair unrewritten and reads the copy's `verify` on the MERGED value
   # (its `merge` carries it). A copy stating an ad-hoc `check` beside its `verify` stays a witnessed rewrite. A container copy stating `verify` (`listOf`, `struct`) is carried too, its own
   # functor kept. `null` for every other record, which the door imports.
@@ -8790,7 +8784,7 @@ let
         base = x.merge.__verifiedMerge or x.merge;
         projection = rebuildClosed.verifiedMerge.projection own x.verify base;
         # a copy whose check a caller rewrote since its completion, over a module set: the fixup's rebuild carries that
-        # check as the relation below carries it (den-hoag-jyisy)
+        # check as the relation below carries it
         s =
           if
             isList (x.getSubModules or null) && rewritesCheck x && !(departsOnlyOutside { check = null; } x)
@@ -8817,7 +8811,7 @@ let
               projection;
             # gen's placement of the `verify` for a reader that folds through the protocol: on the merged value, a base
             # `v2` merge keeping its protocol with the `verify` on its `headError`, and stating the copy's own check
-            # there first (den-hoag-v4cw1)
+            # there first
             ${if replacesVerify x && x ? carries then "merge" else null} =
               rebuildClosed.verifiedMerge x.verify
                 (if base ? v2 then rebuildClosed.verifiedMerge.lifted own base else base);
@@ -8895,7 +8889,7 @@ let
     stampHoldsOver (
       if evaluatesOwnRoles (t.__typeSelf null) then builtins.removeAttrs reads ownEvaluation else reads
     ) t;
-  # THE PUBLISHED `defineType` DOOR (den-hoag-59gnz C2): a caller's record keeps the witnesses it arrived with,
+  # THE PUBLISHED `defineType` DOOR: a caller's record keeps the witnesses it arrived with,
   # as the raw record holds them. A record whose stamp holds, or that departs from its completion only
   # at metadata, is re-tied; any other copy keeps its stale stamp (`__staleStamp`, read by the export),
   # so `idOf` and `typeEq` refuse it by name as they refuse the raw copy, and it keeps its mark, so a
@@ -8912,7 +8906,7 @@ let
     else
       let
         # a record completed under a row is returned as it is, so every field it publishes survives the
-        # door, and the door reads there what the import door reads (den-hoag-59gnz gate G-1)
+        # door, and the door reads there what the import door reads
         stale =
           builtins.isFunction t.__typeSelf
           && !(departsOnlyOutside (
@@ -8954,7 +8948,7 @@ let
       }
     else if declaresNestingMarkerRefusal t != null then
       { refused = declaresNestingMarkerRefusal t; }
-    # A record crossing WHOLE is homed as a record bound to a position is (den-hoag-n6dh7 item 5):
+    # A record crossing WHOLE is homed as a record bound to a position is:
     # one of the six stock containers is gen's own container, and a record declaring a gen nesting
     # element that is none of them is refused at construction, since `mkOptionType` is this door.
     #
@@ -9006,7 +9000,7 @@ let
         if t ? carries && t ? __typeSelf then
           (
             let
-              # the caller's record as itself, its check stated where nixpkgs' fold reads it (den-hoag-v4cw1)
+              # the caller's record as itself, its check stated where nixpkgs' fold reads it
               rehomed = restamp t (
                 t
                 // {
@@ -9025,7 +9019,7 @@ let
     else if t ? carries && t ? __typeSelf && isNesting t && rewritesCheck t then
       (
         let
-          # the caller's record as itself, its check stated where nixpkgs' fold reads it (den-hoag-v4cw1)
+          # the caller's record as itself, its check stated where nixpkgs' fold reads it
           rehomed = restamp t (
             t
             // {
@@ -9060,7 +9054,7 @@ let
             # merges without checking (the freeformType); a caller replacing `mergeDefs` whole replaces
             # both at once, as with `mergeDefs.reported`.
             # A gen record whose `check` a wrapper rewrote crosses with that check as its checked fold
-            # (`checkedFold`), never stripped with the protocol's names (den-hoag-4ifgb).
+            # (`checkedFold`), never stripped with the protocol's names.
             checked =
               isV2 t
               || checksDefs t
@@ -9084,7 +9078,7 @@ let
           // {
             inherit name;
             whenEmpty = importedEmpty t;
-            # ★ A MODULE SET THAT CROSSED THIS DOOR IS MOUNTED, NOT FOLDED (den-hoag-6yfat). Its author
+            # ★ A MODULE SET THAT CROSSED THIS DOOR IS MOUNTED, NOT FOLDED. Its author
             # stated the fold and the rebuild apart, so the rebuild's merge is not this record's by
             # construction, as it is for every constructor this library ships. `mount` marks the record
             # for gen's root fix-up (`homedRootAt`), which mounts its rebuild as `fixupOptionType` mounts
@@ -9124,7 +9118,7 @@ let
                 }
                 # the fold this import builds over `t`'s check is completed by the door that completes the import
                 # (`modules.nix` `readsMintedNode`), which ties the record it completes here and nowhere else: a
-                # fold that already names its completion, or names none, was taken by `//` (den-hoag-mvevv)
+                # fold that already names its completion, or names none, was taken by `//`
                 // (if t ? split || t ? choose then { } else { completed = null; });
               }
             else
@@ -9241,7 +9235,7 @@ let
     else
       null;
 
-  # ── THE FREEFORM DATUM, CROSSED (den-hoag-foreign-mount-parity-knhyg) ─────────────────────────
+  # ── THE FREEFORM DATUM, CROSSED ─────────────────────────
   # A nesting type states its resolved freeform type as `unroledNested.freeformType` (the tree reads
   # its own evaluation's, `submodule` its base evaluation's, as nixpkgs' `submoduleWith` reads
   # `base`'s). nixpkgs derives two more fields from it, and so does the export, in nixpkgs' words:
@@ -9259,7 +9253,7 @@ let
     else
       (t.unroledNested or { }).freeformType or null;
 
-  # ── THE DOCS PHRASE (den-hoag-type-description-parity-5k1l1) ──────────────────────────────────
+  # ── THE DOCS PHRASE ──────────────────────────────────
   # nixpkgs describes a type by a phrase and a class saying where the phrase needs parentheses, and
   # a container composes its element's phrase through `optionDescriptionPhrase`. The export derives
   # the pair here, once, from what the record says about itself: a stated phrase crosses verbatim
@@ -9289,7 +9283,7 @@ let
   # members to `…` (class `noun`, so no parentheses). nixpkgs never elides, so that is a departure,
   # and it is placed past every real shape measured: the deepest composed phrase in nixpkgs' NixOS
   # option tree composes 35 nodes, and no type in the gen roster or the gen-demo corpus composes more
-  # than 3 (den-hoag-type-description-parity-5k1l1 respec v1). Below the ceiling the phrase is
+  # than 3. Below the ceiling the phrase is
   # byte-identical to nixpkgs', whatever its length: a 20 KB enum costs one leaf.
   #
   # ★ THE PRICE IS PER LAP. On a cyclic type every lap re-emits its leaves at no cost, so the elided
@@ -9559,11 +9553,11 @@ let
       # `_checkWitness` (below), so a `check` a wrapper rewrote is the one slot that no longer holds
       # the witness (`rewritesCheck`). The pair is spelled here rather than taken from
       # `witnessedCheck`, whose two-field result every exported type would read or copy
-      # (den-hoag-ydro3, owner-ruled arm (c)); `default.nix`'s agreement door holds this spelling to
+      # (owner-ruled arm (c)); `default.nix`'s agreement door holds this spelling to
       # its output. The record is extended by `isV2MergeCoherent`, because the export answers
       # `merge.v2` (below) and nixpkgs' `checkV2MergeCoherence` refuses a v2 type whose `check` does
-      # not say it is the one its merge was built with (den-hoag-c2z7q).
-      # ★ A RE-COMPLETION NEVER RE-TIES THE WITNESS OVER A CHECK IT DID NOT DERIVE (den-hoag-59gnz C1): a
+      # not say it is the one its merge was built with.
+      # ★ A RE-COMPLETION NEVER RE-TIES THE WITNESS OVER A CHECK IT DID NOT DERIVE: a
       # record arriving as a witnessed rewrite publishes its own `check` and its stale `_checkWitness`
       # unchanged, so every identity reader and the meet read the copy as they read the raw record.
       check =
@@ -9636,7 +9630,7 @@ let
         in
         {
           # Read by the functor alone, so it is built when the functor is: a binding beside the
-          # export's other fields is a thunk on every exported type (den-hoag-c7jkw.2). The embedding
+          # export's other fields is a thunk on every exported type. The embedding
           # is read inside it, never as a binding of its own, for the same reason.
           payload =
             if row != null then
@@ -9735,13 +9729,13 @@ let
         # the base it exists to be distinguished FROM. Preserving it fails closed instead.
         # It is read off `retainedRelation', a differently-named gen datum, exactly as every other
         # derived field is read off one — see the retention site in `importType' for why.
-        # Decided by the key's presence, so the common arm states a variable (den-hoag-x5kcl); never by
+        # Decided by the key's presence, so the common arm states a variable; never by
         # `t ? retainedRelation.functor`, which forces an imported record's relation at construction.
         ${if t ? retainedRelation then "functor" else null} = t.retainedRelation.functor or functor;
         ${if t ? retainedRelation then null else "functor"} = functor;
         description = phrase.text;
         # Decided by the record's own attribute presence, so each arm is published as written: a
-        # computed field is a thunk on every exported type (den-hoag-c7jkw.2). `_protoLeafMerge` below too.
+        # computed field is a thunk on every exported type. `_protoLeafMerge` below too.
         ${if t ? deprecated then "deprecationMessage" else null} = t.deprecated;
         ${if t ? deprecated then null else "deprecationMessage"} = null;
         # `_checkWitness` is not a fifteenth protocol field: it is gen-types' check-witness
@@ -9750,19 +9744,19 @@ let
         # `t`'s binding survives the `//` and no per-export thunk is allocated for the choice.
         inherit check;
         ${if t ? _checkWitness && t.check != t._checkWitness then null else "_checkWitness"} = check;
-        # Through the bridge where the fold carries the sibling (den-hoag-n6dh7 item 7, OQ11 (d)):
+        # Through the bridge where the fold carries the sibling:
         # a nesting type's tree is one root evaluation, and a gen container threads the bridge to
         # each element through its one `split`, so the forward mount keeps working without a third
         # fold form. Every other fold publishes as it did (`bridged`'s presence arm).
         #
         # A type publishing a HEAD JUDGEMENT (`mergeDefs.headJudge`) answers nixpkgs' `merge.v2`
-        # too, as nixpkgs' own `either`, `nullOr` and `addCheck` do (den-hoag-c2z7q), so a nixpkgs
+        # too, as nixpkgs' own `either`, `nullOr` and `addCheck` do, so a nixpkgs
         # union holding it asks it for its `headError` rather than judging it by `check` alone,
         # and takes the next member where gen's own fold would refuse the definitions whole. A
         # type stating none publishes the bare fold, as nixpkgs' leaves do: its `headError` would
         # be the pointwise check alone, which nixpkgs' v1 reading already computes, and a v2
         # `merge` would make nixpkgs refuse the ad-hoc `type // { check = …; }` it accepts on a
-        # v1 type (den-hoag-e6m9d landing gate F1). The `headError` is the published `check` over each
+        # v1 type. The `headError` is the published `check` over each
         # definition, then the record's head judgement: under v2, nixpkgs' `mergeDefinitions`
         # reads only this, never `check`, so the pointwise half is what keeps a gen leaf verified
         # there. The functor calls the fold directly, so a caller applying `merge` pays no
@@ -9799,11 +9793,11 @@ let
                 };
             };
         # A nesting type's empty value is its own `whenEmpty`, ONE construction for the native and
-        # the exported field (den-hoag-8qenh, OQ1 (C+B)): an evaluation's own type reads its child
+        # the exported field: an evaluation's own type reads its child
         # over no definitions, and a free-standing `submodule' the bridge's one root evaluation.
         emptyValue = t.whenEmpty or { };
         # The role is derived here and in `functor`, at its two readers: a shared binding would be a
-        # thunk on every export, and `roleOf` is a presence-and-length test (den-hoag-x5kcl).
+        # thunk on every export, and `roleOf` is a presence-and-length test.
         nestedTypes =
           (t.unroledNested or { })
           // (

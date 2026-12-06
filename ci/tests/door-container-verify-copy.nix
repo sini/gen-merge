@@ -1,5 +1,5 @@
 # A door's return for an unmarked `// { check; verify }` copy of a v2 nixpkgs container states the coherence that copy
-# declared (den-hoag-8irpj, `rebuildClosed.root`): the copy's check is an ad-hoc override, not an `addCheck`, so
+# declared (`rebuildClosed.root`): the copy's check is an ad-hoc override, not an `addCheck`, so
 # nixpkgs' coherence guard refuses the door's return as it refuses the copy raw, at the option's root and inside a
 # union, and gen's engine refuses it by name at the root. Both doors (`mkOptionType`, `types.mkOptionType`), the
 # admitted definition refused. Beside them the lawful positives stay served evaluated (`b = 0`): an `addCheck` copy

@@ -1,4 +1,4 @@
-# A container is told by what it CARRIES, never by its name alone (den-hoag-i3kma, ADR-0025 item 1,
+# A container is told by what it CARRIES, never by its name alone (ADR-0025 item 1,
 # ADR-0039). The key walk and the fold look `nullOr` through to its `carries.element` and key an
 # `attrsOf` by its `carries.element`; a record NAMED `nullOr` or `attrsOf` that carries no element
 # reads as any foreign record does. Two shapes reach that: a stock nixpkgs constructor whose functor
@@ -222,7 +222,7 @@ in
             a = 1;
           };
         };
-    # ADR-0039 (b′)'s VALUE oracle (den-hoag-u5jwx): a copy whose fold is rewritten, given a value its own `check`
+    # ADR-0039 (b′)'s VALUE oracle: a copy whose fold is rewritten, given a value its own `check`
     # admits, serves its fold's value, the value the fold's own constructor gives. nixpkgs refuses this cell (its
     # rebuild declares the base's options under the copy's merge), so the law, not the twin, is the reference.
     test-an-attrs-with-a-nullor-fold-serves-the-nullor-value = {

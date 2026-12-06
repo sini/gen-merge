@@ -7,7 +7,7 @@
 # byte-compatible with gen-merge's priority pass (lib/priority.nix). So the shipped engine runs
 # UNMODIFIED nixpkgs types as FOREIGN VALUES at its options. They are never its `types` vocabulary:
 # that formal is the gen-types library, and the foreign-vocabulary mode that once built a second
-# engine over `nixpkgsLib.types` is withdrawn (den-hoag-ydro3). The engine never read the vocabulary
+# engine over `nixpkgsLib.types` is withdrawn. The engine never read the vocabulary
 # to run these modules, so every cell here measures what it measured over that engine.
 #
 # nixpkgs enters here as an INJECTED VALUE (specialArgs), never a `lib/` dependency (purity.nix); the

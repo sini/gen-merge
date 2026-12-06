@@ -1,4 +1,4 @@
-# THE KEY COMPARISON (`__keyEq`, den-hoag-kind-generator-collision-d4gnx) — what composes, and that
+# THE KEY COMPARISON (`__keyEq`) — what composes, and that
 # every refusal is catchable in both import orders. The by-name texts are `ci/tests-error.nix`'s
 # `key-eq` group. `l` is a list option, so one module reads one element and two read two: the cells
 # tell "one module" from "both composed", not only "refused" from "not".

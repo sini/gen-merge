@@ -1,5 +1,5 @@
 # A record carrying a module set in gen's spelling never has that set evaluated by the import door
-# (den-hoag-60hql; `evaluatesOwnRoles`, the gen recogniser beside the rider's).
+# (`evaluatesOwnRoles`, the gen recogniser beside the rider's).
 #
 # A gen submodule states `nestedTypes` as its own module set evaluated with no definitions, and
 # gen-merge's import of a nixpkgs submodule keeps the same field as `unroledNested`. A copy of either

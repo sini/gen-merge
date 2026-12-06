@@ -16,9 +16,9 @@ jobs:
     with:
       split-planes: true
 
-  # den-hoag-06toi: the bar registers never lower the bar silently. A HISTORY property (each revision of a
+  # The bar registers never lower the bar silently. A HISTORY property (each revision of a
   # register against its predecessor), so it reads git and jq, never an evaluator, and runs once beside the
-  # matrix rather than in each column, where its output was byte-identical (den-hoag-qbs25). It unshallows
+  # matrix rather than in each column, where its output was byte-identical. It unshallows
   # the depth-1 checkout itself.
   ratchet:
     runs-on: ubuntu-latest

@@ -1,5 +1,4 @@
-# A DECLARATION'S ADMISSION HELD IN ITS `merge` IS OWED AT THE STEP (`lib/interface.nix` `metWith`'s `"holds"` branch;
-# den-hoag-wsnn0 v1).
+# A DECLARATION'S ADMISSION HELD IN ITS `merge` IS OWED AT THE STEP (`lib/interface.nix` `metWith`'s `"holds"` branch).
 #
 # A declaration accepts a definition when it passes `check` AND its `merge` folds it: nixpkgs' containers judge their
 # elements in `merge`, and a leaf fold may refuse what its check accepts. Where a join is taken PAST the witness (it
@@ -170,7 +169,7 @@ let
     );
   # an author NAMED `int` whose admission lives in its merge (refuses an odd value), stating a relation that answers an
   # `int` partner with a join keeping every name: nixpkgs' protocol (`typeMerge`, through the door) and gen's
-  # (`typeMergeRel`); neither relation is one gen-merge constructed (den-hoag-1yqkr)
+  # (`typeMergeRel`); neither relation is one gen-merge constructed
   evenNamedInt =
     let
       self = nl.mkOptionType {

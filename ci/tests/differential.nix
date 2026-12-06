@@ -139,8 +139,8 @@ let
   #
   # ★ THE VOCABULARY HERE IS DELIBERATELY NIXPKGS', read as FOREIGN VALUES by the shipped engine.
   # There is no nixpkgs-vocabulary engine to reach for instead: gen-merge's `types` formal is the
-  # gen-types library, and a nixpkgs `lib.types` handed to it is refused by name at construction
-  # (den-hoag-ydro3). The engine never read its vocabulary to evaluate these modules, so this seam
+  # gen-types library, and a nixpkgs `lib.types` handed to it is refused by name at construction.
+  # The engine never read its vocabulary to evaluate these modules, so this seam
   # measures what it measured when it ran over that second engine.
   installEvaluator =
     body:
@@ -329,7 +329,7 @@ let
   #
   # nixpkgs' `evalOptionValue` counts `defs'`, the declared default prepended to the definitions, so a
   # readOnly declaration with a default has fixed the value and one definition beside it is a second
-  # setting (den-hoag-1gv6r, ADR-0039). The two refusals with a default are the divergence; the default
+  # setting (ADR-0039). The two refusals with a default are the divergence; the default
   # alone, a lone definition and two definitions are its controls.
   readOnlyDecl = P: extra: {
     options.o = P.mkOption (

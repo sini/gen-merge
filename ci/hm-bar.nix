@@ -1,4 +1,4 @@
-# THE REPLACEMENT BAR, STAGE 3 (ADR-0039; den-hoag-stage3-home-manager-nk0o6): home-manager's option docs and
+# THE REPLACEMENT BAR, STAGE 3 (ADR-0039): home-manager's option docs and
 # its test suite, evaluated by home-manager's own drivers, once with nixpkgs' lib and once with gen-merge's
 # `evalModuleTree` in its `evalModules` (`modules-sh-lib.nix`), and scored per cell against a committed
 # register (`hm-bar-baseline.jsonl`). It is stage 2's machinery (`nixos-bar.bash`, `nixos-bar-compare.jq`,
@@ -18,19 +18,19 @@
 # Verdicts, perf, register, fold and ratchet are stage 2's (`nixos-bar.nix` states them). No stage-3 row
 # carries `"claim":"identity"`: a test's `act` drvPath rides inside its value as evidence, and a row whose
 # files agree while its `act` differs is FAIL. A refusal both arms share in text that is not gen-merge's scores
-# PASS-CLASS only by the compare's SHARED THROW (den-hoag-refusal-class-consumer-throw-ovyos, one rule for both
+# PASS-CLASS only by the compare's SHARED THROW (one rule for both
 # stages): caught by `tryEval` on both arms, at one site under the subject roots (BAR_ROOTS: nixpkgs, the patched
 # home-manager tree, nmt), in one text. So a nixpkgs alias throw both arms reach passes, and an IFD refusal, which
 # this arm's mode raises and `tryEval` cannot catch, stays FAIL.
 #
 # PERF NOT MET. An above-parity row is the bar's perf criterion (perf at or under nixpkgs, ADR-0039) NOT MET,
 # even where CI stays green because the ratchet admitted its rise under ADR-0032's exact bound: admitted is
-# not approved (den-hoag-06toi).
+# not approved.
 # At home-manager cb7de2c on gen-merge 9edc257, on CI's three evaluators, every perf row is NOT MET: tests at
 # x2.450 nixpkgs' thunks, the hm docs-walk at x1.373, the nixos and darwin docs-walks at x1.031 and x1.030.
 #
 # NOT IN THIS ARM: home-manager's NixOS and nix-darwin integration (`tests/integration`, `runTest`, whose
-# verdict is a VM run), the darwin arm of the suite, and release branches (den-hoag-1as3r): the guarantee.
+# verdict is a VM run), the darwin arm of the suite, and release branches: the guarantee.
 #
 # THE TWO INPUTS this arm adds. home-manager is a REFERENCE pin (`flake.nix`), so a relock moves it with
 # nixpkgs, and a tip pair that does not evaluate together shows as the reference arm refusing a control.
@@ -39,7 +39,7 @@
 # evaluation (`docsEval`) beside its output. nmt is home-manager's own pin: the `url` and `sha256` its test
 # driver hands `fetchTarball`, read off that file's text and fetched here as a fixed-output derivation, at
 # build, so no evaluation fetches. Realising it consults substituters on every evaluator, where Lix's eval-time
-# `builtins.fetchTarball` goes only to the url (den-hoag-rh5ot). `name = "source"` is `fetchTarball`'s, so the
+# `builtins.fetchTarball` goes only to the url. `name = "source"` is `fetchTarball`'s, so the
 # store path is the one that call returns.
 #
 # COST: the process-plane step's budget is 20 minutes per column (`modules-sh.nix`'s COST header), shared

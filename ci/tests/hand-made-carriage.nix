@@ -1,5 +1,5 @@
 # A hand-made `carries` is read for what it states, and a read with an answer of the record's own
-# serves it (den-hoag-l4bv5, ADR-0025 item 1, ADR-0039). `carries` states by role what a type
+# serves it (ADR-0025 item 1, ADR-0039). `carries` states by role what a type
 # carries, and its constructor writes it beside `recarry`, `substructure` and the fold; a `//` over
 # a constructed type (or a descriptor's own) can state another role, none, or no set at all. A
 # container's step that states `forward` but carries no element does not forward: its own

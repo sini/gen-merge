@@ -1,4 +1,4 @@
-# A FOREIGN `check` STATED ON A DESCRIPTOR HANDED TO THE PUBLISHED `defineType` (den-hoag-zdp46). The door imports it
+# A FOREIGN `check` STATED ON A DESCRIPTOR HANDED TO THE PUBLISHED `defineType`. The door imports it
 # as the import door imports a `check` (`interface.importDefined`), so the value it rejects is refused by name
 # (`ci/tests-error.nix`, `foreign-check-define-type`). These cells are the other half: what every stated predicate
 # admits is served as nixpkgs' own `mkOptionType` stating their conjunction serves it, a raw gen-types leaf (whose own

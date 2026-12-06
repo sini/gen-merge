@@ -1,4 +1,4 @@
-# `priorityBand` and `bandedLeaves` (den-hoag-zakjg U1): the band each contributor's own
+# `priorityBand` and `bandedLeaves`: the band each contributor's own
 # evaluation resolved a leaf at, read from real `evalModuleTree` provenance. The canonical cases
 # k1–k6 are the reconsideration spec's (host r, environment t, each its own evaluation against
 # `x : str, default = "RD"`); every record is the one gen-view's `joinedTrace` joins back. The

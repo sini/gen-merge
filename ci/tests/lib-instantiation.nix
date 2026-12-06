@@ -1,4 +1,4 @@
-# THE ENGINE'S `lib` IS AN INSTANTIATION PARAMETER (den-hoag-61r97, owner-ruled S4), as nixpkgs'
+# THE ENGINE'S `lib` IS AN INSTANTIATION PARAMETER (owner-ruled S4), as nixpkgs'
 # `lib/modules.nix` is `{ lib }:`. gen-merge built with a `lib` hands it to every module of every
 # evaluation it makes, nested ones included; built with none (`genMerge`), it hands none.
 #
@@ -161,7 +161,7 @@ let
       ])
     ]).s.x;
 
-  # ── THE NO-LIB RESIDUAL (den-hoag-61r97, ADR-0039 rule (1)) ────────────────────────────────────
+  # ── THE NO-LIB RESIDUAL (ADR-0039 rule (1)) ────────────────────────────────────
   # The 39 matrix shapes where nixpkgs serves a `lib` read and the engine built with none refuses it.
   # The readers and doors are the respec-v1 matrix probe's, ported verbatim with its key fixed to
   # `lib`, its `show.lib` as `tag` and its engine as `eval`: functor readers, root arguments `SA`,
@@ -401,7 +401,7 @@ in
     };
     # A given `null` instance `lib` is refused by name where a module reads it, as nixpkgs' module system
     # refuses a null instance (`{ lib }:`, a type error there); a caller's `specialArgs.lib = null` is
-    # delivered on both engines (den-hoag-xrh86). A refusal reads "refused".
+    # delivered on both engines. A refusal reads "refused".
     test-a-given-null-lib-is-refused-where-read = {
       expr =
         let

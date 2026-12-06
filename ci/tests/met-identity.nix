@@ -1,12 +1,12 @@
-# THE MEET'S IDENTITY (den-hoag-hnd82 Q1, owner-ruled 2026-10-14: mint the meet). A met record over a GEN join is a
+# THE MEET'S IDENTITY (owner-ruled 2026-10-14: mint the meet). A met record over a GEN join is a
 # gen-merge construction, `gen-merge.meet`, over its join and the operands it owes, minted per component through the one
 # mint (ADR-0034): two constructions of one meet are one type, a different meet is not, a meet over a sealed member is
 # refused at `typeEq` rather than decided, and the meet is still enforced. A met record is completed (its own stamp),
 # so a union reads its `verify` as its domain. Over a FOREIGN join it is COMPARED on every route, as the carry route's
-# record is (den-hoag-k4f4g arm (c), owner-ruled 2026-10-16): no mark, a decision and no identity.
+# record is (owner-ruled 2026-10-16): no mark, a decision and no identity.
 # The record a module set carries (`carriedAtDepth`) is the same construction where it owes ANOTHER declaration's
-# check (den-hoag-k4f4g, arm (a)); carried over its own check alone it is re-handed (ADR-0014), and a foreign record
-# keeps its foreign regime, so nixpkgs' `valueMeta` is still served for it (den-hoag-xroc7).
+# check; carried over its own check alone it is re-handed (ADR-0014), and a foreign record
+# keeps its foreign regime, so nixpkgs' `valueMeta` is still served for it.
 {
   genMerge,
   genTypes,

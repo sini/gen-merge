@@ -47,8 +47,8 @@ reg=$w/fixture.reg
 want=$(md5sum <"$reg")
 text=$(jq -cn --argjson f "$fx" 'first(inputs | select(.key == $f.key))' "$reg")
 # log <file> <column> <jq over the column's perf entry> [<evaluator>]: one column's log, its PERF line for the row,
-# then the column's REFUSAL line for every register row carrying a text for it, and their count line
-# (den-hoag-pvy24). An <evaluator> relabels the column: its log carries <column>'s figures under that name.
+# then the column's REFUSAL line for every register row carrying a text for it, and their count line.
+# An <evaluator> relabels the column: its log carries <column>'s figures under that name.
 log() {
   jq -r --arg c "$2" --arg e "${4:-$2}" --arg bar "$name" ".key as \$k | .perf | to_entries | map(select(.key == \$c)) | .[0] | .key = \$e | $3
     | \"2026-11-03T00:00:00.0000000Z PERF \(\$bar) \" + ({key: \$k, evaluator: .key, gen: .value.gen, ref: .value.ref} | tojson)" \
@@ -79,7 +79,7 @@ for e in "$det" "$lix" "$nix"; do
 done
 log moved0.log "$det" '.value.gen.thunks += 1'
 log det2.log "$det" . "$det2"
-# A column's log with its REFUSALS count line gone (den-hoag-pvy24).
+# A column's log with its REFUSALS count line gone.
 grep -v " REFUSALS $name " "$w/c0.log" >"$w/nocount0.log"
 # The text row's own column, and that column's log with the row's REFUSAL text moved. The column is the first of the
 # perf row's CI columns the text row carries a text for (THE FIXTURE gave it one for each), read by name, never by key
@@ -105,7 +105,7 @@ say ms "$([ "$rc" = 0 ] && [ "$got" = "$want" ] && echo ok || echo "a fold movin
 fold moved "$w/moved0.log" "$w/c1.log" "$w/c2.log"
 d=$(jq -n --slurpfile a "$reg" --slurpfile b "$w/moved.reg" '[range($a | length) as $i | select($a[$i] != $b[$i])] | length')
 say moved "$([ "$rc" = 0 ] && [ "$d" = 1 ] && echo ok || echo "$d rows changed, want 1")"
-# THE TEXT CELL (den-hoag-pvy24): one column's refusal text moved is one changed row, carrying the log's text.
+# THE TEXT CELL: one column's refusal text moved is one changed row, carrying the log's text.
 logs=("$w/c0.log" "$w/c1.log" "$w/c2.log")
 logs[tc]=$w/text$tc.log
 fold text "${logs[@]}"

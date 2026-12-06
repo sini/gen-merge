@@ -1,4 +1,4 @@
-# A SUBMODULE MINTED OVER ITS STATED CONSTRUCTION (den-hoag-dwln8). `refusingSubmodule stated keys
+# A SUBMODULE MINTED OVER ITS STATED CONSTRUCTION. `refusingSubmodule stated keys
 # mods` mints over the constructor and argument components another library states, in place of the
 # module list's seal: twins over equal arguments are one type, a differing argument or constructor two,
 # and the constructor keeps the stating library's namespace. A rebuild keeps the statement and seals

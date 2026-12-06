@@ -2,7 +2,7 @@
 # record it imports and exports and re-ties the stamp to what it completes, so every exported type is
 # decided as before; a `//` copy entering it is served and `typeEq` refuses it by name: `importType` imports
 # it unminted, and the published `mkOptionType` returns a gen-merge completion's copy departing at its `check`
-# or `verify` as it is, its mark and stale stamp kept (den-hoag-r23mj, den-hoag-zwqq2).
+# or `verify` as it is, its mark and stale stamp kept.
 {
   genMerge,
   interface,
@@ -64,7 +64,7 @@ in
         # through the import boundary: served, unminted, its stale witness kept, refused by name
         afterImport = refused (t.typeEq t.int (imported slash));
         importedMinted = (imported slash).__mint ? minted;
-        # through the published import door: returned as it is, its mark and stale stamp kept (den-hoag-r23mj),
+        # through the published import door: returned as it is, its mark and stale stamp kept,
         # and refused by name as the raw copy is
         afterDoor = refused (t.typeEq t.int (gm.mkOptionType slash));
         doorMinted = (gm.mkOptionType slash).__mint ? minted;

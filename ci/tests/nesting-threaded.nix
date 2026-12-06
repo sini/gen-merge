@@ -1,4 +1,4 @@
-# The THREADED half of nested trees as `nta` children (den-hoag-n6dh7 Unit 2.2, spec
+# The THREADED half of nested trees as `nta` children (spec
 # `2026-09-22-gen-scope-nta-spec.md` v9): each fold's `threaded` sibling, the export bridge, the
 # homing of a type bound to a position, and the import refusal with its stated price.
 #
@@ -108,7 +108,7 @@ let
   });
   # A leaf whose override dereferences its stock rebuild's `null` as a type, and whose merge drops
   # the first definition. It states no module set, and `coercedTo`'s rebuild passes it through
-  # unrebuilt, so only the walk's own call on the marker would reach it (den-hoag-87nvk).
+  # unrebuilt, so only the walk's own call on the marker would reach it.
   readsNull =
     a:
     a
@@ -590,11 +590,11 @@ in
       };
     };
     # An override nixpkgs' mount keeps (its rebuild forwards it) is the record's own fold, not gen's
-    # container: it threads and serves what nixpkgs serves (den-hoag-e12ro), a swapped key, a reversed
+    # container: it threads and serves what nixpkgs serves, a swapped key, a reversed
     # list, a definition conditional on the key the override moves, and the same override under an
     # `addCheck`, whose check is not the one the stock constructor shipped. An `either` states no module
     # set and cannot thread, so it is re-homed and loses the override, served rather than refused: an
-    # open defect (den-hoag-p06j3), asserted as the value it produces so a build serving nixpkgs'
+    # open defect, asserted as the value it produces so a build serving nixpkgs'
     # value reds it.
     test-an-override-nixpkgs-mount-keeps-is-the-record-s-own-fold =
       let
@@ -656,7 +656,7 @@ in
       };
     # An identity override nixpkgs' mount keeps threads as well, and serves the stock value. Its
     # definitions are then built by the foreign merge, which states no declaring position, so a
-    # `declAt` read is refused by name, never served empty: the price den-hoag-1as3r (iii) rules
+    # `declAt` read is refused by name, never served empty: the price the owner rules
     # (owner, 2026-10-09: `declAt` kept → refused). The unoverridden record keeps its addresses.
     # The refusal's text is `ci/tests-error.nix`'s `nesting-threaded`.
     test-an-identity-override-nixpkgs-mount-keeps-refuses-its-addresses =
@@ -726,7 +726,7 @@ in
       };
     };
     # An unrecognised declaring container threads through its own `substSubModules` rebuild
-    # (den-hoag-f8mgj arm (T)) and gives nixpkgs' value; `coercedTo` keeps its `coerceFunc`, and a
+    # and gives nixpkgs' value; `coercedTo` keeps its `coerceFunc`, and a
     # stock `unique` over the bare tree is decided stock and served. `ci/tests-error.nix` pins the
     # refusals that remain.
     test-an-unrecognised-declaring-container-threads = {
@@ -769,7 +769,7 @@ in
     };
     # A sibling whose `getSubModules` is not a list is not asked: the walk does not call its
     # `substSubModules` on the marker, a call nixpkgs never makes, so the override is never called
-    # here and the value is nixpkgs' (den-hoag-87nvk). A stock `either` in the element's place is
+    # here and the value is nixpkgs'. A stock `either` in the element's place is
     # refused by name, `ci/tests-error.nix`.
     test-a-sibling-stating-no-module-set-is-not-asked = {
       expr =
@@ -795,7 +795,7 @@ in
         "r"
       ];
     };
-    # ★ AN OPEN DEFECT (parity-defect rule 1; den-hoag-87nvk): a declared sibling that stores a
+    # ★ AN OPEN DEFECT (parity-defect rule 1): a declared sibling that stores a
     # module set while stating `getSubModules = null` is not asked by the walk, and the container's
     # own rebuild hands it the marker, so the list it stores leads with the marker item where
     # nixpkgs keeps its static module (silent). This pins the current value, not a verdict that it
@@ -878,7 +878,7 @@ in
     };
     # A merge over no definitions keeps its `loc`: nixpkgs' `submoduleWith` merges `[ ]` with the
     # name the loc's last segment and the loc as the prefix, so the tree's `name` and its options'
-    # `loc` are the host's (den-hoag-hnz4t). `expected` is nixpkgs over its own submodule.
+    # `loc` are the host's. `expected` is nixpkgs over its own submodule.
     test-a-merge-over-no-definitions-keeps-its-loc =
       let
         at = T: mkOpt: {
@@ -989,7 +989,7 @@ in
     };
   };
 
-  # THE STOCK SIX OVER THE BARE TREE (den-hoag-4ifgb M0). A stock nixpkgs container over the tree
+  # THE STOCK SIX OVER THE BARE TREE. A stock nixpkgs container over the tree
   # record is re-homed as gen's own, and nixpkgs over its own types gives each value below. The
   # disagreement
   # that test exists for is still refused (`ci/tests-error.nix`, `nesting-threaded`, the tree cells).
@@ -1375,7 +1375,7 @@ in
       }) { x = 2; };
     };
 
-  # den-hoag-i2xjs: a FOREIGN container (one `homedAt` threads rather than re-homes:
+  # A FOREIGN container (one `homedAt` threads rather than re-homes:
   # `uniq`, `unique`, `coercedTo`, `attrsWith` with a placeholder) at an EXACT container's element is
   # keyed where it is READ, so no sibling's read runs its merge. Every `expected` is nixpkgs'
   # evalModules over the same types and definitions, never a literal. One test per cell, so an
@@ -1727,7 +1727,7 @@ in
       };
     };
 
-  # den-hoag-mda6f: gen's OWN container (or a stock one re-homed as gen's) at an EXACT container's
+  # Gen's OWN container (or a stock one re-homed as gen's) at an EXACT container's
   # element is keyed where it is READ, as a union and a foreign container are, so no sibling's read
   # splits or forces that sibling's definitions: an attribute-keyed one over-approximately, by its
   # definitions' attribute names, and any other one (an `attrsOf` over a container among them) as a
@@ -2226,8 +2226,8 @@ in
       };
     };
 
-  # den-hoag-p06j3: OPEN DEFECTS (the owner's parity-defect rule, 2026-10-09, rule 1; ruled 2026-10-10,
-  # sitting den-hoag-55ca6, OQ1 arm (a): no threading door lands). A foreign `either` or `oneOf`
+  # OPEN DEFECTS (the owner's parity-defect rule, 2026-10-09, rule 1; ruled 2026-10-10:
+  # no threading door lands). A foreign `either` or `oneOf`
   # holding a gen submodule is served at the option's root and under the six, and refused by name
   # below a container that does not thread (`coercedTo`, `uniq`), where nixpkgs serves. Each row is
   # the pair: nixpkgs' value, evaluated here with nixpkgs' own submodule, and whether gen refuses the

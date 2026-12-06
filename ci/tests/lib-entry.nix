@@ -5,8 +5,8 @@
 # byte-mode bring-up, and that default DID NOT EVALUATE: the allowlist's staleness was then judged
 # against the supplied vocabulary, so an EMPTY one threw from inside (`linkset: allowlist entry
 # 'attrsOf' names no actual collision …`). A caller following the library's own stated convention got
-# an exception, not a default — and could not tell "I called it wrong" from "the library is broken"
-# (den-hoag-qsrcp). Staleness is now judged against this library's own exports (den-hoag-2f4gm), so
+# an exception, not a default — and could not tell "I called it wrong" from "the library is broken".
+# Staleness is now judged against this library's own exports, so
 # `{ }` would publish a strategies-only namespace instead; the property below is independent of
 # that, since a default would still hand a caller who forgot `types` a namespace with no leaves.
 #
@@ -32,7 +32,7 @@
 # ★★ `scope` (gen-scope.lib, ADR-0006) IS THE FOURTH, AND IT IS THE ONE THE CONVENTION WAS TESTED
 # ON. It is required for the same measured reason `types` and `memo` are: a defaulted evaluator
 # cannot refuse, so the library's door would admit a non-evaluator and diverge inside the knot
-# instead of naming what is missing at the construction call (den-hoag-0pk67).
+# instead of naming what is missing at the construction call.
 {
   prelude,
   genTypes,
@@ -52,7 +52,7 @@ in
   # (i) THE HEADER AND THE FORMALS AGREE: no input is defaulted, so omitting one aborts AT THE CALL
   # SITE naming it rather than throwing from inside the namespace assembly.
   # `lib` is the one default: an instantiation PARAMETER, not a dependency, whose absence is a state
-  # (no `lib` injected, den-hoag-61r97) rather than a forgotten input.
+  # (no `lib` injected) rather than a forgotten input.
   flake.tests.lib-entry.test-the-entry-defaults-no-dependency = {
     expr = builtins.functionArgs (import ../../lib);
     expected = {

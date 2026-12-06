@@ -1,4 +1,4 @@
-# THE WALK'S RE-MINT KEEPS THE RECORD'S OWN FIELDS (den-hoag-f5twc, den-hoag-ofo98). Where gen's fix-up of a foreign
+# THE WALK'S RE-MINT KEEPS THE RECORD'S OWN FIELDS. Where gen's fix-up of a foreign
 # root re-carries a container's element, it re-mints the container by its constructor over that element. The record
 # it replaces is the one nixpkgs' fold reads there, so the re-mint keeps that record's fields that carry no check:
 # `emptyValue` (an option nothing defined), and `deprecationMessage` with the `name` nixpkgs' warning prints.

@@ -2,13 +2,13 @@
 # and `mkAliasOptionModule`, all three `doRename`, which declares the alias leaf as
 # `mkOption { … } // optionalAttrs (toType != null) { type = toType; }` with `toType` read from
 # `options.<to>.type`. The leaf's WHNF reads another declaration, so the declaration guard's poisoned
-# fold cannot resolve it; the guard's staged passes (`stagedDeclarations`, den-hoag-9oc7y) re-try it
+# fold cannot resolve it; the guard's staged passes (`stagedDeclarations`) re-try it
 # against the declarations of strictly earlier passes, where the target has resolved. Each cell runs
 # one module set through the engine and through nixpkgs' `lib.evalModules`, and reads the same
 # projection off both (ADR-0039's serve half: gen serves nixpkgs' value where nixpkgs serves).
 #
 # The defining modules carry `_file`, so the rename warning's file label is that name on both
-# engines; an anonymous module's label differs between them (den-hoag-z9dby's class, not this one's).
+# engines; an anonymous module's label differs between them (another class, not this one).
 # A genuine cycle stays refused by name: those cells are in `ci/tests-error.nix`
 # (`renamed-option-module`) and `ci/tests-process.nix`.
 {
@@ -266,8 +266,8 @@ in
       })
     ];
     # A declaration reading its own evaluation at declaration time, beside the renames: nixpkgs'
-    # grammar reads `config`, `options` and module arguments there as nixpkgs' fold lets it
-    # (den-hoag-2tna3), so what the staged passes refused here is served.
+    # grammar reads `config`, `options` and module arguments there as nixpkgs' fold lets it,
+    # so what the staged passes refused here is served.
     test-a-presence-reading-options = cell (c: c.s.x) [
       base
       (

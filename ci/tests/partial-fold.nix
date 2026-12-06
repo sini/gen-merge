@@ -1,4 +1,4 @@
-# A PARTIAL fold keeps its priority (den-hoag-fjdnf): `mergeDefsPartial` over some of a position's definitions
+# A PARTIAL fold keeps its priority: `mergeDefsPartial` over some of a position's definitions
 # is a definition again, its winners merged under the priority that selected them, so folding it with the
 # remaining definitions is the fold over all of them. `filterOverrides` is a fold of the (priority, values)
 # monoid; a partial result that dropped its priority would leave the monoid, and a `mkForce` among the first

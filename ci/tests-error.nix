@@ -136,7 +136,7 @@ let
       }
     ]).options.x.type.name;
 
-  # gen-types' `checkedAttrs` (its `attrs` until den-hoag-y9vzt), PROTOCOL-COMPLETED by the library's own export path rather than hand-built,
+  # gen-types' `checkedAttrs` (formerly `attrs`), PROTOCOL-COMPLETED by the library's own export path rather than hand-built,
   # and reached under a non-colliding key so the linkset does not shadow it with the strategy that
   # now wins at `attrs`. Its `.name` is still `attrs`, which is exactly the hazard the relation this
   # file's `attrs-container` group reads was stated for.
@@ -211,7 +211,7 @@ let
     ];
   };
 
-  # ── the freeform refusal's fixtures (den-hoag-5r1a7) ────────────────────────────────────────
+  # ── the freeform refusal's fixtures ────────────────────────────────────────
   # Two contributions of the SAME container over element types that do not merge, plus a mergeable
   # third for the N > 2 cell. `_file` is what the refusal names, so it is the only field that
   # distinguishes `ffStrA` from `ffIntB` beyond the element type. The `_module`-routed twins are
@@ -253,10 +253,10 @@ let
     config.x = "s";
   };
 
-  # ── the `anything` scalar tie's fixtures (den-hoag-1fu0a) ───────────────────────────────────
+  # ── the `anything` scalar tie's fixtures ───────────────────────────────────
   # One declaration and two definitions of it differing in exactly the value, so what separates
   # refusal from a merge is the pair and nothing else. `_file` distinguishes them, and `mergeLeaf`
-  # names each file in its refusal (den-hoag-ur0nr), so every message here lists `A' and `B'.
+  # names each file in its refusal, so every message here lists `A' and `B'.
   anyDecl = {
     options.o = gm.mkOption { type = t.anything; };
   };
@@ -603,7 +603,7 @@ in
       };
       # TWO MODULES DEFINING ONE `_module.args` ENTRY REFUSE BY NAME, in either order, naming the
       # argument and both files, as nixpkgs' `lazyAttrsOf raw` does, last module first, the order the
-      # `_module.args` record lists them in (den-hoag-1k5mi). The fold here was a last-wins
+      # `_module.args` record lists them in. The fold here was a last-wins
       # `recursiveUpdate`, so the pair read "b" and, reversed, "a", at rc 0. Identical values refuse
       # too (`raw` merges with `mergeOneOption`). The accepting arms are `./tests/merge.nix`
       # `moduleArgs` (one definition, two distinct names, `mkForce` deciding a pair).
@@ -762,7 +762,7 @@ in
           msg = surplusKeyMsg "/demo/both\\.nix" "_module";
         };
       };
-      # A `_module.<x>` THE ENGINE DOES NOT OWN IS AN ORDINARY CONFIG PATH (den-hoag-lnleu). nixpkgs
+      # A `_module.<x>` THE ENGINE DOES NOT OWN IS AN ORDINARY CONFIG PATH. nixpkgs
       # refuses it as an option that does not exist; it was dropped here with nothing said. Every
       # spelling meets the same orphan refusal: `config.`, the shorthand, a misspelt `args`, an
       # `mkIf false` (captured undischarged, as `.undeclared` states), one beside a read `args`, and
@@ -1095,7 +1095,7 @@ in
         };
       };
       # A readOnly option's declared default counts as a setting, as nixpkgs' `defs'` counts it, so one
-      # definition beside it is refused by name (den-hoag-1gv6r).
+      # definition beside it is refused by name.
       test-read-only-default-beside-one-definition-refused-by-name = {
         expr = realize {
           modules = [
@@ -1125,8 +1125,8 @@ in
           msg = "^gen-merge: `_module\\.check' is read only from `evalModuleTree \\{ check = …; }', so a module's `apply' on it would not run; declared in /g/O\\.nix$";
         };
       };
-      # A re-declared `specialArgs` type is honoured where a module reads `config._module.specialArgs`
-      # (den-hoag-eoka4): a type the caller's set does not satisfy refuses on that read, as nixpkgs'.
+      # A re-declared `specialArgs` type is honoured where a module reads `config._module.specialArgs`:
+      # a type the caller's set does not satisfy refuses on that read, as nixpkgs'.
       test-module-special-args-redeclared-with-a-type-refuses-a-read-it-does-not-admit = {
         expr = realize {
           specialArgs.s = "S";
@@ -1214,7 +1214,7 @@ in
     # ★ EVERY PATTERN HERE IS ANCHORED `^…$`, for the reason stated below the sub-protocol cells.
     # These messages DO carry ERE metacharacters — the parenthesised type pair, and the `.` in every
     # file name — so each is escaped and the anchors are left to carry only the ends.
-    # A TYPEDEF'S STATED FOLD (den-hoag-6orb8 U3): a definition outside the type is blamed on its file
+    # A TYPEDEF'S STATED FOLD: a definition outside the type is blamed on its file
     # before the fold, `merge loc` no function is refused before `defs` is applied, and a result
     # outside the type is refused naming the type's `merge`, in gen-merge and through a nixpkgs mount.
     flake.testsError.typedef-merge =
@@ -1339,7 +1339,7 @@ in
         };
       };
 
-    # ── THE ENGINE'S OWN `_module` RECORDS AND THE TWO TYPES THEY STATE (den-hoag-a67l3) ──────────
+    # ── THE ENGINE'S OWN `_module` RECORDS AND THE TWO TYPES THEY STATE ──────────
     # `ci/tests/module-option-records.nix` reads what is served; here, what is refused by name. A pair
     # of types that does not merge is refused with the type-merge text (nixpkgs says `already
     # declared`), naming its files in authored order; `types.optionType.merge` is handed its
@@ -1425,7 +1425,7 @@ in
       };
 
     # ── `valueMeta` at a GEN type, REFUSED BY NAME AT EVERY POSITION gen-merge serves the record ──
-    # (den-hoag-ixcxl, den-hoag-xroc7). A gen type states no v2-merge metadata; a foreign type folded by
+    # A gen type states no v2-merge metadata; a foreign type folded by
     # its own merge answers nixpkgs' (`ci/tests/option-record-keys.nix`). The getSubOptions position is
     # `tree-type`'s cell.
     flake.testsError.option-record-keys =
@@ -1517,7 +1517,7 @@ in
             ]).options.x.valueMeta;
           expectedError = refusal "x";
         };
-        # a met record over a FOREIGN join below a foreign container is walked no further (den-hoag-k4f4g): its
+        # a met record over a FOREIGN join below a foreign container is walked no further: its
         # owed check is the element's, which the container's metadata does not state. An open ADR-0039 defect,
         # refused as before at a value nixpkgs serves (option-record-keys.test-valueMeta-guard-meet is its guard)
         test-a-met-record-below-a-foreign-container = {
@@ -1953,7 +1953,7 @@ in
       };
     };
 
-    # THE SUBMODULE'S DOOR THROUGH THE DIRECT FOLD (den-hoag-c7jkw.1). An `attrsOf (submodule …)`
+    # THE SUBMODULE'S DOOR THROUGH THE DIRECT FOLD. An `attrsOf (submodule …)`
     # at the root folds the key walk's records, so the element's door tests the records' definitions,
     # and names the element's option and every file outside its domain, in the order the split would
     # hand them. An element's own throw is the element's, through the same branch. The value cells
@@ -2212,8 +2212,8 @@ in
       };
     };
 
-    # The VALUE-plane twin of `freeform-selection` above, one file over in the vocabulary
-    # (den-hoag-1fu0a). `anything`'s non-structural arm ended `prelude.last vals`: two UNEQUAL
+    # The VALUE-plane twin of `freeform-selection` above, one file over in the vocabulary.
+    # `anything`'s non-structural arm ended `prelude.last vals`: two UNEQUAL
     # equal-priority definitions returned ONE of them and destroyed the other in silence, where
     # nixpkgs' `anything.merge` reaches `mergeEqualOption` and THROWS. Reproduced against the pinned
     # nixpkgs before the edit: `"x"` vs `"y"` returned a value here and refused there. The arm now
@@ -2308,8 +2308,8 @@ in
           msg = "^gen-merge: the option `o' has conflicting definitions:\n- In `B': \"one\"\n- In `A': 1$";
         };
       };
-      # ★★ A STATED DIVERGENCE FROM THE FOREIGN PROTOCOL, ASSERTED RATHER THAN INHERITED
-      # (den-hoag-1fu0a). FUNCTIONS reach this arm, because gen-merge ships no `lambda` arm for
+      # ★★ A STATED DIVERGENCE FROM THE FOREIGN PROTOCOL, ASSERTED RATHER THAN INHERITED.
+      # FUNCTIONS reach this arm, because gen-merge ships no `lambda` arm for
       # `anything` — the type's own header declares that absence. nixpkgs has one: it applies the
       # definitions POINTWISE and merges the results, so two functions AGREEING at every argument
       # give it a value (measured at the pinned rev: `"v"`). Here the arm is agree-or-refuse and
@@ -2363,7 +2363,7 @@ in
       };
     };
 
-    # `anything`'s KEY SET IS STRICT, as nixpkgs' is (den-hoag-15wnx). Its attrset arm keeps a key only if a
+    # `anything`'s KEY SET IS STRICT, as nixpkgs' is. Its attrset arm keeps a key only if a
     # definition survives discharge there, so it forces every definition at the node to WHNF, and reading one
     # key throws where a definition BESIDE it throws. The value cells (`ci/tests/anything-nested-properties.nix`)
     # pin the discharge; these pin the price, on both engines, through the three shapes those cells use.
@@ -2479,7 +2479,7 @@ in
       };
     };
 
-    # ── the leaf fold's REFUSAL half, met DIRECTLY rather than through a type's arm (den-hoag-txdgz)
+    # ── the leaf fold's REFUSAL half, met DIRECTLY rather than through a type's arm
     # `mergeLeaf` is agree-or-refuse, and every cell above reaches it through `anything`'s
     # non-structural arm, which is one member of the class that rides it. These are the same fold on
     # the class's own members: `raw` is the only strategy in lib/types.nix bringing no `mergeDefs`,
@@ -2489,7 +2489,7 @@ in
     #
     # ★ WHAT TURNS THESE RED IS THE COLLAPSE BEING WIDENED, NOT REMOVED — the opposite direction
     # from the value cells, which is why the surface needs both. A fold that SELECTED a winner
-    # instead of demanding agreement (`prelude.last vals`, the shape den-hoag-1fu0a removed one
+    # instead of demanding agreement (`prelude.last vals`, the shape since removed one
     # vocabulary over) answers both of these with a value and destroys the other definition with no
     # diagnostic on any channel.
     #
@@ -2536,7 +2536,7 @@ in
           msg = "^gen-merge: the option `o' has conflicting definitions:\n- In `B': <a list>\n- In `A': <a list>$";
         };
       };
-      # The refusal forces NO list element (den-hoag-shared-refusal-renderer-6wtos, gate C1). List
+      # The refusal forces NO list element. List
       # `==` decides unequal lengths without reading an element, so `({ }).nope` — an uncatchable
       # abort at its WHNF, the shape of a definition naming an absent config attribute — is first
       # reached, if at all, inside the refusal. A renderer that forced it would replace this
@@ -2565,7 +2565,7 @@ in
       };
     };
 
-    # ── the conflict refusal NAMES EVERY DEFINITION'S FILE (den-hoag-ur0nr, ADR-0025 item 1) ─────
+    # ── the conflict refusal NAMES EVERY DEFINITION'S FILE (ADR-0025 item 1) ─────
     # Two sites throw it — the engine's own `mergeLeaf` and the boundary's `leafFold`, the fold a
     # gen type with none of its own publishes into a FOREIGN module system — and one cell per site
     # meets each through its own entry. The file is the name a reader acts on; before this refusal
@@ -2626,8 +2626,8 @@ in
       };
     };
 
-    # ── the declared default's definition NAMES ITS DECLARING FILE at the folds' refusals (den-hoag-5q139,
-    # den-hoag-fhggb; nixpkgs' `evalOptionValue`, `head opt.declarations`) ─────────────────────────────
+    # ── the declared default's definition NAMES ITS DECLARING FILE at the folds' refusals
+    # (nixpkgs' `evalOptionValue`, `head opt.declarations`) ─────────────────────────────
     # A default beside an `mkOptionDefault` of another value is a conflict, and its text names the file
     # that declared the default, never the engine's `<default>` sentinel: the untyped fold, the leaf fold
     # of a gen type that states `verify`, and the engine's own `_module.check`, which names
@@ -2729,7 +2729,7 @@ in
         };
       };
 
-    # ── a nested evaluation's conflict NAMES THE DECLARING FILE (den-hoag-fhggb; nixpkgs' `mergeOptionDecls`
+    # ── a nested evaluation's conflict NAMES THE DECLARING FILE (nixpkgs' `mergeOptionDecls`
     # → `fixupOptionType`) ──────────────────────────────────────────────────────────────────────────────
     # The evaluation a nixpkgs module-set type's merge runs is nixpkgs' own, so a conflict inside it is
     # nixpkgs' text, pinned whole. Its modules are located at the file of the declaration that carries the
@@ -2812,7 +2812,7 @@ in
           };
         };
         # a gen container over the nixpkgs element: rebuilt over the located set, as nixpkgs' `attrsOf`
-        # forwards it (den-hoag-kjcpb). RED (the element folded by its own merge): `In `<unknown-file>''
+        # forwards it. RED (the element folded by its own merge): `In `<unknown-file>''
         test-gen-attrsOf-conflict-names-the-declaring-file = {
           expr = conflict (c: c.ga.k.inner) [
             {
@@ -2851,7 +2851,7 @@ in
         };
       };
 
-    # ── GEN'S OWN NESTING TYPES' REFUSALS NAME THE DECLARING FILE (den-hoag-fhggb OQ-A) ──────────────────
+    # ── GEN'S OWN NESTING TYPES' REFUSALS NAME THE DECLARING FILE ──────────────────
     # The refusals inside a gen nesting type's tree, each read on both engines: `gen-…` is gen-merge's engine
     # over gen's types and `nixpkgs-…` is nixpkgs' engine over the twin, and both name `decl.nix` where the
     # nested module set states no `_file` (ci/tests/gen-nesting-declaring-file.nix reads the values). Each
@@ -2860,8 +2860,8 @@ in
     # open set. The empty child's name placeholder stays `<unknown-file>` beside the located module, as
     # nixpkgs leaves its name module unlocated. RED (no root entry): `In `<unknown-file>'',
     # `Module `<unknown-file>``; RED (the placeholder located): `defined in decl.nix (2 definitions)`.
-    # gen names the argument's files in the order its `_module.args` record lists them, last module first
-    # (den-hoag-1k5mi), so gen's list reads `decl.nix, <unknown-file>`, as its nixpkgs twin's does.
+    # gen names the argument's files in the order its `_module.args` record lists them, last module first,
+    # so gen's list reads `decl.nix, <unknown-file>`, as its nixpkgs twin's does.
     flake.testsError.gen-nesting-declaring-file =
       let
         on =
@@ -3081,8 +3081,8 @@ in
           msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`listOf' rejects str\\.nix; `string' rejects list\\.nix\\)$";
         };
       };
-      # `nullOr` over null BESIDE a value refuses by name, as nixpkgs' `nullOr` head-errors for it
-      # (den-hoag-azdne), naming the option and every file that wrote a definition.
+      # `nullOr` over null BESIDE a value refuses by name, as nixpkgs' `nullOr` head-errors for it,
+      # naming the option and every file that wrote a definition.
       test-a-mixed-nullOr-set-is-refused-naming-every-file = {
         expr =
           builtins.deepSeq
@@ -3104,7 +3104,7 @@ in
         };
       };
       # A `oneOf` of three members is `either (either int str) bool`, and the refusal names every
-      # LEAF member with the definitions it rejects, through the nested `either` (den-hoag-b47r5).
+      # LEAF member with the definitions it rejects, through the nested `either`.
       # Asked pointwise, the nested `either` would have rejected nothing and been named bare.
       test-a-oneOf-refusal-names-every-leaf-member = {
         expr =
@@ -3134,7 +3134,7 @@ in
           msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`int' rejects b\\.nix; `string' rejects a\\.nix; `bool' rejects b\\.nix, a\\.nix\\)$";
         };
       };
-      # den-hoag-e6m9d: a member whose HEAD JUDGEMENT refuses is walked into through its judgement,
+      # A member whose HEAD JUDGEMENT refuses is walked into through its judgement,
       # whatever built it, so a `nullOr` around a union names the union's leaves, and the later member
       # is named beside them. Thrown from the inner union, the refusal named `int' and `string' only.
       test-a-refusal-walks-a-nullOr-member-and-names-the-later-member = {
@@ -3847,7 +3847,7 @@ in
       };
     };
 
-    # ── THE TREE-AS-A-TYPE MOUNTS (den-hoag-foreign-mount-parity-knhyg) ─────────────────────────
+    # ── THE TREE-AS-A-TYPE MOUNTS ─────────────────────────
     # `(evalModuleTree …).type` is an option type built at the crossing site under nixpkgs' name for
     # a module-set type, `submodule`, so a real `lib.evalModules` mounts it, bare and inside every
     # member-taking combinator. The cells below pin the 180-cell family one cell per mount: a SERVED
@@ -4225,7 +4225,7 @@ in
           };
         };
         # In gen's own eval the same composite folds its element by the called fold, since it carries
-        # no `threaded` sibling, and the tree refuses: OQ2 α (den-hoag-n6dh7), "A container that
+        # no `threaded` sibling, and the tree refuses: OQ2 α, "A container that
         # does not thread it is REFUSED BY NAME — never a silent standalone evaluation". It yielded
         # `{ a = 5; }` before the switch. What carries it forward is a composite that threads the
         # sibling: `mergeDefs = { __functor = …; threaded = ev: …; }`, folding its element through `ev`.
@@ -4271,9 +4271,9 @@ in
         #
         # A foreign container over a gen union holding the tree: the STOCK one (nixpkgs `attrsOf`) is
         # re-homed in gen's eval as gen's own and folds (`ci/tests/nesting-threaded.nix`,
-        # `nesting-threaded-fence`; den-hoag-n6dh7 F2 elaboration, OQ11 (d)). An UNRECOGNISED one — a
+        # `nesting-threaded-fence`). An UNRECOGNISED one — a
         # non-default `placeholder` puts nixpkgs' `attrsWith` outside the six — threads through its
-        # own `substSubModules` rebuild and gives nixpkgs' value (den-hoag-f8mgj arm (T)).
+        # own `substSubModules` rebuild and gives nixpkgs' value.
         test-an-unrecognised-foreign-container-over-a-gen-union-threads-in-gen = {
           expr = family.gen (nixpkgsLib.types.attrsWith {
             elemType = t.either T t.str;
@@ -4285,7 +4285,7 @@ in
         };
         # A caller fold closing over a union LEXICALLY carries no member, so no face of it is
         # rebuilt, and it calls the union's called fold, whose tree member refuses by name: the
-        # called fold of a nesting type does not evaluate its tree (den-hoag-n6dh7 Unit 2.4, item 1).
+        # called fold of a nesting type does not evaluate its tree.
         # It yielded `{ a = 5; }` before the switch. What carries the capability forward is the
         # threaded route: a caller fold states `mergeDefs.threaded = ev: …` and folds its union
         # through `ev` (the engine's threaded twin), so its tree is a child of the evaluation.
@@ -4391,13 +4391,13 @@ in
       };
     };
 
-    # THE UNTYPED OPTION'S REFUSALS (den-hoag-yu8sa). An option stating no `type` folds as nixpkgs'
+    # THE UNTYPED OPTION'S REFUSALS. An option stating no `type` folds as nixpkgs'
     # `types.unspecified` at the four combining shapes and by the leaf fold elsewhere
     # (`mergeUntyped`); every refusal is the ONE conflict text, naming every definition's file
     # (ADR-0025 item 1). Three cells are green at gen-merge 8db2b9f, whose untyped fold was
     # agree-or-refuse and refused them by the same text: they pin that the text survives the new
     # fold. The shared-key cell carries its `mkoptiontype-default-merge` twin's text, which names the
-    # key (den-hoag-11c5o), so the two move together. RED for each was driven by a planted mutant,
+    # key, so the two move together. RED for each was driven by a planted mutant,
     # recorded per cell.
     flake.testsError.untyped-default-merge =
       let
@@ -4515,7 +4515,7 @@ in
           };
         };
         # A `setFunctionArgs` wrapper is a function to nixpkgs' `lib.isFunction`, so one wrapper
-        # written twice takes that same refusal (den-hoag-1ypox); the conflict text renders it as the
+        # written twice takes that same refusal; the conflict text renders it as the
         # attrset it is. RED (the builtin `isFunction` at this site): ❌ NOERROR, a value served.
         test-one-functor-written-twice-refuses-naming-files =
           let
@@ -4848,7 +4848,7 @@ in
       };
     };
 
-    # ── nixpkgs' renamed-option family: what the staged passes still refuse (den-hoag-9oc7y) ─────
+    # ── nixpkgs' renamed-option family: what the staged passes still refuse ─────
     # The guard's staged passes serve a declaration that reads an earlier-resolved one
     # (`ci/tests/renamed-option-module.nix`). What no pass resolves refuses at the end, the spine-first
     # of the groups and the residue: a group at pass 0, so a presence that moves with `options` reads
@@ -4973,7 +4973,7 @@ in
         };
       };
 
-    # ── a declaration whose own top type constructor is gen's keeps the stratum refusal (den-hoag-2tna3) ──
+    # ── a declaration whose own top type constructor is gen's keeps the stratum refusal ──
     # A module not declared gen grammar reads its own evaluation at declaration time as nixpkgs' fold
     # does (`ci/tests/nixpkgs-grammar-declaration.nix`); the classifier reads the declaration's own top
     # constructor, so a gen-typed declaration, or a gen container over a nixpkgs element, still refuses
@@ -5103,11 +5103,11 @@ in
     #
     # Each cell reads the TEXT, not merely that it threw: `tryEval` discards the message, and "it
     # threw" passes on any refusal anywhere in the construction.
-    # ── THE `name` REFUSAL NAMES ITS FILES IN THE RECORD'S ORDER (den-hoag-1k5mi) ──────────────────────
+    # ── THE `name` REFUSAL NAMES ITS FILES IN THE RECORD'S ORDER ──────────────────────
     # A positioned child's `name` defined twice at one priority refuses as a module argument defined twice. gen's
     # `_module.args` record already lists the definitions in nixpkgs' order (`moduleOwn.definitions`), and the
     # refusal enumerates the same definitions, so it names their files in that order: one option, one definition
-    # order. The refusal's TEXT is no parity claim (den-hoag-yjmwc, 2026-10-20: ADR-0039 bounds a refusal to its
+    # order. The refusal's TEXT is no parity claim (2026-10-20: ADR-0039 bounds a refusal to its
     # class), so each cell pins gen's own text, and its nixpkgs twin beside it pins nixpkgs' definition order.
     # The construction is `tests/_fixtures/published-module-set.nix`, read on gen's engine (`gm`), on the export
     # bridge (`bx`) and on nixpkgs (`np`), at the sites where the position meets a stated `name`: the type reused
@@ -5238,7 +5238,7 @@ in
         ]
       ];
 
-    # ── AN EVALUATION ITS IMPORTER LOCATES IS NAMED (den-hoag-1k5mi P3) ─────────────────────────────────────
+    # ── AN EVALUATION ITS IMPORTER LOCATES IS NAMED ─────────────────────────────────────
     # The published module set locates the type's own modules by the evaluation's `root` and places the name
     # modules around them (`typeOver`), which needs the evaluation to be positioned or closed by the name
     # placeholder. Every `root` the engine passes is such a child; an evaluation located by a root and neither
@@ -5269,7 +5269,7 @@ in
         };
       };
 
-    # ── A TREE CLOSED BY THE NAME PLACEHOLDER SAYS SO WHEN IT IS BUILT (den-hoag-p16jh) ─────────────────────
+    # ── A TREE CLOSED BY THE NAME PLACEHOLDER SAYS SO WHEN IT IS BUILT ─────────────────────
     # Which of a tree's modules is the engine's name placeholder is stated by the binding that appends it
     # (`closedTree`), as nixpkgs' `submoduleWith` knows its placeholder because it placed it; no module is compared
     # to find out. A published extension module is read by no one, so its `name`, defined nowhere at the top level
@@ -5332,7 +5332,7 @@ in
         };
       };
 
-    # ── `submodule`'s `name`: WHICH refusal fires (den-hoag-fpxsd) ──────────────────────────────
+    # ── `submodule`'s `name`: WHICH refusal fires ──────────────────────────────
     # The value plane (`nixpkgs-protocol` `test-submodule-name-*`) holds THAT nixpkgs and gen both
     # refuse; these hold WHY, so a refusal for an unrelated reason cannot pass. Two definitions of
     # `name` at one priority refuse as a module argument defined twice, naming both files in the record's
@@ -5430,7 +5430,7 @@ in
     # ── the engine's reserved keys ──────────────────────────────────────────────────────────────
     # `evalModuleTree`/`declaredOptions { specialArgs }` put the caller's set on the RIGHT of the
     # engine's `config`/`options`/`prefix`, as nixpkgs' `evalModules` does, so a caller key among those
-    # three is what a module reading it receives (ADR-0039, den-hoag-58bib arm S). The module takes no
+    # three is what a module reading it receives (ADR-0039). The module takes no
     # formals and reads its key only in an option default, so the declaration guard never forces
     # `declArgs` and the `evalModuleTree` answers come from `baseArgs`; the `declaredOptions` answers
     # come from `declArgs`.
@@ -5505,7 +5505,7 @@ in
 
     # ── AN ENGINE INSTANTIATED WITH `lib = null` NAMES THE NULL INSTANCE WHERE A MODULE READS IT ──
     # The value plane (`tests/lib-instantiation.nix`) asserts that the read is refused; this pins which
-    # refusal fired, so a null instance never reads as an engine built with no `lib` (den-hoag-xrh86).
+    # refusal fired, so a null instance never reads as an engine built with no `lib`.
     flake.testsError.lib-instantiation = {
       test-a-given-null-lib-is-refused-by-name-where-read = {
         expr =
@@ -5594,7 +5594,7 @@ in
         };
       };
     };
-    # ── WHICH REFUSAL FIRES ON A CYCLIC TYPE (den-hoag-iaram) ──────────────────────────────────
+    # ── WHICH REFUSAL FIRES ON A CYCLIC TYPE ──────────────────────────────────
     # The containment is asserted on the value plane (`tests/cyclic-types.nix`); these pin the
     # message. Before the spine and the relation took the fuel, each cyclic cell aborted uncatchably
     # (`infinite recursion encountered`, `max-call-depth exceeded`) instead of refusing, and the
@@ -5602,7 +5602,7 @@ in
     flake.testsError.cyclic-types =
       let
         spine = gm.types.nullOr (gm.types.listOf spine);
-        # the same cycle through a copy stating no module set (den-hoag-y4w78): the spine asks a container's own
+        # the same cycle through a copy stating no module set: the spine asks a container's own
         # `getSubModules = null` only once the rest of its chain is shown to bottom out, so the cycle still spends the
         # fuel and refuses by name; asking it first would re-enter the record's own walk, uncatchably
         spineNulled = gm.types.nullOr (gm.types.listOf spineNulled // { getSubModules = null; });
@@ -5854,7 +5854,7 @@ in
             msg = "called without required argument 'headError'";
           };
         };
-        # an ad-hoc override over a submodule-bearing v2 type is enforced (den-hoag-ukitj): what it
+        # an ad-hoc override over a submodule-bearing v2 type is enforced: what it
         # rejects is refused by the checked fold, naming the option and the file
         test-submodule-bearing-adhoc-check-override-refuses-what-it-rejects-by-name = {
           expr =
@@ -5953,7 +5953,7 @@ in
         # where calling that `verify` would abort uncatchably (`cannot compare`). The last cell is its
         # domain's controls: a value the check admits and the `verify` rejects names the `verify`'s reason,
         # declared once and beside its base. Beside its base the copy is met, and the met record states its
-        # owed `verify` where a fold asks membership, in the v2 protocol's `headError` (den-hoag-5f99v), so
+        # owed `verify` where a fold asks membership, in the v2 protocol's `headError`, so
         # gen's engine names both through that protocol: the rejected definition, or the `verify`'s reason.
         // (
           let
@@ -6241,7 +6241,7 @@ in
       };
     };
 
-    # MODULE REMOVAL'S REFUSALS (`disabledModules`, den-hoag-7o7i9; `lib/modules.nix` `removal`). The
+    # MODULE REMOVAL'S REFUSALS (`disabledModules`, `lib/modules.nix` `removal`). The
     # three item refusals carry the reference's sentences after `gen-merge: `; a removed module, and
     # a module that loses its key to another, are loaded as the reference loads them, so their
     # surplus-key and class refusals fire though nothing reads them. The reference refuses every
@@ -6297,8 +6297,8 @@ in
           };
         };
         # a caller's `specialArgs._class` is the `_class` argument, never the class a removed or
-        # losing module is held to: the reference's `checkModule` reads the evaluation's `class` alone
-        # (den-hoag-zchgl). RED, evaluated at gen-merge eb5a2b5: both serve `[ ]` / `[ "k1" ]`.
+        # losing module is held to: the reference's `checkModule` reads the evaluation's `class` alone.
+        # RED, evaluated at gen-merge eb5a2b5: both serve `[ ]` / `[ "k1" ]`.
         test-a-removed-module-is-held-to-the-evaluations-class-not-the-callers = {
           expr =
             x
@@ -6645,7 +6645,7 @@ in
           };
         };
       };
-    # den-hoag-0g61j — a freeform key's priority meets its own key's error and nothing else: a throwing
+    # A freeform key's priority meets its own key's error and nothing else: a throwing
     # condition or value throws from `priority` and `priorityState`, never reading as absence, while its
     # `defs` and a sibling's priority still answer (the value cells are ./tests/freeform-priority.nix). The
     # sibling refusal is the demand control's: the value the priority read never forced throws when read.
@@ -6695,7 +6695,7 @@ in
           };
         };
       };
-    # den-hoag-zakjg U1 — `bandedLeaves`' refusals, and the values its records never force. The
+    # `bandedLeaves`' refusals, and the values its records never force. The
     # value cells are ./tests/bands.nix.
     flake.testsError.bands =
       let
@@ -7318,7 +7318,7 @@ in
         };
       };
 
-    # THE NAMESPACE ASSEMBLY'S REFUSALS OVER A SUPPLIED VOCABULARY (den-hoag-2f4gm). Each names
+    # THE NAMESPACE ASSEMBLY'S REFUSALS OVER A SUPPLIED VOCABULARY. Each names
     # what is wrong in the caller's terms; `tryEval` would discard which.
     flake.testsError.linkset-vocabulary = {
       # Owned staleness: an allowlist entry naming nothing the RIGHT side exports refuses, and the
@@ -7398,8 +7398,8 @@ in
           msg = "^linkset: undeclared export collision between 'the supplied `types` vocabulary' and 'gen-merge' at name 'nullOr'\\.";
         };
       };
-      # A declared shadow over a LIVE left value refuses by name, whatever the allowlist says
-      # (den-hoag-y9vzt): the left serves `checkedAttrs` at `attrs`, and a planted entry declares it.
+      # A declared shadow over a LIVE left value refuses by name, whatever the allowlist says:
+      # the left serves `checkedAttrs` at `attrs`, and a planted entry declares it.
       test-a-shadow-over-a-live-value-refuses-by-name = {
         expr =
           (genLinkset.link {
@@ -7428,7 +7428,7 @@ in
       };
     };
 
-    # THE `types` FORMAL IS THE gen-types LIBRARY, AND THE DOOR SAYS SO (den-hoag-ydro3). The core
+    # THE `types` FORMAL IS THE gen-types LIBRARY, AND THE DOOR SAYS SO. The core
     # builds every export through gen-types' check-witness protocol, so a `types` without it, or with
     # one the per-fold sites' inline test disagrees with, is refused at construction: each cell
     # demands `evalModuleTree`, which never touches the namespace, so the refusal is the core's. The
@@ -7495,7 +7495,7 @@ in
         notBool = genTypes // {
           rewritesCheck = _: null;
         };
-        # DRIFT 5, the pair this library spells (den-hoag-ydro3 arm (c)): `witnessRecord`'s record
+        # DRIFT 5, the pair this library spells: `witnessRecord`'s record
         # shaped otherwise than the one `witnessedCheck` publishes, so `exportType`'s pair is not
         # `witnessedCheck`'s.
         reshapedRecord = genTypes // {
@@ -7919,7 +7919,7 @@ in
         };
       };
 
-    # den-hoag-n6dh7 Unit 2.1: the nesting declaration's two refusals. `declaresNesting` at fuel
+    # The nesting declaration's two refusals. `declaresNesting` at fuel
     # exhaustion (S2, RULED (i)) names the fuel and the remedy, on nixpkgs' `types.json` shape; a
     # `declaresNesting` marker other than `false` is refused at `mkOptionType`, naming the field.
     # `ci/tests/nesting-declaration.nix` pins that each is catchable and holds the opt-out's arm.
@@ -7968,7 +7968,7 @@ in
         };
       };
 
-    # den-hoag-n6dh7 Unit 2.2: the import refusal (OQ11 (d)) at both of its doors, and S2 (i)'s fuel
+    # The import refusal (OQ11 (d)) at both of its doors, and S2 (i)'s fuel
     # refusal at the engine's. The engine's names `evalModuleTree` and the option; `mkOptionType`'s
     # names that door. Each names the container and what in it declared the element.
     # `ci/tests/nesting-threaded.nix` pins that each is catchable. The one `submodule` row of U2-o
@@ -8037,7 +8037,7 @@ in
             (np.listOf valueType)
           ]
         );
-        # The remedies are the ones that exist (den-hoag-f8mgj M6): the six, a container whose
+        # The remedies are the ones that exist: the six, a container whose
         # rebuild threads, and the opt-out with its price.
         rule = "and it cannot thread the evaluation to that nested tree here[.] Use attrsOf, lazyAttrsOf, listOf, nullOr, either or oneOf; or, bound in gen's own evaluation rather than through `mkOptionType', a container whose `substSubModules' rebuild states its element and whose `check' does not read the nested tree; or state `declaresNesting = false' on the type and take the stated price: a nested tree it forwards to is then evaluated standalone$";
         # The option's value applied to `null`, forced: a function-valued option's body.
@@ -8098,7 +8098,7 @@ in
         tree = _: (gm.evalModuleTree { } [ { options.a = gm.mkOption { type = t.int; }; } ]).type;
       in
       {
-        # A merge over no definitions is at its `loc` (den-hoag-hnz4t): an option of the tree it
+        # A merge over no definitions is at its `loc`: an option of the tree it
         # merges, used and never defined, is named at the host's loc, as nixpkgs names `h.u'.
         test-a-merge-over-no-definitions-names-the-hosts-loc = {
           expr =
@@ -8129,7 +8129,7 @@ in
         # F2 α (M3): a rebuild that drops its argument does not bring the threaded element back marked
         # (`threadsAt`), and would reach the tree through the bridge, so it is refused by name (one
         # that forwards it threads: `ci/tests/nesting-threaded.nix`, `nesting-threaded-rehome`).
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves { x = 1; }; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { x = 1; }; this pins the refusal, not a verdict that it is right.
         test-a-rebuild-that-drops-its-element-is-refused-by-name = {
           expr = opt (fwdBy (_: sub) sub) { x = 1; };
           expectedError = {
@@ -8142,7 +8142,7 @@ in
         # set nixpkgs leaves it. It is judged on the ORIGINAL record (its own `substSubModules` over
         # the marker answers non-null), whatever its rebuild then says: one that relabels the list,
         # one whose rebuild drops `getSubModules`, and one that stores the list as its value.
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
         test-a-sibling-that-relabels-the-module-list-is-refused-by-name = {
           expr = opt (np.uniq (
             fanOut (np.listOf sub) (
@@ -8158,7 +8158,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `unique' declares a gen nesting type as an element [(]its `nestedTypes[.]elemType'[)], ${rule}";
           };
         };
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
         test-a-sibling-whose-rebuild-drops-its-module-set-is-refused-by-name = {
           expr = opt (np.uniq (
             fanOut (np.listOf sub) (
@@ -8170,7 +8170,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `unique' declares a gen nesting type as an element [(]its `nestedTypes[.]elemType'[)], ${rule}";
           };
         };
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves 1; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves 1; this pins the refusal, not a verdict that it is right.
         test-a-sibling-that-stores-the-module-list-is-refused-by-name = {
           expr = builtins.length (opt (fanOut (np.listOf sub) np.deferredModule) { }).imports;
           expectedError = {
@@ -8178,11 +8178,11 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `fanOut' declares a gen nesting type as an element [(]its `nestedTypes[.]left'[)], ${rule}";
           };
         };
-        # A sibling stating no module set is not asked by the walk (den-hoag-87nvk), so its override
+        # A sibling stating no module set is not asked by the walk, so its override
         # dereferencing the stock rebuild's `null` is never called; a stock `either` as the element is
         # then refused by name as it is beside any sibling (`nesting-threaded-rehome` serves the gen
         # ones).
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves { x = 1; }; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { x = 1; }; this pins the refusal, not a verdict that it is right.
         test-a-stock-either-beside-a-sibling-stating-no-module-set-is-refused-by-name = {
           expr =
             let
@@ -8200,7 +8200,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `coercedTo' declares a gen nesting type as an element [(]its `nestedTypes[.]finalType'[)], ${rule}";
           };
         };
-        # den-hoag-p06j3, OPEN DEFECTS (the owner's parity-defect rule, 2026-10-09, rule 1; OQ1 arm (a),
+        # OPEN DEFECTS (the owner's parity-defect rule, 2026-10-09, rule 1; ruled
         # 2026-10-10): nixpkgs serves each of these, a foreign `either` or `oneOf` holding a gen
         # submodule below a container that does not thread; the value twin is
         # `ci/tests/nesting-threaded.nix`, `nesting-threaded-open-defects`.
@@ -8255,7 +8255,7 @@ in
         };
         # A consumer the declarations do not show reads the marker as modules and meets its import,
         # which refuses by name: never an empty module folded silently.
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
         test-an-undeclared-consumer-meets-the-marker-and-is-refused-by-name = {
           expr = opt (
             let
@@ -8279,7 +8279,7 @@ in
         # nixpkgs mounts a type as its rebuild at the option's ROOT only. Below a union, which states
         # no module set, it folds the member by the member's own merge, so gen does not rebuild it
         # there: it is refused by name, never served by a rebuild nixpkgs does not take.
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves "OWN-MERGE"; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves "OWN-MERGE"; this pins the refusal, not a verdict that it is right.
         test-a-member-below-a-union-is-not-mounted-as-its-rebuild = {
           expr = opt (np.either np.int (
             nixpkgsLib.mkOptionType {
@@ -8354,7 +8354,7 @@ in
           };
         };
         # 6yfat: a door record stating a v2 merge beside a plain `check` over a module set has its check
-        # ride on the mount, as a foreign root's does (den-hoag-ukitj): what the check rejects is refused.
+        # ride on the mount, as a foreign root's does: what the check rejects is refused.
         test-a-door-root-with-an-adhoc-check-refuses-what-it-rejects = {
           expr = opt (
             let
@@ -8544,7 +8544,7 @@ in
           };
         };
         # 2lmky: an ad-hoc `check` on a copied submodule rides on the mount, which would otherwise erase
-        # it silently (den-hoag-ukitj): what it rejects is refused by the checked fold.
+        # it silently: what it rejects is refused by the checked fold.
         test-an-adhoc-check-on-a-copied-submodule-root-refuses-what-it-rejects = {
           expr = opt (
             let
@@ -8577,7 +8577,7 @@ in
         # nixpkgs merges with: threading it would fold the copy as an empty module and drop its
         # defaulted option, silently. The record states no module set to be mounted over, so it is
         # refused by name.
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { y = 7; }; this pins the refusal, not a verdict that it is right.
         test-a-rebuild-beside-a-consumed-marker-is-refused-by-name = {
           expr =
             let
@@ -8625,7 +8625,7 @@ in
         # set to be mounted over as nixpkgs' `fixupOptionType` mounts one, so it is refused by name.
         # (A record that does state one is mounted so and gives nixpkgs' value,
         # `ci/tests/nesting-threaded.nix`, `nesting-threaded-parity-residue`.)
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves { x = 1; }; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { x = 1; }; this pins the refusal, not a verdict that it is right.
         test-a-null-rebuild-is-refused-by-name = {
           expr = opt (
             let
@@ -8944,9 +8944,9 @@ in
             msg = "^gen-merge: option `s[.]t[.]bogus' is not declared by the nested tree that owns it$";
           };
         };
-        # den-hoag-e12ro: an identity override nixpkgs' mount keeps threads, so its definitions are built
-        # by the foreign merge and a `declAt` read is refused BY NAME, never served empty (den-hoag-1as3r
-        # (iii)'s price). The served value and the stock control are `ci/tests/nesting-threaded.nix`.
+        # An identity override nixpkgs' mount keeps threads, so its definitions are built
+        # by the foreign merge and a `declAt` read is refused BY NAME, never served empty (a
+        # stated price). The served value and the stock control are `ci/tests/nesting-threaded.nix`.
         test-an-identity-override-nixpkgs-mount-keeps-refuses-its-addresses-by-name = {
           expr =
             let
@@ -8986,7 +8986,7 @@ in
       };
 
     flake.testsError.nesting-keys = {
-      # den-hoag-t1j4z Case B: a container record copied to state a nested tree's `nests` is keyed by the
+      # A container record copied to state a nested tree's `nests` is keyed by the
       # walk as a nested tree, while its fold is still a container's. The fold refuses by name rather than
       # read a container's value off a tree's record. (A RENAME reads as its fold: `name-tested-carriage`.)
       test-a-container-the-walk-keyed-as-a-tree-is-refused-by-name = {
@@ -9019,7 +9019,7 @@ in
           msg = "^gen-merge: `evalModuleTree': option `o[.]foo': its type `attrsOf' folds as a container, but the key walk keyed this position as a nested tree, so the two read the type's structure differently; a type record copied with `//' to state a nested tree [(]`nests'[)] over a container's fold reads as a nested tree to the walk[.] Build the type through the constructor of the fold it states$";
         };
       };
-      # den-hoag-t1j4z Case B: a consumer's stepped container whose fold narrows the site its
+      # A consumer's stepped container whose fold narrows the site its
       # element's accessor forwards to `child` (here to the position alone) leaves the accessor unable
       # to state what the walk minted. The element's fold refuses by name rather than read the
       # answer's wrong kind, which would abort uncatchably.
@@ -9100,7 +9100,7 @@ in
             msg = "^gen-merge: `evalModuleTree': option `foo': its type `attrsOf' folds as a container, but the evaluation accessor its fold was handed does not state what the key walk minted here: a container's threaded fold above it rebuilt or narrowed the site its accessor's `child' receives[.] Extend the accessor it was handed [(]`ev // [{] position = …; [}]`[)] and pass `child' its site whole$";
           };
         };
-      # den-hoag-i4c0n C1's guard arm: the child of an undefined, default-less union with a nesting
+      # The guard arm: the child of an undefined, default-less union with a nesting
       # member refuses as a candidate, never with the merge record's "used but not defined", which
       # reading the fold's `typeDefs` off that record unguarded raises.
       test-an-undefined-union-childs-read-refuses-as-a-candidate = {
@@ -9130,7 +9130,7 @@ in
       };
     };
 
-    # den-hoag-fozin C4: a foreign chain keyed by its stated step (a lazy `attrsWith` under `uniq`)
+    # A foreign chain keyed by its stated step (a lazy `attrsWith` under `uniq`)
     # whose merge was overridden so that a key read holds no element of its own is refused by name
     # at the key read, naming the stated step and the override.
     flake.testsError.nesting-keys-foreign-chain =
@@ -9185,11 +9185,11 @@ in
         };
       };
 
-    # den-hoag-rlskz: a foreign chain with a second step below its lazy `attrsWith` refuses by the
+    # A foreign chain with a second step below its lazy `attrsWith` refuses by the
     # level that holds the element. A `functionTo` below the lazy step folds its gen element inside
     # a function body that no level's split exposes, so it is refused as unexposed, as at the
     # option's own level. A merge that folds another key's tree at a node's key serves nixpkgs' value
-    # (`tests.nesting-keys-foreign-chain-nested`, den-hoag-lif3n).
+    # (`tests.nesting-keys-foreign-chain-nested`).
     flake.testsError.nesting-keys-foreign-chain-nested =
       let
         np = nixpkgsLib.types;
@@ -9221,7 +9221,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `s[.]foo[.]<function body>': the option type `unique' folds its gen nesting element at a position its own merge does not expose when the option is merged [(]inside a value it returns, such as a function body[)], so that nested tree cannot be threaded into this evaluation[.] Declare the tree at a position the merge returns as a value, or state `declaresNesting = false' on the type and take the stated price: a nested tree it forwards to is then evaluated standalone$";
           };
         };
-        # den-hoag-i01nx: below `nullOr`, the lazy step is a level, and a `functionTo` below it with a
+        # Below `nullOr`, the lazy step is a level, and a `functionTo` below it with a
         # key-dependent sibling is refused as unexposed, as with no `nullOr` between them
         test-a-functionTo-below-a-lazy-step-under-nullOr-is-refused-as-unexposed = {
           expr =
@@ -9243,13 +9243,13 @@ in
         };
       };
 
-    # den-hoag-q6d1z: the reads of a foreign chain below a node whose merge reshapes what each key
+    # The reads of a foreign chain below a node whose merge reshapes what each key
     # holds (`tests/_fixtures/foreign-chain-reshaped.nix`) that do not serve. A merge that decides
     # placement on its elements' values, read where the capture fold placed another element at the
-    # key read, refuses the element its real fold reached, at that element's own loc (`vals`,
-    # den-hoag-lif3n); below a node holding a list, the element it read, whose own position the
+    # key read, refuses the element its real fold reached, at that element's own loc (`vals`);
+    # below a node holding a list, the element it read, whose own position the
     # capture gave another key's element, at that position (`own`). The rest do not serve, each an
-    # open defect where nixpkgs serves (parity-defect rule 1; carried on den-hoag-zm7rd): the
+    # open defect where nixpkgs serves (parity-defect rule 1): the
     # one-step level's refusals; a list the listOf level does not reach, which aborts
     # (`listLazyMkX`); a merge reading a field of an element's value that the capture fold's site
     # records lack, which aborts uncatchably (`mapVal*`, `filtVal*`); and the same merge reading the
@@ -9330,7 +9330,7 @@ in
           stockLmkX = evalError "infinite recursion encountered";
         };
 
-    # den-hoag-n6dh7 Unit 2.4, placement: the refusals a nested tree's placement adds, each anchored
+    # Placement: the refusals a nested tree's placement adds, each anchored
     # `^…$`. `ci/tests/nesting-placement.nix` pins that each is catchable where it fires.
     flake.testsError.nesting-placement =
       let
@@ -9403,7 +9403,7 @@ in
           };
         };
         # A free-standing type's empty value is not refused: no gen evaluation holds it, so it is the
-        # bridge's one root evaluation, nixpkgs' `base.config` (item 1, narrowed by den-hoag-8qenh).
+        # bridge's one root evaluation, nixpkgs' `base.config`.
         test-a-submodules-called-empty-value-is-nixpkgs-base-config =
           let
             m = {
@@ -9439,7 +9439,7 @@ in
           };
         };
         # An evaluation's own type's empty value is not refused either: it is that evaluation's on-demand
-        # `type` child, its module set over no definitions, nixpkgs' `base.config` (den-hoag-8qenh, C).
+        # `type` child, its module set over no definitions, nixpkgs' `base.config`.
         test-the-tree-records-called-empty-value-is-nixpkgs-base-config =
           let
             m = {
@@ -9487,7 +9487,7 @@ in
         };
       };
 
-    # A CHECK A FOREIGN WRAPPER STATES OVER A GEN RECORD (den-hoag-4ifgb; `../tests/check-carriage.nix`
+    # A CHECK A FOREIGN WRAPPER STATES OVER A GEN RECORD (`../tests/check-carriage.nix`
     # holds the values). Carried, its refusal is the checked fold's, naming the option and the file.
     # Over a member holding the nested tree the rewritten check is evaluated too (the tree's `check`
     # is its module-value domain), so a failing one refuses as the checked fold and a passing one serves.
@@ -9549,7 +9549,7 @@ in
           expr = opt (np.addCheck t.int no) 5;
           expectedError = carried (np.addCheck np.int no);
         };
-        # A `//` copy's `verify` under a foreign container whose functor rebuilds no element (den-hoag-dyww5):
+        # A `//` copy's `verify` under a foreign container whose functor rebuilds no element:
         # `coercedTo` over a `listOf` holding the copy is refused whole, naming the door, the option and the
         # way out, before any definition is read.
         test-a-verify-copy-no-rebuild-carries-is-refused-by-name = {
@@ -9607,7 +9607,7 @@ in
         };
         # An ad-hoc `// { check }` over a stock `either`/`oneOf` holding a gen nesting element states no
         # module set, so re-homed as gen's own union it is refused by name, as nixpkgs refuses it: at the
-        # root, under a gen container and under a re-homed nixpkgs one (den-hoag-lok6a, den-hoag-vjxra).
+        # root, under a gen container and under a re-homed nixpkgs one.
         test-an-ad-hoc-check-over-a-re-homed-either-refuses-what-it-rejects = {
           expr = opt (adHoc (np.either sub np.str)) { a = 7; };
           expectedError = adHocAt "s" (np.either npSub np.str);
@@ -9646,7 +9646,7 @@ in
           expr = opt (adHoc (t.nullOr t.int)) 1;
           expectedError = adHocAt "s" (np.nullOr np.int);
         };
-        # A `//` copy's `verify` inside a nixpkgs submodule (den-hoag-dk6zg) is refused with gen's own message for the
+        # A `//` copy's `verify` inside a nixpkgs submodule is refused with gen's own message for the
         # copy declared bare, at the nested option's path: the copy's own `verify` text.
         test-a-verify-copy-inside-a-nixpkgs-submodule-is-refused-as-the-copy-bare = {
           expr = opt (np.submodule {
@@ -9661,7 +9661,7 @@ in
             msg = "^gen-merge: a definition for option `s[.]y' is not of the expected type: rejected by the copy$";
           };
         };
-        # The same over a gen container (den-hoag-89s7p): the copy's own `verify` text, at the nested option's path.
+        # The same over a gen container: the copy's own `verify` text, at the nested option's path.
         test-a-verify-copy-over-a-gen-container-inside-a-nixpkgs-submodule-is-refused-as-the-copy-bare = {
           expr = opt (np.submodule {
             options.y = nixpkgsLib.mkOption {
@@ -9676,7 +9676,7 @@ in
           };
         };
         # An ad-hoc `// { check }` on a stock submodule's own option is judged as gen's root judges the same
-        # declared type (den-hoag-spb8r, den-hoag-vjxra): refused by name, the admitted value too. The frontier
+        # declared type: refused by name, the admitted value too. The frontier
         # refold reads no option-level `check`, so the override is read before it.
         test-an-ad-hoc-check-over-a-nixpkgs-either-in-a-stock-host-is-refused-by-name = {
           expr = hosted (adHoc (np.either npSub np.str)) { a = 7; };
@@ -9745,7 +9745,7 @@ in
           };
         };
       }
-      # AN EVALUATION'S OWN TYPE NARROWED BY A CHECK (den-hoag-eval-type-admits-copy-door-reset-c12u3): an `admits`
+      # AN EVALUATION'S OWN TYPE NARROWED BY A CHECK: an `admits`
       # or `check` copy of the tree through `mkOptionType`, an `admits` copy through `defineType`, nixpkgs'
       # `addCheck` and a raw `//` check copy each refuse a definition the narrowing rejects, as the checked fold, at
       # the option and as a `listOf` and an `attrsOf` element. In gen's engine a dropped check is gen's (ADR-0039).
@@ -9795,10 +9795,10 @@ in
         )
       );
 
-    # A FOREIGN `addCheck` OVER A MODULE SET (den-hoag-8ip0d; `../tests/module-set-carriage.nix` holds
+    # A FOREIGN `addCheck` OVER A MODULE SET (`../tests/module-set-carriage.nix` holds
     # the values). At the top the refusal is the checked fold's, naming the option and the file; at a
     # container's element it is nixpkgs' element fold reading the carried check's `headError`. An ad-hoc
-    # `// { check }` override over the submodule is carried the same way (den-hoag-ukitj, owner-ruled
+    # `// { check }` override over the submodule is carried the same way (owner-ruled
     # 2026-10-09): what it rejects is refused, and `../tests/module-set-carriage.nix` holds the value it
     # admits.
     flake.testsError.module-set-carriage =
@@ -9872,7 +9872,7 @@ in
             msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option$";
           };
         };
-        # through `mkOptionType`, redeclared beside the plain submodule: the same checked fold (den-hoag-aux3h)
+        # through `mkOptionType`, redeclared beside the plain submodule: the same checked fold
         test-a-checked-submodule-through-mkOptionType-redeclared-refuses-what-it-rejects = {
           expr =
             let
@@ -9888,7 +9888,7 @@ in
             msg = "^gen-merge: a definition for option `s' is not of type `submodule', in `def[.]nix'$";
           };
         };
-        # as a member of gen's `either`, declared twice: the union refuses as it does declared once (den-hoag-78k2m)
+        # as a member of gen's `either`, declared twice: the union refuses as it does declared once
         test-a-checked-submodule-as-a-union-member-redeclared-refuses-what-it-rejects = {
           expr =
             let
@@ -9906,7 +9906,7 @@ in
         };
       };
 
-    # den-hoag-7gp66 P2: which message fires at gen-merge's doors — the options steps of
+    # Which message fires at gen-merge's doors — the options steps of
     # `evalModuleTree`, `declaredOptions` and `deriveType` —
     # each through `prelude.door`'s shared checks (R6: names the door first, the construct last).
     # `ci/tests/door-checks.nix` pins that each refusal is catchable and that the record still admits
@@ -9916,7 +9916,7 @@ in
     flake.testsError.door-checks =
       let
         # gen-prelude's refusal text, composed with this library's own literal door, field and
-        # accepted set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied.
+        # accepted set: every assertion kept, none of gen-prelude's wording copied.
         inherit (prelude) refusals;
         pin = text: {
           type = "ThrownError";
@@ -9975,7 +9975,7 @@ in
           };
       };
 
-    # THE RESERVATION SCOPE (`__reservedKeys`, den-hoag-8x97u): a name the marker reserves, written
+    # THE RESERVATION SCOPE (`__reservedKeys`): a name the marker reserves, written
     # at the top level of any module the marked one imports, is refused with the supplier's own text
     # and the module's attribution, through every route the collector follows. These are MESSAGE
     # cells on purpose: before the scope existed the marker itself was undeclared config, so every
@@ -10033,7 +10033,7 @@ in
           });
           expectedError = owner "/fx/entry\\.nix";
         };
-        # The marker on a functor module's RECORD scopes the same closure (den-hoag-r05lc).
+        # The marker on a functor module's RECORD scopes the same closure.
         test-functor-record-carrier-refused-with-owner-text = {
           expr =
             let
@@ -10151,7 +10151,7 @@ in
         };
       };
 
-    # THE KEY MEETING (den-hoag-9zyp7 OQ2): a meeting's refusal names the REFERENCE key the pair shares
+    # THE KEY MEETING: a meeting's refusal names the REFERENCE key the pair shares
     # (`<meeting>#<refinement>`), as one key's refusal named it. Each cell first forces its LIVE
     # CONTROL, two refinements of one meeting, which must read both. The compose half is
     # `ci/tests/key-meeting.nix`.
@@ -10210,7 +10210,7 @@ in
         };
       };
 
-    # THE KEY COMPARISON (`__keyEq`, den-hoag-kind-generator-collision-d4gnx): each refusal by name.
+    # THE KEY COMPARISON (`__keyEq`): each refusal by name.
     # Each cell first forces its LIVE CONTROL, an equal pair under the same key, which must read one
     # module. The compose half and the catchability of every arm is `ci/tests/key-eq.nix`.
     flake.testsError.key-eq =
@@ -10348,7 +10348,7 @@ in
         };
       };
 
-    # A type merge that would drop a wrapper's added check MEETS it (den-hoag-l1j4q, owner-ruled
+    # A type merge that would drop a wrapper's added check MEETS it (owner-ruled
     # 2026-10-06; `mergeTypes`, lib/modules.nix): the pair merges, and the definition the wrapper
     # rejects is refused by the met type, at the top and one level down (`elementRel`, lib/types.nix).
     # `ci/tests/check-family-merge.nix` pins each pair's merged record and verdict.
@@ -10395,8 +10395,8 @@ in
         };
       };
 
-    # THE IMPORT PRE-FLIGHT FORCES A FOREIGN LEAF'S `nestedTypes` MEMBERS IN NAME ORDER
-    # (den-hoag-c7uhw). `importedDecidable`'s leaf arm asks `{ } == nestedTypes` with `{ }` on the
+    # THE IMPORT PRE-FLIGHT FORCES A FOREIGN LEAF'S `nestedTypes` MEMBERS IN NAME ORDER.
+    # `importedDecidable`'s leaf arm asks `{ } == nestedTypes` with `{ }` on the
     # left: the other order asks whether `nestedTypes` is a derivation first, which forces its
     # `type` member ahead of `a` and moves the refusal to the later key's text.
     flake.testsError.imported-pre-flight-order = {
@@ -10426,7 +10426,7 @@ in
     };
 
     # A NIXPKGS SUBMODULE'S `nestedTypes` IS NEVER FORCED WHERE NIXPKGS WOULD NOT FORCE IT
-    # (den-hoag-a0c4z; `../tests/submodule-laziness.nix` holds the values). The recogniser is for
+    # (`../tests/submodule-laziness.nix` holds the values). The recogniser is for
     # laziness only, so what it does not admit keeps its carrying spelling read: the same poison on
     # a `listOf`/`attrsOf` fires, and a hand-built container whose payload states `modules` beside a
     # static gen nesting element, stating no `getSubModules`, keeps both ruled refusals (n6dh7
@@ -10521,14 +10521,14 @@ in
           ];
           expectedError = fired;
         };
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves [ { y = 2; } ]; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves [ { y = 2; } ]; this pins the refusal, not a verdict that it is right.
         test-a-payload-stating-modules-keeps-the-nesting-element-refusal = {
           expr = at (nesting {
             modules = [ ];
           });
           expectedError = nestingRefusal;
         };
-        # ★ OPEN DEFECT (parity-defect rule 1; den-hoag-p06j3): nixpkgs serves [ { y = 2; } ]; this pins the refusal, not a verdict that it is right.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves [ { y = 2; } ]; this pins the refusal, not a verdict that it is right.
         test-a-payload-stating-static-modules-keeps-the-nesting-element-refusal = {
           expr = at (nesting {
             staticModules = [ ];
@@ -10562,7 +10562,7 @@ in
             msg = "^The option `s\\.y' does not exist\\. Definition values:\n- In `<unknown-file>': 2\n\nDid you mean `s\\.x'\\?$";
           };
         };
-        # Cross-defined over three declarations (den-hoag-stage3-rolesmet-nestedtypes-xr243; the values are in
+        # Cross-defined over three declarations (the values are in
         # `../tests/submodule-laziness.nix`): a sub-option nobody declares is refused naming the full path, as
         # nixpkgs does, not by the fold's intermediate join at its own root.
         test-a-cross-defined-undeclared-key-names-the-joined-path = {
@@ -10597,7 +10597,7 @@ in
         };
       };
 
-    # `deriveType`'s refusals (den-hoag-5kic), each by name: a base that is not a completed option
+    # `deriveType`'s refusals, each by name: a base that is not a completed option
     # type, a delta reaching past metadata, no `id`, a `key` Nix `==` cannot decide, and a demand for
     # the identity of a sealed derivation. The two declaration cells read a relation's own reason
     # through the declaration plane; `ci/tests/derive-type.nix` holds the refusals as values.
@@ -10670,7 +10670,7 @@ in
           expr = force (derive t.str (tagged // { key.inner = [ t.int ]; }));
           expectedError = refusal "^gen-merge: `deriveType' over `string' as `tagged': its `key' holds an option type, which Nix `==' cannot compare totally; key a derivation by plain data$";
         };
-        # A caller-passed sealed `mint` keeps its meaning (den-hoag-6orb8 U2.3).
+        # A caller-passed sealed `mint` keeps its meaning.
         test-a-sealed-derivation-answers-no-identity = {
           expr = force (
             genTypes.idOf (
@@ -10695,7 +10695,7 @@ in
         };
         # A composite over a FOREIGN element (a nixpkgs type, which carries no mint) holds that element
         # sealed, so demanding its identity is gen-types' named refusal (ADR-0034), while a deep force
-        # of the record itself is total (den-hoag-6orb8 U2 gate P4; A1).
+        # of the record itself is total.
         test-a-composite-over-a-foreign-element-demanded-names-its-sealed-element = {
           expr = genTypes.idOf (t.listOf nixpkgsLib.types.str);
           expectedError = refusal "^gen-types: idOf: type 'listOf' has sealed component\\(s\\) 'members\\.0'";
@@ -10710,7 +10710,7 @@ in
         };
         # A base carrying a parameter under its author's own relation (a foreign container or module
         # set) states no `recarry` and has no join that keeps every check, so `deriveType` refuses it by name,
-        # naming the door that serves it (den-hoag-mym0d, arm (a)): a container and a module set.
+        # naming the door that serves it: a container and a module set.
         test-a-foreign-container-base-is-refused-naming-define-type = {
           expr = force (derive (nixpkgsLib.types.listOf t.str) tagged).name;
           expectedError = refusal "^gen-merge: `deriveType' over `listOf' as `tagged': the base carries a parameter under its author's own relation \\(a foreign container or module set\\) and states no `recarry'; a derivation answers its base's join and rebuild derived again, and this library has no join of two such bases that keeps every check a declaration states\\. `defineType' serves the base as itself$";
@@ -10743,7 +10743,7 @@ in
         };
       };
     # A PATH module is named by the `_file` its own content sets, else by its path (ci/tests/
-    # path-module-own-file.nix, den-hoag-6fqay): the refusal TEXT of each reader that names a file.
+    # path-module-own-file.nix): the refusal TEXT of each reader that names a file.
     # The module under test is a fixture file under `tests/_fixtures`, and each cell reads the
     # fixture's in-file `_file`, never its path. Controls pair each refusal with the same eval minus
     # the offending definition.
@@ -10815,8 +10815,8 @@ in
         };
       };
     # The undeclared-option refusal's text beyond its defs block is nixpkgs': the `Did you mean`
-    # suggestion, the two hint paragraphs, and the pretty-printed definition value
-    # (den-hoag-95i5r). Every fixture is evaluated by this engine AND by nixpkgs' `lib.evalModules`
+    # suggestion, the two hint paragraphs, and the pretty-printed definition value.
+    # Every fixture is evaluated by this engine AND by nixpkgs' `lib.evalModules`
     # against the one expected text.
     flake.testsError.undeclared-diagnostic =
       let
@@ -11470,7 +11470,7 @@ in
       );
 
     # The undeclared-option refusal names ONE definition's file, as nixpkgs' `showDefs [ firstDef ]`
-    # does (den-hoag-igmxf): the root's LAST module definition of a name, a submodule's FIRST, and
+    # does: the root's LAST module definition of a name, a submodule's FIRST, and
     # among several names the first by NAME across a level's own keys and declared groups. Every
     # cell pairs its refusal with the same evaluation minus the offending definition (a live arm).
     flake.testsError.undeclared-file =
@@ -11582,7 +11582,7 @@ in
             msg = msg "s\\.bogus" "d" ": 1\n\nDid you mean `s.k'\\?";
           };
         };
-        # A path module is named by the `_file` its own content sets (den-hoag-6fqay M1).
+        # A path module is named by the `_file` its own content sets.
         test-path-module-is-named-by-its-own-file = {
           expr = refuse [ declX ] [ ./tests/_fixtures/own-file-bogus.nix ];
           expectedError = {
@@ -11838,7 +11838,7 @@ in
           ]
         ) (builtins.attrNames pairs)
       );
-    # den-hoag-5ov3p — a mixed `submodule`/`partialSubmodule` redeclaration refuses by name, naming both
+    # A mixed `submodule`/`partialSubmodule` redeclaration refuses by name, naming both
     # constructors, in both orders. The catchable form and the identity cells are ./tests/partial-submodule.nix.
     flake.testsError.partial-submodule =
       let
@@ -11878,7 +11878,7 @@ in
           expectedError = refusal "`partialSubmodule' and `submodule'";
         };
       };
-    # den-hoag-qqywn — the stratum-1 door reads the value path's declarations, so it refuses what that
+    # The stratum-1 door reads the value path's declarations, so it refuses what that
     # path refuses: a gen-typed declaration whose presence reads `config` (ADR-0033's kept refusal), and a
     # throwing sibling the guard's spine walk forces, as nixpkgs' `.options` does. The served cells are
     # ./tests/declared-options-door.nix.
@@ -11931,7 +11931,7 @@ in
         };
       };
     };
-    # den-hoag-c7jkw.3 / den-hoag-83wmp — the check passes keep every refusal. The value cells are
+    # The check passes keep every refusal. The value cells are
     # ./tests/check-pass-sharing.nix.
     flake.testsError.check-pass-sharing = {
       # The orphan refusal skips its grouping only where every key of every definition is declared,
@@ -11973,7 +11973,7 @@ in
       };
     };
     # A `nests.declAt` read on a definition a threaded foreign split's merge built refuses BY NAME
-    # (den-hoag-j5gfg; ADR-0034: no structural identity, a named refusal on demand). The shapes: the
+    # (ADR-0034: no structural identity, a named refusal on demand). The shapes: the
     # nest chain and a step-free wrapper over a lazy `attrsWith` (`wlazy`), under the stock, a
     # reversing and an attrset-`file`-writing merge, in both module orders; and a foreign `coercedTo`
     # over nixpkgs' and over gen's own `attrsOf`, whose element definitions the wrapper's merge builds.
@@ -12580,8 +12580,8 @@ in
               (t.listOf t.int)
             ]
             [ 5 ];
-        # the same record through the published door, which returns it as itself: a borrowed relation is no completion
-        # (den-hoag-23u3j). The door's return reads as the record raw does, whatever nixpkgs serves. RED: foreignness
+        # the same record through the published door, which returns it as itself: a borrowed relation is no completion.
+        # The door's return reads as the record raw does, whatever nixpkgs serves. RED: foreignness
         # read from the relation alone, so the door completed the record and published `check` from gen's words, which
         # it states none of, and the value was served.
         test-a-borrowed-relation-through-definetype-keeps-its-author-check-declared-alone = refused "int" [
@@ -12842,11 +12842,11 @@ in
         };
       };
 
-    # A gen nesting record copied with a `verify` is threaded (den-hoag-jgr98; `../tests/nesting-verify-copy.nix`
+    # A gen nesting record copied with a `verify` is threaded (`../tests/nesting-verify-copy.nix`
     # holds the values): a value only the merged value shows, its field left to the submodule's default, is
     # refused with the copy's own `verify` text at the option, where it was refused by the called fold's "does
     # not evaluate the nested tree". Through `defineType` gen's readers read the `verify` on the merged value as
-    # well (den-hoag-d74w0); the projection a foreign reader asks is not on this path.
+    # well; the projection a foreign reader asks is not on this path.
     flake.testsError.nesting-verify-copy =
       let
         S = t.submodule {
@@ -12880,8 +12880,7 @@ in
           };
         };
       };
-    # A held check below a container that crossed `mkOptionType` is refused by name (den-hoag-8uwxu;
-    # `../tests/attrtag-tag-carriage.nix` and `../tests/door-verify-copy.nix` hold the values): a leaf held at a tag
+    # A held check below a container that crossed `mkOptionType` is refused by name (`../tests/attrtag-tag-carriage.nix` and `../tests/door-verify-copy.nix` hold the values): a leaf held at a tag
     # or an element, redeclared, is refused with the meet's text at the held option, and a verify copy held below
     # a stock container, declared alone, with the copy's own `verify` text
     flake.testsError.held-check-through-mk-option-type =
@@ -12954,8 +12953,8 @@ in
           };
         };
       };
-    # A non-v2 copy crossing a door is lifted into the v2 protocol (`interface.rebuildClosed.verifiedMerge.lifted`,
-    # den-hoag-dw8d3): its check is read on every definition as its `headError`, and the refusal names the
+    # A non-v2 copy crossing a door is lifted into the v2 protocol (`interface.rebuildClosed.verifiedMerge.lifted`):
+    # its check is read on every definition as its `headError`, and the refusal names the
     # definitions it rejects, as nixpkgs' `checkDefsForError` does (`../tests/verify-carriage.nix` holds the values).
     flake.testsError.verify-carriage =
       let
@@ -12993,7 +12992,7 @@ in
         };
       };
     # A `carries` stated by hand that a read has no answer of the record's own for is refused by name,
-    # catchably, at the read (den-hoag-l4bv5, ADR-0025 item 1): each cell below was an uncatchable
+    # catchably, at the read (ADR-0025 item 1): each cell below was an uncatchable
     # `attribute … missing`, `expected a set` or `elemAt` abort before. The refusal text is written at
     # each read, so each read has its own cell, and a copy drifting from `msg` fails that cell by name.
     # The served shapes are in `./tests/hand-made-carriage.nix`.
@@ -13102,12 +13101,12 @@ in
           refused (gen (once (t.defineType (t.mkType crate))) 1) "crate" "carries";
       };
 
-    # den-hoag-u5jwx: a `//` copy of a gen container that takes another container's FOLD (`split`, `mergeDefs`,
+    # A `//` copy of a gen container that takes another container's FOLD (`split`, `mergeDefs`,
     # nixpkgs' `merge`) keeps its own `check` and witness, and its fold keeps the witness of the record it was
     # completed with, so the two disagree and the copy's own `check` is owed (`modules.nix` `ownFold`,
     # `threadedAs`, `interface.importedFold`). Each cell served the definition at 67c98f5, where nixpkgs' twin
     # refuses it (its `mergeDefinitions` reads the copy's `check` per definition).
-    # A RECORD'S `admits` IS REFUSED OUTSIDE WHEREVER THE FOLD THE ENGINE RUNS GUARDS NONE OF IT (den-hoag-gxybe). A record
+    # A RECORD'S `admits` IS REFUSED OUTSIDE WHEREVER THE FOLD THE ENGINE RUNS GUARDS NONE OF IT. A record
     # stating gen's `admits` and no `verify` is refused by name where its fold carries no guard of that `admits`: through
     # each door, as a `//` copy taking a fold of its own over a completed record and re-entered through a door, as a raw
     # record spelling `_type`, and as a copy of gen's `attrs` taking a fold. Each refusal sits beside its served twin.
@@ -13163,7 +13162,7 @@ in
         attrsCopy = t.attrs // {
           mergeDefs = fold;
         };
-        # den-hoag-2632d: a library constant's fold is a record stating its completion, so a copy rewriting only the
+        # A library constant's fold is a record stating its completion, so a copy rewriting only the
         # fold's function keeps `completed`; the engine compares the fold slot too, raw and through `defineType`
         foldExtend = {
           attrs = t.attrs;
@@ -13190,8 +13189,8 @@ in
             "test-${k}-fold-function-copy-${dn}-refuses-outside" = refused (door (fnCopy c)) "s" k;
           }) fnDoors
         ) foldExtend;
-        # den-hoag-qmk09: a nesting fold is the record's own only while it is the fold the record was completed with
-        # (den-hoag-2632d's tie). A `//` copy of a submodule rewriting `threaded`, or replacing the fold whole, is
+        # A nesting fold is the record's own only while it is the fold the record was completed with
+        # (the completion's tie). A `//` copy of a submodule rewriting `threaded`, or replacing the fold whole, is
         # refused outside by the record's own check, raw, through `defineType` and as a container's element; so is an
         # evaluation's own type rewriting `threaded`, as an element, while at the top it keeps its reporting fold's value.
         subOpts.a = gm.mkOption {
@@ -13265,7 +13264,7 @@ in
               nestCopies.threaded nesting.evaluation-type
             )) { a = 1; };
           }) fnDoors;
-        # den-hoag-mvevv: an import's checked fold is the record's own only while the door that completes the import
+        # An import's checked fold is the record's own only while the door that completes the import
         # names it. A `//` copy taking ANOTHER import's fold, as that import completed it or rebuilt without its
         # completion, is refused outside by its own check, raw and through each door, and as a container's element;
         # so is a whole-replaced nesting fold stating `unchecked`. Each serves its in-domain twin.
@@ -13493,7 +13492,7 @@ in
           };
         };
       };
-    # den-hoag-56u5o: a `//` copy of a completed gen container that rewrites its `admits` states a domain its fold
+    # A `//` copy of a completed gen container that rewrites its `admits` states a domain its fold
     # never closed over, and the published doors hand it on as the check rewrite it states (`check && admits`, as
     # nixpkgs' `addCheck` conjoins). A value inside the container's own domain and outside the new `admits` is refused
     # by the container's name, in gen's engine and in nixpkgs' `evalModules`, declared once and twice. At a9b46ce
@@ -13538,7 +13537,7 @@ in
             n = builtins.isInt;
             out = "s";
           };
-          # den-hoag-2632d: the completed records whose fold carried no completion record until it was tied at their
+          # The completed records whose fold carried no completion record until it was tied at their
           # constructor (the five constants and `deferredModule`) or at the door that completes them (`submodule`),
           # and `raw`, whose fold is the engine's leaf fold and closes over no domain
           submodule = {
@@ -13655,7 +13654,7 @@ in
           ) (names doors)
         ) (names containers)
       );
-    # den-hoag-zdp46: a descriptor handed to the published `defineType` stating the foreign protocol's `check` beside
+    # A descriptor handed to the published `defineType` stating the foreign protocol's `check` beside
     # gen's words has that check imported, as the import door imports one, so the value only the check rejects (3) is
     # refused by the descriptor's name, in gen's engine and in nixpkgs' `evalModules`, declared once and twice. At
     # 5a3977a every cell served it: the export derived `check` from `verify | admits` alone, and fell back to `_: true`.
@@ -13746,7 +13745,7 @@ in
           names descriptors
         )
       );
-    # den-hoag-w68ud: a gen record stating the foreign protocol's `check` beside its own `mergeDefs`, and no check
+    # A gen record stating the foreign protocol's `check` beside its own `mergeDefs`, and no check
     # witness, has that check applied to each definition before its fold, as nixpkgs' `mergeDefinitions` applies a
     # descriptor's (`checkedAndMerged`), so the value only the check rejects (3) is refused by the record's name at each
     # position gen's engine folds it, raw and through `mkType`. Its twin, the same descriptor stated as `check` and
@@ -13960,7 +13959,7 @@ in
         }
       );
 
-    # ── THE WHOLE-VALUE JUDGEMENT'S PROPAGATED THROWS (den-hoag-2wo5a) ─────────────────────────────
+    # ── THE WHOLE-VALUE JUDGEMENT'S PROPAGATED THROWS ─────────────────────────────
     # `verifyValue` answers `null` or a refusal string, except where the fold itself throws something no position
     # publishes: a payload the type's depth forces (G6′, the value's own error), and a foreign nixpkgs record whose
     # refusal nixpkgs throws below its head (its `headError` is shallow, and its v1 `check` is per definition), which
@@ -14005,12 +14004,12 @@ in
         };
       };
 
-    # ── den-hoag-58bib β: `refusingSubmodule` states only a base module argument the evaluation supplies ──
+    # ── `refusingSubmodule` states only a base module argument the evaluation supplies ──
     # A key outside `baseArgNames` (lib/modules.nix) is no argument any evaluation of the type supplies, so a
     # refusal of it would give a false reason and refuse a value nixpkgs serves. Refused at construction, by
     # name; the instance-type set and the other engine keys still state. Read by TEXT.
     flake.testsError.refusing-submodule-keys = {
-      # den-hoag-dwln8: a stated constructor is qualified in its own library's namespace, since its mint
+      # A stated constructor is qualified in its own library's namespace, since its mint
       # keeps the spelling as stated
       test-an-unqualified-stated-constructor-is-refused = {
         expr =
@@ -14040,7 +14039,7 @@ in
           msg = "^gen-merge: `refusingSubmodule' takes a stated constructor qualified in the stating library's namespace";
         };
       };
-      # den-hoag-dwln8: the construction is the first operand, so a call written before it existed hands
+      # The construction is the first operand, so a call written before it existed hands
       # the key list first and is refused by name where it is written
       test-an-unmigrated-two-operand-call-is-refused = {
         expr = force (gm.refusingSubmodule [ "config" ] [ ]).refusedArgs;
@@ -14075,7 +14074,7 @@ in
       };
     };
 
-    # ── den-hoag-b7v1h: a stated key a foreign partner's `specialArgs` supply is refused at the join ──
+    # ── A stated key a foreign partner's `specialArgs` supply is refused at the join ──
     # A redeclaration beside a nixpkgs `submoduleWith` joins to nixpkgs' record, which carries no refused
     # set, so `typeMergeRel`'s foreign branch refuses by presence, in β's union words, whichever declaration
     # comes first. A non-stated key, and a partner stating no `specialArgs`, are served. Read by TEXT.
@@ -14129,7 +14128,7 @@ in
         };
       };
 
-    # ── den-hoag-psqwi: the record the foreign join returns keeps the stated keys ──
+    # ── The record the foreign join returns keeps the stated keys ──
     # The join above returns nixpkgs' record, re-wrapped so that every later join it decides, and every
     # rebuild of it, answers a partner supplying a stated key with no merge. `chain` declares a partner
     # carrying the caller's set, a plain partner, then the stating type (a.nix, b.nix, c.nix); `rejoin`
@@ -14263,7 +14262,7 @@ in
         };
       };
 
-    # ── A WHOLE `_module.args` OVERRIDE OUTRANKS THE ENGINE'S OWN ARGUMENTS (den-hoag-b44rx) ────────────────────
+    # ── A WHOLE `_module.args` OVERRIDE OUTRANKS THE ENGINE'S OWN ARGUMENTS ────────────────────
     # nixpkgs' override pass runs over each module's whole definition, the engine's own at the default priority
     # among them, so an argument the winning definitions do not state is undefined, and nixpkgs aborts on
     # `attribute 'x' missing`. gen refuses its read by name with the text of any undefined argument, catchably.
@@ -14832,7 +14831,7 @@ in
     # `x` only below the read serves it too; one that forces each pass's pending nodes before the next (an iterative
     # bottom-up ladder) meets `x` while `y` is refused and aborts uncatchably at every m, and no other cell here
     # sees it. Each cell's expected value is nixpkgs' own evaluation of the same modules. The m reach the ladder's
-    # height: past about 290 the read aborts where nixpkgs serves, the filed ceiling (den-hoag-kxqxt), not pinned
+    # height: past about 290 the read aborts where nixpkgs serves, the filed ceiling, not pinned
     # here. The controls: an `x` that aborts once past pass 0, whatever `y` reads, aborts on both engines, so the
     # serving cells are not a harness reading an abort as a value.
     flake.testsError.staged-midchain =
@@ -15120,7 +15119,7 @@ in
       );
 
     # A door's return for an unmarked `// { check; verify }` copy of a v2 nixpkgs container states the coherence
-    # that copy declared (den-hoag-8irpj, `rebuildClosed.root`), so its refusal is the raw copy's, by name: in
+    # that copy declared (`rebuildClosed.root`), so its refusal is the raw copy's, by name: in
     # nixpkgs' `lib.evalModules` nixpkgs' own coherence guard, at the root and inside a union; in gen's engine at
     # the root, `adHocFold`'s. Both doors, the admitted definition. Red, every cell, with the door's check stating
     # `isV2MergeCoherent = true` whatever its copy declared: each is then served.

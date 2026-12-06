@@ -93,14 +93,14 @@
         scope = genScope;
       };
       # The engine as a nixpkgs-shaped REQUEST function, `{ modules; specialArgs?; … }`. The published
-      # door takes its options first and the module list last (den-hoag-7gp66 P2), and nixpkgs'
+      # door takes its options first and the module list last, and nixpkgs'
       # `lib.evalModules` takes one record; the suites that run the two engines side by side, or that
       # build a request as data, call this bridge for the gen arm so both arms take one request.
       evalRequest = r: genMerge.evalModuleTree (removeAttrs r [ "modules" ]) r.modules;
       # nixpkgs' `lib`, for the reference side of the oracles and for nixpkgs types run on the engine
       # (ci/tests/compat-nixpkgs-types.nix). A nixpkgs type enters as a FOREIGN VALUE at an option,
-      # through the protocol boundary, and never as the `types` vocabulary: that slot is gen-types'
-      # (den-hoag-ydro3), and `../lib` stays nixpkgs-free (purity.nix).
+      # through the protocol boundary, and never as the `types` vocabulary: that slot is gen-types',
+      # and `../lib` stays nixpkgs-free (purity.nix).
       nixpkgsLib = import "${inputs.nixpkgs}/lib";
       # Internal core seam (lib/modules.nix) — exposes `classifyModule` + the collection predicates that
       # are NOT on the public `lib/default.nix` surface (the lint-predicate export precedent: additive to
@@ -167,7 +167,7 @@
           memo = genMemo;
         };
       # A gen-merge instance over a CALLER-SUPPLIED `lib`, the instantiation parameter every module
-      # receives as its `lib` argument (den-hoag-61r97, S4). Same `../lib` entry point as the instances
+      # receives as its `lib` argument. Same `../lib` entry point as the instances
       # above; `genMerge` is the one built with none.
       genMergeWithLib =
         lib:

@@ -1,4 +1,4 @@
-# A COMPOSITE'S IDENTITY (den-hoag-6orb8 U2). gen-merge's composites carry the identity fields built
+# A COMPOSITE'S IDENTITY. gen-merge's composites carry the identity fields built
 # by gen-types' exported identity half, so two constructions of one composite over one component are
 # one type, directly and after transport through `anything`; a composite's constructor is spelled in
 # this library's namespace, so gen-types' own `checkedListOf`/`checkedOption`/`checkedAttrsOf` stay other types; a `//` copy
@@ -234,8 +234,8 @@ in
     # redeclaration's value is still the type's own relation's (the module-set union), so its module set
     # is evaluated twice, as nixpkgs evaluates it: `spool` reads `[ 1 1 ]` in both engines, directly and
     # inside a `listOf`. `bobbin`, whose doubled option states a `default`, is refused by nixpkgs
-    # (`already declared`) and served by gen-merge: the stated divergence of den-hoag-00g (ADR-0039,
-    # den-hoag-3mc93 open), which this relation neither causes nor decides.
+    # (`already declared`) and served by gen-merge: a stated divergence (ADR-0039,
+    # open), which this relation neither causes nor decides.
     test-one-submodule-binding-redeclared-is-one-type = {
       expr = {
         typeEq = t.typeEq spool spool;
@@ -302,7 +302,7 @@ in
         noMint = "list of signed integer";
       };
     };
-    # ★ den-hoag-6orb8 A1: A COMPOSITE'S RECORD IS TOTAL UNDER `deepSeq`. The identity fields carry no
+    # ★ A COMPOSITE'S RECORD IS TOTAL UNDER `deepSeq`. The identity fields carry no
     # `__id`, so a composite over a sealed member (`raw`, a foreign element, a caller lambda) deep-forces
     # where it threw under U2, and the demand is gen-types' `idOf`, which still refuses it by name. A
     # caller-minted derivation states `__sealed` (total on every producer), so `idOf` answers its mint.

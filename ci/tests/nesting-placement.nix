@@ -1,4 +1,4 @@
-# PLACEMENT: nested trees are children of the one evaluation (den-hoag-n6dh7 Unit 2.4; spec
+# PLACEMENT: nested trees are children of the one evaluation (spec
 # `2026-09-22-gen-scope-nta-spec.md` v11 items 1, 2, 4, 5, cells U2-g, U2-l, U2-o, U2-r, U2-s).
 #
 # Since the switch every nested tree is an `nta` child of the ROOT evaluation that holds it, and the
@@ -239,9 +239,9 @@ in
       };
     };
     # Under a lazy container, below its step, a union with a container member is S1's class (a): its
-    # position is a container node (arm (v), den-hoag-9d80v), whose own walk takes the union rule above
+    # position is a container node, whose own walk takes the union rule above
     # over its definitions only, so a sibling of another shape keys nothing and is not read. (At the
-    # walk's root under a step-free wrapper it is walked as the root, den-hoag-t1j4z.)
+    # walk's root under a step-free wrapper it is walked as the root.)
     test-a-union-over-a-strict-container-under-a-lazy-one-is-a-container-node = {
       expr = row (t.lazyAttrsOf (t.either (t.attrsOf sub) t.str)) [
         {
@@ -284,7 +284,7 @@ in
     };
   };
 
-  # S1 arm (v) (den-hoag-9d80v): a container node is a child whose `result` is a VALUE, not a tree's
+  # S1 arm (v): a container node is a child whose `result` is a VALUE, not a tree's
   # evaluation, so a reader by identifier reads the position's `mode` before `result`: `.config` on a
   # container node is a missing attribute, which `tryEval` does not catch, so `refused` cannot guard
   # it. The node's own trees are its children, keyed relative to it in its `container` group.
@@ -509,7 +509,7 @@ in
             r2 = evalExposed (host (t.submodule { options.b = gm.mkOption { type = leafB; }; }) [ ]);
           in
           {
-            # the tree nodes: the module graph each tree mints (`modules`, den-hoag-470xp) is not counted
+            # the tree nodes: the module graph each tree mints (`modules`) is not counted
             nodes = builtins.length (
               builtins.filter (i: (genScope.decodeNta i).name or null != "modules") r2._evaluation.allNodeIds
             );

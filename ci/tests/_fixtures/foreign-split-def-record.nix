@@ -1,5 +1,5 @@
-# The fixtures of `ci/tests/foreign-split-def-record.nix` and its `tests-error.nix` group
-# (den-hoag-j5gfg). Two shapes, both on the gen-merge engine with nixpkgs types entering as foreign
+# The fixtures of `ci/tests/foreign-split-def-record.nix` and its `tests-error.nix` group.
+# Two shapes, both on the gen-merge engine with nixpkgs types entering as foreign
 # values:
 #
 # `readFiles pos rd kind`: a merge that READS its definitions' `file`, and what it observed.

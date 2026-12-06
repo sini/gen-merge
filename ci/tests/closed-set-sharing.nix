@@ -1,4 +1,4 @@
-# THE CLOSED-SET SHARING (den-hoag-i1ovm) — on a closed module set the declaration guard hands the
+# THE CLOSED-SET SHARING — on a closed module set the declaration guard hands the
 # value stratum its collection instead of the body computing it a second time (`lib/modules.nix`,
 # THE DECLARATION GUARD). Sharing is common-subexpression elimination, so it must change no answer.
 # Each cell evaluates one set twice: as written (closed, shared), and with every module wrapped as

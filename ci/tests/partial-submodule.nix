@@ -1,4 +1,4 @@
-# A PARTIAL SUBMODULE keeps its declared options' priorities (den-hoag-5ov3p), the declared-plane twin of
+# A PARTIAL SUBMODULE keeps its declared options' priorities, the declared-plane twin of
 # `partialAttrsOf` (./partial-fold.nix): each declared option's value is its winning definitions merged,
 # under the priority that selected them, and a default-only option is its declared default at
 # `mkOptionDefault`. So folding the evaluation's value with further definitions is the fold over all of them.
@@ -6,7 +6,7 @@
 # ★ THE REFERENCE IS nixpkgs OVER ALL THE DEFINITIONS AT ONCE, and each cell runs it. The gen arm folds the
 # first group through a `partialSubmodule`'s declared `listOf str` option, then folds that value with the
 # second group under `anything`. Lists are compared as sets: which definitions win is the cell's subject,
-# and the order axis is den-hoag-3849t P4's bound.
+# and the order axis is bounded separately.
 #
 # RED: the realizer's partial `mergeOption` returning the bare value gives both groups where the first
 # group's `mkForce` should win (`force`, `twoInA`), both where its `mkDefault` should lose (`default`), the
@@ -252,7 +252,7 @@ in
           };
         };
       };
-      # THE BOUND (den-hoag-5ov3p landing gate K1, the identity ruled; README): an option with neither a
+      # THE BOUND (the identity ruled; README): an option with neither a
       # definition nor a declared default moves nothing, so a later fold that supplies none serves no key,
       # where nixpkgs serves the type's empty value. Pinned as the stated divergence.
       # RED: the no-winners arm emitting the empty value as a definition gives `m` beside nixpkgs' `[ ]`.

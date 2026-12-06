@@ -1,4 +1,4 @@
-# THE DECLARATION ADDRESS OF A SEED (den-hoag-8hlo3 U1; design 2026-09-30 §1; ADR-0034's rider,
+# THE DECLARATION ADDRESS OF A SEED (design 2026-09-30 §1; ADR-0034's rider,
 # "identity is the declaring position, never the merged one"). A nesting type that declares
 # `nests.declAt = true` receives, on each seed `nests.entry` is handed, the place that definition was
 # declared: the declaring module's anchor, the option path, and the structural path the discharge
@@ -96,7 +96,7 @@ let
   # The element type's own module declares an inner element, so every element holds one.
   Own = elemWith true [ { config.inner = [ { tag = "own"; } ]; } ];
   innerSeen = cfg: map (e: map (i: i.seen) e.inner) cfg.xs;
-  # The declaration-address tree's keys (den-hoag-mg94o): a node's entry sits at its host, group
+  # The declaration-address tree's keys: a node's entry sits at its host, group
   # and key, so a sibling host, a sibling group sharing the key, and a deeper level never stand in.
   withOpts = opts: mods: (gm.evalModuleTree { } ([ { options = opts; } ] ++ mods)).config;
   listOpt = gm.mkOption {
@@ -559,7 +559,7 @@ in
         ];
       };
     };
-    # A container node's elements (`lazyAttrsOf`, den-hoag-9d80v) take their addresses through the
+    # A container node's elements (`lazyAttrsOf`) take their addresses through the
     # container's own seeds, the discharged `mkIf` included.
     test-container-node-elements-are-addressed = {
       expr =
@@ -592,7 +592,7 @@ in
       ];
     };
     # An option default that survives beside an `mkOptionDefault` definition seeds the child with the
-    # default's address and the definition with its module's (den-hoag-12e7r): `declAtsOfGroup` joins
+    # default's address and the definition with its module's: `declAtsOfGroup` joins
     # the default where `definitions` does, through `withDeclaredDefault`. It guards the two lists
     # against partial application, so the state it reds is the default moved in one list and not the
     # other; the order is read through the values, never the list position.

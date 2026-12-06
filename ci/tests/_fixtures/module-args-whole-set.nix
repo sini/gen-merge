@@ -1,4 +1,4 @@
-# A WHOLE `_module.args` DEFINITION UNDER A PROPERTY, AS NIXPKGS' OPTION RANKS IT (den-hoag-b44rx). nixpkgs runs
+# A WHOLE `_module.args` DEFINITION UNDER A PROPERTY, AS NIXPKGS' OPTION RANKS IT. nixpkgs runs
 # its override pass over each module's whole definition of `_module.args`, the engine's own among them
 # (`internalModule`'s `{ extendModules; moduleType; }`, a nested evaluation's position `name`), all at the
 # default priority, before `lazyAttrsOf` merges keys. One construction per form × position × read, on two

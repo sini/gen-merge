@@ -1,4 +1,4 @@
-# THE STRATUM-1 DOOR PUBLISHES THE EVALUATION'S OWN DECLARATIONS (den-hoag-qqywn, ADR-0033 as amended,
+# THE STRATUM-1 DOOR PUBLISHES THE EVALUATION'S OWN DECLARATIONS (ADR-0033 as amended,
 # ADR-0039). `declaredOptions` reads the value path's declarations (`evalModuleTreeWith`'s declaring knot), so
 # a nixpkgs-grammar declaration that reads `options`, a module argument or `config` is served there as
 # nixpkgs' fold serves it, and each record carries nixpkgs' `fixupOptionType` type (`servedType`).

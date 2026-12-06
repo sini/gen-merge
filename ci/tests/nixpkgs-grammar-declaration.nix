@@ -1,4 +1,4 @@
-# A DECLARATION IN NIXPKGS' GRAMMAR READING ITS OWN EVALUATION AT DECLARATION TIME (den-hoag-2tna3).
+# A DECLARATION IN NIXPKGS' GRAMMAR READING ITS OWN EVALUATION AT DECLARATION TIME.
 # A module not declared gen grammar reads `config`, `options` and module arguments while its
 # declarations are folded, as nixpkgs' lazy fold lets it: kubernetes' `mkKubeConfigOptions`, grav's
 # `mkPackageOption` default, `misc/nixpkgs.nix`'s `isDefined`, network-interfaces' `with utils;`.

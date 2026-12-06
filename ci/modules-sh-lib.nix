@@ -1,5 +1,5 @@
 # THE ONE SUBSTITUTED FILE in the copy of nixpkgs `lib/` that `modules-sh.nix` runs `lib/tests/modules.sh`
-# over (den-hoag-06toi stage 1). Every `import ../..` in `lib/tests/modules` lands here, so every fixture
+# over (stage 1). Every `import ../..` in `lib/tests/modules` lands here, so every fixture
 # reads nixpkgs' lib with its evalModules replaced by gen-merge's `evalModuleTree` under BOTH names it
 # exposes: top-level `lib.evalModules`, and `lib.modules.evalModules`, the one nixpkgs' `submoduleWith`
 # reads (`lib/types.nix`), so every submodule interior is gen's too. Types and every `mk*` stay nixpkgs'.

@@ -326,7 +326,7 @@ in
     # C — `.config` does not depend on `_file`: wrappers, a function child, an `mkOverride`
     # conflict, own content plus imports, and a nested tree. Priority and merge order key on the
     # module INSTANCE, never on the file; a change to the collection ORDER moves this digest. Re-pinned
-    # for the breadth-first module closure (den-hoag-470xp): `q` reads `[ "b" "a" "own" ]`, nixpkgs
+    # for the breadth-first module closure: `q` reads `[ "b" "a" "own" ]`, nixpkgs
     # 26.11's value on the same modules, where the depth-first flatten read `[ "own" "b" "a" ]`.
     test-config-digest-unmoved-by-file-threading = {
       expr = builtins.hashString "sha256" (
@@ -400,7 +400,7 @@ in
     };
     # F2 — the root fallback: a module with no `_file` anywhere on its import path is labelled
     # `<unknown-file>` in `declarations` and in its definitions' files, as nixpkgs' `evalModules`
-    # labels it (`unknownModule`; den-hoag-z9dby, ADR-0039). An explicit `_file` is the control.
+    # labels it (`unknownModule`; ADR-0039). An explicit `_file` is the control.
     test-nixpkgs-equivalence-anonymous-root-file = {
       expr =
         builtins.mapAttrs (_: arm: {

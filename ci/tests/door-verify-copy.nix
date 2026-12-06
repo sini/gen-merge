@@ -1,6 +1,6 @@
 # A verify copy of a type through the published doors (`types.defineType`, `mkOptionType`) is judged on its MERGED
 # value by gen's readers, as the raw copy is, and publishes a one-definition projection as its own check witness for
-# foreign readers (den-hoag-d74w0, owner arm (ii)). An ad-hoc override beside the verify stays a per-definition check.
+# foreign readers (owner arm (ii)). An ad-hoc override beside the verify stays a per-definition check.
 {
   genMerge,
   nixpkgsLib,
@@ -229,8 +229,7 @@ let
 in
 {
   flake.tests.door-verify-copy = {
-    # A stock nixpkgs container over a gen leaf's verify copy, through `mkOptionType`, is re-homed (den-hoag-8uwxu,
-    # the door's guard is `homedAt`'s own): the fold reads the copy's `verify`, so the rejected value refuses
+    # A stock nixpkgs container over a gen leaf's verify copy, through `mkOptionType`, is re-homed (the door's guard is `homedAt`'s own): the fold reads the copy's `verify`, so the rejected value refuses
     # declared alone and twice, and `deriveType` over the same container serves the admitted one at nixpkgs' value
     test-a-stock-container-over-a-verify-copy-through-mk-option-type-reads-the-verify =
       let

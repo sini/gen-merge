@@ -3,7 +3,7 @@
 # copy's `verify` (ADR-0039: the meet, read by gen's code inside nixpkgs' engine). The copy's functor names the copy as
 # the declaration (`__declared`) beside its completion's `type`, which stays the completion (ADR-0034), and the
 # exported `typeMerge` meets the join with that declaration, on its derived arm and on the arm retaining an author's
-# relation (den-hoag-s1um3).
+# relation.
 {
   genMerge,
   genTypes,

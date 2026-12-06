@@ -1,4 +1,4 @@
-# A SUBMODULE JOIN IS GEN-MERGE'S CONSTRUCTION OVER ITS TWO OPERANDS (den-hoag-2vtgj). The relation's union
+# A SUBMODULE JOIN IS GEN-MERGE'S CONSTRUCTION OVER ITS TWO OPERANDS. The relation's union
 # of two submodule declarations states `gen-merge.submodule-join`, each operand a member by its mark and sealed
 # where its own identity is, in the order their module sets concatenate. So joins of two different statements
 # are two types even over one shared module list, a statement beside a plain `submodule` keeps it, and the

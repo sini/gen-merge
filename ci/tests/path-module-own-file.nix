@@ -1,5 +1,5 @@
 # A PATH-imported module is named by the `_file` its own content sets, else by its path, as in
-# nixpkgs' `unifyModuleSyntax` (`toString m._file or file`; den-hoag-6fqay, ADR-0039). The importer's
+# nixpkgs' `unifyModuleSyntax` (`toString m._file or file`; ADR-0039). The importer's
 # file is never consulted for a path module. One origin, `moduleEntries`, with three `_file` branches
 # (the tree's root, an unscoped importer, a scoped importer): one cell per branch, since a revert of
 # one branch alone is invisible to a cell that only imports at the root. The refusal-TEXT arms live on

@@ -156,7 +156,7 @@ let
   # `[{ value; priority; path; }]`, where `path` is the steps from the definition value to `value`:
   # `"contents"` and the index for an `mkMerge`, `"content"` for an `mkIf` or an `mkOverride`. Every
   # step names a sub-value of the one before, so a path is an ADDRESS into the definition (the
-  # nested-tree key walk's seeds, den-hoag-n6dh7 item 2), in the attribute-name / list-index steps
+  # nested-tree key walk's seeds), in the attribute-name / list-index steps
   # gen-scope's `walkAddress` reads.
   #
   # A `definition` record steps `"value"`, and `"value"` `"content"` when its one override level is
@@ -381,7 +381,7 @@ let
           bv
       ) b;
 
-  # ── THE BAND A CONTRIBUTOR'S OWN EVALUATION RESOLVED A LEAF AT (den-hoag-zakjg U1, ADR-0029) ──
+  # ── THE BAND A CONTRIBUTOR'S OWN EVALUATION RESOLVED A LEAF AT (ADR-0029) ──
   # Contributor-local resolution: each contributor resolves its own leaves, and a leaf MOVES only
   # at the band its own priority pass selected. The thresholds are the owner's ruling verbatim, on
   # the number line above: force < 100 ≤ set < 1000 ≤ default < 1500 ≤ unset. `unset` moves nothing:
@@ -427,7 +427,7 @@ let
   #
   # `loc` is the path within `config` (and within `provenance`), relative to any `prefix`.
   #
-  # Two positional operands, configuration first (den-hoag-7gp66 P2, R7): the scope is stamped, the
+  # Two positional operands, configuration first: the scope is stamped, the
   # result is the subject read, so `bandedLeaves scope` maps over one contributor's results.
   bandedLeaves =
     scope: result:

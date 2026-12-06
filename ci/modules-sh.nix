@@ -1,4 +1,4 @@
-# THE REPLACEMENT BAR, STAGE 1 (den-hoag-06toi): nixpkgs' own module-system suite, `lib/tests/modules.sh`,
+# THE REPLACEMENT BAR, STAGE 1: nixpkgs' own module-system suite, `lib/tests/modules.sh`,
 # run against gen-merge's `evalModuleTree` and scored against a committed per-assertion baseline
 # (`modules-sh-baseline.jsonl`). It is a PROCESS-PLANE program for the reason `tests-process.nix` gives:
 # each assertion is one `nix-instantiate` process whose verdict is evidence only for the evaluator that

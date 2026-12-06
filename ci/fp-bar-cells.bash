@@ -1,4 +1,4 @@
-# Stage 4's cells (den-hoag-stage4-flake-parts-3qh4l, `fp-bar.nix`), run by the shared body `nixos-bar.bash`.
+# Stage 4's cells (`fp-bar.nix`), run by the shared body `nixos-bar.bash`.
 #
 # MODE: stage 3's. `--read-write-mode` (the flakes' path literals are copied into the store), import from
 # derivation off (no builds), restricted evaluation with no allowed URI (no network), `-I /nix/store` for the

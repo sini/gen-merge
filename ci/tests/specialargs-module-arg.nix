@@ -1,4 +1,4 @@
-# THE BASE MODULE ARGUMENT `specialArgs` (den-hoag-specialargs-module-arg-b01wy, ADR-0039
+# THE BASE MODULE ARGUMENT `specialArgs` (ADR-0039
 # parity-defect rule (1)). nixpkgs' `doCollect` applies every module to
 # `{ inherit lib options specialArgs; … } // specialArgs`, so a module reads the set its evaluation
 # was called with, a submodule its type's, an extended evaluation the union; a caller's own

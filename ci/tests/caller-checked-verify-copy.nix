@@ -1,5 +1,5 @@
-# A caller-checked `// { verify }` copy the doors re-complete keeps its own `verify` where nixpkgs reads it
-# (den-hoag-fzbap). A caller may lay a check (nixpkgs' `addCheck`, or `// { check }`) on a verify copy before a published
+# A caller-checked `// { verify }` copy the doors re-complete keeps its own `verify` where nixpkgs reads it.
+# A caller may lay a check (nixpkgs' `addCheck`, or `// { check }`) on a verify copy before a published
 # door completes it. Where `carriedCopy` cannot return the copy as itself (its base is a door's import of a nixpkgs
 # record, which carries no mint, or nixpkgs' `addCheck` replaced the `merge` of a gen record), the door re-completes it
 # as a check rewrite, and a rewrite's check is published as the caller wrote it. Declared once in nixpkgs'
@@ -9,7 +9,7 @@
 # checks admit. At a union the copy's member is picked as nixpkgs' `addCheck` twin picks it: beside a member that
 # does not overlap it (`np.str`) 4 is refused, beside one that coerces it (`coercedTo np.int toString np.str`) 4 is
 # served as `"4"`, and the overlapping union serves `4` through its other member.
-# Red at gen-merge main 81cbdd9 (den-hoag-fzbap spec v0): every `*-verify` key but `union-verify`, and every `*-el` /
+# Red at gen-merge main 81cbdd9: every `*-verify` key but `union-verify`, and every `*-el` /
 # `*-no` key; green there: every `*-ok`, `*-laid`, `*-first` key and the overlapping union.
 { genMerge, nixpkgsLib, ... }:
 let

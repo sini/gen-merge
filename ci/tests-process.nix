@@ -3,7 +3,7 @@
 # value. gen-scope's `ci/tests-process.nix` is the precedent and the reasons are the same: the
 # verdict is a process predicate, so it is not a nix-unit output; and it is evidence only for the
 # evaluator that computed it, so it is not a sandboxed check, where the evaluator is a derivation
-# input identical in every CI column (den-hoag-jutgv). As `apps.<system>.tests-process` its cells
+# input identical in every CI column. As `apps.<system>.tests-process` its cells
 # call the `nix-instantiate` on PATH, and gen-harness's `ci --tests-process` runs it in every column
 # of `evaluators.yml`, refusing a program whose closure carries an evaluator. Locally:
 #   nix develop ./ci --command ci --tests-process
@@ -11,22 +11,21 @@
 # gen-graph and gen-identity are not inputs of this flake; they are read off gen-scope's own inputs,
 # the edges `flake.lock` already records for it.
 #
-# den-hoag-3jyxf's two nta-* cells relocated to gen-aspects' own runner (den-hoag-n6dh7 SCC build,
-# ADR-0037) — see `tests-process-cells.nix`'s header for why.
+# The two nta-* cells relocated to gen-aspects' own runner (ADR-0037) — see `tests-process-cells.nix`'s header for why.
 { inputs, ... }:
 {
   perSystem =
     { pkgs, ... }:
     let
-      # den-hoag-06toi stage 1: nixpkgs' modules.sh against this engine, scored against its baseline.
+      # Stage 1: nixpkgs' modules.sh against this engine, scored against its baseline.
       modulesSh = import ./modules-sh.nix { inherit pkgs inputs; };
-      # den-hoag-fwkzx stage 2: NixOS through eval-config.nix on this engine, scored against its register.
+      # Stage 2: NixOS through eval-config.nix on this engine, scored against its register.
       nixosBar = import ./nixos-bar.nix { inherit pkgs inputs; };
-      # den-hoag-stage3-home-manager-nk0o6 stage 3: home-manager's suite and option docs on this engine.
+      # Stage 3: home-manager's suite and option docs on this engine.
       hmBar = import ./hm-bar.nix { inherit pkgs inputs; };
-      # den-hoag-stage4-flake-parts-3qh4l stage 4: flake-parts' suite, templates and two real flakes on this engine.
+      # Stage 4: flake-parts' suite, templates and two real flakes on this engine.
       fpBar = import ./fp-bar.nix { inherit pkgs inputs; };
-      # den-hoag-ci-bench-ungated-either-totality-oa9rz: every `ci/bench` sweep, gated here, because three of the
+      # Every `ci/bench` sweep, gated here, because three of the
       # six had decayed to INVALID while no plane ran them. Each is an exit-code or thunk-count instrument whose
       # reading is evidence only for the evaluator that took it, so it runs in every column, under that column's
       # `nix-instantiate`, from a tree laid out as the repository is (each script runs from the root and reads
@@ -77,7 +76,7 @@
           export genMemoSrc=${inputs.gen-memo} genScopeSrc=${inputs.gen-scope}
           # nixpkgs as a VALUE, for the one cell folding a stock nixpkgs container (never a lib dep).
           export nixpkgsSrc=${inputs.nixpkgs}
-          # A fresh working directory per run, as gen-scope's runner needs (den-hoag-jutgv).
+          # A fresh working directory per run, as gen-scope's runner needs.
           TMPDIR=$(mktemp -d) out=$(mktemp)
           export TMPDIR out
           trap 'rm -rf "$TMPDIR" "$out"' EXIT
@@ -101,7 +100,7 @@
             exit 2
           }
           echo "tests-process: serial options: ''${SERIAL_EVAL[*]:-(none)}"
-          # den-hoag-qbs25 · TESTS_PROCESS_ONLY=<glob>[,<glob>…] runs only the named blocks: a bar, a bench sweep,
+          # TESTS_PROCESS_ONLY=<glob>[,<glob>…] runs only the named blocks: a bar, a bench sweep,
           # or a cell group (named below, each with its own controls). Unset, every block runs and the plane is
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
@@ -143,8 +142,8 @@
             tpsel_skipped+=" $1"
             return 1
           }
-          # den-hoag-06toi stage 1 runs FIRST, then stage 2 (den-hoag-fwkzx), stage 3
-          # (den-hoag-stage3-home-manager-nk0o6) and stage 4 (den-hoag-stage4-flake-parts-3qh4l), and their
+          # Stage 1 runs FIRST, then stage 2, stage 3
+          # and stage 4, and their
           # statuses are held to the end, so a red cell below
           # (which stops this runner) never hides their reports, nor their reports the cells.
           modulesRc=0
@@ -200,7 +199,7 @@
             tpsel_blk=$1 tpsel_blkN=$2 tpsel_blkStart=$ran
             tpsel_blkSeen=$((tpsel_blkSeen + 1)) tpsel_blkWant=$((tpsel_blkWant + $2))
             if [ "$1" = outer-options-read ] && [ "$tpsel_partial" = 1 ]; then
-              echo "tests-process: note: outer-options-read is environment-sensitive: under store = daemon with a redirected state dir it dies before evaluating (den-hoag-qbs25 U4); gen-harness 7d54046's store = auto, pinned here, is what CI resolves"
+              echo "tests-process: note: outer-options-read is environment-sensitive: under store = daemon with a redirected state dir it dies before evaluating; gen-harness 7d54046's store = auto, pinned here, is what CI resolves"
             fi
           }
           endblk() {
@@ -263,7 +262,7 @@
           }
 
           if sel outer-options-read; then blk outer-options-read 3
-          # den-hoag-xzchx C3 — the outer fixpoint reading the evaluation's own `options` from a
+          # The outer fixpoint reading the evaluation's own `options` from a
           # plain attrset DIVERGES: non-zero exit, the infinite-recursion channel, no value. An
           # admission that skips the declaration guard for a formal-free module answers here.
           evalArm outer-options-read
@@ -280,7 +279,7 @@
           endblk; fi
 
           if sel rename-cycle-read; then blk rename-cycle-read 3
-          # den-hoag-9oc7y: a rename cycle dies on the guard's named channel under the staged passes;
+          # A rename cycle dies on the guard's named channel under the staged passes;
           # a declaration reading a field its target lacks dies as nixpkgs does, and a module catching
           # a stamped-view refusal reaches the recursion abort (the stated prices).
           evalArm rename-cycle-read
@@ -295,17 +294,17 @@
           endblk; fi
 
           if sel undeclared-gen-abort; then blk undeclared-gen-abort 6
-          # den-hoag-2tna3: nixpkgs' abort and divergence in a declaration of a module not declared gen
+          # Nixpkgs' abort and divergence in a declaration of a module not declared gen
           # grammar are inherited, on nixpkgs' channel.
           for arm in undeclared-gen-abort unread-root-declaration-aborts; do
             evalArm "$arm"
             [ "$rc" -ne 0 ] || die "$arm" "expected a death, got exit 0 with '$val'"
             grep -q 'declaration aborted' "$TMPDIR/err" || die "$arm" "death is not the declaration's own abort"
           done
-          # den-hoag-2tna3 arm (c): value-read chains at gen-merge's own call-depth ceilings serve their length, k per
+          # Value-read chains at gen-merge's own call-depth ceilings serve their length, k per
           # evaluator family because Determinate 3.24.3 counts selections towards max-call-depth (each k passes, k+1
           # dies). Arm B, the relational form (gen serves the base's ceiling on the same evaluator, ADR-0033
-          # 2026-10-20), re-arms when den-hoag-t93en lands. Every chain is run and every failure reported.
+          # 2026-10-20), re-arms when its construction lands. Every chain is run and every failure reported.
           case $evaluatorFamily in
             Determinate) chains="value-chain-root:87 value-chain-group:88 value-chain-group-unheld:768" ;;
             *) chains="value-chain-root:91 value-chain-group:92 value-chain-group-unheld:1248" ;;
@@ -328,7 +327,7 @@
           endblk; fi
 
           if sel nullor-chain; then blk nullor-chain 2
-          # den-hoag-yt6hx P-kmax, FINITE PARITY EVIDENCE: `nullOr^2000 int` holding 5 serves 5 on gen and on nixpkgs,
+          # FINITE PARITY EVIDENCE: `nullOr^2000 int` holding 5 serves 5 on gen and on nixpkgs,
           # one common k on every evaluator family: a floor on gen's frames per hop, bounded about 500 links below
           # gen's serve ceiling on each family. EVIDENCE ONLY, never gated here: the standalone serve ceilings read
           # at gen-merge 2f10ff9a2 (gen 2497, Determinate 2495; nixpkgs 4997, Determinate 4994).
@@ -348,7 +347,7 @@
           endblk; fi
 
           if sel engine-option-names; then blk engine-option-names 12
-          # den-hoag-jbddy: the engine's option names cost no evaluation; its control, the same names
+          # The engine's option names cost no evaluation; its control, the same names
           # read off `getSubOptions`, evaluates, and both print one record.
           names='{ freeformSubmodule = [ "_freeformOptions" "_module" ]; submodule = [ "_module" ]; }'
           evalArm engine-option-names
@@ -361,7 +360,7 @@
           [ "$val" = "$names" ] || die engine-option-names-control "expected $names, got '$val'"
           n=$(traced)
           [ "$n" -ge 1 ] || die engine-option-names-control "the spy's control expected an evaluation, counted $n"
-          # den-hoag-n6dh7 U2-g: ONE gen-scope evaluation per `evalModuleTree`, however many nested
+          # ONE gen-scope evaluation per `evalModuleTree`, however many nested
           # trees its value holds. The spy counts `scope.eval` calls; its live control reads 2.
           for arm in one-eval-flat one-eval-sub-one one-eval-attrs-two one-eval-list-two one-eval-sub-empty one-eval-deep one-eval-np-attrs; do
             evalArm "$arm"
@@ -369,14 +368,14 @@
             n=$(traced)
             [ "$n" = "1" ] || die "$arm" "expected 1 evaluation, the spy counted $n"
           done
-          # den-hoag-8qenh (c′): an evaluation's own type's empty value is its on-demand `type` child,
+          # An evaluation's own type's empty value is its on-demand `type` child,
           # a node of that evaluation: 1, read off one evaluation (the bridge's root would count 2).
           evalArm one-eval-own-type
           [ "$rc" -eq 0 ] || die one-eval-own-type "expected exit 0, got $rc"
           [ "$val" = "1" ] || die one-eval-own-type "expected value 1, got '$val'"
           n=$(traced)
           [ "$n" = "1" ] || die one-eval-own-type "expected 1 evaluation, the spy counted $n"
-          # den-hoag-olrmz G3: one `verify` copy of a nesting container declared twice reads 1 and serves.
+          # One `verify` copy of a nesting container declared twice reads 1 and serves.
           evalArm one-eval-verify-shared
           [ "$rc" -eq 0 ] || die one-eval-verify-shared "expected exit 0, got $rc"
           [ "$val" = "1" ] || die one-eval-verify-shared "expected value 1, got '$val'"
@@ -390,7 +389,7 @@
           endblk; fi
 
           if sel mt-regress; then blk mt-regress 6
-          # den-hoag-8qenh C17, den-hoag-d2o0g: a module deep-forcing its own `moduleType` dies on the
+          # A module deep-forcing its own `moduleType` dies on the
           # call-depth channel, on gen-merge and on nixpkgs alike.
           for arm in mt-regress-formal mt-regress-args mt-regress-depth; do
             for side in "$arm" "$arm-nixpkgs"; do
@@ -414,7 +413,7 @@
           endblk; fi
 
           if sel candidate-modules; then blk candidate-modules 2
-          # den-hoag-n6dh7 U2-l (gate O1): a candidate's `result` refuses before its member's modules
+          # A candidate's `result` refuses before its member's modules
           # are applied — the traced module is applied 0 times — and a selected child applies it.
           evalArm candidate-modules
           [ "$rc" -eq 0 ] || die candidate-modules "expected exit 0, got $rc"
@@ -429,7 +428,7 @@
           endblk; fi
 
           if sel phrase-cycle; then blk phrase-cycle 5
-          # den-hoag-type-description-parity-5k1l1: a cycle closed through a foreign record's
+          # A cycle closed through a foreign record's
           # `description` dies in the infinite-recursion channel (the argued exception), and the same
           # shapes over an acyclic foreign member answer nixpkgs' phrase.
           for arm in phrase-cycle-gen-through-foreign phrase-cycle-foreign-under-gen phrase-cycle-stated-from-base; do
@@ -446,7 +445,7 @@
           endblk; fi
 
           if sel foreign-knot; then blk foreign-knot 3
-          # den-hoag-23dqs: a foreign knot closed through a gen door dies in the infinite-recursion
+          # A foreign knot closed through a gen door dies in the infinite-recursion
           # channel at construction (the argued exception); crossed once, the same knot answers.
           for arm in foreign-knot-mkoptiontype foreign-knot-derivetype; do
             evalArm "$arm"
@@ -459,7 +458,7 @@
           endblk; fi
 
           if sel name-keyset; then blk name-keyset 2
-          # den-hoag-fpxsd: a submodule module whose `_module.args` key set reads `name` dies in the
+          # A submodule module whose `_module.args` key set reads `name` dies in the
           # infinite-recursion channel, as nixpkgs' `submoduleWith` does; a value reading it answers.
           evalArm name-keyset-reads-name
           [ "$rc" -ne 0 ] || die name-keyset-reads-name "expected a death, got exit 0 with '$val'"
@@ -470,7 +469,7 @@
           endblk; fi
 
           if sel cyclic-derive; then blk cyclic-derive 3
-          # den-hoag-iaram: a type that is its own derivation dies at construction in the
+          # A type that is its own derivation dies at construction in the
           # infinite-recursion channel, and an unguarded cycle's out-of-domain check in the call-depth
           # channel (the argued exceptions); a guarded cycle through a derivation answers.
           evalArm cyclic-derive-self
@@ -496,7 +495,7 @@
           }
 
           if sel key-walk-wide; then blk key-walk-wide 3
-          # den-hoag-qbrq9: an over-approximately keyed position's walk is linear in its definitions:
+          # An over-approximately keyed position's walk is linear in its definitions:
           # one position of n definitions, each with its own key, at n = 100, 400, 1600. Linear growth
           # makes the second difference in function calls 4x the first; it must stay under 5x. A
           # per-key scan of the definitions read 13.9x (547500 then 7590000 calls on Nix 2.34.8).
@@ -509,7 +508,7 @@
           endblk; fi
 
           if sel prefix-keyed; then blk prefix-keyed 3
-          # den-hoag-xrh86: a level's lone-keyed test is linear in the unkeyed entries before its keyed one: one level
+          # A level's lone-keyed test is linear in the unkeyed entries before its keyed one: one level
           # of n unkeyed modules and one keyed module, at n = 500, 2000, 8000. Linear growth makes the second difference
           # in list bytes 4x the first; it must stay under 5x. A lone test copying the level once per unkeyed entry
           # read 15.8x (list bytes 2133184 / 32517184 / 514053184 on Nix 2.35.4; this lone test reads
@@ -524,7 +523,7 @@
           endblk; fi
 
           if sel identity-walk; then blk identity-walk 3
-          # den-hoag-xrh86: the warm identity walk is linear in the minted instances it reads: a registry of n
+          # The warm identity walk is linear in the minted instances it reads: a registry of n
           # instances and one warm evaluation from its prior, at n = 100, 400, 1600. Linear growth makes the second
           # difference in set bytes 4x the first; it must stay under 5x. A walk copying its map once per entry grows
           # faster on every evaluator.
@@ -538,22 +537,22 @@
           endblk; fi
 
           if sel met-cost; then blk met-cost 8
-          # den-hoag-hnd82 (ADR-0032): the cost of a met record, as thunks per option between n = 100 and
+          # ADR-0032: the cost of a met record, as thunks per option between n = 100 and
           # 200, n options each declared twice and defined. The bounds are the landed figures, in THUNKS: they
           # read the same on Nix, Determinate and Lix, while allocated bytes move with the loading route. An
           # optimization lowers its bound in the same change. This row was above its nixpkgs reference at the
           # anchor, so under ADR-0032 a rise is authorized only after a minimality attempt, and is re-anchored
-          # in the landing commit that makes it. den-hoag-5f99v re-anchored -1 / -2 / +1 / +1: the meet reading a gen
+          # in the landing commit that makes it. Re-anchored -1 / -2 / +1 / +1: the meet reading a gen
           # copy's replaced `verify` once on the merged value (ADR-0039's converse), after its minimality attempt,
-          # with the replaced-`verify` stamp tested by comparison, which allocates nothing. den-hoag-410ri lowered
-          # each by 2: a level's key grouping binds a pushed definition's fields as formals. den-hoag-1yqkr lowered
-          # s3 by 1: a held record's operands are kept without a filter. den-hoag-c922w lowered box by 28: a
+          # with the replaced-`verify` stamp tested by comparison, which allocates nothing. Lowered
+          # each by 2: a level's key grouping binds a pushed definition's fields as formals. Lowered
+          # s3 by 1: a held record's operands are kept without a filter. Lowered box by 28: a
           # property-free definition list is folded without the passes, and a container root over a leaf chain
-          # is not walked. den-hoag-k4f4g lowered s2 and s3 by 10: a met record over a foreign join lays no
-          # mint fields. den-hoag-x5kcl lowered box by 3: a type's export allocates nothing it does not decide,
-          # and by 2 more: the empty values a constructor states are bound once (den-hoag-o24ji).
-          # den-hoag-stage3-rolesmet-nestedtypes-xr243 lowered s2 by 4: one value compares a module-set record without its
-          # own evaluation's outputs. den-hoag-xsfn4 lowered s3 by 6: a door's closure asks the caller's check
+          # is not walked. Lowered s2 and s3 by 10: a met record over a foreign join lays no
+          # mint fields. Lowered box by 3: a type's export allocates nothing it does not decide,
+          # and by 2 more: the empty values a constructor states are bound once.
+          # Lowered s2 by 4: one value compares a module-set record without its
+          # own evaluation's outputs. Lowered s3 by 6: a door's closure asks the caller's check
           # before membership, so an accepted value forces no base merge.
           for bound in val:347 box:693 s2:865 s3:456; do
             mode=''${bound%%:*} max=''${bound#*:}
@@ -569,13 +568,13 @@
           endblk; fi
 
           if sel spine-cost; then blk spine-cost 2
-          # den-hoag-y4w78 (ADR-0032): the spine's cost over a chain of `listOf` over a submodule, as the thunks to read
+          # ADR-0032: the spine's cost over a chain of `listOf` over a submodule, as the thunks to read
           # its module set at depth 30 over depth 1. A gen container answers its own `getSubModules = null` once the rest
           # of its chain bottoms out, and for a container stating none of its own that field is its own walk of the rest,
           # so the cost is quadratic in the depth and bounded by the walk's fuel (32). The bound is the landed figure, in
-          # THUNKS; an optimization lowers it in the same change, and a rise needs an owner reading. den-hoag-x5kcl
-          # lowered it by 87: a type's export allocates nothing it does not decide, and by 58 more: the empty values a
-          # constructor states are bound once (den-hoag-o24ji).
+          # THUNKS; an optimization lowers it in the same change, and a rise needs an owner reading.
+          # Lowered by 87: a type's export allocates nothing it does not decide, and by 58 more: the empty values a
+          # constructor states are bound once.
           thunksOf spine-cost-1
           [ "$val" = "1" ] || die spine-cost-1 "expected value 1, got '$val'"
           t1=$thunks
@@ -587,7 +586,7 @@
           endblk; fi
 
           if sel staged-cost; then blk staged-cost 2
-          # den-hoag-8tmd5 (ADR-0032): the staged declaration passes' cost, as the thunks a rename's alias adds over
+          # ADR-0032: the staged declaration passes' cost, as the thunks a rename's alias adds over
           # the same option defined directly. The passes are tried once at a constant depth and an earlier pass is
           # built only when a later pass reads it, so the cost does not grow with that depth: a pass that forced the
           # pass below it would add a constant per pass, nearly three times this bound at the landed depth. The bound
@@ -604,7 +603,7 @@
           endblk; fi
 
           if sel closure-walk; then blk closure-walk 4
-          # den-hoag-staged-stratum-inner-eval-nhjxu (ADR-0032): one closure decision per collection environment. A
+          # ADR-0032: one closure decision per collection environment. A
           # later walk of the guard's environment re-applies along the guard's decision, so `moduleLevels` and
           # `moduleClosureWith` run fewer times than one full walk per stratum (12 / 12 / 6 and 4 / 5 / 3 before the
           # shared decision). The bounds are the landed figures, as calls by name (NIX_COUNT_CALLS), the most-called
@@ -640,7 +639,7 @@
           endblk; fi
 
           if sel empty-read-cost; then blk empty-read-cost 2
-          # den-hoag-6dxwr (ADR-0032): a discharged read of a declared option's key, as thunks per key between n = 100
+          # ADR-0032: a discharged read of a declared option's key, as thunks per key between n = 100
           # and 400: each read asks the evaluation's accessor whether the root rebuilds the record (`evAt`'s container
           # half), and asking it allocates no thunk, so a call argument or a binding that selects the group's type on
           # that path reds it by one thunk per key. The bound is the landed figure, in THUNKS: it reads the same on Nix,
@@ -657,7 +656,7 @@
           endblk; fi
 
           if sel graph-cost; then blk graph-cost 4
-          # den-hoag-7o7i9 (ADR-0032): a module graph read, as thunks per module between n = 100 and 400, every
+          # ADR-0032: a module graph read, as thunks per module between n = 100 and 400, every
           # node's `disabled` forced. With no removal the bound is the figure before removal existed (gen-merge
           # e3e1305), so a per-node re-walk of the closure (x92 at n = 400) reds it; with one removal the marking
           # is one walk of the tree. The bounds are the landed figures, in THUNKS.
@@ -676,7 +675,7 @@
           endblk; fi
 
           if sel reuse-cost; then blk reuse-cost 12
-          # den-hoag-1k5mi (ADR-0032): a published module set re-evaluated, as thunks per child between n = 100 and
+          # ADR-0032: a published module set re-evaluated, as thunks per child between n = 100 and
           # 400, at each site that re-evaluates it (the type reused, `extendModules`, `emptyValue`). The located
           # name modules and wrappers are nixpkgs' own list, so the rise they brought is authorized while the row
           # stays at or under its reference arm, nixpkgs over the same construction: gen/ref <= 1. Every site's set

@@ -1,5 +1,5 @@
 # A CALLER'S check the doors' `verify` arm answered before it was closed, and a check carried onto a redeclared module
-# set's join but not onto the join's headError (den-hoag-jyisy, the residue of den-hoag-1b55t). A caller's check laid on
+# set's join but not onto the join's headError (a residue of the door's closure). A caller's check laid on
 # a `// { verify }` copy of a gen record reaches the published doors' `verify` arm, which answers ahead of the arm that
 # closes a caller's check: a copy the door re-completes was completed from gen data closed over the earlier checks only,
 # so nixpkgs' join (declared twice) dropped the laid check; a copy `carriedCopy` returns as itself kept its completion's
@@ -7,7 +7,7 @@
 # `check`, marked coherent, and not on its `merge.v2` headError, which is all nixpkgs' `mergeDefinitions` reads: a
 # checked gen `nullOr` of a keyed nixpkgs submodule through `defineType`, declared twice, served what the check rejects.
 # Each cell is one composition in nixpkgs' `lib.evalModules`; every refusal stands beside a definition the checks admit.
-# Red at gen-merge main (den-hoag-jyisy spec v0): `re-completed-verify-copy` (and red with the door closure removed),
+# Red at gen-merge main: `re-completed-verify-copy` (and red with the door closure removed),
 # `verify-copy-as-itself` (red with carriedCopy's rebuild closure removed), `redeclared-foreign-submodule` (red with the
 # root carriage's headError removed). `closure-keeps-the-verify` is green at main and the control that the closure
 # carries the copy's `verify` with its check (red where it carries the check alone).

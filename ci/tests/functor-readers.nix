@@ -1,4 +1,4 @@
-# FUNCTOR MODULES ARE APPLIED BY THEIR PUBLISHED FORMALS (den-hoag-genmerge-functor-module-application-u6lf8).
+# FUNCTOR MODULES ARE APPLIED BY THEIR PUBLISHED FORMALS.
 #
 # A nixpkgs `setFunctionArgs`-shaped module (`{ __functor; __functionArgs; }`) is a function module
 # to nixpkgs' `lib.evalModules`, which reads its formals with the functor-aware `lib.functionArgs`
@@ -13,7 +13,7 @@
 # reads "flavour-not-passed". The pureModule and config-only cells are green on both sides.
 #
 # Two functor DEFINITIONS take the default law's function arm, as nixpkgs' `lib.isFunction` reads
-# them (den-hoag-1ypox). RED at gen-merge 37cd511 (the builtin `isFunction` at both sites): the
+# them. RED at gen-merge 37cd511 (the builtin `isFunction` at both sites): the
 # two-functor and setFunctionArgs cells read "set", the check-only cell reads
 # `{ functor = true; lambda = false; }`, and the lambda-beside-a-functor cell aborts
 # `conflicting definitions`.
@@ -66,7 +66,7 @@ let
   };
   declaring = { myArg, ... }: { options.y = mkOption { default = "declared"; }; };
   # Two definitions of one default-merged position, by kind: a `setFunctionArgs` wrapper is a
-  # function to nixpkgs' `lib.isFunction`, so the law takes its function arm (den-hoag-1ypox).
+  # function to nixpkgs' `lib.isFunction`, so the law takes its function arm.
   one = x: [ x ];
   two = x: [ (x + 1) ];
   defsOf =

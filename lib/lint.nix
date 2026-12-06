@@ -223,7 +223,7 @@ let
         exhausted = any (r: r.exhausted) subs;
       };
 
-  # One positional operand, the module or module list it reads (den-hoag-7gp66 P2, R7).
+  # One positional operand, the module or module list it reads.
   lint =
     modules:
     let

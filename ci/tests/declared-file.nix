@@ -1,4 +1,4 @@
-# THE DECLARING FILE on the evaluation's surface (den-hoag-5q139, den-hoag-fhggb): where nixpkgs'
+# THE DECLARING FILE on the evaluation's surface: where nixpkgs'
 # `evalModules` names the file that declared an option, gen-merge names the same one.
 #
 # - A once-declared option whose type states a module set is served that type located at its
@@ -16,7 +16,7 @@
 #   `nested-declaring-file`.
 # - A gen container over a nixpkgs module set (`attrsOf`, `listOf`, `nullOr`, `lazyAttrsOf`, a deeper or
 #   mixed chain) is rebuilt through its own forward over the located set, as nixpkgs' containers forward
-#   `substSubModules` to their element (den-hoag-kjcpb), so the element's modules name the file too. The
+#   `substSubModules` to their element, so the element's modules name the file too. The
 #   rebuild carries every level's owed check: a copy check nixpkgs' rebuild drops still refuses, below
 #   the root and at it.
 #
@@ -321,7 +321,7 @@ let
             ];
           }).config.o;
       copy = TY.addCheck (gt.nullOr npSub) p;
-      # the root's own check rides on its rebuild wherever the root owes it (den-hoag-9ij33 M1), one root per
+      # the root's own check rides on its rebuild wherever the root owes it, one root per
       # class that owes: a foreign container's own check through the door, a foreign `addCheck` over a gen
       # container through the door, an ad-hoc override of a gen container's check, and a gen container whose
       # stated relation is not exact

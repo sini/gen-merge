@@ -62,7 +62,7 @@ if [ "${1:-}" = --fold ]; then
     col=$(jq -c '.[0]' <<<"$col")
     echo "$col" >>"$tmp/cols.jsonl"
     verdicts "$col" "$log" >>"$tmp/moves.jsonl" || control "cannot read the verdict lines of $log"
-    # The column's refusal texts (`nixos-bar-compare.jq`, den-hoag-pvy24) and their count line: a log with no
+    # The column's refusal texts (`nixos-bar-compare.jq`) and their count line: a log with no
     # count line is one whose instrument printed no refusals, never one that had none.
     k=$(grep -c "REFUSALS $BAR_NAME [0-9]*\$" "$log" || true)
     [ "$k" -eq 1 ] || control "$log carries $k 'REFUSALS $BAR_NAME' count lines, not one"

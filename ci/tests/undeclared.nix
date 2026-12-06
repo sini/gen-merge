@@ -768,7 +768,7 @@ in
     # leaf folds the plane as one value, so `mkIf false "a"` at `q` comes back as its `_type = "if"`
     # marker: the value nixpkgs gives on the same gen type, and the value gen-merge already gives a
     # foreign leaf at this site. Pinned as the status quo; whether to discharge or refuse them is an
-    # open owner question (den-hoag-hgi8v Q-M).
+    # open owner question.
     test-a-leaf-freeformtype-returns-key-level-properties-as-data =
       let
         defs = [ { q = gm.mkIf false "a"; } ];
@@ -788,7 +788,7 @@ in
       };
 
     # Cells 23-24: a `_module.<x>` the engine does not own is an ordinary unmatched path, listed under
-    # every regime (den-hoag-lnleu). It was dropped before the realizer saw it, so both read `[]`.
+    # every regime. It was dropped before the realizer saw it, so both read `[]`.
     test-a-module-unknown-key-is-listed-under-check-false = {
       expr =
         let

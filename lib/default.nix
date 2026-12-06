@@ -16,12 +16,12 @@
 #             once threw from inside), so a `types ? { }` default would hand a caller who forgot the
 #             argument a namespace with no leaves, where a missing required formal aborts AT THE
 #             CALL SITE naming `types`. Every construction in this repo and every by-path consumer
-#             already passes it explicitly, swept (den-hoag-qsrcp). The checker contract is
+#             already passes it explicitly, swept. The checker contract is
 #             `verify : v -> null|err`.
 #             It is the gen-types LIBRARY, bound by its roster key, and not a pluggable leaf
 #             vocabulary: the core builds every exported type through gen-types' check-witness
 #             protocol (`witnessRecord`, `witnessedCheck`, `rewritesCheck`), so a `types` without it is refused by
-#             name at construction (den-hoag-ydro3, owner-ruled). A nixpkgs `lib.types` value is
+#             name at construction (owner-ruled). A nixpkgs `lib.types` value is
 #             still accepted wherever a type is, as a FOREIGN VALUE through the protocol boundary
 #             (`lib/interface.nix`); it is never the vocabulary. The foreign-vocabulary mode this
 #             formal once documented is withdrawn, and a consumer needing one gets a parameter of
@@ -36,7 +36,7 @@
 #             not judged: a name it shares UNdeclared with the strategies refuses, by name, when
 #             demanded, and every other name still publishes. Members that are neither a type
 #             record nor a function pass through unexamined, and a function member is examined
-#             only when applied (den-hoag-ltnf7).
+#             only when applied.
 #   memo    : gen-memo.lib (ADR-0008 item 2 — the ONE incremental plane's reuse DECISION,
 #             `warmDecision`). REQUIRED, no default: gen-merge computes the bipartite
 #             contribution-relation FACT (design spec §2.1) and hands it to gen-memo, which decides
@@ -48,13 +48,13 @@
 #             top-level binding `mergeDefsWith`, over a type value `strategies` constructs before
 #             any per-call argument exists. `core` closes over it once, `types.nix` inherits
 #             `evalModuleTree` from `core`, and every nested invocation acquires the evaluator
-#             without naming it — so NO call site anywhere changes. Measured both ways
-#             (den-hoag-0pk67): a per-call formal reddens `types.submodule` with
+#             without naming it — so NO call site anywhere changes. Measured both ways:
+# a per-call formal reddens `types.submodule` with
 #             `called without required argument 'scope'` through `lib/types.nix:298`.
 #             The foreclosed arm is a DEFAULT: a defaulted formal cannot refuse, and the door below
 #             is the component. The convention `types`/`memo` state above governs here too.
 #   lib     : the library every module receives as its `lib` argument, as nixpkgs'
-#             `lib/modules.nix` is `{ lib }:` (den-hoag-61r97, owner-ruled S4). An instantiation
+#             `lib/modules.nix` is `{ lib }:` (owner-ruled S4). An instantiation
 #             PARAMETER, not a dependency: nothing here reads it. Omitted, it injects no `lib`, so a
 #             module reading one is refused by name as before. Given, it is what its modules receive.
 #             A given `null` is no library: nixpkgs' module system, which reads its `lib` itself, aborts
@@ -62,7 +62,7 @@
 #             where a module reads it, and an evaluation no module of which reads `lib` is served. A
 #             caller's `specialArgs.lib = null` is still delivered, as there. Whether it was given is the
 #             argument set's key, read through `args` (an already-interned name) and never by testing
-#             the value, which would force it (den-hoag-xrh86).
+#             the value, which would force it.
 {
   prelude,
   types,
@@ -73,7 +73,7 @@
 let
   # ── THE EVALUATOR DOOR, TOTAL, ONCE PER CONSTRUCTION ──────────────────────────────────────────
   # A published door that ADMITS a value outside its contract and then diverges inside the fixpoint
-  # is `den-hoag-qy84y`'s defect. This one refuses a non-evaluator BY NAME, at the first demand of
+  # is a known defect class. This one refuses a non-evaluator BY NAME, at the first demand of
   # `core`, `tryEval`-catchably — never as an `attribute '…' missing` raised from inside the knot,
   # which is what the absence of a door reads as (measured: `scope = { }` ⇒ an uncontained abort at
   # the driver site). The shape is gen-scope's own `carrierDefect`: a total arm per term, each arm
@@ -100,7 +100,7 @@ let
           "vertex"
         ];
         missing = builtins.filter (n: !(s ? ${n})) (applied ++ [ "empty" ]);
-        # `mkRoots` and `eval` are gen-scope DOORS (functors, den-hoag-7gp66 P2), which
+        # `mkRoots` and `eval` are gen-scope DOORS (functors), which
         # `builtins.isFunction` reads as `false`; the prelude's reader is the functor-aware one.
         unapplicable = builtins.filter (n: !prelude.isFunction s.${n}) applied;
       in
@@ -128,7 +128,7 @@ let
   # `witnessedCheck` the pair's layout, `rewritesCheck` the test), and this library's core builds every exported type through it and reads every
   # fold's witness by it, its own strategies included, so a `types` without it leaves the core with
   # no way to publish a type at all. The formal is the gen-types library, bound by its roster key
-  # (den-hoag-ydro3, owner-ruled): a leaf vocabulary of another origin is not what it takes, and a
+  # (owner-ruled): a leaf vocabulary of another origin is not what it takes, and a
   # default for a missing protocol would publish unwitnessed exports, whose rewritten `check` is
   # then dropped without a word. Which other names the library carries is not judged here.
   protocolNames = [
@@ -177,7 +177,7 @@ let
   #
   # `exportType` restates the PAIR too: it publishes the one record `witnessRecord` builds under
   # both field names itself, because taking `witnessedCheck`'s two-field result costs every exported
-  # type a set it must then read or copy (den-hoag-ydro3, owner-ruled arm (c)). So `witnessedCheck`'s
+  # type a set it must then read or copy (owner-ruled arm (c)). So `witnessedCheck`'s
   # output is the layout that spelling is held to: the door refuses a pair whose fields are not
   # exactly the two `exportType` spells (a field beyond them would be lost from every exported type),
   # a `witnessRecord` whose record is not shaped as the one `witnessedCheck` publishes, and a
@@ -321,7 +321,7 @@ let
               ;
             # nixpkgs' module system aborts over a null instance `lib`, because it reads its `lib` as a set
             # itself; here a module's read is the only use, so the refusal sits there and the engine never
-            # forces a given `lib` (den-hoag-xrh86)
+            # forces a given `lib`
             lib =
               if lib == null then
                 throw "gen-merge: a module read the module argument `lib', and this engine was instantiated with `lib = null', a null instance the module system it replaces refuses: instantiate it with a library set, or omit `lib' for an engine that hands its modules none"
@@ -401,7 +401,7 @@ let
   # A differing-construction pair is not "cannot be compared" — the mint compares it fine, and says
   # unequal — so what reconciles it is a LAW over the two constructions, read back through the
   # vocabulary's certifying reader `payloadOf` (gen-types: the construction payload, read-only and
-  # non-identity-bearing; owner ruling on den-hoag-parametric-merge-unlock-6wb87). One law exists:
+  # non-identity-bearing; owner ruling). One law exists:
   # nixpkgs' own `enum` functor UNIONS two differing value sets (`binOp = a: b: unique (a ++ b)`), and
   # so does this relation for two `enum`s under one name. The digest stays the identity: a payload
   # decides WHICH law applies and what the union holds, never whether two types are one.
@@ -468,7 +468,7 @@ let
         digest = base.__mint.minted or null;
         # `self` is threaded exactly as `mkTypeWith` threads its own — the value a caller holds is
         # the EXPORTED type, so a match answers with that rather than with the pre-export record.
-        # ★ SAMENESS FIRST, decided by the vocabulary's own `typeEq` (den-hoag-6orb8 U1; design §1,
+        # ★ SAMENESS FIRST, decided by the vocabulary's own `typeEq` (design §1,
         # "Where both operands carry a gen identity … gen-merge decides redeclaration on that
         # identity"). A digest match alone is NOT sameness: gen-types' mark is blind to a type's
         # SEALED components (a caller lambda, a registered construction), which `typeEq` decides over
@@ -608,8 +608,8 @@ let
               elemsOf =
                 p: if builtins.isAttrs p.args && builtins.isList (p.args.elems or null) then p.args.elems else null;
             in
-            # ★ THE ENUM-UNION LAW (owner rulings on den-hoag-parametric-merge-unlock-6wb87 and on
-            # den-hoag-n8cpq OQ1 arm (b), nixpkgs parity): two `enum`s merge to the enum of their
+            # ★ THE ENUM-UNION LAW (owner rulings,
+            # nixpkgs parity): two `enum`s merge to the enum of their
             # ordered union, left operand first, first occurrence kept — nixpkgs' `enum` functor's
             # `binOp`, `unique (a ++ b)` — under ANY two names, as nixpkgs' `enum`, which has none,
             # unions any two. The union keeps the left operand's name. It is rebuilt through the
@@ -672,7 +672,7 @@ let
         leaf = importLeaf v;
       in
       # a gen-types leaf an `interface.embeddings` row stands for is completed under that row, chosen
-      # by its mint (`interface.embedsOf`), never by the name it is exported at (den-hoag-n8cpq); a
+      # by its mint (`interface.embedsOf`), never by the name it is exported at; a
       # row whose parameters are types states them as the completed leaves the export publishes
       strategies.defineEmbedded (core.interface.rowOver completedLeaves (
         core.interface.embedsOf leaf
@@ -698,8 +698,8 @@ in
 
   # The module-classification key lists `configOf`/`moduleSyntaxChecked` (lib/modules.nix) enforce,
   # published as plain data so a consumer's structured/shorthand guard reads the rule this engine
-  # enforces instead of restating it (den-hoag-4kh.53.55; ADR-0014 — a list of strings crosses, never
-  # a predicate; den-hoag-1n12c). No alias to nixpkgs' `lib.modules` `unifyModuleSyntax` locals: this
+  # enforces instead of restating it (ADR-0014 — a list of strings crosses, never
+  # a predicate). No alias to nixpkgs' `lib.modules` `unifyModuleSyntax` locals: this
   # is a source comment, not a name equivalence. `structured` corresponds to its `attrsToRemove`,
   # `shorthandMeta` to its `shorthandAttrsToRemove` (plus this engine's `_module`/`__pureModule`/`__reservedKeys`/`__keyEq` on
   # both, and `structuring` to the `config`/`options` test that chooses between them — nixpkgs has no
@@ -712,8 +712,8 @@ in
     # The content keys that take a module through the import closure, where siblings meet (a
     # `key` dedups, `imports` / `require` reach more modules, `disabledModules` removes one); a
     # module with none of them reaches no other module. Read by a consumer deciding that a module
-    # reads no sibling (gen-schema's layered introspection, den-hoag-f1iza) instead of restating it
-    # (den-hoag-1n12c). Spelled here, as `keyEqFields` is: `moduleClosure`'s fast path (lib/modules.nix)
+    # reads no sibling (gen-schema's layered introspection) instead of restating it.
+    # Spelled here, as `keyEqFields` is: `moduleClosure`'s fast path (lib/modules.nix)
     # tests the same four names inline, since reading a list there costs a thunk per module entry.
     closure = [
       "disabledModules"
@@ -740,27 +740,27 @@ in
   # `submodule` for every evaluation (`_module`), `freeformSubmodule` for a submodule with a freeform
   # type (`_module`, `_freeformOptions`), as nixpkgs' `internalModule` and `submoduleWith` serve them.
   # Plain data derived from the constructors that serve them (lib/modules.nix), so a consumer
-  # refusing a name the engine owns reads it without evaluating a submodule (den-hoag-jbddy).
+  # refusing a name the engine owns reads it without evaluating a submodule.
   inherit (core) engineOptionNames;
 
   # The comparison subject of a value that can carry a type record, for a relation outside this
   # library deciding "one construction" over one (gen-schema's `constructionRelation`) — the same
-  # subject `mkOptionType`'s own relation decides by (lib/interface.nix, den-hoag-bfc0k).
+  # subject `mkOptionType`'s own relation decides by (lib/interface.nix).
   inherit (core.interface) closuresFirst;
 
   # What a type wraps at a role (`"element"`, `"alternatives"`, `"moduleSet"`), whichever vocabulary
   # states it: a gen record's `carries`, a foreign one's carrying spellings, read under the a0c4z rule
   # (lib/interface.nix) so a record whose `nestedTypes` is an output of its own evaluation is never
-  # read. A walk outside this library asking what a type wraps (gen-schema's `getRefKind`,
-  # den-hoag-gi421) asks here, rather than restating either vocabulary or that rule.
+  # read. A walk outside this library asking what a type wraps (gen-schema's `getRefKind`)
+  # asks here, rather than restating either vocabulary or that rule.
   inherit (core.interface) importedCarried;
 
   # The bound every type walk in this library takes (`importedDecidable`, `canNest`, the spine), for
   # a walk outside it over what a type carries (gen-schema's deferral of a field carrying a module
-  # set, den-hoag-60hql) to stop at the same depth, rather than restating the constant.
+  # set) to stop at the same depth, rather than restating the constant.
   inherit (core.interface) importedTypeWalkFuel;
 
-  # The type relation, two positional operands in their order (den-hoag-7gp66 P2, rule 4): the
+  # The type relation, two positional operands in their order: the
   # relation is asked of the FIRST, whose own `typeMergeRel` answers (a foreign operand there answers
   # through the import boundary), about the second. On a declaration plane the later declaration
   # decides, as nixpkgs' `later.typeMerge earlier.functor` does. Swapping the operands can change the
@@ -781,8 +781,8 @@ in
     # reads `options`, a module argument or `config` is served as nixpkgs' fold serves it; a gen-typed
     # one that needs its own stratum is a named refusal on both (ADR-0033 as amended).
     declaredOptions
-    # A partial fold, the container whose every key folds partially (den-hoag-fjdnf), and the submodule whose
-    # every declared option does (`partialSubmodule`, den-hoag-5ov3p, below): for a consumer that folds some of
+    # A partial fold, the container whose every key folds partially, and the submodule whose
+    # every declared option does (`partialSubmodule`, below): for a consumer that folds some of
     # a position's definitions now and the rest later. Outside `types`, whose every member the
     # vocabulary censuses (the linkset, the p5 scan, the tree-type census) enumerate as nixpkgs-shaped types.
     mergeDefsPartial
@@ -797,25 +797,25 @@ in
     pureModule
     ;
 
-  # The whole-value judgement (den-hoag-2wo5a): `null` when gen's fold of the one definition `value` at
+  # The whole-value judgement: `null` when gen's fold of the one definition `value` at
   # `type`, read to the type's depth, serves it, else a string naming the failing position and why, in
   # gen-types' `verify` shape. Outside `types`, which holds only types; a lambda, so a process that never
   # asks pays no thunk for it.
   verifyValue = type: value: strategies.verifyValue type value;
 
   inherit (strategies) partialAttrsOf;
-  # `submodule` whose every declared option folds PARTIALLY (den-hoag-5ov3p), the declared-plane twin of
+  # `submodule` whose every declared option folds PARTIALLY, the declared-plane twin of
   # `partialAttrsOf`: an option's value is its winning definitions merged, under the priority that selected
   # them, and a default-only option is its declared default at `mkOptionDefault` (lib/modules.nix, the
   # realizer's `mergeOption`), so a later fold of the value with further definitions is the fold over all of
-  # them, for every option that has a definition or a declared default. THE BOUND (den-hoag-5ov3p landing
-  # gate K1, the identity ruled): an option with neither a definition nor a declared default moves nothing (the
+  # them, for every option that has a definition or a declared default. THE BOUND (the
+  # identity ruled): an option with neither a definition nor a declared default moves nothing (the
   # monoid's identity), so a later fold that supplies none serves no key where `submodule` serves the type's
   # empty value. Pinned by `ci/tests/partial-submodule.nix`.
   # Built here rather than bound in lib/types.nix and inherited, and as a lambda: each of those, and an
   # argument that is an attribute-set literal, is one more thunk on every process that loads this library.
   partialSubmodule = mods: strategies.mkSubmodule true "partialSubmodule" [ ] null { } mods;
-  # `submodule` that REFUSES the base module arguments `keys` from a caller (den-hoag-58bib β): a caller
+  # `submodule` that REFUSES the base module arguments `keys` from a caller: a caller
   # supplying one through `withArgs`, or through a redeclaration the relation unions in, is refused by
   # name on the key's presence. A refusal contract the type states for arguments its own evaluation
   # supplies. gen's own construct with no nixpkgs twin, so it lives beside `partialSubmodule` and outside
@@ -826,7 +826,7 @@ in
   # key is no argument the evaluation supplies, so a refusal of it would state a false reason and refuse a
   # value nixpkgs serves (`pkgs`), outside the licence (ADR-0039, 2026-10-24).
   #
-  # `stated` (den-hoag-dwln8), the first operand: `null`, minting over the module list's seal, or the
+  # `stated`, the first operand: `null`, minting over the module list's seal, or the
   # CONSTRUCTION the module set is built from, `{ ctor; members; args = tags: { … }; sealed; }`, minted in
   # its place (lib/types.nix `mkSubmodule`). `ctor` is qualified in the stating library's namespace
   # (`gen-schema.instance`), never gen-merge's. ★ THE STATEMENT MUST BE TOTAL over what the module set
@@ -945,7 +945,7 @@ in
     ;
 
   # The band each contributor's own evaluation resolved a leaf at, and per leaf the record it moves
-  # or the reason it moves nothing (den-hoag-zakjg U1; `lib/priority.nix`). gen-view's
+  # or the reason it moves nothing (`lib/priority.nix`). gen-view's
   # `headPositions` places the moved records and `joinedTrace` joins them back.
   inherit (priority) priorityBand bandedLeaves;
 
@@ -987,7 +987,7 @@ in
   # dissolved) while the corpus path named above may be a different crossing. Whether a gen leaf type
   # mounting in a *foreign*, non-gen-authored `lib.evalModules` can work at all is no longer an open
   # empirical question in the ecosystem — a real external consumer does exactly this and it discharges
-  # once identity keys are declared at the kind boundary (`den-hoag-i546n`) — but that is evidence
+  # once identity keys are declared at the kind boundary — but that is evidence
   # about the general phenomenon, not a re-examination of this file's own `nixpkgs-protocol.nix` site,
   # and it settles nothing about which reading ADR-0023 ultimately rules. So this still states the
   # tension and picks no side.
@@ -1020,7 +1020,7 @@ in
   # EXPORTS (`linkset.nix`, `hygiene`), never against the supplied vocabulary. Both are this
   # library's constants, so that judgement and the allowlist's ground checks run in the suite
   # (ci/tests/linkset.nix) rather than at every load; what stays here is the per-name collision
-  # refusal, the one rule the supplied vocabulary can reach (den-hoag-9lg69). An entry naming a name
+  # refusal, the one rule the supplied vocabulary can reach. An entry naming a name
   # the vocabulary lacks is INAPPLICABLE — no overlap there, nothing decided, nothing shadowed — which
   # is `scopeDefect`'s rule: the caller is judged only on names this library demands. Whether the
   # SHIPPED roster still collides at each entry is a fact about the pair, checked where the roster is

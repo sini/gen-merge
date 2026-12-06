@@ -1,11 +1,11 @@
-# A door's return for a caller's FOREIGN record, re-entered through a SECOND door (den-hoag-dyagb). The published
+# A door's return for a caller's FOREIGN record, re-entered through a SECOND door. The published
 # `mkOptionType`, `defineType` and `deriveType` return a record closed under its rebuilds (`interface.rebuildClosed`,
 # `rebuildClosed.imported`), and a caller may hand that return to a door again: `defineType (mkOptionType X)`,
 # `mkOptionType (defineType X)`, `deriveType` over either. Each cell is one composition `outer (inner X)`, X nixpkgs'
 # `addCheck` of a stock record or the ad-hoc `// { check }` spelling, declared twice (LL) or after its plain record
 # (TL) in nixpkgs' `lib.evalModules`: the definition the check rejects is refused, and the one it admits is served
 # with the all-nixpkgs twin's value. The cells are every composition of two doors that served the rejected definition
-# at gen-merge 72943d8 (`reports/den-hoag-dyagb-spec-v0.probes/redoor2.nix`, 50 of 4,224 rows).
+# at gen-merge 72943d8 (50 of 4,224 rows).
 # Red: the cells whose outer door completes a `mkOptionType` or `deriveType` return with `imported`'s
 # `typeMergeRel` or `retainedRelation` closure left out; the cells whose inner door is `defineType` with the base
 # read as the record's own join (`t.typeMerge t.functor`).
@@ -205,7 +205,7 @@ let
   # A caller's check laid ON a door's return and then re-doored
   # (`mkOptionType (addCheck (mkOptionType (addCheck int p)) q)`, declared twice) refuses 5, which `q`
   # rejects, as the same `q` on a gen constructor record behind one door does: the second door closes the
-  # record over the check it states before completing it (den-hoag-1b55t, `ci/tests/caller-check-re-doored.nix`).
+  # record over the check it states before completing it (`ci/tests/caller-check-re-doored.nix`).
   laidOn =
     let
       q = x: x != 5;

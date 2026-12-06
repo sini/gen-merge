@@ -1,5 +1,5 @@
-# A record stating `verify` is judged by its `verify` on the merged value, whatever its fold's witness says
-# (den-hoag-u5jwx): its published `check` is the verify's one-definition projection, so the per-fold sites
+# A record stating `verify` is judged by its `verify` on the merged value, whatever its fold's witness says:
+# its published `check` is the verify's one-definition projection, so the per-fold sites
 # owe it nothing beside the verify. The shape is gen-schema's `refined` over a container: the base's
 # identity fields removed, a `verify` stated, completed through `mkOptionType`. The refinement holds of the
 # merged value only, so a split across two definitions is served, where owing the per-definition `check`

@@ -257,7 +257,7 @@ let
   v2Accepted = acceptedOf v2Stock;
   # A submodule-bearing v2 type: nixpkgs rebuilds it at declaration (`substSubModules`) and so ERASES
   # an ad-hoc `check`; gen-merge enforces the override as a check instead of reproducing the erasure
-  # (den-hoag-ukitj, owner-ruled 2026-10-09).
+  # (owner-ruled 2026-10-09).
   sub = t.submodule { options.q = nixpkgsLib.mkOption { type = t.int; }; };
   subStock = {
     submodule = [

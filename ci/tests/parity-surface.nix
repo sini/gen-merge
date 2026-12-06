@@ -125,7 +125,7 @@ let
     }
   ];
 
-  # The UNTYPED option, declared through each engine's own `mkOption` with no `type` (den-hoag-yu8sa).
+  # The UNTYPED option, declared through each engine's own `mkOption` with no `type`.
   untypedFx = a: b: P: [
     { options.heddle = P.mkOption { }; }
     {
@@ -469,7 +469,7 @@ in
         };
       };
     };
-    # ── decided PER KEY, where the key is read (den-hoag-11c5o) ──────────────────────────────────
+    # ── decided PER KEY, where the key is read ──────────────────────────────────
     # One key's definitions read another key of the same option. RED (the fold deciding every shared
     # key before it returns the set): ☢, infinite recursion, uncatchable.
     test-mkoptiontype-default-a-key-reading-a-sibling-key-serves = {
@@ -583,7 +583,7 @@ in
       };
     };
 
-    # ── the UNTYPED option: nixpkgs' `types.unspecified`, the constructor's default (den-hoag-yu8sa) ──
+    # ── the UNTYPED option: nixpkgs' `types.unspecified`, the constructor's default ──
     # nixpkgs gives an option stating no `type` `types.unspecified` (`fixupOptionType`), a
     # `mkOptionType` stating `name` alone. Here the four combining shapes take the default the
     # check-only cells above take (`mergeUntyped`, lib/modules.nix); every other shape keeps the leaf
@@ -670,9 +670,9 @@ in
       };
     };
     # One key reads a sibling through `config`: nixpkgs' `//` never forces a value, so `a` is 1. The
-    # fold decides a shared key where that key is read (den-hoag-11c5o), so the read does not recurse.
+    # fold decides a shared key where that key is read, so the read does not recurse.
     # RED: ☢ refused (agree-or-refuse, catchably); with the constructor default still spine-strict
-    # (this landing without den-hoag-11c5o's per-key placement), ☢ an UNCATCHABLE infinite recursion.
+    # (this landing without the per-key placement), ☢ an UNCATCHABLE infinite recursion.
     test-untyped-a-key-reading-its-sibling-serves = {
       expr = bothCfg (P: [
         { options.heddle = P.mkOption { }; }
@@ -753,7 +753,7 @@ in
     # derivations by `outPath` alone and served the first whole. The fold decides the pair key by key,
     # so `outPath` serves and `override` is refused by name where it is read (README, *Known byte-mode
     # boundaries*). RED at 8db2b9f (agree-or-refuse): ❌ `override` served; with the constructor
-    # default still spine-strict (this landing without den-hoag-11c5o): ❌ `outPath` refused too.
+    # default still spine-strict (this landing without the per-key placement): ❌ `outPath` refused too.
     test-untyped-outpath-equal-derivations-are-decided-per-key =
       let
         drv =

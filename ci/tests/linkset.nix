@@ -392,7 +392,7 @@ in
   };
 
   # ROSTER HYGIENE — the shipped allowlist is empty because the shipped gen-types shares no name with
-  # the strategies (den-hoag-ufv7b). The planted vocabulary carrying `listOf` is the same-run control
+  # the strategies. The planted vocabulary carrying `listOf` is the same-run control
   # that the shared-name predicate can fire.
   flake.tests.linkset.test-the-shipped-roster-shares-no-name-with-the-strategies = {
     expr =
@@ -418,7 +418,7 @@ in
     };
   };
 
-  # ALLOWLIST HYGIENE, over the shipped allowlist and the shipped right side (den-hoag-9lg69). The
+  # ALLOWLIST HYGIENE, over the shipped allowlist and the shipped right side. The
   # `types` link no longer runs `hygiene` at load, so a groundless, byte-copied or stale entry reds
   # here. The right side's names are read with `core` and `types` bound to throws: they are this
   # library's constants, and no supplied vocabulary can make an entry stale.
@@ -436,8 +436,8 @@ in
     expected = true;
   };
 
-  # THE PUBLISHED LINK ADMITS A SHADOW ONLY OVER A TOMBSTONE (den-hoag-y9vzt, owner arm (D)). The
-  # shipped allowlist is empty (den-hoag-ufv7b), so the strategies answer at their own names and a
+  # THE PUBLISHED LINK ADMITS A SHADOW ONLY OVER A TOMBSTONE (owner arm (D)). The
+  # shipped allowlist is empty, so the strategies answer at their own names and a
   # vocabulary serving a live checker at one refuses there; a planted entry admits only a loser that
   # refuses when reached. `mergeExports`, which keeps the retention record, still admits a live loser.
   flake.tests.linkset.test-link-admits-a-shadow-only-over-a-tombstone = {
@@ -497,9 +497,9 @@ in
     };
   };
 
-  # den-hoag-7gp66 O4 (R10 rule 3): gen-types publishes its checkers as `checkedListOf`,
-  # `checkedAttrsOf` and `checkedOption`, and `checkedAttrs` (den-hoag-y9vzt), which reach `types`
-  # through the union. It publishes none of the old names (den-hoag-ufv7b), so this library's option
+  # R10 rule 3: gen-types publishes its checkers as `checkedListOf`,
+  # `checkedAttrsOf` and `checkedOption`, and `checkedAttrs`, which reach `types`
+  # through the union. It publishes none of the old names, so this library's option
   # type answers at each with no overlap to decide.
   flake.tests.linkset.test-checked-composites-reach-the-union = {
     expr = {
@@ -540,7 +540,7 @@ in
     };
   };
 
-  # `option` IS NO STRATEGY OF THIS LIBRARY (den-hoag-ufv7b W-b): the merge-aware nullable has one
+  # `option` IS NO STRATEGY OF THIS LIBRARY: the merge-aware nullable has one
   # name, `nullOr`, as in nixpkgs. The right side holds no `option` (its `nullOr` is the same-reading
   # control), a vocabulary holding no `option` leaves the namespace without one, and the shipped
   # gen-types publishes none either (its checker is `checkedOption`), so the namespace holds none.

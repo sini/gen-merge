@@ -1,4 +1,4 @@
-# The jg grid's cells (den-hoag-5t126 jg.nix) that gate den-hoag-alnjf's held step and its recovery guard, drawn
+# The jg grid's cells (`jg.nix`) that gate the held step and its recovery guard, drawn
 # from the grid's run over gen-merge main 226ce18 and the landing head. Keys are
 # "<family>/<kind>/<shape>/<place>/<form>/<G>/<engine>/<value>"; values the words (declaration orders) of each.
 {

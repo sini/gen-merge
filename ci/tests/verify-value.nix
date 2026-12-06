@@ -1,4 +1,4 @@
-# The whole-value judgement (den-hoag-2wo5a): `verifyValue type value` is `null` exactly where gen's fold of the one
+# The whole-value judgement: `verifyValue type value` is `null` exactly where gen's fold of the one
 # definition `value` at `type`, read to the type's depth, serves it, and otherwise names the failing position and why.
 # The judgement's descent is parallel to the fold's (lib/types.nix `judgeAt`), so this file is its drift oracle: every
 # cell is judged against the fold itself, computed in the same run, and the refusals name the path the fold's own locs

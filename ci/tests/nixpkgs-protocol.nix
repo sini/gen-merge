@@ -96,8 +96,8 @@ let
   # of, and a source that moved unnoticed is the shape this whole seam exists to make visible.
   #
   # ★ IT IS NOT ALL SUBSTRATE, AND SAYING SO WOULD BE WRONG IN THE DIRECTION THAT MISLEADS. Every
-  # class below includes `_protoLeafMerge`, `_checkWitness` (den-hoag-4ifgb) and
-  # `_substSubModulesWitness` (den-hoag-z75vj), which the boundary
+  # class below includes `_protoLeafMerge`, `_checkWitness` and
+  # `_substSubModulesWitness`, which the boundary
   # MINTS (`interface.nix`, `_protoLeafMerge`, true exactly where `t` has no `mergeDefs`) and is never handed — a reader
   # told this set is "what the boundary is handed" would conclude `mkType` stamps the marker, which
   # it does not. The rest of each
@@ -128,7 +128,7 @@ let
         "verify"
         "whenEmpty"
       ];
-      # den-hoag-6orb8 U2, a declared gain: a composite's identity fields, built by gen-types'
+      # A declared gain: a composite's identity fields, built by gen-types'
       # exported identity half (`mkIdentity`), and the completion stamp's slot. `__okAt` rides only
       # a composite with a type member, so `submodule` (whose module set is sealed) has none.
       minted = [
@@ -154,7 +154,7 @@ let
           "carries"
           "mergeDefs"
           "recarry"
-          # den-hoag-n6dh7 U2.1, a declared gain: a container's element positions (`split`)
+          # A declared gain: a container's element positions (`split`)
           "split"
           "substructure"
           "typeMergeRel"
@@ -171,10 +171,10 @@ let
           "admits"
           "carries"
           "mergeDefs"
-          # den-hoag-n6dh7 U2.1, a declared gain: the nested tree stated as data (`nests`)
+          # A declared gain: the nested tree stated as data (`nests`)
           "nests"
           "recarry"
-          # den-hoag-foreign-mount-parity-knhyg: how a definition is read (as config), which the
+          # How a definition is read (as config), which the
           # module-set payload publishes and the relation keys on, and the resolved freeform type
           "shorthandOnlyDefinesConfig"
           "specialArgs"
@@ -217,7 +217,7 @@ let
         "whenEmpty"
       ];
       # No empty value: an undefined option of this type is a mistake, not an empty container.
-      # den-hoag-n8cpq, a declared gain: the completion stamp's slot, with no mint, so that
+      # A declared gain: the completion stamp's slot, with no mint, so that
       # re-completing it returns it as it is
       deferredModule = [
         "__phraseWithin"
@@ -242,11 +242,11 @@ let
           "_substSubModulesWitness"
           "admits"
           "carries"
-          # den-hoag-n6dh7 U2.1, a declared gain: the union's member choice (`choose`)
+          # A declared gain: the union's member choice (`choose`)
           "choose"
           "mergeDefs"
           "recarry"
-          # den-hoag-n6dh7 U2.1, a declared gain: its one member position (`split`)
+          # A declared gain: its one member position (`split`)
           "split"
           "substructure"
           "typeMergeRel"
@@ -264,7 +264,7 @@ let
       # partner's become readable from the relation. `withArgs` is the method that states them.
       # Both are gen's own words; neither is a protocol field, which is why they land in this half.
       inherit submodule;
-      # den-hoag-5ov3p: a partial submodule is a submodule on every field; only its mint differs
+      # A partial submodule is a submodule on every field; only its mint differs
       partialSubmodule = submodule;
     };
 
@@ -280,7 +280,7 @@ let
       deferredModule
       ;
     submodule = gmT.submodule { options = { }; };
-    # den-hoag-5ov3p: its own constructor (the tag enters the mint), so its own class
+    # Its own constructor (the tag enters the mint), so its own class
     partialSubmodule = genMerge.partialSubmodule { options = { }; };
     attrsOf = gmT.attrsOf gmT.str;
     lazyAttrsOf = gmT.lazyAttrsOf gmT.str;
@@ -358,7 +358,7 @@ let
   subA = gmT.submodule { options.a = genMerge.mkOption { type = gmT.str; }; };
   subB = gmT.submodule { options.b = genMerge.mkOption { type = gmT.str; }; };
 
-  # A NESTING TYPE'S `name` (den-hoag-tree-type-no-name-arg-xy2r0, den-hoag-fpxsd). One construction
+  # A NESTING TYPE'S `name`. One construction
   # of a KIND read on a SIDE: the kind `tree` is nixpkgs' `(lib.evalModules …).type` against gen's
   # tree type, the kind `submodule` nixpkgs' `submodule` (`submoduleWith`, its caller's `specialArgs`)
   # against gen's (`withArgs`). `ref` is nixpkgs' type in nixpkgs' eval, `own` gen's type in gen's
@@ -465,7 +465,7 @@ let
 in
 {
   flake.tests.nixpkgs-protocol = {
-    # den-hoag-b47r5: a gen `oneOf` declared beside nixpkgs' `oneOf` over the same members is ONE
+    # A gen `oneOf` declared beside nixpkgs' `oneOf` over the same members is ONE
     # type, in gen's evaluation and in nixpkgs', because both fold their `either`s LEFT. A two-member
     # list nests no deeper in either fold, so its rows are the control.
     test-oneOf-beside-nixpkgs-oneOf-merges-in-both-engines =
@@ -928,7 +928,7 @@ in
     # ordered union, read back through gen-types' certifying `payloadOf` — nixpkgs' `enum` functor
     # `binOp`, `unique (a ++ b)`, left operand first (`enumDiffering`, `enumReversed`, `enumOverlap`).
     # Two DIFFERENTLY-named `enum`s union too, under the left operand's name (`enumCrossName`; owner
-    # ruling on den-hoag-n8cpq OQ1, arm (b): nixpkgs' `enum`, which has no name, unions any two).
+    # ruling: nixpkgs' `enum`, which has no name, unions any two).
     # Every other differing pair still refuses: a differing `struct` (no law), and an enum against a same-named SEALED partner
     # (`enumVsSealed`), whose payload cannot be certified — the relation reads it totally and answers
     # `null`, never the reader's throw.
@@ -1793,8 +1793,7 @@ in
 
     # LAZINESS: nixpkgs' `fixupOptionType` hands `substSubModules` a real module list; the thread
     # marker's recogniser reads the item's `_file` before its imports, so the caller's module is not
-    # forced where nixpkgs' own `submodule` does not force it
-    # (den-hoag-threadedforeign-substsubmodules-abort-srpix).
+    # forced where nixpkgs' own `submodule` does not force it.
     test-substSubModules-does-not-force-the-callers-module = {
       expr =
         (nixpkgsLib.evalModules {
@@ -2036,7 +2035,7 @@ in
         };
       };
 
-    # ── THE TREE-AS-A-TYPE IS AN OPTION TYPE (den-hoag-foreign-mount-parity-knhyg) ──────────────
+    # ── THE TREE-AS-A-TYPE IS AN OPTION TYPE ──────────────
     # `(evalModuleTree …).type` is built at the crossing site (`defineType`), under nixpkgs' name for
     # a type whose definitions are modules, `submodule`, so it answers the whole protocol a foreign
     # engine reads. The mounts themselves are asserted in `ci/tests-error.nix` (`tree-type`), where a
@@ -2084,7 +2083,7 @@ in
     # tree-type: a published option record of a gen type refuses `valueMeta` by name (`lib/modules.nix`
     # `serveOptions`), and a deep force reads it. With the evaluated keys set aside, a declaration tree of leaf types
     # deep-forces, and so does one holding a free-standing `submodule`: a deep force reaches its empty
-    # value, which the bridge's one root evaluation serves (den-hoag-8qenh, B). So does one holding an
+    # value, which the bridge's one root evaluation serves. So does one holding an
     # evaluation's own type: its empty value is that evaluation's on-demand `type` child (C). A
     # shallow read of the tree-type answers its name.
     test-a-deep-force-of-a-declaration-tree-meets-the-unanswered-keys = {
@@ -2270,7 +2269,7 @@ in
           cells = builtins.length family.cells;
         };
         # No construction differs. A container of trees under `lazyAttrsOf` (S1 class (a)) answers
-        # as nixpkgs does: its position is a container node (arm (v), den-hoag-9d80v).
+        # as nixpkgs does: its position is a container node.
         expected = {
           family = [ ];
           hand = [ ];
@@ -2316,7 +2315,7 @@ in
       };
     };
 
-    # ── THE TREE STATES `name` AS NIXPKGS' `submoduleWith` DOES (den-hoag-tree-type-no-name-arg-xy2r0)
+    # ── THE TREE STATES `name` AS NIXPKGS' `submoduleWith` DOES
     # Every cell reads nixpkgs' answer for the same construction in the same cell, beside the
     # literal. The position's last step under every container, `‹name›` over no definitions and in
     # the docs, and the definition's priority: a module's `mkForce`/`mkDefault`/`mkOptionDefault` on
@@ -2576,7 +2575,7 @@ in
           };
         };
 
-    # ── `submodule` STATES `name` AS NIXPKGS' `submoduleWith` DOES (den-hoag-fpxsd) ───────────────
+    # ── `submodule` STATES `name` AS NIXPKGS' `submoduleWith` DOES ───────────────
     # The tree's construction, on `submodule`: the position's `_module.args.name` definition over the
     # `‹name›` placeholder, so a module's override resolves by priority and a caller's `name`
     # (`withArgs`, nixpkgs' `specialArgs`) outranks both. Each cell reads nixpkgs' answer beside it.
@@ -2729,7 +2728,7 @@ in
         expr = builtins.mapAttrs (_: read (genMerge.evalModuleTree { })) shapes;
         expected = builtins.mapAttrs (_: read (modules: L.evalModules { inherit modules; })) shapes;
       };
-    # den-hoag-wz0un: a nixpkgs constructor that states its own phrase over its container's (`nonEmptyListOf`)
+    # A nixpkgs constructor that states its own phrase over its container's (`nonEmptyListOf`)
     # keeps it where gen's evaluation rebuilds the declared type over its module set, as nixpkgs' `fixupOptionType`
     # serves that record's own rebuild. Nested in a container, around itself, and over a leaf (no rebuild: the
     # control that the phrase was never lost there), each read against nixpkgs' own evaluation of the same option.
@@ -2752,12 +2751,12 @@ in
         expr = builtins.mapAttrs (_: phrase (r: genMerge.evalModuleTree { } r.modules)) shapes;
         expected = builtins.mapAttrs (_: phrase nixpkgsLib.evalModules) shapes;
       };
-    # den-hoag-58bib: a caller's `config`, `options` and `prefix` are served as nixpkgs serves them
+    # A caller's `config`, `options` and `prefix` are served as nixpkgs serves them
     # (ADR-0039's serve half), at every door a caller's set enters and on every module-set shape: a
     # module reading the key reads the CALLER's value, and a set with no reader evaluates as without
     # it. The fresh key `argand` is the live control: the channel works and the expected table is not
     # vacuous. Each gen door is read against nixpkgs' own door of that shape, in one cell.
-    # den-hoag-58bib β: `baseArgNames` (lib/modules.nix), the one list `refusingSubmodule` reads, is every base
+    # `baseArgNames` (lib/modules.nix), the one list `refusingSubmodule` reads, is every base
     # module argument a module receives: root and positioned, declaration and value strata, an engine built
     # with nixpkgs' `lib` and one built with none, no caller key. A key added to or dropped from `declArgs` or
     # `baseArgs` without the list reds here.
@@ -3008,7 +3007,7 @@ in
       };
     };
 
-    # ── THE MODULE-SET TYPES MOUNT AT nixpkgs' PARITY (den-hoag-foreign-mount-parity-knhyg) ────────
+    # ── THE MODULE-SET TYPES MOUNT AT nixpkgs' PARITY ────────
     # The tree-as-a-type and `submodule` against nixpkgs' own `(evalModules …).type` and
     # `submoduleWith`, over nixpkgs' leaf types (so what is read is the module-set type's crossing,
     # not the vocabulary's descriptions), each in a real `lib.evalModules`. Every cell is relational:
@@ -3289,7 +3288,7 @@ in
         };
       };
 
-    # den-hoag-c2z7q: a gen type inside a nixpkgs reader of `merge.v2`, under nixpkgs'
+    # A gen type inside a nixpkgs reader of `merge.v2`, under nixpkgs'
     # `lib.evalModules`, gives the all-nixpkgs composition's value. Each reader (`either`, `oneOf`,
     # `addCheck` and `coercedTo` in an `either`, `nullOr` in an `either`, the option itself, a
     # `listOf`) holds the gen member and, on the expected side, its nixpkgs twin, over the definition
@@ -3473,7 +3472,7 @@ in
         };
       };
     };
-    # den-hoag-e6m9d landing gate F1: an ad-hoc `type // { check = …; }` on a gen type that states
+    # An ad-hoc `type // { check = …; }` on a gen type that states
     # no head judgement mounts under nixpkgs' `lib.evalModules` as nixpkgs' own leaf does, which a
     # v2 `merge` would turn into nixpkgs' coherence refusal. Each row reads gen's type beside the
     # nixpkgs twin, over a definition the refinement admits and one it rejects.

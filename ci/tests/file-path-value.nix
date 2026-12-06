@@ -1,5 +1,5 @@
 # A module's `_file` given as a PATH VALUE is a string in every reader, as in nixpkgs' `unifyModuleSyntax`
-# (`_file = toString m._file or file`; den-hoag-3y4hb, ADR-0039). The ATTRSET arm of `moduleEntries`
+# (`_file = toString m._file or file`; ADR-0039). The ATTRSET arm of `moduleEntries`
 # is the origin (the path-module arm is `path-module-own-file.nix`): three `_file` branches (the tree's
 # root, an unscoped importer, a scoped importer), a function module's applied result, and the child
 # that INHERITS its importer's file. A path value is the only `_file` whose type survives to a reader:

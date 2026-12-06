@@ -1,5 +1,5 @@
 # A nixpkgs submodule's `nestedTypes` is never forced where nixpkgs would not force it
-# (den-hoag-a0c4z; ADR-0014's rider, its one exception).
+# (ADR-0014's rider, its one exception).
 #
 # nixpkgs' `submoduleWith` states `nestedTypes` as an output of evaluating the type's OWN module set
 # with no definitions. That set is complete only once the definitions and the other declarations
@@ -238,7 +238,7 @@ let
   };
 
   # a payload-null copy (`mkOptionType`'s default functor) of a module-set record, every other field
-  # kept: no recogniser admits it, so only the root's mount serves it (den-hoag-2lmky)
+  # kept: no recogniser admits it, so only the root's mount serves it
   copy =
     r:
     lib.mkOptionType {
@@ -294,7 +294,7 @@ let
       (at (poison (copy setsY)) declaresFn)
     ];
   };
-  # ── A REDECLARATION CROSS-DEFINED OVER THREE OR MORE DECLARATIONS (den-hoag-stage3-rolesmet-nestedtypes-xr243) ──
+  # ── A REDECLARATION CROSS-DEFINED OVER THREE OR MORE DECLARATIONS ──
   # A middle declaration's submodule only DEFINES `base`, which another declaration declares (home-manager's
   # `accounts.email.accounts`, `mblaze.sendMailCommand`). The fold's intermediate join holds the definer without
   # the declarer, and nixpkgs never evaluates it; the merge step's "one value" asks `interface.sameValue` of it, so
@@ -599,7 +599,7 @@ in
     };
 
     # A copied submodule is mounted at the root as nixpkgs mounts it, before any read of the record,
-    # so a definition completing its module set is served nixpkgs' value (den-hoag-2lmky).
+    # so a definition completing its module set is served nixpkgs' value.
     test-a-copied-submodule-is-mounted-before-any-read = {
       expr = builtins.mapAttrs (_: a: genL (builtins.elemAt a 0) (builtins.elemAt a 1)) copyDeclares;
       expected = builtins.mapAttrs (_: a: ref (builtins.elemAt a 0) (builtins.elemAt a 1)) copyDeclares;

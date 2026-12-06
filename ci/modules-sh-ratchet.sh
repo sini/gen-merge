@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# THE RATCHET GUARD (den-hoag-06toi, den-hoag-fwkzx): a replacement-bar register never lowers the bar
+# THE RATCHET GUARD: a replacement-bar register never lowers the bar
 # silently. The property is about HISTORY, not a tree — a regression written into a register by
 # `--write-baseline` reads green against itself — so this walks every revision of each register on HEAD's
 # first-parent history and compares each with its predecessor (`modules-sh-ratchet.jq`). The registers,
@@ -19,7 +19,7 @@
 #
 #   <Decrease>: <hash> relock den-hoag-<census row>
 #       admitted only if one of the row's reference lock nodes moved between the two revisions: upstream moved the bar,
-#       and the key's failure enters the census (den-hoag-uccyi, rx8sv rule 4);
+#       and the key's failure enters the census;
 #   <Decrease>: <hash> correction <reason>
 #       a register correction (a class row that was wrong-class, say), with its reason.
 #

@@ -1,4 +1,4 @@
-# A door's return taken AS ITSELF states its check where nixpkgs reads it (den-hoag-v4cw1). nixpkgs' v2 protocol reads
+# A door's return taken AS ITSELF states its check where nixpkgs reads it. nixpkgs' v2 protocol reads
 # a declared type's rejection from `merge.v2`'s `headError` alone, and a `check` marked `isV2MergeCoherent` promises it
 # is stated there. A caller's `//` copy can keep a marked check beside a merge that does not state it, so every door
 # return that publishes the caller's merge as itself states the caller's check through

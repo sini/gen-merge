@@ -1,4 +1,4 @@
-# THE LEAF RELATION DECIDES SAMENESS FIRST (den-hoag-6orb8 U1; design §1, "Where both operands carry a
+# THE LEAF RELATION DECIDES SAMENESS FIRST (design §1, "Where both operands carry a
 # gen identity … gen-merge decides redeclaration on that identity"). A parametric gen-types leaf
 # declared twice merges when the vocabulary's `typeEq` says the two are one type, and a digest match
 # never merges on its own where either operand seals a component (a caller lambda, a registered
@@ -87,7 +87,7 @@ in
     };
 
     # KEEP: the reconciliation law and the minted relation are untouched — the enum union under one
-    # name, a `listOf` element join, and (owner ruling on den-hoag-n8cpq OQ1, arm (b)) two enum names
+    # name, a `listOf` element join, and (owner ruling) two enum names
     # unioned as nixpkgs unions them.
     test-the-enum-union-law-is-untouched = {
       expr = {

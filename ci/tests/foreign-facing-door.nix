@@ -1,5 +1,5 @@
 # A stamped record a published door returns as itself, stating a `verify` over a module set below it, faces
-# nixpkgs' evaluation (`interface.rebuildClosed.door`, den-hoag-olrmz): its `verify` is read on the merged value
+# nixpkgs' evaluation (`interface.rebuildClosed.door`): its `verify` is read on the merged value
 # where nixpkgs' `lib.evalModules` reads one, through every rebuild nixpkgs calls on it. A door output re-entered
 # through a second door keeps one carriage, and its rebuild is published under `substSubModules` alone, so no
 # reader compares one closure under two fields (a comparison that answers by evaluator). The union cells state

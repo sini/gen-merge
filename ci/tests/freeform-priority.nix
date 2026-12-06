@@ -1,4 +1,4 @@
-# Per-key priority on the freeform plane (den-hoag-0g61j): a freeform key's provenance record carries the
+# Per-key priority on the freeform plane: a freeform key's provenance record carries the
 # override priority its own value fold selected, and `priorityState` says which of three things the record
 # knows. `observed`: the fold is gen's own key-local selection (`attrsOf` / `lazyAttrsOf` as their constructor
 # completed them, and `anything` below a declared group), and `priority` is the number it selected.
@@ -65,7 +65,7 @@ let
       ord = gm.mkBefore [ 1 ];
     }
   ];
-  # den-hoag-6dxwr's two kept-empty arms: the key survives in config, and no definition does.
+  # The two kept-empty arms: the key survives in config, and no definition does.
   keptEmpty = ff (t.lazyAttrsOf (t.listOf t.str)) [
     {
       _file = "l.nix";

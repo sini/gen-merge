@@ -1,4 +1,4 @@
-# `pushDownProperties`' merge arm (lib/priority.nix, den-hoag-l5iea §4.2): the fold over a merge's pushed
+# `pushDownProperties`' merge arm (lib/priority.nix): the fold over a merge's pushed
 # contents starts at `{ }`, and `mergeConfigAttrs` joins `{ }` to its other operand as that operand itself. The
 # join of `{ }` and a config is that config key for key, so this changes no value, and the first content is no
 # longer rebuilt through `listToAttrs`.

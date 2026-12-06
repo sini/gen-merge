@@ -168,7 +168,7 @@ let
         4
       ];
 
-  # THE SERVE BEYOND NIXPKGS, (b′) (ADR-0039; den-hoag-xh14j, orchestrator reading 2026-10-29): one record
+  # THE SERVE BEYOND NIXPKGS, (b′) (ADR-0039; orchestrator reading 2026-10-29): one record
   # construction reached N times is one module, where nixpkgs, reading identity from the result `key` alone,
   # refuses N anonymous declarations. The merge law is ADR-0012's "a diamond is two edges to one node, so
   # deduplication holds BY CONSTRUCTION", the node named by the record's key. Two oracles per cell, N = 2..4,

@@ -14,7 +14,7 @@
 #   FAIL        everything else: unequal, gen refusing where nixpkgs serves, a node gen lacks, and gen
 #               serving where nixpkgs refuses (FAIL until a (b') ruling names the cell, ADR-0039)
 #
-# THE SHARED THROW (den-hoag-refusal-class-consumer-throw-ovyos), a reading of ADR-0039's "refused wherever
+# THE SHARED THROW, a reading of ADR-0039's "refused wherever
 # nixpkgs refuses (the same refusal CLASS, not text)": a doc node or a test both arms refuse is PASS-CLASS when
 #   T1  each arm's refusal was caught by `builtins.tryEval` (`caught`: the walk's or the chunk's read). tryEval
 #       catches `throw` and a failed `assert`, never an evaluator's refusal for its mode (import from
@@ -38,7 +38,7 @@
 # read only where the run summed the same processes as the anchor: a perf entry carrying `set` (stage 3's
 # `tests` row) whose set moved reads SET-MOVED instead of a COST line.
 #
-# THE REFUSAL TEXT (den-hoag-pvy24). A FAIL or PASS-CLASS row whose gen arm refuses records that refusal's text,
+# THE REFUSAL TEXT. A FAIL or PASS-CLASS row whose gen arm refuses records that refusal's text,
 # per evaluator `--version` line, in `refusal.<$ev>`: its last `error:` line (the line a REGRESSED line quotes),
 # every store path `<store>`, or `(text not read: chunk)` where the arm's read keeps no text. A row whose refusal
 # moved (a new message from a landing that did not yet fix it) then reads differently in the register, so the
@@ -155,7 +155,7 @@ else
         + (if identityKind then { claim: "identity" } else { } end)
         + ((.base // { }) | with_entries(select(.key == "class" or .key == "overreach")))
         # Perf is the committed register's, never this run's: CI's column logs, through `--fold`, are the sole perf
-        # writer (den-hoag-perf-key-noncl-evaluator-0cy5s), so a local evaluator's key cannot enter the register.
+        # writer, so a local evaluator's key cannot enter the register.
         + (if perfKind and .base.perf != null then { perf: .base.perf } else { } end)
         # The refusal texts, as perf, are the committed register's (a PASS row keeps none).
         + (if .got != "PASS" and .base.refusal != null then { refusal: .base.refusal } else { } end))

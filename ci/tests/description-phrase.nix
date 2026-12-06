@@ -1,4 +1,4 @@
-# THE DOCS PHRASE (den-hoag-type-description-parity-5k1l1) — `description`/`descriptionClass` as
+# THE DOCS PHRASE — `description`/`descriptionClass` as
 # nixpkgs states them, derived once at the export (`interface.phraseOfWithin`) within a node budget.
 #
 # Every cell compares gen's export with nixpkgs' answer for the SAME construction built over
@@ -171,7 +171,7 @@ let
       );
     in
     if r.success then r.value else "REFUSED";
-  # den-hoag-b47r5: `oneOf` is `either`s folded LEFT, as nixpkgs' `foldl' either` folds them. The
+  # `oneOf` is `either`s folded LEFT, as nixpkgs' `foldl' either` folds them. The
   # nest is read through the published `nestedTypes.{left,right}`, down to each member's phrase.
   shapeOf =
     t:
@@ -329,7 +329,7 @@ let
         D: D.either (np.addCheck (D.either (m D).i (m D).s) p) (m D).all;
       "either (addCheck i) all" = D: D.either (np.addCheck (m D).i p) (m D).all;
     };
-  # den-hoag-e6m9d: a first member that covers the definitions pointwise and refuses them whole,
+  # A first member that covers the definitions pointwise and refuses them whole,
   # whatever built it — a derivation, nixpkgs' own `either`, a `nullOr` around a union, a derivation
   # of that, and the same member second in a `oneOf` — over a mixed set and over null beside a value.
   # Each row is spelled once per side (`g` gen's, `n` nixpkgs'), a derivation's nixpkgs twin being its
@@ -533,7 +533,7 @@ in
       expected = { };
     };
 
-    # den-hoag-b47r5: `oneOf` over 2, 3 and 4 members, a clause-described member first, second and
+    # `oneOf` over 2, 3 and 4 members, a clause-described member first, second and
     # third, publishes nixpkgs' nest, phrase and class. A right fold departs on every row of three
     # or more members, and on the phrase wherever the clause-described member is not first.
     test-oneOf-nests-phrases-and-classes-as-nixpkgs-folds-it = {
@@ -593,7 +593,7 @@ in
         "[i s b]" = "REFUSED";
       };
     };
-    # den-hoag-e6m9d: a first member of any kind is asked for its HEAD JUDGEMENT, so one that takes
+    # A first member of any kind is asked for its HEAD JUDGEMENT, so one that takes
     # the definitions pointwise and refuses them whole is passed over for the member that takes them,
     # as nixpkgs' `either` passes over a member whose `merge.v2` reports a `headError`.
     test-a-union-member-of-any-kind-is-passed-over-when-its-head-judgement-refuses = {

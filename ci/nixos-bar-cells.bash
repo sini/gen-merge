@@ -1,4 +1,4 @@
-# Stage 2's cells (den-hoag-fwkzx, `nixos-bar.nix`), run by the shared body `nixos-bar.bash`. Every
+# Stage 2's cells (`nixos-bar.nix`), run by the shared body `nixos-bar.bash`. Every
 # evaluation runs `--readonly-mode`, with the arguments `nixos-bar-eval.nix` takes, in this order.
 BAR_FLAGS=(--readonly-mode)
 # wargs <read> <route>: one argument per line, a walk read's arguments.

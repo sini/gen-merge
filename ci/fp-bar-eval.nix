@@ -1,4 +1,4 @@
-# ONE EVALUATION of the stage-4 replacement-bar arm (den-hoag-stage4-flake-parts-3qh4l, `fp-bar.nix`):
+# ONE EVALUATION of the stage-4 replacement-bar arm (`fp-bar.nix`):
 # flake-parts' own `flake.nix`, unmodified, called with its `nixpkgs-lib` input replaced by a hand-built input
 # whose `lib` is nixpkgs' (engine "ref"), the lib `modules-sh-lib.nix` builds (engine "gen": nixpkgs' lib with
 # `evalModules` and `lib.modules.evalModules` = gen-merge's `evalModuleTree`), or nixpkgs' lib with top-level

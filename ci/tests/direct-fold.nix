@@ -1,4 +1,4 @@
-# The direct fold (den-hoag-c7jkw.1): an `attrsOf` whose element nests directly, at an evaluation
+# The direct fold: an `attrsOf` whose element nests directly, at an evaluation
 # accessor's root, folds the key walk's own records (`evAt`'s `positions` question) rather than
 # splitting its definitions a second time. Every cell here passes on the second derivation too: what
 # they pin is that the records ARE the split, element for element, through every pass the walk runs
@@ -7,7 +7,7 @@
 #
 # Beside them, two pins on `modules.nix` `ownFold`: a record stating `verify` beside a fold of its
 # own spelled as `merge` keeps that fold. A leaf arm keyed on `verify` ahead of the import call
-# serves these a different value (den-hoag-c7jkw.1, dropped for that reason).
+# serves these a different value (dropped for that reason).
 {
   genMerge,
   nixpkgsLib,

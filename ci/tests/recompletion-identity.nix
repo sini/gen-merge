@@ -1,4 +1,4 @@
-# RE-COMPLETING A COMPLETED RECORD KEEPS THE WITNESSES IT ARRIVED WITH (den-hoag-59gnz). The two doors
+# RE-COMPLETING A COMPLETED RECORD KEEPS THE WITNESSES IT ARRIVED WITH. The two doors
 # that re-complete a caller's record, the published `types.defineType` and `mkOptionType`, never re-tie
 # the check witness over a check they did not derive (C1), and the published `defineType` keeps the
 # stale stamp of a copy whose distinguishing content changed (C2), so the copy is read as the raw copy
@@ -270,7 +270,7 @@ in
       };
     };
     # A foreign record is not `defineType`'s to complete, so it is returned as it is and the engine
-    # imports it where it is declared: a wrapper over a nixpkgs type keeps its check (den-hoag-ukitj).
+    # imports it where it is declared: a wrapper over a nixpkgs type keeps its check.
     test-a-foreign-wrapper-through-defineType-keeps-its-check = {
       expr = {
         rejected = ev [ (gt.defineType (np.addCheck np.int pInt)) ] 1;
@@ -301,7 +301,7 @@ in
         add = subEnforced;
         # the `both` form states `verify`, which the engine's option binding once read as a gen leaf, so its
         # called fold refused even its `ok` value declared alone; the binding now threads a record that carries
-        # a threaded fold, and `both` reads as `ovr` and `add` do (den-hoag-jgr98)
+        # a threaded fold, and `both` reads as `ovr` and `add` do
         both = subEnforced;
       }) doors;
     };

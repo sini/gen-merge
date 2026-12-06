@@ -9,8 +9,7 @@
 #   · a value member of `genMerge.types`, taken as an option type (`fold`): the fold is the operation
 #     a user reaches through `evalModuleTree`, driven with the arm as the option's one definition.
 # CALLABLE is a function OR a functor set: `evalModuleTree`, `declaredOptions`, `deriveType` and
-# `types.mkValidator` are functors, and `builtins.isFunction` alone reads them as values
-# (den-hoag-25dd7 gate C1).
+# `types.mkValidator` are functors, and `builtins.isFunction` alone reads them as values.
 #
 # ONE CELL PER (operation, arm), `test-<family>-<op>-on-<arm>`, over one wrong-shape value per Nix
 # type. The cell forces the result under `tryEval`: an answer is rethrown as the marker

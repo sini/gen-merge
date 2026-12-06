@@ -1,5 +1,5 @@
 # A check on a nixpkgs `attrTag` TAG's type is enforced in gen's engine, at every arrangement and depth
-# (den-hoag-8pjrq, owner-ruled 2026-10-10 P2 arm (F)).
+# (owner-ruled 2026-10-10 P2 arm (F)).
 #
 # gen's engine calls `attrTag`'s own merge (`functor.binOp`, which re-merges a redeclared tag through
 # `mergeOptionDecls`) and its rebuild (`substSubModules`, which rebuilds each tag over its module set). Both
@@ -91,7 +91,7 @@ in
 {
   flake.tests.attrtag-tag-carriage = {
 
-    # the scout's twelve (den-hoag-8pjrq evaluation-owner scout): a checked submodule as a tag, raw and
+    # the evaluation-owner scout's twelve: a checked submodule as a tag, raw and
     # through `defineType`, declared alone, twice and beside the plain tag
     test-a-tags-check-is-enforced =
       let
@@ -322,7 +322,7 @@ in
         expected = every;
       };
 
-    # the same leaf held by a container that crossed `mkOptionType` (den-hoag-8uwxu R3): a tag, a list of tags, a
+    # the same leaf held by a container that crossed `mkOptionType`: a tag, a list of tags, a
     # tag in a tag, and a `listOf` and an `attrsOf` element. The door's record keeps its author's relation, whose
     # witness takes the join on names, and the held role is met there as on the raw foreign arm
     test-a-leaf-held-through-mk-option-type-is-met-redeclared =

@@ -1,11 +1,11 @@
-# A `verify` no completion states is read on the MERGED value at the meet and at a door's unminted return
-# (den-hoag-5f99v). A `// { verify }` copy refines the value its definitions merge to, and a definition alone is not
+# A `verify` no completion states is read on the MERGED value at the meet and at a door's unminted return.
+# A `// { verify }` copy refines the value its definitions merge to, and a definition alone is not
 # that value: gen's own fold reads it once on the merged value. Two readers still read it per definition or never: the
 # meet of a redeclared option (`interface.meetOf`'s `dom` judged a gen copy's `verify` per definition), and a door's
 # re-completion of a record no mint vouches for (its export's `check` was that `verify` per definition, and its fold
 # never read it on the merged value). Each now states the copy's own check per definition and its `verify` in the v2
 # protocol's `headError`, so a union choosing its member moves on to the next one. A gen leaf container's copy declared
-# ONCE in nixpkgs' engine is not here: which reading its non-v2 fold publishes there is open (den-hoag-5f99v OQ1).
+# ONCE in nixpkgs' engine is not here: which reading its non-v2 fold publishes there is open.
 # Red at gen-merge main 048502b: every `*-split` and `*-bad` key of admdl / ynqbo (an uncatchable
 # `attribute 'a' missing`, or a refusal of a merged value the verify admits); every `*-four`, `*-bad` and `*-split` key
 # of l80pw / zhy56 / x7qe5, `laid-split-*` included (served); and the `gen-np-either-bad`, `gen-v2-*-bad` union keys
@@ -78,13 +78,13 @@ let
   ];
   gAI = gt.attrsOf gt.int;
   npAI = np.attrsOf np.int;
-  # a verify copy of a gen leaf container, through each door (den-hoag-admdl)
+  # a verify copy of a gen leaf container, through each door
   leafDt = gt.defineType (gAI // { verify = both; });
   leafMk = gm.mkOptionType (gAI // { verify = both; });
-  # a door applied to a nixpkgs record's verify copy (den-hoag-ynqbo)
+  # a door applied to a nixpkgs record's verify copy
   foreignMk = gm.mkOptionType (npAI // { verify = both; });
   linesMk = gm.mkOptionType (np.lines // { verify = twoLines; });
-  # a verify copy of a door's import of a nixpkgs record, no caller check, re-completed by a door (den-hoag-l80pw)
+  # a verify copy of a door's import of a nixpkgs record, no caller check, re-completed by a door
   kInt = gm.mkOptionType np.int;
   importInt = gt.defineType (kInt // { verify = notFour; });
   importSub = gm.mkOptionType (gm.mkOptionType npSub // { verify = notFour; });
@@ -92,10 +92,10 @@ let
   # the same copy with a caller's check laid on it (nixpkgs' `addCheck`), re-completed by each door
   laidAI = np.addCheck (gm.mkOptionType npAI // { verify = notAB; }) (_: true);
   # a gen either over a submodule, its verify copy beside its base below a container, a module function defining it
-  # (den-hoag-zhy56; den-hoag-x7qe5 below nixpkgs' `attrsOf`)
+  # (and below nixpkgs' `attrsOf`)
   gE = gt.either gSub gt.str;
   eCopy = gt.defineType (gE // { verify = notTwo; });
-  # an OVERLAPPING union declared twice: the copy rejects a = 20, the other member admits it (den-hoag-bbpll)
+  # an OVERLAPPING union declared twice: the copy rejects a = 20, the other member admits it
   ovlCopy = np.either (gt.defineType (gAI // { verify = below10; })) npAI;
   ovlBase = np.either gAI npAI;
   # a v2 operand's verify copy (nixpkgs' `attrsOf`), a member of an overlapping union declared after its plain twin

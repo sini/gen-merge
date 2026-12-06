@@ -1,4 +1,4 @@
-# THE ENGINE'S OWN `_module` OPTION RECORDS, AND THE TWO TYPES THEY STATE (den-hoag-a67l3, den-hoag-pm14k).
+# THE ENGINE'S OWN `_module` OPTION RECORDS, AND THE TWO TYPES THEY STATE.
 # nixpkgs' `internalModule` declares `_module.{args,check,freeformType,specialArgs}` in every
 # evaluation, so a module's `options` argument, the published `options` and every submodule hold their
 # records; gen-merge serves them (`lib/modules.nix` `moduleOwn`), typed as nixpkgs types them:
@@ -831,7 +831,7 @@ in
     test-freeform-gated-on-the-check-record = twin "ffGateCheckVal";
     test-freeform-gated-on-the-args-record = twin "ffGateArgsVal";
     # no module defines `_module.args`: the engine's own definition (nixpkgs' internal module's) makes it
-    # defined, as in nixpkgs (den-hoag-zgpaa)
+    # defined, as in nixpkgs
     test-args-with-no-definition = twin "noArgs";
 
     # ── nixpkgs' docs walker ───────────────────────────────────────────────────────────────────────

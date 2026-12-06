@@ -82,7 +82,7 @@ in
         a = 6;
       };
     };
-    # `key' is module identity, as at the top level (den-hoag-470xp owns whether it is refused).
+    # `key' is module identity, as at the top level (whether it is refused is an open question).
     test-tree-key-is-module-identity = {
       expr = valueAt (gm.evalModuleTree { } [ keyOpt ]).type { key = "k1"; };
       expected = {

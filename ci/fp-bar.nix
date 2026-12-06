@@ -1,4 +1,4 @@
-# THE REPLACEMENT BAR, STAGE 4 (ADR-0039; den-hoag-stage4-flake-parts-3qh4l): flake-parts' own tests and
+# THE REPLACEMENT BAR, STAGE 4 (ADR-0039): flake-parts' own tests and
 # templates, and two real flakes built on it, evaluated once with nixpkgs' lib and once with gen-merge's
 # `evalModuleTree` in its `evalModules` (`modules-sh-lib.nix`), and scored per cell against a committed
 # register (`fp-bar-baseline.jsonl`). It is stage 2's machinery (`nixos-bar.bash`, `nixos-bar-compare.jq`, the
@@ -20,11 +20,11 @@
 #
 # THE MEMO CELL IS A VALUE CELL, a reversible default of the orchestrator's and not an owner ruling: flake-parts'
 # own check asserts the trace fires exactly once, so the consumer's own assertion is the oracle, and the bar scores
-# a consumer's own assertion as parity. Its FAIL is den-hoag-module-fn-reapplied-cwege's (one module function
-# applied twice). The other arm, the count as perf, is recorded in the spec.
+# a consumer's own assertion as parity. Its FAIL is a module function
+# applied twice. The other arm, the count as perf, is recorded in the spec.
 #
 # PERF NOT MET. An above-parity row is the bar's perf criterion NOT MET, even where CI stays green because the
-# ratchet admitted its rise under ADR-0032's exact bound: admitted is not approved (den-hoag-06toi). The arm
+# ratchet admitted its rise under ADR-0032's exact bound: admitted is not approved. The arm
 # landing above parity is scheduling only (owner 2026-10-23), never approval.
 #
 # NOT IN THIS ARM: hercules-ci-effects' `checks` and `devShells`. flake-parts' `partitionedAttrs` puts them in

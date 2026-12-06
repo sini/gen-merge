@@ -1,7 +1,7 @@
 # A PATH-imported module is identified by the `key` its own content sets, else by its path, as in
 # nixpkgs' `loadModule`/`unifyModuleSyntax` (`key = toString m.key or key`, `key` the path for a path
-# module; den-hoag-mw1bg, ADR-0039), and an ATTRSET module's `_file` given as a PATH value is a string
-# in every reader (`_file = toString m._file or file`; den-hoag-3y4hb). One identity rule, four
+# module; ADR-0039), and an ATTRSET module's `_file` given as a PATH value is a string
+# in every reader (`_file = toString m._file or file`). One identity rule, four
 # spellings that must agree (`moduleKeyOf`, `nodeKeyOf`, `keyedDrop`, lint's `collect`), and one `_file`
 # origin with three branches (`moduleEntries`). The `config.y`/`config.x` of two modules sharing a key
 # is one module's under nixpkgs: `x` is a plain int, so a surviving pair would REFUSE (1 against 2).

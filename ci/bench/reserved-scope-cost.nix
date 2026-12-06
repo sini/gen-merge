@@ -1,4 +1,4 @@
-# WHAT THE RESERVATION SCOPE COSTS PER SCOPED ENTRY (`__reservedKeys`, den-hoag-8x97u).
+# WHAT THE RESERVATION SCOPE COSTS PER SCOPED ENTRY (`__reservedKeys`).
 #
 # The off-scope path (no `__reservedKeys` anywhere in a tree, which is every tree but a schema kind
 # entry's) is gated by the hub perf bench, and allocates nothing per entry. The hub bench reaches no

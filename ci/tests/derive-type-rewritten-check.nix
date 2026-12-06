@@ -1,4 +1,4 @@
-# `deriveType` KEEPS A CHECK-REWRITTEN BASE'S CHECK (den-hoag-vtfqp).
+# `deriveType` KEEPS A CHECK-REWRITTEN BASE'S CHECK.
 #
 # `np.addCheck G p` and `G // { check }` over a gen module-set type G (`submodule`, or `nullOr` / `listOf` /
 # `attrsOf` / `either` / `nullOr nullOr` of one) state a check on a record whose checked fold is the plain
@@ -215,7 +215,7 @@ in
         ok = every leaves (S: S.ok);
       };
     };
-    # The rewritten submodule bare, declared once: the cell den-hoag-n8ssa moved from refused to served.
+    # The rewritten submodule bare, declared once: the cell moved from refused to served.
     test-a-derivation-over-a-bare-check-rewritten-submodule-refuses-in-one-declaration = {
       expr = {
         add = arrs.a (derive (forms.add g)) shapes.sub.bad;

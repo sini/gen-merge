@@ -1,4 +1,4 @@
-# WHAT ONE OPTION DECLARED IN n MODULES COSTS, AGAINST n OPTIONS DECLARED ONCE EACH (den-hoag-f010k).
+# WHAT ONE OPTION DECLARED IN n MODULES COSTS, AGAINST n OPTIONS DECLARED ONCE EACH.
 #
 # Arms, each over n modules:
 #   leafN    n modules each declare one `str` option, and one module defines them all (the per-module

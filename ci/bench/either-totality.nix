@@ -90,7 +90,7 @@ let
   # containers refuse a wrong-kind definition by name, catchably") `listOf` merged a string by
   # concatenating it, an evaluator type error no `tryEval` catches; since then the library's `listOf`
   # refuses it by `throw`. The pre arms borrowed the library's member, so that landing turned their
-  # abort into a caught refusal and the sweep read INVALID (den-hoag-ci-bench-ungated-either-totality-oa9rz).
+  # abort into a caught refusal and the sweep read INVALID.
   # The pre-remediation state is this merge, never the library's current one.
   memberAPre = gm.mkOptionType {
     name = "listOfPre";

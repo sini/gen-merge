@@ -1,4 +1,4 @@
-# CYCLIC TYPES (den-hoag-iaram): every structural reader of a type that holds a cycle answers or
+# CYCLIC TYPES: every structural reader of a type that holds a cycle answers or
 # refuses by name. Every cycle here is CONTRACTIVE (each back-edge sits under a constructor that
 # consumes the value), so its value observations serve; two observations of the TYPE walked it
 # without consuming anything and never returned:
@@ -14,7 +14,7 @@
 # Not every value observation serves: a cyclic MIXED chain (`mixed`, a stock nixpkgs container on
 # each lap, and its `coercedTo`, `uniq` and `functionTo` laps) declared as an option's type is a gen
 # container over a foreign module set, which the fold mounts as nixpkgs' `fixupOptionType` does
-# (`reachesModuleSet`, den-hoag-kjcpb). The mount reads the spine, so the option refuses catchably by
+# (`reachesModuleSet`). The mount reads the spine, so the option refuses catchably by
 # name, where nixpkgs' twin aborts uncatchably.
 {
   genMerge,
@@ -158,7 +158,7 @@ in
       };
     };
     # A cyclic mixed chain as an option's type is mounted, and the mount reads the spine: the option
-    # refuses catchably, where an unmounted fold served `[ null [ null ] ]` (den-hoag-kjcpb).
+    # refuses catchably, where an unmounted fold served `[ null [ null ] ]`.
     test-gen-refuses-a-mixed-cycle-as-an-option-type-catchably = {
       expr = map (r: caught (genEval r [ null ])) [
         mixed

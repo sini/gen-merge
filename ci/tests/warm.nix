@@ -239,7 +239,7 @@ let
 
   # OUT — AT an untyped slot. `raw` carries no identity, so the value sitting here is not an instance
   # this tree minted, whatever keys it has: membership is decided by the declaration, never by the
-  # value (owner-ruled 2026-09-25 on den-hoag-72izy, reversing den-hoag-9iobq's rule 1, under which
+  # value (owner-ruled 2026-09-25, reversing the earlier value-first rule, under which
   # this position was IN and refused).
   rawAtBase = [
     (
@@ -454,7 +454,7 @@ let
   # value path never calls the field: its declaration merge holds the record's rebuild over its own module set,
   # and the warm walk reads that rebuild (`interface.importedWalkDeclares`). X2 is the record as gen `attrsOf`'s
   # element (`edAt`), X4 the record at the position (the module-set arm). Every RED below was driven by a planted
-  # mutant of `importedWalkDeclares` in a scratch tree (den-hoag-2b0bx SR build): K-blind (verdict `false` read
+  # mutant of `importedWalkDeclares` in a scratch tree: K-blind (verdict `false` read
   # blind) reds the `elem`/`mod` move arms, their refusal-text cells and the `chain31`/`chain32`/`attrTag` rows;
   # K-null (the rebuild at verdict `null`) reds `chain33Blind`; K-copy (no `substructure` test) reds `stated`;
   # K-wrap (the module set handed unlocated) reds `attrTag`; K-label (the modules labelled other than nixpkgs'
@@ -686,7 +686,7 @@ in
       expected = false;
     };
 
-    # EDITED entries by ORIGIN: the module closure is breadth-first (den-hoag-470xp), so an appended
+    # EDITED entries by ORIGIN: the module closure is breadth-first, so an appended
     # module's imports follow the whole level before them and are NOT a tail of the full closure; the
     # engine takes the edited entries as the closure of the edited roots instead. Re-pinned from the
     # depth-first flatten, which read `[ "base1" "imp" "edit" ]` and `[ "imp" "edit" ]`.
@@ -994,7 +994,7 @@ in
         # IDENTITY, so the edit has to REPLACE the base freeformType rather than compete with it:
         # `lazyAttrsOf anything` and `lazyAttrsOf str` do not merge, and at equal priority the pair
         # is a conflict, not an edit. It used to be written bare and leaned on the freeform plane's
-        # last-wins selection to do the replacing — which is the defect `den-hoag-5r1a7` removed, so
+        # last-wins selection to do the replacing — which is a defect since removed, so
         # the intent is now stated in the fixture instead of being supplied by the engine. The old
         # shape is still asserted, as a refusal, by the cell below.
         edited = [
@@ -1409,9 +1409,9 @@ in
     # (`free*`) are values carried to a slot whose declaration names no instance. The byte oracle
     # still compares them; the identity fact does not.
     #
-    # ★ THE FIRST THREE ARE LOSSES, PINNED. Under den-hoag-9iobq's value-first rule 1 each was
+    # ★ THE FIRST THREE ARE LOSSES, PINNED. Under the earlier value-first rule each was
     # REFUSED (`at*` was that row's own IN cell, `…-at-a-terminal-typed-position-refuses-by-name`,
-    # re-stated here). The owner ruled the declaration decides (2026-09-25, den-hoag-72izy: "2, with
+    # re-stated here). The owner ruled the declaration decides (2026-09-25, "2, with
     # both losses pinned"), which is what keeps a warm `.config` read from forcing leaves nobody read.
     #
     # ★ `moved` IS THE ARMING HALF AND IT IS WHAT MAKES THE CELL DISCRIMINATE. Without it, a
@@ -1834,7 +1834,7 @@ in
     # A MODULE WHERE THE DECLARATION PLACES AN INSTANCE IS REFUSED WARM, BY NAME. nixpkgs'
     # `deferredModuleWith` places its static modules' options at its position, so its declaration
     # declares `id_hash` there; the value is a module, which no declaration field says. The walk does
-    # not decide instance-hood by the value (ADR-0034, den-hoag-72izy), so the read the declaration
+    # not decide instance-hood by the value (ADR-0034), so the read the declaration
     # claims is refused: warm is refused on the hold and the move, cold serves. The message is pinned
     # on `flake.testsError.warm` (`test-a-deferred-module-where-an-instance-is-declared-refuses-by-name`).
     test-a-deferred-module-where-an-instance-is-declared-is-refused-warm = {
@@ -2291,7 +2291,7 @@ in
   # SAME priority as the base's: the contributions compete, `lazyAttrsOf anything` and `lazyAttrsOf
   # str` do not merge, and the eval refuses by name. That is the shape the top-level cell used to
   # carry, where the freeform plane's last-wins selection silently discarded one of the two and the
-  # byte oracle read `true` over a destroyed declaration (den-hoag-5r1a7). It was found by that cell
+  # byte oracle read `true` over a destroyed declaration. It was found by that cell
   # FLIPPING rather than by any oracle, which is why it is written down instead of left for the next
   # person to rediscover.
   #

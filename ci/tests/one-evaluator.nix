@@ -338,8 +338,8 @@ in
     # own `config` read in `builtins.tryEval` catches the declaration stratum's refusal and takes a
     # DIFFERENT declaration branch under the poisoned arguments — there the two publications
     # disagree, and the full result's side aborts UNCONTAINED (`tryEval` does not hold it), so that
-    # arm can be a cell on neither this plane nor `../tests-error.nix`. It is driven out of suite
-    # (den-hoag-7fw1u). The `tryEval`-in-a-declaration-plane conjunction has not been swept.
+    # arm can be a cell on neither this plane nor `../tests-error.nix`. It is driven out of suite.
+    # The `tryEval`-in-a-declaration-plane conjunction has not been swept.
     test-declaredOptions-and-the-full-result-agree-on-the-declared-key-set = {
       expr = {
         declared = declPaths (gm.declaredOptions (removeAttrs ordinary [ "modules" ]) ordinary.modules);

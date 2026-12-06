@@ -341,7 +341,7 @@ let
       "XX"
     ]
   ) (nl.mapAttrs (_: metOf) doors);
-  # The jg grid's cells (den-hoag-5t126 jg.nix, read over the declarations `_fixtures/exported-typemerge-jg-cells.nix`
+  # The jg grid's cells (`jg.nix`, read over the declarations `_fixtures/exported-typemerge-jg-cells.nix`
   # lists): A / B are foreign declarations placed through a door, G gen's or nixpkgs' own, every word an order of them.
   #   ref     A / B: an `int` refinement rejecting 7 / 9 whose author typeMerge answers itself; its functor rebuilds,
   #           by kind: itself (ci), a record rejecting 7 and 9 (narrow), nixpkgs `int` (wider), a refinement rejecting
@@ -554,7 +554,7 @@ in
     # A held step does not hold a partner recovered from its functor: holding that rebuilt fold beside an ad-hoc held
     # record refuses free values main and nixpkgs' twin serve (ADR-0039 parity-defect rule (2)). So the element 7 or 9
     # a refinement rejects is served at every spelling, raw and through the door, as main serves it: an open defect
-    # (SILENT-D, den-hoag-zvxz6), asserted as the value it produces so a build refusing it reds it. The element every
+    # (SILENT-D), asserted as the value it produces so a build refusing it reds it. The element every
     # declaration admits is served.
     test-a-held-step-serves-what-a-recovered-partner-rejects = {
       expr = heldGrid;

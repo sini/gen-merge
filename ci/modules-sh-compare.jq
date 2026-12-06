@@ -13,7 +13,7 @@
 # evaluation's FINAL error line exactly, never as a substring: a named refusal quoting those words,
 # or any other abort, stays FAIL.
 #
-# THE SHARED THROW, stage 2's rule (`nixos-bar-compare.jq`, den-hoag-refusal-class-consumer-throw-ovyos) read
+# THE SHARED THROW, stage 2's rule (`nixos-bar-compare.jq`) read
 # over this register's records: a refusal no engine raises by name, the user's own `throw`, is matched against
 # the REFERENCE run's refusal of the same assertion, never against a register literal. A FAIL on a row with no
 # `class` (a class row is judged by its class alone) is PASS-CLASS when both evaluations refused (non-zero exit) and
@@ -52,7 +52,7 @@
 # clause `nixos-bar-compare.jq`'s over this register's id: above it is COST-REGRESSED, below it COST-RATCHET,
 # no entry for $ev UNANCHORED, perf on another row INVALID-PERF; each is a disagreement.
 #
-# THE REFUSAL TEXT (den-hoag-pvy24), `nixos-bar-compare.jq`'s rule over this register's id: a FAIL or PASS-CLASS
+# THE REFUSAL TEXT, `nixos-bar-compare.jq`'s rule over this register's id: a FAIL or PASS-CLASS
 # row whose gen evaluation refused (non-zero exit) records its last `error:` line, store paths `<store>`, per
 # evaluator in `refusal.<$ev>`, written by `--fold` only; REFUSAL-MOVED and UNRECORDED-REFUSAL are disagreements.
 #

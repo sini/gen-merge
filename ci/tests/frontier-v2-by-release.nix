@@ -1,4 +1,4 @@
-# WHETHER A NIXPKGS CONSTRUCTOR SHIPS A `merge.v2` IS A FACT OF THE RELEASE, READ OFF THE RECORD (den-hoag-wsbgz).
+# WHETHER A NIXPKGS CONSTRUCTOR SHIPS A `merge.v2` IS A FACT OF THE RELEASE, READ OFF THE RECORD.
 #
 # `frontierOf` does not walk a container whose constructor ships a v2 merge while the record states none: that record
 # is a `//` override of the fold. It read "ships one" from a per-constructor table column, true for `nullOr`, which

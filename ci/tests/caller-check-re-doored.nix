@@ -1,12 +1,12 @@
-# A CALLER'S check laid on a gen record before a door (den-hoag-1b55t). A door's return is a gen record whose rebuilds
+# A CALLER'S check laid on a gen record before a door. A door's return is a gen record whose rebuilds
 # (`typeMerge`, `substSubModules`) and whose gen data (`typeMergeRel`, `retainedRelation`, `substructure.rebuild`) were
-# closed over the check its caller handed the door (den-hoag-d61ws, den-hoag-dyagb). nixpkgs' `addCheck` over that
+# closed over the check its caller handed the door. nixpkgs' `addCheck` over that
 # return (`q`) is a `//` copy: those rebuilds and data ride into it closed over the first check only, and a second door
 # completed it from them, so nixpkgs' join (declared twice) and its fixup (a module set, declared once) dropped `q`. The
 # published doors close a gen record whose check departs from its witness (`rewritesCheck`) over that check before they
 # complete it, unless its check is still its completion's (`departsOnlyOutside { check = null; }`). Each cell is one
 # composition in nixpkgs' `lib.evalModules`; every refusal stands beside a definition the checks admit.
-# Red at gen-merge 78b6555 (den-hoag-1b55t spec v0): `relation`, `module-set`, `derivation`, `third-door` and
+# Red at gen-merge 78b6555: `relation`, `module-set`, `derivation`, `third-door` and
 # `union-dispatch`; `untouched-return` is the control the stamp guard holds (red where every rewritten record is closed),
 # and `metadata-copy` the control that the guard asks of the check alone (red where it asks the whole stamp).
 { genMerge, nixpkgsLib, ... }:

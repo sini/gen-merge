@@ -22,7 +22,7 @@ let
   t = genMerge.types;
   cfg = args: (evalRequest args).config;
 
-  # ── freeform-selection fixtures (den-hoag-5r1a7) ───────────────────────────────────────────────
+  # ── freeform-selection fixtures ───────────────────────────────────────────────
   # Shared by the cells near `test-freeformType-priority`. Each carries its own `_file` because the
   # refusal arm names every contributing file, and the value arm's cells read better against the
   # same vocabulary the refusal cells in ci/tests-error.nix use.
@@ -437,7 +437,7 @@ in
         };
       };
     };
-    # THE AGREEMENT HALF OF THE SAME FOLD (den-hoag-t1j4z, owner sitting ruling 2026-10-05, arm (i)).
+    # THE AGREEMENT HALF OF THE SAME FOLD (owner sitting ruling 2026-10-05, arm (i)).
     # Definitions that set one key to EQUAL values lose nothing, so the key serves the value nixpkgs'
     # `//` fold serves; only a disagreement refuses (`ci/tests-error.nix` `attrs-container`). Equal is
     # `==` on each definer's own value slot (`slotsDiffer`), so one function bound once and written at
@@ -823,7 +823,7 @@ in
       anything = "goes";
     };
   };
-  # ── freeform selection consults the type algebra (spec §2, den-hoag-5r1a7) ────────────────────
+  # ── freeform selection consults the type algebra (spec §2) ────────────────────
   # Two equal-priority `freeformType` contributions used to be resolved by `prelude.last`: one
   # declaration was destroyed, in every order, with `undeclared` still reading `[ ]`. They now fold
   # through `mergeTypes` — the same relation `redeclareDecl` runs one plane over.
@@ -957,7 +957,7 @@ in
     expected = "solo";
   };
 
-  # ── `anything`'s non-structural arm consults the leaf fold (den-hoag-1fu0a) ────────────────────
+  # ── `anything`'s non-structural arm consults the leaf fold ────────────────────
   # The arm ended `prelude.last vals` and now ends `mergeLeaf`. These are the VALUE half of that
   # oracle — the arms that must still produce a value — and they are the live controls for the
   # refusal cells in `ci/tests-error.nix`, which cannot state a value at all. Every one of them
@@ -1009,8 +1009,8 @@ in
     };
   };
 
-  # ★★ A STATED DIVERGENCE FROM THE FOREIGN PROTOCOL, ASSERTED RATHER THAN INHERITED
-  # (den-hoag-1fu0a). nixpkgs' `anything` has NO list arm: `commonType` agrees on `"list"`, the
+  # ★★ A STATED DIVERGENCE FROM THE FOREIGN PROTOCOL, ASSERTED RATHER THAN INHERITED.
+  # Nixpkgs' `anything` has NO list arm: `commonType` agrees on `"list"`, the
   # `mergeFunction` table has no entry for it, and it falls to `mergeEqualOption` — so `[ 1 ]` and
   # `[ 2 ]` are a REFUSAL there (measured at the pinned rev) and a CONCATENATION here. gen-merge's
   # divergence is declared in the type's own header ("lists concat") and is deliberate, but a
@@ -1224,7 +1224,7 @@ in
       };
     };
 
-  # ── the engine's own leaf fold: the equal-winner collapse (den-hoag-txdgz) ────────────────────
+  # ── the engine's own leaf fold: the equal-winner collapse ────────────────────
   # `mergeLeaf` (lib/modules.nix) is the fold every type with NO `.merge` of its own rides, and that
   # is a CLASS rather than one type's arm: `raw` — the only strategy in lib/types.nix that brings no
   # `mergeDefs` — plus the WHOLE gen-types checker vocabulary, which carries no merge notion at all.

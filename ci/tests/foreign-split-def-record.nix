@@ -1,5 +1,4 @@
-# A FOREIGN MERGE BELOW A THREADED SPLIT IS HANDED NIXPKGS' `{ file; value; }` (den-hoag-j5gfg;
-# ADR-0039's serve half, ADR-0025 item 1, ADR-0034). When a foreign container's chain is threaded
+# A FOREIGN MERGE BELOW A THREADED SPLIT IS HANDED NIXPKGS' `{ file; value; }` (ADR-0039's serve half, ADR-0025 item 1, ADR-0034). When a foreign container's chain is threaded
 # (a step-free foreign wrapper such as `coercedTo`, or an overridden record) the split's foreign merge
 # receives the definition records nixpkgs hands it, so a merge reading `file` (order, coercion,
 # attribute name, equality, type, keys) serves nixpkgs' value. A definition that merge built has no

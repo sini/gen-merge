@@ -1,4 +1,4 @@
-# nixpkgs' `definition` record (`lib.mkDefinition { file; value; }`, den-hoag-m19bm): the record IS a
+# nixpkgs' `definition` record (`lib.mkDefinition { file; value; }`): the record IS a
 # definition, carrying its own file and its own value. nixpkgs unwraps it once, in `mergeDefinitions`'
 # `defsNormalized`, right after `dischargeProperties`, so a record is legal under `mkIf` and `mkMerge`;
 # below it only the one override level `filterOverrides'` strips is read, and the order pass sorts.

@@ -9,8 +9,8 @@
 # `../lib/default.nix`'s formals name them. Sources arrive as ARGUMENTS rather than through
 # `fetchTree` because the runner evaluates inside the build sandbox, where fetching is impossible.
 #
-# den-hoag-3jyxf's two ADMITTED-AS-nta-CHILDREN cells (`nta-extra-modules`, `nta-aspect-module`)
-# relocated to gen-aspects' own `ci/` (den-hoag-n6dh7 SCC build, ADR-0037): they drove gen-schema
+# The two ADMITTED-AS-nta-CHILDREN cells (`nta-extra-modules`, `nta-aspect-module`)
+# relocated to gen-aspects' own `ci/` (ADR-0037): they drove gen-schema
 # and gen-aspects as CI-only VALUES here, which closed a cycle in the test graph once Unit 2
 # published gen-aspects to main. gen-aspects' graph already carries gen-merge and gen-schema, so
 # they keep their coverage there with no CI-only pin at all.
@@ -123,7 +123,7 @@ let
       { s.x = { }; }
     ]).config.s.x.a;
 
-  # THE SPY (den-hoag-n6dh7 U2-g): the same library over an evaluator whose `eval` traces `label`,
+  # THE SPY: the same library over an evaluator whose `eval` traces `label`,
   # so the label's count on stderr is the number of independent gen-scope evaluations.
   scope = import "${genScopeSrc}/lib" {
     inherit
@@ -138,7 +138,7 @@ let
     types = import "${genTypesSrc}/lib" { inherit algebra identity prelude; };
     memo = import "${genMemoSrc}/lib" { inherit graph prelude; };
     scope = scope // {
-      # den-hoag-3jyxf: a declaration-only evaluation (no `definitions`/`positions` attribute) is
+      # A declaration-only evaluation (no `definitions`/`positions` attribute) is
       # ALSO traced `<label>-plain`, so a census can tell a standalone side-evaluation from one that
       # threads as a proper child carrying definitions (the same distinction `u2-probe.nix`, the
       # landing gate's own fixture, already draws). Additive: the bare `label` trace every existing
@@ -192,10 +192,10 @@ let
       ]
       ++ map (d: { config.o = d; }) defs;
     };
-  # den-hoag-qbrq9: `attrsOf (attrsOf sub)` with n modules each defining `o.a.k<i>`, so the inner
+  # `attrsOf (attrsOf sub)` with n modules each defining `o.a.k<i>`, so the inner
   # `attrsOf sub` at `o.a` is keyed over-approximately over n definitions with n distinct keys. The
   # whole value is forced; the cell answers its key count, n.
-  # den-hoag-xrh86: one level of n unkeyed modules before one keyed module; the served list is forced. The runner
+  # One level of n unkeyed modules before one keyed module; the served list is forced. The runner
   # reads the process's list bytes at three sizes.
   prefixKeyed =
     n:
@@ -216,7 +216,7 @@ let
           ];
         }
       ]).config.l;
-  # den-hoag-xrh86: a registry of n minted instances (each declares `id_hash`), one warm evaluation from its prior;
+  # A registry of n minted instances (each declares `id_hash`), one warm evaluation from its prior;
   # the result is forced, which reads both identity maps. The runner reads the process's set bytes at three sizes.
   identityWalk =
     n:
@@ -260,13 +260,13 @@ let
         )).config.o;
     in
     builtins.deepSeq c (builtins.length (builtins.attrNames c.a));
-  # den-hoag-hnd82: n options, each declared twice so that its type is a MET record (one per option), and
+  # `n` options, each declared twice so that its type is a MET record (one per option), and
   # each defined; the served values are forced. `mode` picks the met record's producer: `val`, meetOf's
   # record over a foreign `addCheck`; `box`, a `listOf` over it; `s2`, meetOf's foreign-`verify` record;
   # `s3`, metWith's held record. The runner reads the process's thunks at n = 100 and 200.
   # A chain of `d` gen `listOf` over a submodule, its module set read off the outer type: the spine walks the chain,
-  # and each gen container on it answers its own `getSubModules` once the rest of the chain is shown to bottom out
-  # (den-hoag-y4w78), so the walk is quadratic in the depth (`tests-process.nix` holds the bound).
+  # and each gen container on it answers its own `getSubModules` once the rest of the chain is shown to bottom out,
+  # so the walk is quadratic in the depth (`tests-process.nix` holds the bound).
   spineCost =
     d:
     let
@@ -289,8 +289,8 @@ let
     in
     builtins.length (builtins.filter (g: g.disabled) (m.evalModuleTree { } mods).graph);
   # n keys of a DECLARED `lazyAttrsOf (listOf submodule)` option, each defined only under `mkIf false`, every key read:
-  # each read is the element's empty value, asked of the evaluation's accessor (`evAt`'s container half,
-  # den-hoag-6dxwr). The runner reads the process's thunks at n = 100 and 400.
+  # each read is the element's empty value, asked of the evaluation's accessor (`evAt`'s container half).
+  # The runner reads the process's thunks at n = 100 and 400.
   emptyReadCost =
     n:
     let
@@ -316,7 +316,7 @@ let
     in
     builtins.length (builtins.filter (k: o.${k} == [ ]) keys);
   # n positioned children of an `attrsOf` submodule, each reading one site that re-evaluates its published
-  # module set (den-hoag-1k5mi): its `moduleType` reused as an option type, `extendModules`, or
+  # module set: its `moduleType` reused as an option type, `extendModules`, or
   # `moduleType.emptyValue`. On gen's engine, or on nixpkgs' (the reference arm), over one construction.
   reuseCost =
     gen: site: n:
@@ -635,7 +635,7 @@ let
     in
     builtins.deepSeq r.config r.config;
   cells = {
-    # den-hoag-jbddy: the engine's own option names are read without evaluating a submodule (0),
+    # The engine's own option names are read without evaluating a submodule (0),
     # where the same names read off a freeform submodule's `getSubOptions` evaluate it (the control).
     engine-option-names = builtins.deepSeq spied.engineOptionNames spied.engineOptionNames;
     engine-option-names-control =
@@ -686,7 +686,7 @@ let
         b.x = 2;
       }
     ];
-    # den-hoag-olrmz G3: ONE `verify` copy of a nesting container, declared twice, threads as one
+    # ONE `verify` copy of a nesting container, declared twice, threads as one
     # evaluation. Merging the two declarations compares them without their phrase, which for a nesting
     # type reads its own module set's declarations, so a declaration-only side evaluation costs nothing.
     one-eval-verify-shared =
@@ -701,7 +701,7 @@ let
       ]).config.o.x;
     # The spy's live control: two root evaluations read 2.
     one-eval-control-two-roots = (spiedAt sub [ { x = 1; } ]).x + (spiedAt sub [ { x = 2; } ]).x;
-    # den-hoag-8qenh (c′): an evaluation's own type's empty value is that evaluation's on-demand
+    # An evaluation's own type's empty value is that evaluation's on-demand
     # `type` child, so reading it is still ONE evaluation; the bridge's root would be a second.
     one-eval-own-type =
       (spied.evalModuleTree { } [
@@ -712,7 +712,7 @@ let
           };
         }
       ]).type.whenEmpty.value.a;
-    # den-hoag-8qenh C17, den-hoag-d2o0g: a module that deep-forces its own `moduleType` regresses
+    # A module that deep-forces its own `moduleType` regresses
     # without end, since that type's empty value holds the module again, one level deeper, as
     # nixpkgs' each `base` does. It dies on the call-depth channel on both engines, and is never
     # cut short with a value (ADR-0033: divergence is inherited, never added).
@@ -744,19 +744,19 @@ let
       (builtins.tryEval (childResult (lazyUnionAt [ { foo = "s"; } ]) "[\"foo\"]")).success;
     # Its live control, a separate evaluation: the same member in a selected child applies it.
     candidate-modules-control = (childResult (lazyUnionAt [ { bar.x = 1; } ]) "[\"bar\"]").x;
-    # den-hoag-qbrq9: one over-approximately keyed position collecting n definitions, each with its
+    # One over-approximately keyed position collecting n definitions, each with its
     # own key. The runner reads its function calls at n = 100, 400, 1600.
     key-walk-wide-100 = keyWalkWide 100;
     key-walk-wide-400 = keyWalkWide 400;
     key-walk-wide-1600 = keyWalkWide 1600;
-    # den-hoag-xrh86: an unkeyed prefix before a level's one keyed entry, read by the runner as list bytes.
+    # An unkeyed prefix before a level's one keyed entry, read by the runner as list bytes.
     prefix-keyed-500 = prefixKeyed 500;
     prefix-keyed-2000 = prefixKeyed 2000;
     prefix-keyed-8000 = prefixKeyed 8000;
     identity-walk-100 = identityWalk 100;
     identity-walk-400 = identityWalk 400;
     identity-walk-1600 = identityWalk 1600;
-    # den-hoag-hnd82: a met record's cost, read by the runner as thunks per option.
+    # A met record's cost, read by the runner as thunks per option.
     met-cost-val-100 = metCost "val" 100;
     met-cost-val-200 = metCost "val" 200;
     met-cost-box-100 = metCost "box" 100;
@@ -765,7 +765,7 @@ let
     met-cost-s2-200 = metCost "s2" 200;
     met-cost-s3-100 = metCost "s3" 100;
     met-cost-s3-200 = metCost "s3" 200;
-    # den-hoag-8tmd5: the staged declaration passes' cost, read by the runner as the thunks the rename
+    # The staged declaration passes' cost, read by the runner as the thunks the rename
     # adds over the direct definition.
     staged-cost-plain = stagedCost false;
     staged-cost-rename = stagedCost true;
@@ -774,21 +774,21 @@ let
     closure-walk-nestedStaged = closureWalk "nestedStaged";
     closure-walk-nestedPlain = closureWalk "nestedPlain";
     closure-removal-shift = closureRemovalShift;
-    # den-hoag-y4w78: the spine's cost on a chain of `listOf` over a submodule, read by the runner as thunks between
+    # The spine's cost on a chain of `listOf` over a submodule, read by the runner as thunks between
     # depth 1 and 30.
     spine-cost-1 = spineCost 1;
     spine-cost-30 = spineCost 30;
-    # den-hoag-7o7i9: a module graph read over n anonymous modules, every node's `disabled` forced,
+    # A module graph read over n anonymous modules, every node's `disabled` forced,
     # read by the runner as thunks per module: with no removal the key set is bound once per read, so
     # a node costs what it did before removal existed; with one, the marking is one walk.
     graph-cost-100 = graphCost false 100;
     graph-cost-400 = graphCost false 400;
     graph-cost-removal-100 = graphCost true 100;
     graph-cost-removal-400 = graphCost true 400;
-    # den-hoag-6dxwr: a discharged read of a declared option's key, read by the runner as thunks per key.
+    # A discharged read of a declared option's key, read by the runner as thunks per key.
     empty-read-cost-100 = emptyReadCost 100;
     empty-read-cost-400 = emptyReadCost 400;
-    # den-hoag-1k5mi: a re-evaluated published module set's cost, read by the runner as thunks per child on
+    # A re-evaluated published module set's cost, read by the runner as thunks per child on
     # gen's engine against nixpkgs'.
   }
   // builtins.listToAttrs (
@@ -820,7 +820,7 @@ let
       ]
   )
   // {
-    # THE OUTER FIXPOINT (den-hoag-xzchx, C3). A PLAIN attrset — no formals, no `imports`, no
+    # THE OUTER FIXPOINT. A PLAIN attrset — no formals, no `imports`, no
     # `__functor` — whose option KEY SET under `a` reads the evaluation's own `options` through
     # the lexical binding `r`. That is ADR-0033's in-flight clause read literally, reached through
     # a channel the guard's by-name refusal cannot see: the module is never applied, so no
@@ -869,7 +869,7 @@ let
       in
       r.config.x;
 
-    # nixpkgs' RENAMED-OPTION FAMILY under the guard's staged passes (den-hoag-9oc7y). A rename cycle
+    # nixpkgs' RENAMED-OPTION FAMILY under the guard's staged passes. A rename cycle
     # forced uncontained refuses on the guard's named channel: containment alone cannot tell a by-name
     # refusal from a cycle the passes certified. Its two neighbours are the stated prices, uncatchable
     # on purpose: a declaration reading a field its target does not carry dies as nixpkgs dies once
@@ -904,7 +904,7 @@ let
         )
         { a = 1; }
       ]).config.b;
-    # den-hoag-2tna3: a declaration in a module not declared gen grammar is forced as nixpkgs' fold
+    # A declaration in a module not declared gen grammar is forced as nixpkgs' fold
     # forces it, so where nixpkgs' declaration aborts or diverges, so does gen-merge's (the outcome is
     # inherited, not added). A gen-typed declaration reading config whose read aborts:
     undeclared-gen-abort =
@@ -997,13 +997,13 @@ let
           }
         )
       ]).config.z;
-    # den-hoag-2tna3 arm (c): a chain of k value reads, each option's default reading the previous one under
+    # A chain of k value reads, each option's default reading the previous one under
     # d held frames, at the root or in a group with no definitions. k is the runner's: gen-merge's own ceiling
     # on the evaluator family it invokes (`chainK`), a ratchet on gen's frames per hop.
     value-chain-root = valueChain false 100 (builtins.fromJSON chainK);
     value-chain-group = valueChain true 100 (builtins.fromJSON chainK);
     value-chain-group-unheld = valueChain true 0 (builtins.fromJSON chainK);
-    # den-hoag-yt6hx P-kmax, FINITE PARITY EVIDENCE: `nullOr^k int` holding 5, served, on gen and on nixpkgs at the
+    # FINITE PARITY EVIDENCE: `nullOr^k int` holding 5, served, on gen and on nixpkgs at the
     # runner's one common k (`chainK`), bounded with margin below gen's serve ceiling. The ceilings themselves
     # (gen about half of nixpkgs') are evidence, never a cell.
     nullor-chain-gen =
@@ -1053,7 +1053,7 @@ let
         { a = 1; }
       ]).config.b;
 
-    # THE CYCLE CLOSED THROUGH A FOREIGN RECORD'S `description` (den-hoag-type-description-parity-5k1l1):
+    # THE CYCLE CLOSED THROUGH A FOREIGN RECORD'S `description`:
     # the docs phrase's one argued exception. A gen container composes a foreign member's STATED
     # phrase, and when the foreign phrase is itself built from the gen type's `description` (a gen
     # cycle through a nixpkgs composer), or diverges in nixpkgs' own thunk (nixpkgs' self-referential
@@ -1102,7 +1102,7 @@ let
       + " | "
       + (m.types.listOf (np.nullOr np.str)).description;
 
-    # A FOREIGN KNOT CLOSED THROUGH A GEN DOOR (den-hoag-23dqs): `r = door (F … r …)`, `F` a stock
+    # A FOREIGN KNOT CLOSED THROUGH A GEN DOOR: `r = door (F … r …)`, `F` a stock
     # foreign container and `door` `mkOptionType` or `deriveType`. The import decides at construction
     # whether the record is re-homed, a decision its key set states, by walking the elements, and the
     # walk reaches the value being constructed: the infinite-recursion channel, where nixpkgs' twin
@@ -1148,7 +1148,7 @@ let
         }
       ]).config.s;
 
-    # A SUBMODULE'S `name` RESOLVED AGAINST A KEY SET THAT READS IT (den-hoag-fpxsd): the position's
+    # A SUBMODULE'S `name` RESOLVED AGAINST A KEY SET THAT READS IT: the position's
     # `name` is a definition beside the modules' own, so whether a module states `name` is decided
     # by the key set of their `_module.args`. A module whose key set depends on `name` closes that
     # cycle and dies in the infinite-recursion channel, as nixpkgs' `submoduleWith` does on the same
@@ -1168,7 +1168,7 @@ let
       }
     );
 
-    # A TYPE THAT IS ITS OWN DERIVATION (den-hoag-iaram): `d = deriveType d { … }` states no
+    # A TYPE THAT IS ITS OWN DERIVATION: `d = deriveType d { … }` states no
     # constructor between `d` and itself, so it denotes no type, and `deriveType` reading its base
     # at construction reads `d` while `d` is being built. Nix black-holes the thunk before any gen
     # code observes a value: the infinite-recursion channel, as nixpkgs' `d = d // { … }` does. The
@@ -1178,7 +1178,7 @@ let
         d = m.types.deriveType { } "d" d;
       in
       builtins.seq d true;
-    # AN UNGUARDED (NON-CONTRACTIVE) CYCLE (den-hoag-iaram): `r = either int r` passes no
+    # AN UNGUARDED (NON-CONTRACTIVE) CYCLE: `r = either int r` passes no
     # constructor that consumes the value, so `check` of a value outside `int` asks `r` the same
     # question again, without end: the call-depth channel, as nixpkgs' twin does.
     cyclic-unguarded =

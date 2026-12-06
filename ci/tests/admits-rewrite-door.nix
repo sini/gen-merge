@@ -1,4 +1,4 @@
-# An `admits` REWRITE through a published door (den-hoag-56u5o). A `//` copy of a completed gen container whose `admits`
+# An `admits` REWRITE through a published door. A `//` copy of a completed gen container whose `admits`
 # is not the slot its fold was completed with is handed on as the check rewrite it states, so the value it drops is
 # refused by name (`ci/tests-error.nix`, `admits-rewrite-door`). These cells are the other half: what the copy KEEPS is
 # served as the plain container through the same door serves it, and the records the door must not read as a rewrite
@@ -54,7 +54,7 @@ let
       ok = 1;
     };
   };
-  # den-hoag-2632d: the completed records whose fold carries its completion record from its constructor (the five
+  # The completed records whose fold carries its completion record from its constructor (the five
   # constants and `deferredModule`) or from the door that completed it (`submodule`), and `raw`, a leaf
   records = {
     submodule = {
@@ -146,7 +146,7 @@ in
     # `==` reads without walking the cycle through `completed` (a door re-tying the fold on every copy hands each copy a
     # fresh fold record whose other fields are the constructor's, and a structural `==` of two such copies overflows the
     # stack, uncatchably). The import door's own checked fold is completed by the door that completes the import, so an
-    # imported copy's fold names the import as its completion (den-hoag-mvevv)
+    # imported copy's fold names the import as its completion
     test-a-door-keeps-the-completion-a-nesting-fold-already-holds = {
       expr =
         let
@@ -168,7 +168,7 @@ in
       };
     };
     # the import door names every checked fold it builds: the fold's completion is open only between the import arm
-    # and the door's tie (`readsMintedNode`), so no published import carries it open (den-hoag-mvevv)
+    # and the door's tie (`readsMintedNode`), so no published import carries it open
     test-a-published-import-names-its-checked-folds-completion = {
       expr = map (r: r.mergeDefs.completed != null) [
         (gm.mkOptionType nl.types.int)

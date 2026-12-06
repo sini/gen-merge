@@ -1,4 +1,4 @@
-# The KEY WALK and the MINTING of nested trees as `nta` children (den-hoag-n6dh7 Unit 2.4, first
+# The KEY WALK and the MINTING of nested trees as `nta` children (first
 # half; spec `2026-09-22-gen-scope-nta-spec.md` v9.1 item 2, cells U2-g and U2-k): which positions
 # of a root evaluation's option values are nested trees, the Unit 1 identifier each is minted
 # under, and the addresses of the definitions each one's seed carries.
@@ -34,7 +34,7 @@ let
     );
   # The minted NESTED children of a root evaluation, as `{ <group> = [ <key> … ]; }`, read off its node
   # set and decoded. Enumerating is what forces every group's key set. Scoped to the `nested` family:
-  # every tree also mints its module graph (`modules`, den-hoag-470xp), which is not this suite's
+  # every tree also mints its module graph (`modules`), which is not this suite's
   # subject.
   childrenOf =
     r:
@@ -394,7 +394,7 @@ in
       };
     };
 
-  # S1 class (a), arm (v) (den-hoag-9d80v): a container that keys its elements by reading them,
+  # S1 class (a), arm (v): a container that keys its elements by reading them,
   # holding nested trees, under `lazyAttrsOf`, is a CONTAINER NODE at the lazy position, whose own
   # `container` group keys its elements over its own definitions only, so no sibling is read to key
   # it. Below a step under any other over-approximating container it is a container node too
@@ -444,7 +444,7 @@ in
     };
   };
 
-  # den-hoag-t1j4z Build 1 (ADR-0039, the serve half): a container that keys its elements by reading
+  # ADR-0039, the serve half: a container that keys its elements by reading
   # them, holding nested trees, under a container that ADDS NO STEP (`unique`, `coercedTo`), at the
   # walk's own root (an option's position, or a container node's), is walked as the root is and serves
   # nixpkgs' value. The expected values are nixpkgs' own, read off `lib.evalModules` over the same
@@ -534,11 +534,11 @@ in
       };
     };
 
-  # den-hoag-t1j4z Case B (ADR-0039, the serve half): a container that keys its elements by reading
+  # (ADR-0039, the serve half) a container that keys its elements by reading
   # them, holding nested trees, BELOW A STEP under an over-approximating container, is a CONTAINER
   # NODE (S1 arm (v) generalized), and its own threaded fold reads it off its node wherever the walk
-  # minted one: the evaluation's accessor states what the walk minted (`readsMintedNode`,
-  # den-hoag-o3oz5). Three such containers: `lazyAttrsOf` under another name, whose fold marks its
+  # minted one: the evaluation's accessor states what the walk minted (`readsMintedNode`).
+  # Three such containers: `lazyAttrsOf` under another name, whose fold marks its
   # elements itself; a consumer's `defineType` container, whose fold sets no mark; and nixpkgs' lazy
   # `attrsWith` under `uniq`, whose threaded fold is the import's. Only the second and third
   # discriminate the fold's half (`overRoot` reads every node a walk mints, through its own mark).
@@ -700,7 +700,7 @@ in
       # THE FOREIGN HALF: nixpkgs' lazy `attrsWith` (a placeholder, so not re-homed) under `uniq`; its
       # threaded fold is the import's, and the gen element's own fold reads its node. A sibling whose
       # key set reads the read tree is served too, since the foreign split is keyed by the chain's
-      # stated step (`nesting-keys-foreign-chain`, den-hoag-fozin).
+      # stated step (`nesting-keys-foreign-chain`).
       test-a-foreign-lazy-containers-strict-element-serves-under-unique = {
         expr = cfgOf (
           host
@@ -766,7 +766,7 @@ in
       };
     };
 
-  # den-hoag-fozin (ADR-0039, the serve half; ADR-0025 item 1): a FOREIGN chain whose only step is a
+  # (ADR-0039, the serve half; ADR-0025 item 1) a FOREIGN chain whose only step is a
   # lazy `attrsWith` (any placeholder), bare or under step-free foreign wrappers (`unique`,
   # `coercedTo`), above a gen element that may nest, is keyed by the step its functors state: the
   # split reads the fold's attribute names and an element's capture site only when that element is
@@ -846,7 +846,7 @@ in
         expr = (cfgOf (keysDep (np.uniq (aw (np.uniq (t.attrsOf sub)))))).foo.k.x;
         expected = 1;
       };
-      # den-hoag-t1j4z OQ2(a), dissolved by Case B (gen-merge f26e1c8): the bare chain's plain read
+      # Since gen-merge f26e1c8, the bare chain's plain read
       test-a-bare-placeholder-attrsWith-plain-read-serves = {
         expr = cfgOf (
           host (aw (t.attrsOf sub)) [
@@ -877,9 +877,9 @@ in
           bar = { };
         };
       };
-      # den-hoag-fozin C1: the run, not the functor, says which tree sits at which key. A merge that
+      # The run, not the functor, says which tree sits at which key. A merge that
       # duplicates, drops, moves or renames a key's tree serves nixpkgs' value: a moved tree is the
-      # host's child at its own definitions' position, read where the merge put it (den-hoag-lif3n).
+      # host's child at its own definitions' position, read where the merge put it.
       test-a-merge-swapping-two-keys-trees-serves-nixpkgs-value = {
         expr =
           (cfgOf (
@@ -936,13 +936,13 @@ in
       };
     };
 
-  # den-hoag-rlskz (ADR-0039, the serve half; ADR-0025 item 1): a FOREIGN chain whose lazy `attrsWith`
+  # (ADR-0039, the serve half; ADR-0025 item 1) a FOREIGN chain whose lazy `attrsWith`
   # holds, at each key, a record that is itself a chain (a second container step: `lazyAttrsOf`,
   # `attrsOf`, `listOf`, `nullOr`) is keyed one key at a time: each key is a container node whose own
   # walk is that record's, read off the fold's result at that key only, so a sibling whose key set or
   # `mkIf` reads the read tree is never forced to key it. The expected values are nixpkgs' own, read
   # off `lib.evalModules` mounting the same declaration.
-  # den-hoag-rlskz: a foreign chain's node keys its elements in the regime of the record its step
+  # A foreign chain's node keys its elements in the regime of the record its step
   # states (`interface.keysExactly`). Below `lazyAttrsOf`, a stock `attrsOf` keys exactly, so its gen
   # `attrsOf` elements are keyed over-approximately inline in the node's own group, as gen's own
   # `attrsOf (attrsOf sub)` keys them: the node holds trees, and no second node is minted per key.
@@ -1202,7 +1202,7 @@ in
         expected = 1;
       };
     }
-    # den-hoag-lif3n: a merge that folds another key's tree at a node's key, or one tree at two keys,
+    # A merge that folds another key's tree at a node's key, or one tree at two keys,
     # serves nixpkgs' value: each moved tree is the host's child at its own position, read where the
     # merge put it
     // (
@@ -1269,7 +1269,7 @@ in
       }
     );
 
-  # den-hoag-i01nx (ADR-0039, the serve half; ADR-0025 item 1): a level's step-free wrappers include
+  # (ADR-0039, the serve half; ADR-0025 item 1) a level's step-free wrappers include
   # `nullOr`, and a strict `attrsWith` step over a record that may nest is a level of nodes. So a lazy
   # step reached through `nullOr`, a lazy step below a strict one, and a sibling's own tree below a
   # strict step are each keyed without forcing what nixpkgs does not. The expected values are
@@ -1404,7 +1404,7 @@ in
           };
         };
       };
-      # den-hoag-i01nx gate CF1: a strict step's UNREAD key is never keyed below by its merged value,
+      # A strict step's UNREAD key is never keyed below by its merged value,
       # which nixpkgs forces only where that key is read: an ill-typed sibling, a sibling `unique`
       # refuses, a sibling `nullOr` refuses, and a sibling whose coercion reads the read tree
       test-a-strict-step-over-a-lazy-step-serves-a-key-beside-an-ill-typed-sibling = {
@@ -1480,7 +1480,7 @@ in
       };
     };
 
-  # den-hoag-i01nx: the option's own strict step over a stock lazy step is keyed as gen keys `attrsOf
+  # The option's own strict step over a stock lazy step is keyed as gen keys `attrsOf
   # (lazyAttrsOf e)` (arm OV): each key's lower keys over that key's definitions, in the option's own
   # group one key deeper, so no node is minted per strict key and no key's merged value is read to
   # key it. Below a lazy node the same holds: the node hands the strict step the definitions at its
@@ -1589,7 +1589,7 @@ in
       };
     };
 
-  # den-hoag-i01nx (v2 gate CF1): every merge on a foreign chain sees the VALUES its elements folded to,
+  # Every merge on a foreign chain sees the VALUES its elements folded to,
   # as nixpkgs' does, so a merge that transforms or inspects them serves what nixpkgs serves. Nix cannot
   # compare functions, so no record says whether a merge only places its elements: an overridden lazy
   # step, an overridden `unique` (whose stock merge carries no `v2`), and an override of `merge.v2`
@@ -1710,7 +1710,7 @@ in
       };
     };
 
-  # den-hoag-rlskz: `modules.nix` `keyWalk` reads `interface.keysExactly` inline rather than through a
+  # `modules.nix` `keyWalk` reads `interface.keysExactly` inline rather than through a
   # call, so the predicate has two copies. The inline copy is read off the source and evaluated, and
   # the two answer alike on gen's exact containers, its lazy one, and a record stating its own answer.
   flake.tests.nesting-keys-keys-exactly-census =
@@ -1762,7 +1762,7 @@ in
       };
     };
 
-  # ONE DISCHARGE (den-hoag-i4c0n C1, with L5f's freeform half): the walk reads the fold's own
+  # ONE DISCHARGE (with L5f's freeform half): the walk reads the fold's own
   # `typeDefs` off the option's merge record, except where forcing that record would meet the "used
   # but not defined" guard. `testsError.nesting-keys` pins the message the guard arm keeps.
   flake.tests.nesting-keys-one-discharge =
@@ -1879,7 +1879,7 @@ in
       };
     };
 
-  # den-hoag-q6d1z: the read check at a node level serves a key whose tree is another key's, where
+  # The read check at a node level serves a key whose tree is another key's, where
   # that key holds its own tree, as nixpkgs does (a duplicate, a graft below a new key).
   flake.tests.nesting-keys-foreign-chain-read-key =
     let
@@ -1952,7 +1952,7 @@ in
       };
     };
 
-  # den-hoag-q6d1z: a read of a node's record that reaches no element forces only what nixpkgs
+  # A read of a node's record that reaches no element forces only what nixpkgs
   # forces for it, so a sibling one lazy step below, `mkIf` on the read tree, is not forced (a
   # stock merge; a strict `attrsOf`, a `listOf` or a `nullOr` over a lazy step).
   flake.tests.nesting-keys-foreign-chain-read-shape =
@@ -2025,7 +2025,7 @@ in
       };
     };
 
-  # den-hoag-q6d1z: the reads of a foreign chain below a node whose merge reshapes what each key
+  # The reads of a foreign chain below a node whose merge reshapes what each key
   # holds (`_fixtures/foreign-chain-reshaped.nix`) that serve, each the value nixpkgs serves. Their
   # refused twins are `testsError.nesting-keys-foreign-chain-reshaped`.
   flake.tests.nesting-keys-foreign-chain-reshaped =
@@ -2171,7 +2171,7 @@ in
         mixSwap01 = 3;
       };
 
-  # den-hoag-lif3n: nixpkgs' `attrListOf` over a gen element folds every definition's entry at one
+  # Nixpkgs' `attrListOf` over a gen element folds every definition's entry at one
   # loc. Each entry is keyed at its own position, so each reads its own tree, in nixpkgs' order;
   # keyed by the loc alone, every entry read the last one's.
   flake.tests.nesting-keys-attr-list-entries =

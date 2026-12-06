@@ -1,4 +1,4 @@
-# A TYPE'S DOCUMENTATION EVALUATION IS NIXPKGS' (den-hoag-docs-check-module-parity-47pw5, ADR-0039). nixpkgs'
+# A TYPE'S DOCUMENTATION EVALUATION IS NIXPKGS' (ADR-0039). nixpkgs'
 # `getSubOptions` evaluates a submodule over `[ placeholder ] ++ modules ++ [ noCheckForDocsModule ]`, the last of
 # which is `config._module.check = mkForce false`. gen-merge's documentation evaluation (`substructure.declares`, at
 # `mkSubmodule` and at `typeOver`) lists nixpkgs' literal module before its name placeholder, so a module reading

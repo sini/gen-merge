@@ -1,4 +1,4 @@
-# THE `_module.args` RECORD LISTS NIXPKGS' DEFINITIONS, IN NIXPKGS' ORDER (den-hoag-zgpaa).
+# THE `_module.args` RECORD LISTS NIXPKGS' DEFINITIONS, IN NIXPKGS' ORDER.
 # nixpkgs states three definitions of `_module.args` in modules of its own: `internalModule`'s
 # `{ extendModules; moduleType; }` (`lib/modules.nix`) in every evaluation, and in a nested one
 # `submoduleWith`'s position `{ name = last loc; }` and placeholder `{ name = mkOptionDefault "‹name›"; }`,
@@ -10,9 +10,9 @@
 # `files`, each definition's file, keys and values, `highestPrio`, `isDefined`, the value's keys and the
 # `name` the module sees. A value is shown as `<fn>` only when it is a function, so an internal entry
 # holding a module's `extendModules` in place of the engine's own reds (zgpaa gate F1/F2), and as
-# `type:<name>` when it is a type, the internal entry's `moduleType` (den-hoag-d2o0g).
+# `type:<name>` when it is a type, the internal entry's `moduleType`.
 # `_module.args = mkForce { q = 1; }` (`mf`) serves `{ q }` alone and a reader of `name` finds none, as
-# nixpkgs' does (den-hoag-b44rx; the whole class is `./module-args-whole-set.nix`).
+# nixpkgs' does (the whole class is `./module-args-whole-set.nix`).
 { genMerge, nixpkgsLib, ... }:
 let
   gm = genMerge;
@@ -729,7 +729,7 @@ in
             };
           }
           {
-            # the forced set is the whole value (den-hoag-b44rx)
+            # the forced set is the whole value
             name = "test-record-mf-${tag}-value";
             value = {
               expr = { inherit (g) vkeys cname; };

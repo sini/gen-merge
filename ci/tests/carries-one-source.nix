@@ -135,7 +135,7 @@ let
       getSubOptions = el.getSubOptions;
       getSubModules = el.getSubModules;
       # the rebuild keeps the element's stated opt-out, which its own rebuild does not carry: the
-      # root is mounted as this rebuild, as nixpkgs mounts it (den-hoag-6yfat)
+      # root is mounted as this rebuild, as nixpkgs mounts it
       substSubModules =
         m:
         spindle (
@@ -407,8 +407,8 @@ in
     # states none either, and stops (`test-the-walk-reads-no-raw-payload` below).
     #
     # `idSub` is a gen `submodule`, a NESTING type, and each foreign or hand-rolled wrapper over it
-    # through `mkOptionType` is refused at construction by the import refusal (den-hoag-n6dh7 OQ11
-    # (d)), which `nesting-threaded` tests. So each row states the ruled escape hatch, `optedOut`
+    # through `mkOptionType` is refused at construction by the import refusal,
+    # which `nesting-threaded` tests. So each row states the ruled escape hatch, `optedOut`
     # (`declaresNesting = false`), and is exercised through it in-suite: on the wrapper where the row
     # hands `mkOptionType` a record, on the element where the wrapper is built inside a helper.
     test-the-identity-walk-stops-where-no-position-is-stated =

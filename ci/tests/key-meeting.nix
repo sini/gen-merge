@@ -1,4 +1,4 @@
-# THE KEY MEETING (den-hoag-9zyp7 OQ2): a record module names its NODE on its record (`__moduleKey`)
+# THE KEY MEETING: a record module names its NODE on its record (`__moduleKey`)
 # and its REFERENCE key in its result (`key`, what nixpkgs dedups by and a `disabledModules` item
 # names), the reference key being `<__keyEq.meeting>#<refinement>`. The merge path meets occurrences
 # by meeting, so every pair sharing a reference key meets whatever their nodes, and the reference key
@@ -64,7 +64,7 @@ in
 {
   flake.tests.key-meeting = {
     # Two nodes sharing a reference key MEET: two constructions are refused in both orders, as one key
-    # was (den-hoag-kind-generator-collision-d4gnx); the control is one construction reached twice.
+    # was; the control is one construction reached twice.
     test-two-nodes-sharing-a-reference-key-meet = {
       expr =
         let
@@ -225,7 +225,7 @@ in
         sharedMeeting = "REFUSED";
       };
     };
-    # THE EARLIEST HOLDER of a meeting decides every deeper occurrence (den-hoag-9zyp7 gate v0 C1): two
+    # THE EARLIEST HOLDER of a meeting decides every deeper occurrence: two
     # refinements of one node, each reached at two depths, compose once each.
     test-the-earliest-holder-decides-a-deep-occurrence = {
       expr =

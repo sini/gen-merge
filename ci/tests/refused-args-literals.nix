@@ -1,4 +1,4 @@
-# THE TWO SUBMODULE RECORD LITERALS ARE ONE TEXT BUT FOR `refusedArgs` (den-hoag-xrh86 Q1). `mkSubmodule`
+# THE TWO SUBMODULE RECORD LITERALS ARE ONE TEXT BUT FOR `refusedArgs`. `mkSubmodule`
 # (lib/types.nix) writes its type record twice, branched on whether the type refuses a key, so a type refusing
 # nothing carries no `refusedArgs` slot. The two must not drift: this reads the source and holds the record a
 # refusing type gets equal to the plain one with that one line added. The branch's own delimiters are the only

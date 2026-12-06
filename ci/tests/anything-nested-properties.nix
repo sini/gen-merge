@@ -1,4 +1,4 @@
-# `anything` discharges a property marker at a NESTED key, as nixpkgs' `anything` does (den-hoag-15wnx).
+# `anything` discharges a property marker at a NESTED key, as nixpkgs' `anything` does.
 #
 # Its attrset arm used to recurse per key through itself and never through the engine's spine, so an
 # `mkIf`/`mkMerge`/`mkOverride` below the top level was carried into the value as data (`{ _type = "if";

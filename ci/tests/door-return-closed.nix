@@ -1,5 +1,5 @@
-# A door's return for a caller's FOREIGN record, closed under its rebuilds (`interface.rebuildClosed.imported`,
-# den-hoag-d61ws). The published `mkOptionType` and `deriveType` return gen's record for a foreign one (re-homed,
+# A door's return for a caller's FOREIGN record, closed under its rebuilds (`interface.rebuildClosed.imported`).
+# The published `mkOptionType` and `deriveType` return gen's record for a foreign one (re-homed,
 # completed or derived), carrying the record's check; nixpkgs re-derives a declared type through that record's
 # rebuilds, `substSubModules` at the fixup and the later declaration's `typeMerge` at a redeclaration, and through gen's
 # own `substructure.rebuild` where a gen container holds it. Each cell reads nixpkgs' `lib.evalModules`.

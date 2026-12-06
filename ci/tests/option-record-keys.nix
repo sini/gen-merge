@@ -1,4 +1,4 @@
-# THE EVALUATED OPTION RECORD ANSWERS nixpkgs' KEYS (den-hoag-ixcxl, ADR-0039's serve half). nixpkgs'
+# THE EVALUATED OPTION RECORD ANSWERS nixpkgs' KEYS (ADR-0039's serve half). nixpkgs'
 # `evalOptionValue` puts nine keys beside a declaration — `value`, `isDefined`, `definitions`,
 # `definitionsWithLocations`, `files`, `highestPrio`, `declarationPositions`, `options` and `valueMeta` —
 # and gen-merge's record (`lib/modules.nix` `serveOptions`) answers each of them where it publishes one:
@@ -10,7 +10,7 @@
 # and `declarations` are same-read controls. A key
 # is read through `o ? k`, so an ABSENT key is a failed cell and never an abort.
 #
-# `options._module.*` at the module argument is outside this record (den-hoag-a67l3).
+# `options._module.*` at the module argument is outside this record.
 {
   genMerge,
   nixpkgsLib,
@@ -657,7 +657,7 @@ let
     };
 
   # The `<default>` definition beside a priority-1500 one survives the filter, and nixpkgs puts it
-  # FIRST (`defs' = optional (opt ? default) … ++ defs`), as gen-merge's fold does (den-hoag-12e7r).
+  # FIRST (`defs' = optional (opt ? default) … ++ defs`), as gen-merge's fold does.
   dflt1500 =
     M:
     let
@@ -689,7 +689,7 @@ let
       definitions = ev.config.o;
     };
 
-  # ── `valueMeta`: nixpkgs' v2-merge metadata at a foreign type, a projection of the fold (den-hoag-xroc7) ──
+  # ── `valueMeta`: nixpkgs' v2-merge metadata at a foreign type, a projection of the fold ──
   # The modules declare nixpkgs' own types and run through both engines; `expr` is gen-merge's read,
   # `expected` nixpkgs'. A refusal reads as "REFUSED".
   T = nl.types;
@@ -969,7 +969,7 @@ in
       e: e.config.x
     );
 
-    # a meet over a FOREIGN join is COMPARED, not gen's own (den-hoag-k4f4g): its join's metadata is served where every
+    # a meet over a FOREIGN join is COMPARED, not gen's own: its join's metadata is served where every
     # declaration admits the value, at a leaf join whose merge states no v2, a container's check, and a `verify` copy
     test-valueMeta-meet-leaf = vmBoth (vmTwo vmPos T.int 1) vmMeta;
     test-valueMeta-meet-container = vmBoth (vmTwo vmSmall (T.attrsOf T.int) { a = 2; }) vmMeta;

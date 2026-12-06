@@ -106,7 +106,7 @@ in
       };
     };
 
-    # THE RECORD CARRIER (den-hoag-r05lc). A marker on a functor module's record scopes what the
+    # THE RECORD CARRIER. A marker on a functor module's record scopes what the
     # functor returns, here the same as a content-level one; and nixpkgs, which applies the functor and
     # reads only its result, never sees it. An attrset result carrying `options` and a function result
     # both serve in a nixpkgs `lib.evalModules`, adding no `__reservedKeys` (a content-level marker is

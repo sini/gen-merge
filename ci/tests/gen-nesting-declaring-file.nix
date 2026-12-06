@@ -1,4 +1,4 @@
-# GEN'S OWN NESTING TYPES NAME THE DECLARING FILE (den-hoag-fhggb OQ-A): where nixpkgs' `evalModules`
+# GEN'S OWN NESTING TYPES NAME THE DECLARING FILE: where nixpkgs' `evalModules`
 # over a nixpkgs nesting type labels the type's own modules with the file of the declaration carrying
 # it (`mergeOptionDecls` → `fixupOptionType`, `collectStructuredModules`' `parentFile`), gen-merge's
 # engine over gen's twin type labels them the same. The file enters as the nested tree's ROOT
@@ -7,8 +7,8 @@
 #
 # - Every forwarding container over a gen nesting type, gen's or a stock one (`interface.forwardsModuleSet`):
 #   `attrsOf`, `lazyAttrsOf`, `listOf`, `nullOr`, a nixpkgs `attrsOf` above or below gen's, nixpkgs'
-#   `addCheck`, nixpkgs' `attrListOf` (`foreignForwarding` forwards it, though the spine does not step it,
-#   den-hoag-j2ryo); never through a union (`either`), as nixpkgs' `either` forwards no module set.
+#   `addCheck`, nixpkgs' `attrListOf` (`foreignForwarding` forwards it, though the spine does not step it);
+#   never through a union (`either`), as nixpkgs' `either` forwards no module set.
 # - Every gen nesting constructor: `submodule`, an evaluation's own `.type`, `withArgs`, a type stating
 #   `nests.declAt`, depth two, and an option declared inside one.
 # - Every collection of the nested tree: the empty child (a lazy key whose definitions are all
@@ -96,7 +96,7 @@ let
       # a gen nesting type under a nixpkgs container, in gen's engine; the twin is all nixpkgs
       mx1 = if gen then T.attrsOf (NT.attrsOf sub) else NT.attrsOf (NT.attrsOf sub);
       mx2 = NT.attrsOf sub;
-      # a gen nesting type under nixpkgs' `attrListOf`, which the spine does not step (den-hoag-j2ryo)
+      # a gen nesting type under nixpkgs' `attrListOf`, which the spine does not step
       al = NT.attrListOf sub;
       # an option node whose leafness reads `options': the guard's spine does not resolve, the staged passes do
       staged =

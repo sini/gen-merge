@@ -1,5 +1,5 @@
-# Finite `nullOr` chains and the contractive lazy cycle `lcyc = lazyAttrsOf (nullOr lcyc)` (den-hoag-yt6hx groups P
-# and L). Every cell carries one of two labels, and the label says what its green means:
+# Finite `nullOr` chains and the contractive lazy cycle `lcyc = lazyAttrsOf (nullOr lcyc)`.
+# Every cell carries one of two labels, and the label says what its green means:
 #
 # - FINITE PARITY EVIDENCE: gen's answer beside nixpkgs' own for the same finite type and datum, read in the same
 #   run. Green is parity on that finite case and nothing wider.
@@ -7,7 +7,7 @@
 #   unfolding refuses (its message is pinned on the error plane, `tests-error-null-chain.nix`). It is NOT a check
 #   oracle: not a (b′)(ii) oracle for lcyc's null serve, which stays an open defect (arm β).
 #
-# V-lcyc is an open (b′)(iv) defect, read observationally off every plane (den-hoag-yt6hx).
+# V-lcyc is an open (b′)(iv) defect, read observationally off every plane.
 #
 # The unfolding twin is nixpkgs' `lazyAttrsOf (nullOr …)` at a stated number of laps, cut at a leaf. At two laps the
 # `int` leaf sits where `a.b` lands and serves `5`, so refusal twins are read at three laps or more.

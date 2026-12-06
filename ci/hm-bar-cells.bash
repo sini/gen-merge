@@ -1,4 +1,4 @@
-# Stage 3's cells (den-hoag-stage3-home-manager-nk0o6, `hm-bar.nix`), run by the shared body `nixos-bar.bash`.
+# Stage 3's cells (`hm-bar.nix`), run by the shared body `nixos-bar.bash`.
 #
 # MODE. `--read-write-mode`: home-manager's tests interpolate path literals, which copies them into the store,
 # and read-only that copy is never written (the reference arm dies `path … is not valid`). No builds but the

@@ -1,4 +1,4 @@
-# `_module.<x>` — THE VALUES (den-hoag-lnleu). nixpkgs declares four `_module` options; this engine
+# `_module.<x>` — THE VALUES. nixpkgs declares four `_module` options; this engine
 # reads `args` and `freeformType`, takes `specialArgs` at `evalModuleTree`'s door, honours `check` as
 # the option it is, at this level only, and meets every other sub-key in the realizer as an ordinary
 # config path (`moduleDefOf`). Its refusals

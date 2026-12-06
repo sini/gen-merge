@@ -1,5 +1,5 @@
-# The message half of `tests/null-chain-witness.nix`'s K-lcyc row, FINITE UNFOLDING EVIDENCE (den-hoag-yt6hx group
-# L): the refusal of `5` at `a.b` under `lcyc = lazyAttrsOf (nullOr lcyc)` names the option path and the container
+# The message half of `tests/null-chain-witness.nix`'s K-lcyc row, FINITE UNFOLDING EVIDENCE:
+# the refusal of `5` at `a.b` under `lcyc = lazyAttrsOf (nullOr lcyc)` names the option path and the container
 # that cannot consume it. NOT a check oracle: not a (b′)(ii) oracle for lcyc's null serve, which stays an open
 # defect (arm β).
 {

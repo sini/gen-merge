@@ -1,4 +1,4 @@
-# WHAT A SEED'S DECLARATION ADDRESS COSTS PER ELEMENT (den-hoag-mg94o).
+# WHAT A SEED'S DECLARATION ADDRESS COSTS PER ELEMENT.
 #
 # An element type E (a submodule with `inner : listOf E`) whose `nests.entry` records the `declAt`
 # it is handed, as ci/tests/declaration-address.nix's `elemWith`. Arms:

@@ -32,12 +32,12 @@
   scope,
   # The type vocabulary built OVER this engine (`lib/types.nix`'s result), for the one question
   # that needs gen's own constructors here: re-homing a recognised foreign container as the gen
-  # container it is (den-hoag-n6dh7 item 5). A KNOT, tied lazily by every caller (`lib/default.nix`,
+  # container it is. A KNOT, tied lazily by every caller (`lib/default.nix`,
   # `ci/flake.nix`): nothing reads it while the vocabulary is still being built.
   strategies,
   # gen-types' library (the roster's `types`), for the one thing this engine takes from it: the
   # check-witness protocol gen-types owns, which the boundary builds every export through and reads
-  # every fold's witness by (den-hoag-ydro3). `lib/default.nix` has refused a `types` without it,
+  # every fold's witness by. `lib/default.nix` has refused a `types` without it,
   # and one whose protocol disagrees with this engine's inline test, before this is imported.
   types,
   # The published, protocol-complete leaves (`lib/default.nix` `completedLeaves`), for the type the
@@ -46,9 +46,9 @@
   leaves,
   # The instantiating `lib` (`lib/default.nix`), present only when the engine was given one: the module
   # argument `lib`, never read here. `declArgs` and `baseArgs` branch on `engine ? lib` between a literal
-  # without the key, the one the engine built with none uses, and the same literal with `inherit lib;`
-  # (den-hoag-61r97). The branch reads the argument set's KEY and never the value: a `lib == null` test
-  # forces the instance's top-level set on every engine built with nixpkgs' `lib` (den-hoag-xrh86). The
+  # without the key, the one the engine built with none uses, and the same literal with `inherit lib;`.
+  # The branch reads the argument set's KEY and never the value: a `lib == null` test
+  # forces the instance's top-level set on every engine built with nixpkgs' `lib`. The
   # branch is written at each site, not let-bound, because a binding here is a thunk every engine load
   # pays. A single literal with a null-able dynamic name still reserves its slot in every instance, for a
   # key that serves nothing on the no-`lib` engine; the branch costs the duplicated literal text. `engine`
@@ -80,9 +80,9 @@ let
   # The two readers are the BUILTINS, stated rather than taken from gen-prelude. Module application,
   # in `callM` and `callD`, reads nixpkgs' functor-aware predicate (`lib.isFunction` and
   # `lib.functionArgs`, gen-prelude's readers) INLINE behind the builtin test, so a functor module is
-  # applied by its `__functionArgs` (den-hoag-genmerge-functor-module-application-u6lf8). The
+  # applied by its `__functionArgs`. The
   # builtins stay bound here for that inline fast path and `isModuleValue`; every definition-value
-  # site reads `prelude.isFunction` by name (den-hoag-1ypox). Inline rather than the prelude
+  # site reads `prelude.isFunction` by name. Inline rather than the prelude
   # readers by name because `prelude.isFunction` is a lambda: binding it allocates an env on every
   # module application,
   # lambda and attrset modules included (+921,600 B on the hub's deepSubmodule n=1600, ratio 0.501
@@ -172,8 +172,8 @@ let
   # constructor's default fold (`mergeDescriptorDefault`, below), and both of its consumers reach it
   # through the same binding, so their views of the foreign protocol cannot drift apart.
   #
-  # ★ Two arguments close a loop back over this engine, both for the nested-tree crossing
-  # (den-hoag-n6dh7 items 5, 7) and both read lazily: gen's own containers, which re-homing rebuilds
+  # ★ Two arguments close a loop back over this engine, both for the nested-tree crossing,
+  # and both read lazily: gen's own containers, which re-homing rebuilds
   # a recognised foreign container as, and the nested tree's door, through which the export bridge
   # evaluates a nesting type's tree.
   interface = import ./interface.nix {
@@ -247,9 +247,9 @@ let
   # the engine's discharge has already done. The refusal list is built only on refusal. The
   # quantifier is spelled inline rather than read from `admitsAll`: this door sits on every
   # structural fold, the submodule fold among them, and the call through the binding is a measured
-  # allocation on the hub perf-bench's ratcheted `deepSubmodule` row (den-hoag-mda6f). The
+  # allocation on the hub perf-bench's ratcheted `deepSubmodule` row. The
   # submodule's threaded fold spells the quantifier the same way and reaches this binding only to
-  # refuse (`fold` is then never read), so its text is this throw's (den-hoag-c7jkw.1).
+  # refuse (`fold` is then never read), so its text is this throw's.
   refusingOutside =
     tyName: inDomain: fold: loc: defs:
     if all (d: inDomain d.value) defs then
@@ -326,7 +326,7 @@ let
           }
       ) ys;
 
-  # ── THE OPTION RECORD, IN nixpkgs' SHAPE (den-hoag-foreign-mount-parity-knhyg, den-hoag-ixcxl) ──────
+  # ── THE OPTION RECORD, IN nixpkgs' SHAPE ──────
   # A declaration carries `loc` and `declarations` (the declaring modules' files, read off the
   # evaluation's own `sitesAt`, in nixpkgs' order: its module list is reversed once) and nixpkgs'
   # string form, `__toString = _: showOption loc` (nixpkgs `lib/modules.nix`
@@ -370,7 +370,7 @@ let
   # served record's type (`serveOptions`) and the stratum-1 door's (`declaredOptions`), one derivation
   servedType =
     sites: v:
-    # nixpkgs' `fixupOptionType`: a declaration stating no type is `unspecified` (den-hoag-pm14k)
+    # nixpkgs' `fixupOptionType`: a declaration stating no type is `unspecified`
     # and, with one TYPED declaration stating a module set, that set located at that
     # declaration's file, as nixpkgs' `mergeOptionDecls` hands each typed declaration's
     # sub-modules to `substSubModules` (an untyped one contributes none), and as a redeclared
@@ -551,7 +551,7 @@ let
   # byte-vs-confluent HOW defs join; this short-circuits WHETHER they are joined at all). Recognised
   # ONLY when `evalModuleTree` runs with `coreShortCircuit = true` — default-off leaves the marker an
   # ordinary attrset value, so the engine is byte-for-byte unchanged (spec §2.5 opt-in constraint).
-  # Two positional operands (den-hoag-7gp66 P2, R7): the digest names the subtree, `values` is the
+  # Two positional operands: the digest names the subtree, `values` is the
   # subject it tags. Positional arity is structural, so there is no field to check.
   mkCoreValue = digest: values: {
     __coreValue = true;
@@ -603,7 +603,7 @@ let
   # the engine's own read of a foreign type, and it is why the inbound half is load-bearing rather
   # than decorative.
   #
-  # ★ THE GEN ARM TAKES THE FOREIGN ARM'S PRE-FLIGHT, ONCE PER ENTRY (den-hoag-iaram). A gen relation
+  # ★ THE GEN ARM TAKES THE FOREIGN ARM'S PRE-FLIGHT, ONCE PER ENTRY. A gen relation
   # descends one carried role per call (`elementRel`, the union's pairwise members), so over a cyclic
   # type (`r = either int (listOf r)` declared twice) it never bottoms out, and nixpkgs' twin
   # overflows the stack on the same pair. Both operands are asked `importedDecidable` first, the
@@ -944,7 +944,7 @@ let
       relationMergeWithin null a b;
 
   # ★★ A REDECLARED OPTION ACCEPTS A DEFINITION ONLY IF EVERY DECLARED CHECK DOES: EVERY TYPE MERGE IS
-  # MET (den-hoag-l1j4q, owner-ruled 2026-10-06, the meet reading of a redeclaration). nixpkgs'
+  # MET (owner-ruled 2026-10-06, the meet reading of a redeclaration). nixpkgs'
   # `addCheck` is `elemType // { check = …; }`: it keeps its base's name and relation, so a relation
   # answers its base's own `self`, a type that no longer holds the added check, and nixpkgs serves the
   # value the wrapper refuses. Each step here answers `interface.metWith.core false m [ a b ]`: the relation's join
@@ -963,12 +963,12 @@ let
   #  - The constructor's own law over its PARAMETERS is kept: a fresh join of one constructor that
   #    widens an operand's parameters (`enum`'s value union) owes that operand only where its own
   #    parameters admit the value, so a wrapper over it stays owed (`metWith`).
-  #  - ★ AT A MODULE SET THE STEP CARRIES EVERY CHECK THE JOIN DROPS (den-hoag-59gnz C4, 78k2m): the
+  #  - ★ AT A MODULE SET THE STEP CARRIES EVERY CHECK THE JOIN DROPS: the
   #    module-set fold does not enforce a met record's check, so `metWith` answers the join restricted by
   #    the dropped checks (`interface.carriedAtDepth`), which the fold enforces as it enforces one declared
   #    alone: a witnessed rewrite's, a foreign wrapper's, which states no witness, and a mounted record's.
-  #    The declaration list's fixup carries a root again over its rebuild (`fixupModuleSets`,
-  #    den-hoag-8ip0d), and so does the type merge of several definitions, the freeform plane's
+  #    The declaration list's fixup carries a root again over its rebuild (`fixupModuleSets`),
+  #    and so does the type merge of several definitions, the freeform plane's
   #    (`mergeTypeDefs`); a union's member, which no fixup reaches, is carried by the step.
   #  - EVERY FOLD STEP IS MET, A HELD STEP INCLUDED. An answer stating `holds` is not taken as met:
   #    an operand's exported `typeMerge` answers a held record met with that operand alone (it is
@@ -1273,9 +1273,9 @@ let
       { merged = m; };
   # nixpkgs `fixupOptionType`: the merged type rebuilt over the AUTHORED concatenation of every
   # declaration's own module set, replacing whatever module list the join's `binOp` built, or, where that
-  # concatenation is empty, the join kept as it is (nixpkgs d17afff, den-hoag-b9fl0), and
+  # concatenation is empty, the join kept as it is (nixpkgs d17afff), and
   # restricted by every check a declaration states that the rebuild cannot carry, at every depth
-  # (`interface.carriedAtDepth`, den-hoag-8ip0d): nixpkgs' rebuild erases them, gen's enforces them. A type
+  # (`interface.carriedAtDepth`): nixpkgs' rebuild erases them, gen's enforces them. A type
   # that states no module set (a leaf, `either`, `oneOf`) is returned as is. Lives on the
   # declaration plane and in `mergeTypeDefs`, not in `mergeDeclaredTypes`, because only those readers
   # hold each type's declaring file; nixpkgs' `optionType.merge` rebuilds the freeform type and an
@@ -1302,14 +1302,14 @@ let
       in
       # nixpkgs' `fixupOptionType` keeps the merged type as it is where the declarations state no module set
       # (`opt.options == [ ]`, nixpkgs d17afff): it is the join of the copies' functors, mounting the sets they carry,
-      # earlier declaration first (den-hoag-b9fl0). A single declaration's empty list is a stated `[ ]`, where keeping
+      # earlier declaration first. A single declaration's empty list is a stated `[ ]`, where keeping
       # and rebuilding agree, so it skips the test (`single`)
       interface.carriedAtDepth true r.declaredTypes (
         if !(r.single or false) && ms == [ ] then r.upTo.merged else sub.rebuild ms
       );
   # The list, in AUTHORED order; stops at the first refusing step. A one-element list is itself.
   #
-  # ★ THE ACCUMULATOR'S DEBT IS THE FOLD'S, NOT THE RECORD'S (den-hoag-meet-carrier-join-check-reowed-15va3). A met record
+  # ★ THE ACCUMULATOR'S DEBT IS THE FOLD'S, NOT THE RECORD'S. A met record
   # this fold built (`met`) answers for the declarations folded so far, never for its carrier's own check: nixpkgs' next
   # step asks the carrier's relation and drops a check no declaration made (ADR-0039 THE MEET owes DECLARED checks). So
   # the next step asks the carrier (`__meetJoin`) and owes every declaration folded so far (`checkedTypes`, one per value), the
@@ -2173,7 +2173,7 @@ let
   ];
   # The reader's own structuring test, published as data (moduleSyntax.structuring, lib/default.nix)
   # so a consumer's structured/shorthand guard reads the rule this engine enforces instead of
-  # restating it (den-hoag-4kh.53.55; den-hoag-1n12c).
+  # restating it.
   structuringKeys = [
     "config"
     "options"
@@ -2248,7 +2248,7 @@ let
     };
     specialArgs.description = true;
   };
-  # ── THE ENGINE'S OWN `_module` RECORDS, SERVED (den-hoag-a67l3) ─────────────────────────────────
+  # ── THE ENGINE'S OWN `_module` RECORDS, SERVED ─────────────────────────────────
   # nixpkgs' `internalModule` declares the four keys in every evaluation, so its `options`, a
   # module's `options` argument and `getSubOptions` hold their records. They stay out of
   # `allOptions` (the warm identity walk, the docs and lint read that tree) and are added where an
@@ -2376,7 +2376,7 @@ let
               }
             ) moduleOwnDecls;
         };
-    # THE DEFINITIONS OF `_module.args`, AS NIXPKGS' OPTION LISTS THEM (den-hoag-zgpaa). nixpkgs states
+    # THE DEFINITIONS OF `_module.args`, AS NIXPKGS' OPTION LISTS THEM. nixpkgs states
     # three of them in modules of its own, at its collection's top level: `submoduleWith`'s placeholder
     # first, its position's `{ _module.args.name = last loc; }` after the type's modules, and
     # `internalModule`'s `{ extendModules; moduleType; }` last. Its collection is breadth-first and an
@@ -2519,8 +2519,8 @@ let
   };
   # The base module argument names this engine supplies to a module before any caller key: the keys of
   # `declArgs` and `baseArgs` below, over every shape (positioned or not, an engine built with `lib` or
-  # without), sorted. A type may refuse a caller's value only for one of these (`refusingSubmodule`,
-  # den-hoag-58bib β): a key outside them is no argument the evaluation supplies. The literals stay written out
+  # without), sorted. A type may refuse a caller's value only for one of these (`refusingSubmodule`):
+  # a key outside them is no argument the evaluation supplies. The literals stay written out
   # per shape (each is a thunk on every evaluation's hot path), so `ci/tests/nixpkgs-protocol.nix`
   # `test-baseArgNames-is-every-key-the-engine-supplies` holds this list to the arguments a module receives.
   baseArgNames = [
@@ -2773,7 +2773,7 @@ let
       e
     else
       throw "gen-merge: module `${e._file}' is a function whose result is ${builtins.typeOf m}, not an attribute set. A module function is applied once, to the module arguments, and must return the module itself; a function that returns another function (`a: b: { … }`) is not a module.";
-  # THE RESERVATION SCOPE (`__reservedKeys`, den-hoag-8x97u). A module carrying
+  # THE RESERVATION SCOPE (`__reservedKeys`). A module carrying
   # `__reservedKeys = { names = { <name> = <refusal text>; … }; exempt = [ <attribute path> … ]; }`
   # reserves those names in every module it IMPORTS, through every route the collector follows
   # (nested `imports`, `require`, function and functor modules read after application, paths). The
@@ -2788,7 +2788,7 @@ let
   # root (`mkIf c { … }` as a whole module) needs the push-down. A malformed marker is refused by
   # name on the first module it scopes, never read as an empty reservation.
   #
-  # TWO CARRIERS, one scope (den-hoag-r05lc). The marker is read off the module's content, and else
+  # TWO CARRIERS, one scope. The marker is read off the module's content, and else
   # off the RECORD of a `__functor` module, its unapplied value: `{ __functor = …; __reservedKeys = …; }`
   # scopes the closure of what the functor returns. The record is the carrier for a module another
   # evaluator may also read: nixpkgs applies a functor and reads only its result, so the marker never
@@ -2990,7 +2990,7 @@ let
     __functor = self: f;
   };
 
-  # ── THE MODULE GRAPH (den-hoag-470xp, arm F) ────────────────────────────────────────────────────
+  # ── THE MODULE GRAPH (arm F) ────────────────────────────────────────────────────
   # Module imports are graph edges and a module is a node; a diamond is two edges into one node, so a
   # module imported twice contributes once by construction. Node identity is nixpkgs' key rule, split
   # into two namespaces: an explicit `key` and a path module's identity (its own `key`, else its path)
@@ -3183,7 +3183,7 @@ let
     ) mods;
   # A node key is an attribute name, which may carry no string context: a path module's store path
   # (or a key computed from one) names its node, and the context is not part of the name.
-  # THE RECORD-CHANNEL KEY (den-hoag-9zyp7 OQ2 (a2)): a `__functor` module may name its NODE on its
+  # THE RECORD-CHANNEL KEY: a `__functor` module may name its NODE on its
   # record (`__moduleKey`), read before it is applied, and this engine never forces the result's `key`
   # to identify it. Its REFERENCE key is `__keyEq.key` where the record states one (the result's `key`
   # is then the foreign evaluator's own), else the result's `key`; a `disabledModules` item names a
@@ -3198,7 +3198,7 @@ let
       "k" + builtins.unsafeDiscardStringContext (toString content.key)
     else
       null;
-  # THE MERGE PATH MEETS BY A KEY'S MEETING (den-hoag-9zyp7 OQ2 v3): nixpkgs dedups by the reference
+  # THE MERGE PATH MEETS BY A KEY'S MEETING: nixpkgs dedups by the reference
   # key, and two occurrences may share it under two node keys (two declaration nodes of one mark), so
   # the merge path cannot meet by node key. A key `<meeting>#<refinement>` meets every key sharing
   # `<meeting>`. A record states its meeting apart (`__keyEq.meeting`; its reference key, `__keyEq.key`
@@ -3227,7 +3227,7 @@ let
       meetOf ("k" + builtins.unsafeDiscardStringContext (toString content.key))
     else
       null;
-  # THE KEY COMPARISON (`__keyEq = { subject; decide; }`, den-hoag-kind-generator-collision-d4gnx).
+  # THE KEY COMPARISON (`__keyEq = { subject; decide; }`).
   # `keyedDrop w x` decides an occurrence `x` whose node key the kept entry `w` already holds: `false`
   # drops it. Where neither publishes `__keyEq`, nixpkgs' key rule holds and `x` is dropped. Where
   # either does, the pair is decided, the same in both orders (ADR-0022) wherever both publish one
@@ -3241,7 +3241,7 @@ let
   # so it is decided by `removal.walk.lost`.
   isPathModule = m0: builtins.isPath m0 || isPathString m0;
   keqOf = e: e.content.__keyEq or (e.m0.__keyEq or null);
-  # (a3), den-hoag-9zyp7 OQ2: ONE binding, so a tree that never meets a refined key pays one thunk.
+  # ONE binding, so a tree that never meets a refined key pays one thunk.
   # An occurrence's REFINEMENT is its reference key's text after its last `#`. Two occurrences of one
   # meeting whose refinements differ are two keys; both compose, each under the meeting refined by its
   # refinement (`<meeting>#<refinement>`, the reference key itself), and an occurrence equal to an
@@ -3602,7 +3602,7 @@ let
       in
       kept
       # the EARLIEST holder of a node key stays its holder (`first // seen`): a later level's first of
-      # a key is itself decided against it, and must never replace it (den-hoag-9zyp7 gate v0 C1). The
+      # a key is itself decided against it, and must never replace it. The
       # refined-key chain under "" is this level's, which already holds every shallower one.
       ++
         moduleLevels class callM
@@ -3687,9 +3687,9 @@ let
   # first collection that walks forces its seven attributes, and the walk's own helpers are one of
   # them (`walk`), built only where a module states `disabledModules` or loses its key.
   removal = rec {
-    # THE ROOT'S LEVEL (den-hoag-yjmwc). nixpkgs hands each own module of a once-declared type through
+    # THE ROOT'S LEVEL. nixpkgs hands each own module of a once-declared type through
     # `setDefaultModuleLocation`, a wrapper at the head of the tree's top level that names no definition:
-    # its two effects are the file its import inherits (the root's `_file`, den-hoag-fhggb) and the level
+    # its two effects are the file its import inherits (the root's `_file`) and the level
     # it sits at. A breadth-first queue whose head is k wrappers, each importing one own module, is the
     # same queue, once the top level is popped, as one starting with the top level's other modules and
     # then the k own modules: so the level is an ORDER of the top level, read after each module's
@@ -3995,7 +3995,7 @@ let
       # The reference's load-time checks over occurrences: `unifyModuleSyntax`'s (`moduleSyntaxChecked`)
       # and `checkModule`'s, which reads the evaluation's `class` alone. A caller's `specialArgs._class`
       # is the `_class` argument a module reads, never the class it is held to, so `specialArgs` is not
-      # in scope here (den-hoag-zchgl).
+      # in scope here.
       checked = class: occ: all (e: isAttrs (moduleSyntaxChecked e) && classOk class e) occ;
       # A losing occurrence `e` of the clean walk: loaded with its imports, and kept where one of them
       # states `disabledModules` (see above). The removal's walk (whose entries carry `dis`) has loaded
@@ -4104,7 +4104,7 @@ let
   # every index; its content is the merge path's own entry, shared rather than applied again. Each seed
   # addresses its entry's `m0` in the host attribute `definitions`, whose last list is the tree's
   # closure (`knotDefinitions`, after the nested family's lists); each position record
-  # discriminates the node by data (`mode = "module"`, den-hoag-9d80v) and carries what the node
+  # discriminates the node by data (`mode = "module"`) and carries what the node
   # answers, off the host's record: its entry and the ids its imports identify to.
   moduleFamily =
     treeId: defIndex: flat: kg:
@@ -4449,9 +4449,9 @@ let
   # field is read and a `//` the rebuild drops is dropped; any other record's own field is read, so a
   # `//` over it is honoured. Below a root that states no module set the rebuild reaches nothing and the
   # record written is read, its own field: `threadedAs`' `whenEmpty` asks the accessor, whose answer an `evAt`
-  # accessor reads off its root and the bridge's states (den-hoag-vy14u, den-hoag-ubinn), and this position-free read
+  # accessor reads off its root and the bridge's states, and this position-free read
   # answers everywhere else (the called fold). `whenEmpty` alone answers only for a record that
-  # states no foreign field, the engine's own bound records (den-hoag-omf1j).
+  # states no foreign field, the engine's own bound records.
   whenEmptyOf = interface.keptEmpty;
   emptyValueOr =
     type: err:
@@ -4488,14 +4488,14 @@ let
     if type == null then
       null
     # A fold of its own is folded under a `check` a foreign wrapper rewrote over it, which the
-    # import half answers (`interface.checkedFold`, den-hoag-4ifgb). gen-types' `rewritesCheck` is
+    # import half answers (`interface.checkedFold`). gen-types' `rewritesCheck` is
     # restated inline for cost: a call here is an environment on every fold. The construction door
     # holds this spelling to the protocol (`lib/default.nix`). A `check` on a record carrying no
     # witness is a foreign one, which judges each definition before the record's own fold, conjoined
     # with a stated `admits`, as the import half judges a record stating none (`interface.importedFold`'s
     # `checksDefs` arm, restated inline for cost; a gen leaf's curried one rides beside `verify` and its
     # completion stamp, and a threaded foreign container's on the fold `interface.threadedForeign`
-    # built around it) (den-hoag-w68ud).
+    # built around it).
     else if
       type ? mergeDefs
       && !(
@@ -4589,7 +4589,7 @@ let
     loc: type: defs:
     mergeDefs loc type (map (d: { inherit (d) file value; }) defs);
   # The same spine over a SUBSET of a position's definitions, whose fold the caller completes later
-  # with the rest (den-hoag-fjdnf). Its result is a definition again: the merged winners under the
+  # with the rest. Its result is a definition again: the merged winners under the
   # priority that selected them, so that folding it with the remaining definitions is the fold over
   # all of them (filterOverrides is a fold of the (priority, values) monoid, and a partial fold stays in
   # it only while it keeps its priority). At the default priority the wrapper is the identity and is not
@@ -4634,12 +4634,12 @@ let
               throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
-        # fold completed under this record's witness (`mergeDefs.completed`, den-hoag-u5jwx) whose completion holds
+        # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
         # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
-        # the import has named it, `readsMintedNode`, den-hoag-mvevv), and not a check
-        # a wrapper rewrote (`importedFold` checks that one per definition) (den-hoag-gxybe). A `//` copy restating
+        # the import has named it, `readsMintedNode`), and not a check
+        # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
         # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
-        # states, so both slots are compared (den-hoag-2632d). `attrs`, `deferredModule` and `optionType` guard
+        # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
         # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
         # `admits` is read once.
         else if
@@ -4728,7 +4728,7 @@ let
 
   # The definitions a position's fold reads, after the three passes in `mergeDefsWith`'s order: what the
   # whole-value judgement (`lib/types.nix` `verifyValue`) judges, so a marker is discharged before it is
-  # judged and a lower-priority definition is never judged at all (den-hoag-2wo5a).
+  # judged and a lower-priority definition is never judged at all.
   settledDefs =
     rawDefs:
     # property-free definitions are their own answer, as at `mergeDefsWith`'s fast path
@@ -4771,12 +4771,12 @@ let
           throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
       )
     # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
-    # fold completed under this record's witness (`mergeDefs.completed`, den-hoag-u5jwx) whose completion holds
+    # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
     # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
-    # the import has named it, `readsMintedNode`, den-hoag-mvevv), and not a check
-    # a wrapper rewrote (`importedFold` checks that one per definition) (den-hoag-gxybe). A `//` copy restating
+    # the import has named it, `readsMintedNode`), and not a check
+    # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
     # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
-    # states, so both slots are compared (den-hoag-2632d). `attrs`, `deferredModule` and `optionType` guard
+    # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
     # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
     # `admits` is read once.
     else if
@@ -4816,7 +4816,7 @@ let
   # nixpkgs `definitionsWithLocations`, which forces nothing — byte-mode discharges eagerly for priority.)
   # `winners` alone reads further: the order pass (`sorted`) tests each winning VALUE for the order
   # marker, so it forces the values to WHNF, and a `default = throw …` fires on a `.winners` read
-  # where `defs`/`priority`/`defaulted` leave it unforced (den-hoag-zakjg U1).
+  # where `defs`/`priority`/`defaulted` leave it unforced.
   #   • defs      — every contributing def post property-discharge, pre priority pass (a property tag
   #                 keeps its originating file; a false-`mkIf` sub-def has already dropped in discharge).
   #                 Per-def `priority` = its `mkOverride` wrapper's number, else the default override 100.
@@ -5007,12 +5007,12 @@ let
               throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
-        # fold completed under this record's witness (`mergeDefs.completed`, den-hoag-u5jwx) whose completion holds
+        # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
         # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
-        # the import has named it, `readsMintedNode`, den-hoag-mvevv), and not a check
-        # a wrapper rewrote (`importedFold` checks that one per definition) (den-hoag-gxybe). A `//` copy restating
+        # the import has named it, `readsMintedNode`), and not a check
+        # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
         # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
-        # states, so both slots are compared (den-hoag-2632d). `attrs`, `deferredModule` and `optionType` guard
+        # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
         # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
         # `admits` is read once.
         else if
@@ -5089,12 +5089,12 @@ let
         else
           checked;
       # `typeDefs` is carried so the `nested` walk reads the fold's own discharged definitions
-      # instead of re-running the passes (den-hoag-i4c0n C1). THE STATED PRICE: one attribute slot
+      # instead of re-running the passes. THE STATED PRICE: one attribute slot
       # on every rich record, and no thunk: it binds the fold's existing `typeDefs`.
       inherit prov undeclared typeDefs;
     };
 
-  # ── A NESTED POSITION, AND THE REPORT MODE IT CARRIES (den-hoag-n6dh7 items 1, 2; gate C2) ─────
+  # ── A NESTED POSITION, AND THE REPORT MODE IT CARRIES ─────
   # One record per nested tree a declared option's value holds: its `key` (the position path within
   # the option), the `address` of its seed definitions, the `loc` the placing fold receives, and its
   # `mode`. The mode is a property of the SITE, decided from the fact the rich fold dispatches on: a
@@ -5129,12 +5129,12 @@ let
   positionChildMode =
     member: position: if position.mode == "called" then member.nests.calledMode else position.mode;
 
-  # ── THE CALLED FOLD REFUSES (den-hoag-n6dh7 item 1) ─────────────────────────────────────────────
+  # ── THE CALLED FOLD REFUSES ─────────────────────────────────────────────
   # A nesting type declares its tree; it does not evaluate it. Every evaluating field is a named
   # refusal where it is CALLED (the 2-arity `mergeDefs` and its `.reported`), naming the field and
   # the loc: the tree is a child of the one evaluation that holds it, and an evaluation reads it
   # through the fold's threaded sibling. The exported foreign `merge` does not refuse; it bridges
-  # (item 7). The empty value is not a refusal (item 1, narrowed by den-hoag-8qenh): an evaluation's
+  # (item 7). The empty value is not a refusal: an evaluation's
   # own type reads it as that evaluation's on-demand `type` child (C, OQ6 (c′)), and a free-standing
   # type, which no gen evaluation holds, off the bridge's one root evaluation (B).
   calledNestingRefusal =
@@ -5406,7 +5406,7 @@ let
   # record. Every declaration was forced by the leaf/group test before this is asked.
   spineRedeclare = _: _: prelude.last;
 
-  # THE STAGED DECLARATION PASSES (den-hoag-9oc7y), the declaration guard's path when its spine did
+  # THE STAGED DECLARATION PASSES, the declaration guard's path when its spine did
   # not resolve. Pass 0 is the guard's poisoned fold, `s0`. A node whose WHNF did not resolve there
   # (`pending`) is re-tried at pass k with `options` bound to pass k-1's declarations, stamped as
   # `declarationsOf` stamps them, so a pass reads only the settled output of strictly earlier passes
@@ -5414,7 +5414,7 @@ let
   # must resolve to a LEAF: one resolving to a group is an option's presence moving with `options`.
   # A pass folds twice. The ADMISSION fold, where the pending nodes are tried, binds `options` and the
   # module arguments of the view below it, so a module's own declaration reads the arguments earlier passes
-  # settled (`with utils;`, den-hoag-8tmd5 OQ1, D1). The VIEW fold, which the next pass reads, binds the
+  # settled (`with utils;`). The VIEW fold, which the next pass reads, binds the
   # module arguments too, to the `_module.args` that the previous view fold's modules define, so a later
   # pass reads an earlier pass's declarations with the descriptors their own arguments build (nixpkgs'
   # `doRename` copying a target type that reads `utils`). Every value a fold reads is still a strictly
@@ -5430,7 +5430,7 @@ let
   # group's at pass 0, where its own demand reads the poison, a residue node's at pass G), so a read that
   # resolved does not hide the node's own error. The evaluation decides each by its resolution levels
   # (`allOptions`): a node declared against nixpkgs' grammar may read its own evaluation at declaration time
-  # (ADR-0033 as extended by den-hoag-2tna3), and every other raises its refusal unchanged.
+  # (ADR-0033, extended), and every other raises its refusal unchanged.
   # The root's key set is forced outside `tryEval` too: a module whose option key set or `imports`
   # read a refused argument refuses there, as the guard's spine always did. A module that catches a
   # stamped-view refusal can take another shape on the value side, where it reaches Nix's recursion
@@ -5565,20 +5565,20 @@ let
   };
   # nixpkgs' `noCheckForDocsModule`: a documentation evaluation (`substructure.declares`, nixpkgs' `getSubOptions`)
   # lists it just before `namePlaceholder`, so its published set holds it last as nixpkgs' does, and reads a module
-  # set without its definitions, so nothing in it is checked (den-hoag-47pw5).
+  # set without its definitions, so nothing in it is checked.
   noCheckForDocsModule = {
     config._module.check = mkForce false;
     _file = "<built-in module that disables checks for the purpose of documentation generation>";
   };
   # The two name modules as nixpkgs' `submoduleWith` lists them in a published module set (`typeOver`),
-  # with no `_file`, so a declaration reusing the set locates them as nixpkgs' does (den-hoag-1k5mi).
+  # with no `_file`, so a declaration reusing the set locates them as nixpkgs' does.
   # `namePlaceholder` keeps its own: inside an evaluation a root labels every unlabelled top-level module.
   namePlaceholderModule = {
     _module.args.name = mkOptionDefault "‹name›";
   };
   positionModule = loc: { _module.args.name = (positionArgsAt loc).name; };
 
-  # ── THE NESTED TREE'S DOOR (den-hoag-n6dh7 items 4, 7) ───────────────────────────────────────────
+  # ── THE NESTED TREE'S DOOR ───────────────────────────────────────────
   # One ROOT evaluation of a nesting SITE's tree — the site is `{ position; nests; loc; defs; }` —
   # in the mode `m` (`{ carried; inherited; }`). It is the call a nesting type's called form made,
   # field for field, built from what the type states as data: its module set plus one entry per
@@ -5586,14 +5586,14 @@ let
   # carried by the positioned knot (`positionArgsAt`, resolved by `positionNameOf`).
   # It is the export BRIDGE's child (item 7, OQ11 (d)), where no gen evaluation holds the tree: one
   # root evaluation per nested tree, as many as the called form made. It is a MERGE, so with no
-  # definition it is still the tree at `loc`, named by it, as nixpkgs' `submoduleWith` merges `[ ]`
-  # (den-hoag-hnz4t); the tree over none, with `nests.empty`'s arguments, is the type's EMPTY VALUE
+  # definition it is still the tree at `loc`, named by it, as nixpkgs' `submoduleWith` merges `[ ]`;
+  # the tree over none, with `nests.empty`'s arguments, is the type's EMPTY VALUE
   # alone, which every empty value folded through the bridge reads, `emptyTreeAt` below
   # (`interface.emptyAccessor`, item 4). It is a ROOT evaluation, so the trees it holds are its own
   # children.
   # It is driven on a root knot, never a partial one, whatever `nests.partial` says: a partial fold's value
   # is definitions a later gen fold completes, and nothing folds a foreign evaluation's value again, so
-  # the export bridge's ROOT serves the full fold (den-hoag-5ov3p gate C3). Only the root: a partial tree
+  # the export bridge's ROOT serves the full fold. Only the root: a partial tree
   # nested below it is a child of this evaluation, selected by its own type in `childTree`, and stays partial,
   # because its reader is the gen fold that consumes it (a guard carrier under a mounted aspect tree), so a
   # nixpkgs consumer at depth 1 or more reads its definitions.
@@ -5622,7 +5622,7 @@ let
       // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
     );
 
-  # ── THE ENGINE'S THREADED TWIN (den-hoag-n6dh7 item 5) ───────────────────────────────────────────
+  # ── THE ENGINE'S THREADED TWIN ───────────────────────────────────────────
   # The CALLED fold over the type whose fold is its threaded form, bound to the evaluation's
   # accessor `ev` (`{ position; containerNodes; child; }`). So the discharge, priority, order and
   # `verify` spine is the called fold's own — one text, not a second copy that could drift from it —
@@ -5677,7 +5677,7 @@ let
                   type.mergeDefs.threadedReported ev;
             }
           # A `check` a foreign wrapper rewrote is carried onto the threaded fold HERE, before the
-          # record is re-bound to the fields below, which do not include it (den-hoag-4ifgb).
+          # record is re-bound to the fields below, which do not include it.
           # gen-types' `rewritesCheck`, restated inline for cost; the construction door holds the
           # spelling to the protocol (`lib/default.nix`).
           else if
@@ -5690,7 +5690,7 @@ let
                 && !(type ? verify)
                 && (type.mergeDefs.completed._checkWitness or null) != type._checkWitness
               # a nesting fold is the record's own only while it is the fold the record was completed with
-              # (den-hoag-2632d's tie): a `//` copy rewriting `threaded`, or replacing the fold whole, owes the
+              # (the completion's tie): a `//` copy rewriting `threaded`, or replacing the fold whole, owes the
               # record's own check per definition
               || type ? nests && type.mergeDefs != (type.mergeDefs.completed.mergeDefs or null)
             )
@@ -5704,7 +5704,7 @@ let
                 interface.checkedFold type (type.mergeDefs.threaded ev)
             )
           # a `check` on a record carrying no witness is a foreign one, judged before the threaded fold as
-          # `ownFold` judges it before the called one (den-hoag-w68ud); a threaded foreign container's
+          # `ownFold` judges it before the called one; a threaded foreign container's
           # already rides on the fold `interface.threadedForeign` built
           else if
             !(type ? _checkWitness || type ? __threadedForeign)
@@ -5723,7 +5723,7 @@ let
         # the record nixpkgs keeps at this position: below a root its fix-up does not rebuild, the one written
         # here. The root is asked only for a record the rebuild would reach, by asking the accessor's `child` with the
         # accessor itself (`evAt`), which reads the root's type off the key walk's position records, so a position read
-        # with a definition pays nothing for it (den-hoag-vy14u)
+        # with a definition pays nothing for it
         whenEmpty =
           # presence first (a nesting record, or one stating gen's word, which `keptEmpty`'s rebuild branch asks), so a
           # record no rebuild reaches pays no call; every foreign field is read by `interface` (C-1)
@@ -5749,7 +5749,7 @@ let
     else
       type;
   # Under `lazyAttrsOf`'s fold (`ev.under`, set by that fold alone), a position the key walk made a
-  # CONTAINER NODE (`containerAt`, den-hoag-9d80v) is not folded inline: it is read off that node,
+  # CONTAINER NODE (`containerAt`) is not folded inline: it is read off that node,
   # whose own fold is this one at the same `loc`, over the same definitions.
   # Applied to its fold once, at the two bindings below, so a call allocates what a twin spelled out does.
   threadedWith =
@@ -5764,7 +5764,7 @@ let
         threadedAs ev t
     );
   mergeDefsThreaded = threadedWith mergeDefs;
-  # The threaded twin of `mergeDefsPartial` (den-hoag-fjdnf): the same accessor rule, folding partially.
+  # The threaded twin of `mergeDefsPartial`: the same accessor rule, folding partially.
   mergeDefsThreadedPartial = threadedWith mergeDefsPartial;
   # The fold's half of the walk's container-node rule (`keyWalk`): a container `containerAt` holds
   # at an exact container's element (`exactAt`, never the walk's own root), other than an
@@ -5804,7 +5804,7 @@ let
   # (`interface.mayFoldNested`), so no lazy unit is minted twice.
   # Here and in `containerAt`, `keyWalk` and `unionKeys`, a container is told by what it CARRIES: a
   # record NAMED `nullOr` or `attrsOf` stating no `carries.element` (a foreign one re-homing does not
-  # recognise) reads as any foreign record does (den-hoag-i3kma).
+  # recognise) reads as any foreign record does.
   # Bound once per predicate (the two bindings below): a walk that passed `pred` at every step would
   # allocate one more env per step than a walk written out per predicate.
   throughNullOr =
@@ -5824,9 +5824,9 @@ let
   keyedOverMemberAt = throughNullOr keyedOverAt;
   containerMemberAt = throughNullOr containerAt;
   # THE FOLD'S HALF OF THE CONTAINER NODE, at gen's `defineType` door (S1 arm (v) generalized,
-  # den-hoag-t1j4z Case B, ADR-0039). The walk mints a node under every over-approximating container
+  # ADR-0039). The walk mints a node under every over-approximating container
   # that adds a step (`keyWalk`); WHAT it minted at a position is the evaluation accessor's
-  # (`containerNodeAt`, den-hoag-o3oz5), never re-decided from this record. So every container built
+  # (`containerNodeAt`), never re-decided from this record. So every container built
   # through the door reads its node at its own threaded entry, below the walk's own root, wherever
   # the walk minted one, whoever calls its fold: a consumer's fold threads the accessor it was given,
   # extended by its step, and needs nothing else. The walk reads a record's container status off its
@@ -5840,7 +5840,7 @@ let
     # AN IMPORT'S CHECKED FOLD IS TIED HERE, ONCE, to the record this door completes over it: the import door builds
     # it over that record's check and leaves its completion open (`completed = null`, interface.nix's import arm),
     # and only that open slot is filled, so a fold carried from another record by `//` (its completion named, or
-    # removed) is never certified as this one's (den-hoag-mvevv)
+    # removed) is never certified as this one's
     if t ? mergeDefs.unchecked && (t.mergeDefs.completed or false) == null then
       t
       // {
@@ -5850,7 +5850,7 @@ let
       }
     else if !(isAttrs t) || !(t ? mergeDefs.threaded) then
       t
-    # A NESTING FOLD IS TIED ONCE, by the door that completes its constructor's record (den-hoag-2632d): a
+    # A NESTING FOLD IS TIED ONCE, by the door that completes its constructor's record: a
     # submodule's fold closes over the `admits` its record states, so it carries the record it was completed
     # with as a container's does. A nesting fold holding a completion already keeps it, and is never re-tied:
     # a fresh fold record per door would let `==` of two doored copies walk the cycle through `completed`.
@@ -5872,7 +5872,7 @@ let
       t
       // {
         mergeDefs = t.mergeDefs // {
-          # THE FOLD CARRIES THE WITNESS OF THE RECORD IT WAS COMPLETED WITH (den-hoag-u5jwx): a record's
+          # THE FOLD CARRIES THE WITNESS OF THE RECORD IT WAS COMPLETED WITH: a record's
           # `check` is its own exactly when its constructor's fold enforces the domain the check is derived
           # from, so the witness that licenses skipping the check is the fold's as much as the check's. Tied
           # here, at the door, to the record this door completes; a fold arriving under another record's
@@ -5925,8 +5925,7 @@ let
     };
   # The fold's type is a container, and the walk keyed its position as a nested tree: the record states
   # a nested tree's `nests` over a container's fold, which no constructor builds. Refused by name
-  # where reading a container's value off a tree's record would abort uncatchably (ADR-0025 item 1,
-  # den-hoag-4zvc9).
+  # where reading a container's value off a tree's record would abort uncatchably (ADR-0025 item 1).
   containerReadAsTreeRefusal =
     loc: t:
     "gen-merge: `evalModuleTree': option `${showOption loc}': its type `${t.name or "<container>"}' folds as a container, but the key walk keyed this position as a nested tree, so the two read the type's structure differently; a type record copied with `//' to state a nested tree (`nests') over a container's fold reads as a nested tree to the walk. Build the type through the constructor of the fold it states";
@@ -5950,8 +5949,7 @@ let
     else
       threadedAs ev t;
 
-  # The evaluation's accessor at one group of a node of the one evaluation (den-hoag-n6dh7 item 5,
-  # v8): a nested tree is read through the reading node's own record, as its `nested` child at the
+  # The evaluation's accessor at one group of a node of the one evaluation: a nested tree is read through the reading node's own record, as its `nested` child at the
   # group and the fold's position, never through an identifier.
   # `host`: the reading node's `reader` and its `result`, whose `_nested.positions` are the walk's
   # own records by group, from which its `nested` children are minted. The accessor answers three
@@ -5959,16 +5957,16 @@ let
   # minted there (`containerNodeAt`), read off those records and never re-derived from a type:
   # `true` a container node, `false` another child, `null` nothing; and, asked with `positions`, the
   # group's records themselves, which an `attrsOf` of nested trees at the root folds instead of
-  # splitting its definitions again (`types.nix` `attrsOfWith`, den-hoag-c7jkw.1). One field answers
+  # splitting its definitions again (`types.nix` `attrsOfWith`). One field answers
   # all three, so an accessor record costs nothing for the second or the third.
   # Asked with an ACCESSOR (a site stating `containerNodes`: this one, or one copied from it at a deeper position), does
-  # nixpkgs' fix-up REBUILD the record at its position (`threadedAs`' `whenEmpty`, den-hoag-vy14u): does the ROOT of the
+  # nixpkgs' fix-up REBUILD the record at its position (`threadedAs`' `whenEmpty`): does the ROOT of the
   # position's group state a module set? Where it states none the record is the one written there. A container node's root is its
   # own position record's group's, any other position's the group of the walk's record there, and a position the walk
   # minted nothing at reads as rebuilt (`true`, the position-free read). The freeform group has no root to ask: nixpkgs
   # fixes up no freeform type (`interface.isOptionRoot`), whose record is the value `optionType.merge` already kept
   # (one declaration) or rebuilt (several; `mergeTypeDefs` mirrors it), so every position on its plane holds the
-  # record written there (den-hoag-6dxwr). It is read off records the walk already holds, so the accessor carries
+  # record written there. It is read off records the walk already holds, so the accessor carries
   # nothing for it, and a position read with a definition never asks.
   evAt = host: group: {
     position = [ ];
@@ -6009,7 +6007,7 @@ let
     mode: group: type:
     if mode ? reader && interface.canNest type then threadedAs (evAt mode group) type else type;
 
-  # ── THE KEY WALK (den-hoag-n6dh7 item 2; OQ9 (M′); S1 RULED (ii) for class (b), (iii) for (a)) ──
+  # ── THE KEY WALK (S1 RULED (ii) for class (b), (iii) for (a)) ──
   # Which positions of an option's value are nested trees, each with the ADDRESSES of the
   # definitions its fold receives. The walk reads the containers' own `split` (the binding their
   # value folds read, so the positions it keys are the positions a fold reads), and at each element
@@ -6040,7 +6038,7 @@ let
       else
         winners;
 
-  # INVARIANT REFUSALS of the key walk (den-hoag-t1j4z Case B, ADR-0039). Below a step under an
+  # INVARIANT REFUSALS of the key walk (ADR-0039). Below a step under an
   # over-approximating container, every position `containerAt` holds is a container node, a union with
   # a container member included, so the walk never keys such a container in place. These are reached
   # only where the walk and `containerAt` disagree about a type, which is a gen-merge defect, not a
@@ -6060,7 +6058,7 @@ let
     group: under: u: pos: t:
     "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${u.name or "<union>"}' at position ${builtins.toJSON pos}, whose member `${t.name or "<container>"}' holds nested trees, below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
 
-  # ── THE CONTAINER NODE's POSITION (S1 arm (v), den-hoag-9d80v; den-hoag-t1j4z Case B) ──────────
+  # ── THE CONTAINER NODE's POSITION (S1 arm (v)) ──────────
   # Below a step under an over-approximating container (`lazyAttrsOf`, or any other: a consumer's
   # stepped `defineType` container, a renamed one), a position whose type keys its nested trees by
   # reading their definitions —
@@ -6101,7 +6099,7 @@ let
     inherit (d) file value;
   });
 
-  # THE MEMBER A POSITION'S CHILD EVALUATES UNDER (den-hoag-n6dh7 item 2, v10): the type the host
+  # THE MEMBER A POSITION'S CHILD EVALUATES UNDER: the type the host
   # fold's own `split` chain reaches at the child's position `rel`, replayed from a union's position
   # with each union's `choose` applied over that position's `loc` and definitions, and each
   # element's definitions passed through the fold's own passes first. The chain reads the bindings
@@ -6147,13 +6145,13 @@ let
   #   · under an exact container, any other container is keyed where it is READ too, so no sibling's
   #     read splits or forces its definitions: an attribute-keyed one (`keyedOverAt`) keys
   #     over-approximately, by its definitions' attribute names, and every other one is a CONTAINER
-  #     NODE (den-hoag-mda6f);
+  #     NODE;
   #   · at the walk's own root, a container is walked through its `split`, where it keys exactly;
   #   · under an over-approximating container that ADDED NO STEP (`unique`, `coercedTo`, so the
   #     position is the walk's own root), the position is walked as the root is: that container's
   #     fold is its element's over the same definitions, so keying forces nothing the read does not;
   #   · below a step under any over-approximating container, a position `containerAt` holds is a
-  #     CONTAINER NODE (arm (v), den-hoag-9d80v, generalized by den-hoag-t1j4z Case B): one record,
+  #     CONTAINER NODE (arm (v), generalized): one record,
   #     marked `container`, whose own walk keys it over its own definitions (`containerNode`), so
   #     keying it forces no sibling; `nullOr` adds no step and is looked through.
   # Only an EXACT container's elements have their definitions forced to key them, as that
@@ -6176,7 +6174,7 @@ let
       # AT THE WALK'S OWN ROOT (an option's position, or a container node's), UNDER A CONTAINER THAT
       # ADDED NO STEP (`unique`, `coercedTo`): the position is the one read, and its container's fold is
       # its element's over the same definitions, so keying the element forces nothing the read does
-      # not (den-hoag-t1j4z, ADR-0039). It is walked as the root is. Below a step it is a container
+      # not (ADR-0039). It is walked as the root is. Below a step it is a container
       # node (the next arm).
       keyWalk null group t pos loc defs
     else if pos != [ ] && containerAt loc t then
@@ -6340,7 +6338,7 @@ let
         [ ]
     ) (t.carries.alternatives or [ ]);
 
-  # ★ GROWTH OVER EMPTY SEEDS, REFUSED BY NAME (den-hoag-n6dh7 item 4; OQ15's default (c),
+  # ★ GROWTH OVER EMPTY SEEDS, REFUSED BY NAME (a default,
   # *defaulted, reversible*). A child with an empty seed whose own walk keys an empty-seed position
   # adds a generation grown by the TYPE alone, and a recursive nesting type grows such generations
   # without end: enumeration would hang, with no abort and no refusal. A position record counts the
@@ -6354,7 +6352,7 @@ let
     "gen-merge: `evalModuleTree': option `${showOption loc}' holds a nested tree with no definition inside ${toString interface.importedTypeWalkFuel} enclosing nested trees that have none either: a nesting type that holds itself grows undefined trees without end, and the walk refuses past its fuel of ${toString interface.importedTypeWalkFuel} rather than hang. Define the position, or reach the recursion through a container whose keys are data (`attrsOf', `listOf')";
 
   # The declared options of a tree, in declaration order, each with the definitions the realizer
-  # routed to it. ONE ROUTING (den-hoag-n6dh7 L5c): `mergeTree` already ran this descent once to
+  # routed to it. ONE ROUTING: `mergeTree` already ran this descent once to
   # build `declaredConfig`, so this reads its result's exposed `declaredPairs` / `subDefs` / `opts`
   # / `loc` instead of re-running `pushDownProperties` and the key walk a second time. `r` is a
   # `mergeTree` result record; a declared GROUP's own result (`x.m`) carries the same shape, so the
@@ -6423,7 +6421,7 @@ let
           else
             null;
         hostMode = { inherit carried strict; };
-        # ONE DISCHARGE (den-hoag-i4c0n C1; item 2, gate P2): the fold's own `typeDefs`, read off the
+        # ONE DISCHARGE: the fold's own `typeDefs`, read off the
         # option's merge record. The first arm is where forcing `m` would meet `mergeOptionWith`'s
         # "used but not defined" guard, and there the walk below answers `[ ]` too. An option that
         # declares `readOnly` or `apply` is tested by KEY: forcing `m` would force the `readOnly`
@@ -6541,11 +6539,11 @@ let
     # Every field is a binding the walk already holds, so the record costs no thunk: the per-group
     # `definitions` (`nestedDefinitions`) and the `nta.nested` product are derived where they are
     # read, and `inputs`, the groups' own inputs, is read back by `seedDeclAts` alone
-    # (`nestedDeclAts`, den-hoag-8hlo3 U1).
+    # (`nestedDeclAts`).
     {
       inherit groups positions emptySelf;
       inputs = args;
-      # THE EVALUATION'S OWN TYPE'S EMPTY VALUE (den-hoag-8qenh, OQ6 (c′)): one empty-seed position,
+      # THE EVALUATION'S OWN TYPE'S EMPTY VALUE: one empty-seed position,
       # the `type` NTA's only child, whose member is the tree's own type, so its child is the tree
       # over no definitions under `nests.empty`'s arguments. The NTA is on demand: never enumerated,
       # and with no fuel, since laziness bounds the regress as nixpkgs' `base` does. Its run starts at
@@ -6768,7 +6766,7 @@ let
     else
       (head defs).value;
 
-  # The declared default seeds the fold (den-hoag-12e7r): nixpkgs' `evalOptionValue` puts it FIRST among
+  # The declared default seeds the fold: nixpkgs' `evalOptionValue` puts it FIRST among
   # the definitions (`defs' = [ default ] ++ defs`), and every order-sensitive merge downstream reads
   # that order, a nested tree's module reversal included. The one place the default joins a definition
   # list: `mergeOptionWith`'s fold, `optionGroup`'s `definitions` and `declAtsOfGroup`'s addresses, so
@@ -6835,7 +6833,7 @@ let
         # definitions already publishes, and nixpkgs' `definitionsWithLocations = [ ]`. A record that
         # threw instead would leave a reader (`bandedLeaves`) only `tryEval` to learn "undefined",
         # and `tryEval` cannot tell this refusal from a module's own error raised while these same
-        # definitions are collected, so a DEFINED leaf would read as undefined (den-hoag-zakjg U1).
+        # definitions are collected, so a DEFINED leaf would read as undefined.
         if rawDefs == [ ] && !(optDecl ? default) && !(hasEmptyValue (optDecl.type or null)) then
           let
             undefined = throw "gen-merge: the option `${showOption loc}' is used but not defined";
@@ -6855,20 +6853,20 @@ let
           # An ABSENT `type` is the untyped option; a `type` STATED as `null` is a value in type
           # position, refused where the fold forces it, like any other non-type.
           #
-          # Every other type is folded as HOMED where it is bound to its position (den-hoag-n6dh7
-          # item 5, gate C9): a recognised foreign container that may nest is folded as gen's own,
+          # Every other type is folded as HOMED where it is bound to its position:
+          # a recognised foreign container that may nest is folded as gen's own,
           # and an unrecognised one declaring a gen nesting element threads through its own rebuild
           # or is refused by name before any fold is taken (`interface.threadedForeign`). A gen leaf
           # checker (`verify`, and no threaded sibling) and a gen container (`carries`) are their own
           # home and are answered here, inside the argument's one thunk, so a gen option pays a
           # presence test and not a call (ez1yq C2 `leaf-cost`). A type that may nest is folded
-          # THREADED (den-hoag-n6dh7 item 5): its nested trees are children of this evaluation,
+          # THREADED: its nested trees are children of this evaluation,
           # read at the group this option's path names, relative to the tree's prefix.
           #
           # `verify` alone does not make a leaf: a gen nesting record copied with one (`S // { verify }`,
           # or a record a door completed stating it) still folds by its threaded sibling, so it takes the
           # threaded arm, where `threadedAs` binds that sibling and keeps the `verify` the rich fold applies
-          # to the merged value (den-hoag-jgr98). For a record with no sibling the threaded arm would
+          # to the merged value. For a record with no sibling the threaded arm would
           # return it unchanged, so the short cut answers exactly what that arm would.
           mergeDefsRichWith mode loc (
             if optDecl ? type && optDecl.type == null then
@@ -6918,7 +6916,7 @@ let
       let
         # The declared default counts as a setting, as nixpkgs' `evalOptionValue` counts `defs'`: a
         # readOnly declaration with a default has fixed the value, so one definition beside it is a
-        # second setting (ADR-0039, den-hoag-1gv6r).
+        # second setting (ADR-0039).
         _ro =
           if readOnly && length withDefault > 1 then
             throw "gen-merge: the option `${showOption loc}' is read-only, but it is defined ${toString (length withDefault)} times${
@@ -7080,12 +7078,12 @@ let
 
         # The caller's set is the RIGHT operand, as in nixpkgs' `evalModules`: a caller key among
         # `config`/`options`/`prefix`/`name` is the value every module reads, at both strata
-        # (ADR-0039's serve half, den-hoag-58bib). A caller's value is not this evaluation's in-flight
+        # (ADR-0039's serve half). A caller's value is not this evaluation's in-flight
         # output, so reading it here consumes nothing of stratum 2.
         # nixpkgs' `doCollect` order: the engine's set on the left, the caller's `specialArgs` on the
-        # right, so a caller's `lib`, `_class`, `_prefix` or `specialArgs` wins as there (den-hoag-61r97).
+        # right, so a caller's `lib`, `_class`, `_prefix` or `specialArgs` wins as there.
         # `specialArgs` is nixpkgs' base argument of that name: the caller's set, as handed to this
-        # evaluation, with no key the engine adds (den-hoag-specialargs-module-arg-b01wy).
+        # evaluation, with no key the engine adds.
         declArgs =
           (
             if positioned then
@@ -7309,7 +7307,7 @@ let
   # needing its own stratum is refused by name on both. Its records carry nixpkgs' `fixupOptionType`
   # type, as `.options`' do (`servedType`), and refuse the evaluated keys by name.
   #
-  # Its options lead and `modules` comes last, as at `evalModuleTree` (den-hoag-7gp66 P2): the same
+  # Its options lead and `modules` comes last, as at `evalModuleTree`: the same
   # two of that door's options it reads, closed, refused by name at `declaredOptions opts`.
   declaredOptions =
     prelude.door
@@ -7355,7 +7353,7 @@ let
     decls.${knotId} = { };
   };
   #
-  # ── THE MINTING KNOT (den-hoag-n6dh7 items 2, 4) ─────────────────────────────────────────────────
+  # ── THE MINTING KNOT ─────────────────────────────────────────────────
   # A ROOT evaluation's knot is a node of the kind `module-tree`, which declares ONE `nta`, `nested`:
   # its children are the nested trees its option values hold, one per nesting POSITION, minted by
   # the key walk below with Unit 1's identifier (`mintNtaId host "nested" group key`). The builder
@@ -7391,7 +7389,7 @@ let
             mapAttrs (_: mapAttrs (_: q: q.address)) (self.get id knotAttr)._nested.positions
           else
             { };
-        # ITS MODULE GRAPH (den-hoag-470xp): every tree, the root and each nested one, mints the
+        # ITS MODULE GRAPH: every tree, the root and each nested one, mints the
         # modules it reaches as ONE identity-keyed family, so identity never crosses trees. A module
         # node hosts no children: its position's `member` is not nesting and its `mode` is not
         # `container`, which both builders read.
@@ -7401,7 +7399,7 @@ let
             (knotModules self id).product
           else
             { };
-        # ITS OWN TYPE'S EMPTY VALUE (den-hoag-8qenh, OQ6 (c′)): a tree's one empty-seed child, whose
+        # ITS OWN TYPE'S EMPTY VALUE: a tree's one empty-seed child, whose
         # member is the tree's own type (`typePosition`). ON DEMAND: `getNta` and an identifier reach
         # it, and no enumeration does (gen-scope `ntaEnumerated`), because each such child holds
         # another one level deeper, without end, as nixpkgs' `base` evaluations do.
@@ -7504,7 +7502,7 @@ let
     in
     if exposes then r // { _evaluation = evaluation; } else r;
 
-  # ── A CHILD'S EVALUATION (den-hoag-n6dh7 item 4) ─────────────────────────────────────────────────
+  # ── A CHILD'S EVALUATION ─────────────────────────────────────────────────
   # The call a nesting type's called form made, field for field, with each field read from the
   # host's position record at the child's coordinates: its member's module set plus one entry per
   # definition the position holds, the placing fold's `loc` as the prefix, the member's own arguments
@@ -7524,7 +7522,7 @@ let
   # type means the fold did not select a nested tree at this position. The rule, for a reader that
   # enumerates: a per-node reader of `result` over an enumeration reads it only for a selected child.
   #
-  # A CONTAINER NODE (S1 arm (v), den-hoag-9d80v) is the one child that is not a tree: its position
+  # A CONTAINER NODE (S1 arm (v)) is the one child that is not a tree: its position
   # is marked `mode = "container"` (`containerAt`), its seed addresses the position's definitions,
   # which it reads off the host's position record as a tree does (arm (B)), its own
   # `container` group keys the positions its member's walk reaches over those definitions only
@@ -7593,7 +7591,7 @@ let
         inherit positions;
       };
     };
-  # THE DECLARATION-ADDRESS TREE (den-hoag-mg94o; specs/2026-10-06-gen-merge-declat-linear-spec.md).
+  # THE DECLARATION-ADDRESS TREE (specs/2026-10-06-gen-merge-declat-linear-spec.md).
   # The declaration addresses of the seeds of `id`, the nested node placed by `p`, aligned with
   # `p.defs` (`seedsOf`): its host's group addresses (`nestedDeclAts`) under the host's own anchors,
   # the host's seeds' addresses in turn, then the key walk's steps past the group ordinal and
@@ -7607,7 +7605,7 @@ let
   # `deepSubmodule` row prices.
   seedDeclAts =
     let
-      # ── THE DECLARATION ADDRESS OF A SEED (den-hoag-8hlo3 U1; design 2026-09-30 §1, ADR-0034's rider) ──
+      # ── THE DECLARATION ADDRESS OF A SEED (design 2026-09-30 §1, ADR-0034's rider) ──
       # Each position's seed definitions, as `positions` holds them, each spelled as the place it was
       # DECLARED: the declaring module's anchor, the option path, and the structural path the discharge
       # took (`declAtsOfGroup`, then the key walk's own steps past the group ordinal and `"value"`). A
@@ -7698,13 +7696,13 @@ let
             i = if fi + k < nTop then fi + k else fi + k - nTop;
           in
           if fi < nTop && topPlain then top i "a:${toString i}" else anch (builtins.elemAt graph fi);
-      # Each group's seed declaration addresses (den-hoag-8hlo3 U1), aligned with `definitions`, given
+      # Each group's seed declaration addresses, aligned with `definitions`, given
       # the tree's module anchors (`declAnchorOf`).
       nestedDeclAts =
         inputs: anchorOf:
         map (declAtsOfGroup inputs.normalize anchorOf) inputs.leaves
         ++ optional inputs.freeform.declared (map (d: anchorOf d.modIndex) inputs.freeform.defs);
-      # ONE OPTION GROUP'S DECLARATION ADDRESSES (den-hoag-8hlo3 U1), aligned with its `definitions`: the
+      # ONE OPTION GROUP'S DECLARATION ADDRESSES, aligned with its `definitions`: the
       # same discharge, priority and order passes in their path-carrying twin (`addressedDefs`), seeded
       # with each definition's declaring module's anchor (`anchorOf modIndex`; `anchorOf null` for the
       # option's default) and the option path, so a surviving definition keeps the address it was
@@ -7788,7 +7786,7 @@ let
     # reads it, `rest ++ n.modules`, the authored `n.modules ++ rest` rotated, built where the two halves are
     # still apart (`moduleClosure` reads it for the modules). Inline at each branch: a let-bound helper is a
     # thunk on every child.
-    # A MODULE NODE (den-hoag-470xp) answers its closure entry off the host's position record, as a
+    # A MODULE NODE answers its closure entry off the host's position record, as a
     # container node reads its definitions (arm (B)), and never a tree evaluation.
     if p.mode == "module" then
       {
@@ -7804,7 +7802,7 @@ let
     # partial knot, built here so that only a partial child pays for it, and selected as the call's head so
     # that every other child pays no argument for the choice. With an empty seed too: its declared defaults
     # are a definition at `mkOptionDefault` there as they are under one empty definition, or the empty
-    # value would beat a later `mkDefault` at the default priority (den-hoag-5ov3p gate C1).
+    # value would beat a later `mkDefault` at the default priority.
     else if p.defs == [ ] then
       (if n.partial or false then closedChildPartial else closedChild) m.carried m.inherited (
         {
@@ -7946,7 +7944,7 @@ let
     positioned = true;
   };
   # THE ONE WAY a tree is closed by the name placeholder: its module set gains `namePlaceholder` last and its knot
-  # states it, in one act, so `_own.holds` reads the knot and compares no module value (den-hoag-p16jh).
+  # states it, in one act, so `_own.holds` reads the knot and compares no module value.
   # Applied to its knot once, at a binding below, so a call pays no knot of its own.
   closedTree =
     knot:
@@ -8039,7 +8037,7 @@ let
       # and the body, which decides by `declarationGuard ? flat`, computes its own. On an open set the
       # guard therefore returns the stratum-1 record too, where it used to return `null`, and the
       # body's `? flat` reads keep that record live for the evaluation's lifetime (measured: max RSS
-      # +1.5–5 MB, `gc.heapSize` unmoved; den-hoag-c7jkw.3 landing gate). The syntax
+      # +1.5–5 MB, `gc.heapSize` unmoved). The syntax
       # checks, the spine merge and the spine walk stay the guard's own and stay eager. Closedness is
       # decided once, in `declarationStratumWith`, spelled inline in primops: a named predicate costs
       # a load thunk.
@@ -8112,10 +8110,10 @@ let
         r:
         let
           # The type's module set, as nixpkgs' `submoduleWith` publishes the list its evaluation is built
-          # over (`regularModules`, den-hoag-1k5mi): the placeholder, the type's own modules located by
+          # over (`regularModules`): the placeholder, the type's own modules located by
           # their declaring file (`setDefaultModuleLocation`), then a positioned evaluation's
           # `{ _module.args.name = last loc; }`, then its definitions. The tree over no definitions is still
-          # named (den-hoag-d2o0g OQ3). The groups are the `_module.args` record's (`_own`); an evaluation
+          # named. The groups are the `_module.args` record's (`_own`); an evaluation
           # its importer locates (`root`) is one of the two that name it, so its own modules are never
           # published unlocated.
           moduleSet =
@@ -8140,8 +8138,8 @@ let
               throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
             else
               modList;
-          # ONE fold value, whose two evaluating forms READ the tree rather than evaluate it
-          # (den-hoag-n6dh7 items 1, 4, 5). The tree is a child of the one evaluation that holds it,
+          # ONE fold value, whose two evaluating forms READ the tree rather than evaluate it.
+          # The tree is a child of the one evaluation that holds it,
           # and `threaded` / `threadedReported` read it through that evaluation's accessor: the site
           # names this tree's `nests`, the fold's `loc` and its `defs`. `threaded` is the STRICT fold,
           # for every site that carries no undeclared report (a container element, a freeform plane):
@@ -8199,7 +8197,7 @@ let
                 }
               );
           };
-          # The nested tree AS DATA (den-hoag-n6dh7 item 1): what its child evaluates, field for
+          # The nested tree AS DATA: what its child evaluates, field for
           # field: `entry` is one definition read as `defsAsModules false` reads it (every definition
           # is a module, as the reference `(evalModules …).type` reads it), `empty` is the arguments
           # of the fold over no definitions, `calledMode` is the pair a called site's child runs in,
@@ -8223,8 +8221,8 @@ let
           };
           # The fold over no definitions, CALLED, refuses (item 1): an undefined tree is the child
           # with an empty seed, which the threaded fold reads (`threadedAs`).
-          # THE FOLD OVER NO DEFINITIONS OF AN EVALUATION'S OWN TYPE IS A CHILD OF THAT EVALUATION
-          # (den-hoag-8qenh, OQ1 (C), OQ6 (c′)): the `type` NTA's child, with an empty seed, a node of
+          # THE FOLD OVER NO DEFINITIONS OF AN EVALUATION'S OWN TYPE IS A CHILD OF THAT EVALUATION:
+          # the `type` NTA's child, with an empty seed, a node of
           # the one evaluation reached on demand and never enumerated; each child's own type nests one
           # level deeper, as each nixpkgs `base` does, and nothing cuts the run: a read that never
           # ends aborts as nixpkgs' does (ADR-0033's price for non-well-founded lazy data). An
@@ -8553,7 +8551,7 @@ let
           # `declaredPairs`, `declLeafEntries`, `moduleDefFootprint`, `declaringSitesAt`) consumes
           # `allOptions` or a value traced back to it, so guarding the producer here covers all
           # five tags at any nesting depth on both the `.options` and `.config` planes.
-          # THE RESOLUTION LEVELS (den-hoag-2tna3). A node the staged passes left unresolved (`pending`) reads this
+          # THE RESOLUTION LEVELS. A node the staged passes left unresolved (`pending`) reads this
           # evaluation at declaration time. Level 0 serves no such node. Level l is this evaluation with every node
           # decided below l as served read off its own fixpoint, and every other one raising its refusal. A node is
           # decided at the first level its declaration, read there, answers without a throw: served if it states no
@@ -8851,10 +8849,10 @@ let
           # The rich option merge (`{ value; prov }`): the realizer reads BOTH the value tree and the
           # provenance tree from one shared discharge/priority pass per declared leaf. It rides the
           # descent's context, with this node's `reader`, through which a declared option that may
-          # nest reads its nested trees as this node's `nested` children (den-hoag-n6dh7 item 5);
+          # nest reads its nested trees as this node's `nested` children;
           # `prefix` makes the option's group its path within the tree.
           #
-          # On a PARTIAL knot (den-hoag-5ov3p) the record's `value` is a definition again, as
+          # On a PARTIAL knot the record's `value` is a definition again, as
           # `mergeDefsPartial`'s is: the winners' value under the priority that selected them (bare at the
           # default priority), and with no winners the monoid's identity. The declared default is one of the
           # definitions, at `mkOptionDefault`, so a default-only option is that definition. `prov`,
@@ -8953,7 +8951,7 @@ let
           # The one-winner path attempts no merge: it keeps its current cost and its current type
           # IDENTITY, which is what `strict.nix`'s throw-on-unknown default depends on.
           # The freeform declarations by KEY, value unforced: the candidates below, and the
-          # `nested` product's test for a freeform group (den-hoag-i4c0n), which must not force a type.
+          # `nested` product's test for a freeform group, which must not force a type.
           freeformDeclared =
             map topFreeformEntry (filter hasTopFreeform flat) ++ concatMap moduleFreeformEntries pushed;
           freeform =
@@ -9033,7 +9031,7 @@ let
               # `pushedDownDefinitionsByName`), so each key is answered by a lookup rather than a scan of
               # `pushed`. Only the declared keys are grouped (`intersectAttrs opts`): the undeclared ones
               # are grouped by `ownUnmatched` into their own records, so no definition is recorded twice.
-              # Each list keeps `pushed`'s order, the module-union order the merge reads (den-hoag-z75vj).
+              # Each list keeps `pushed`'s order, the module-union order the merge reads.
               # A definition here is a tree of definitions, so one that is not an attrset once pushed
               # (`config = mkIf c true`, `group = 5` at a declared group) is refused by name, catchable,
               # as nixpkgs' `mergeModules'` refuses it (`checkedConfigs`). The refusal is raised here,
@@ -9139,7 +9137,7 @@ let
               # every key of every definition, so it takes `[ ]` exactly where the grouping would build
               # it, and it forces each `p.attrs` in `pushed` order as the grouping does. On a level WITH
               # an undeclared key (a freeform level) the test is paid in front of the grouping, about 8 B
-              # per key (den-hoag-r8y89 c3; den-hoag-c7jkw.3).
+              # per key.
               ownUnmatched =
                 if
                   all (
@@ -9206,7 +9204,7 @@ let
                 else
                   ownUnmatched
                   ++ concatMap (x: if x ? group then x.m.unmatched else [ ]) (builtins.attrValues declaredPairs);
-              # ROUTED-LEAVES EXPOSURE (den-hoag-n6dh7 L5c, "one routing"): `declaredPairs`, `subDefs`,
+              # ROUTED-LEAVES EXPOSURE ("one routing"): `declaredPairs`, `subDefs`,
               # `opts` and `loc` are the descent this walk already ran to route each def to its declared
               # name. Exposing them by `inherit` binds an attribute directly to the existing thunk (no
               # new allocation); `realizedLeaves` reads them to derive `_nested`'s leaf list instead of
@@ -9972,8 +9970,8 @@ let
           # `warmFrom`/`coreShortCircuit` default off.
           #
           # MEMBERSHIP IS DECIDED BY THE DECLARATION, never by inspecting a value (ADR-0034's three
-          # regimes, read onto this walk; owner-ruled 2026-09-25 on den-hoag-72izy, reversing
-          # den-hoag-9iobq's value-first rule 1). An instance is a position whose declaration
+          # regimes, read onto this walk; owner-ruled 2026-09-25, reversing
+          # the earlier value-first rule). An instance is a position whose declaration
           # declares an `id_hash` option — what the one mint stamps (gen-schema `lib/id-hash.nix`).
           # So the walk forces container and group spines and each instance's `id_hash`, and no
           # other declared leaf: an undefined or throwing leaf nobody read stays unread, as cold
@@ -10210,7 +10208,7 @@ let
                   # EACH CONFIG IS WALKED WITH ITS OWN TREE. `warmFrom` is a prior result record, and its
                   # map is its own `warmDecision.priorIdentities`, walked over its own tree once and shared by
                   # every warm evaluation started from it, so the prior's minted instances are not re-walked
-                  # by each evaluation started from it (den-hoag-xrh86).
+                  # by each evaluation started from it.
                   # Using `allOptions` for both would be wrong and silently so: a decl-side edit that
                   # ADDS an option is the discrimination the warm path exists to make, and one that
                   # REMOVES an option leaves the next tree under-describing the prior config.
@@ -10237,7 +10235,7 @@ let
             values = realized.value;
             # What the whole-value judgement (`lib/types.nix` `verifyValue`) reads beside them, bound to the
             # evaluation's own values: the declared tree, and the definitions no declared option owns with the
-            # freeform type that folds them (den-hoag-2wo5a).
+            # freeform type that folds them.
             inherit
               allOptions
               freeform
@@ -10421,10 +10419,10 @@ let
               };
           };
           options = allOptions;
-          # THE NESTED POSITIONS OF THIS TREE (den-hoag-n6dh7 item 2): one group per declared
+          # THE NESTED POSITIONS OF THIS TREE: one group per declared
           # option, in declaration order, and one for the freeform plane, last. Read by the minting
           # knot alone, and built only on an evaluation that mints.
-          # THE MODULE GRAPH OF THIS TREE (den-hoag-470xp): the closure the family `nta.modules` mints
+          # THE MODULE GRAPH OF THIS TREE: the closure the family `nta.modules` mints
           # from, one node per entry, and only when the family is read (`knotModules`).
           _flat = flat;
           _modList = modList;
@@ -10649,7 +10647,7 @@ let
         # The tree AS a type — lets a parent tree nest this one (submodule recursion / freeform). Nested
         # evals are always COLD (no `warmFrom` threaded) — a documented boundary, like provenance's.
         #
-        # ── AN OPTION TYPE, BUILT AT THE CROSSING SITE (den-hoag-foreign-mount-parity-knhyg) ─────────
+        # ── AN OPTION TYPE, BUILT AT THE CROSSING SITE ─────────
         # The value is a type of the vocabulary's own kind, built by `strategies.defineType` exactly as
         # `submodule` is (`lib/types.nix` `mkSubmodule`): a fold, a domain, a carried module set and its
         # rebuild, a relation, and the substructure triple. `defineType` is the one crossing site, so
@@ -10685,7 +10683,7 @@ let
   evalModuleTreeClosed = closedRoot true false;
   evalModuleTreeNestedClosed = closedTree knotNested true false;
 
-  # The published door is OPTIONS FIRST, `modules` LAST (den-hoag-7gp66 P2, R7): the closed options
+  # The published door is OPTIONS FIRST, `modules` LAST: the closed options
   # set is a `prelude.door`, refused by name and catchably at `evalModuleTree opts`'s own WHNF, so
   # `evalModuleTree { specialArgs = …; }` is a value a caller can map over module lists. The module
   # list is the subject, a positional operand with no field contract. The `{ }` options call takes
@@ -10788,7 +10786,7 @@ in
     # DRIFT from the engine's. This group is EXACTLY what the lint consumes, and none of it is on the
     # public `lib/default.nix` surface.
     isOptLeaf
-    # The module-classification key lists themselves (den-hoag-1n12c) — published on `core` so the
+    # The module-classification key lists themselves — published on `core` so the
     # public `moduleSyntax` record (lib/default.nix) can be built from the SAME bindings `configOf`
     # enforces with, never a second spelling of them.
     structuringKeys
@@ -10816,11 +10814,11 @@ in
     # `mergeElemTypes`): an operand there is a sub-tree of one the entry already walked.
     mergeTypesWithin
     mergeTypesReasonWithin
-    # A nested tree's position record and the report mode its child evaluates in (den-hoag-n6dh7),
+    # A nested tree's position record and the report mode its child evaluates in,
     # on the internal seam for the key walk that mints the children.
     nestedPosition
     positionChildMode
-    # The nested tree's door and the engine's threaded twin (den-hoag-n6dh7 items 4, 5, 7): the
+    # The nested tree's door and the engine's threaded twin: the
     # containers in `./types.nix` fold each element through the twin, and the suites read the door.
     nestedTreeAt
     emptyTreeAt

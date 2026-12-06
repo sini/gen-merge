@@ -1,4 +1,4 @@
-# A ONCE-DECLARED GEN NESTING TYPE'S OWN MODULES SIT ONE LEVEL DOWN (den-hoag-yjmwc): nixpkgs hands each own
+# A ONCE-DECLARED GEN NESTING TYPE'S OWN MODULES SIT ONE LEVEL DOWN: nixpkgs hands each own
 # module of a type it locates (`mergeOptionDecls` → `fixupOptionType`, wherever the option's type forwards a
 # module set) through `setDefaultModuleLocation`, so its definitions sit one breadth-first level below the
 # seeds' and are read first. gen-merge's engine over gen's twin type reads them in the same order. The level
@@ -18,7 +18,7 @@
 # `gm` cells: `expr` is gen-merge's engine over gen's types and `expected` nixpkgs' engine over nixpkgs' types.
 # `br` cells: `expr` is nixpkgs' engine over gen's types (the export bridge, whose depth-two child is gen's).
 # `gmnp` cells: `expr` is gen-merge's engine over nixpkgs' types, where a redeclared option's module set is located
-# once, by the declaration fold, and not again at the mount (den-hoag-coek8).
+# once, by the declaration fold, and not again at the mount.
 # RED (no root order): `[ "def" "def2" "q" ]` where nixpkgs reads `[ "q" "def" "def2" ]`.
 {
   genMerge,

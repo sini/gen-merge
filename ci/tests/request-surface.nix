@@ -1,4 +1,4 @@
-# THE REQUEST / RESULT SURFACE nixpkgs' `evalModules` serves (den-hoag-l23bt, den-hoag-d2o0g): the
+# THE REQUEST / RESULT SURFACE nixpkgs' `evalModules` serves: the
 # `class` request field and the `_class` argument, `extendModules` and `moduleType` as arguments,
 # `extendModules` as a result field, and the result's `_type`, `class` and `graph`. Every cell is one expression read on both engines:
 # `expr` is gen-merge's reading and `expected` is nixpkgs' reading of the same expression. A refusal
@@ -364,7 +364,7 @@ let
       # an evaluation's own type deep-forces through its empty value, the module set over no
       # definitions: alone, with a throwing default, as a container element, and read for a value
       # `moduleType`: the evaluation's own type, as an argument; its regress serves every finite read
-      # however deep (den-hoag-8qenh C17), and a positioned evaluation's carries its position's `name`
+      # however deep, and a positioned evaluation's carries its position's `name`
       argNames =
         read
           (ev {

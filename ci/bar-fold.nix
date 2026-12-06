@@ -1,4 +1,4 @@
-# The gating oracle of every replacement bar's `--fold` (den-hoag-5ea43): the four shipped bars, run with no
+# The gating oracle of every replacement bar's `--fold`: the four shipped bars, run with no
 # evaluator, which is the fold's own regime, so a sandboxed check, the same in every CI column. The cells are
 # `bar-fold-cells.bash`; this derivation holds their COUNT, with equality, because a run that silently
 # collects fewer cells reads exactly like a green.

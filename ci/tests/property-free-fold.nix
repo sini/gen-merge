@@ -1,4 +1,4 @@
-# A CALLER'S DEFINITION RECORDS REACH A FOLD AS THE SPINE HANDS THEM (den-hoag-c922w): `mergeDefsWith` folds a list
+# A CALLER'S DEFINITION RECORDS REACH A FOLD AS THE SPINE HANDS THEM: `mergeDefsWith` folds a list
 # whose values carry no property marker without discharge, `filterOverrides` or the order pass, which are the identity
 # on its values, and hands the engine's own records on whole. The passes project each record to `{ file; value; }`, so
 # the published `mergeDefs` projects a caller's records to that shape where they enter: a fold that reads its

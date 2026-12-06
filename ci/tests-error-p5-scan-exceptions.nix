@@ -1,6 +1,6 @@
 # P5's EXCEPTIONS REGISTER: the (operation, arm) cells of `./tests-error-p5-scan.nix` that do not answer or
 # refuse BY NAME, enumerated and argued (ADR-0025 item 1). Each entry names its class and the class carries
-# the argument. Every class is the population den-hoag-jmwbf works down; fixing an entry changes what the
+# the argument. Every class is a population still to be worked down; fixing an entry changes what the
 # construct refuses, which owes a gen-demo declaration, so none is fixed here.
 #
 # An excepted cell asserts the COMPLEMENT of the verdict: an entry whose cell is fixed, or starts answering,
@@ -10,13 +10,13 @@
 # The population: 149 cells, by class list 52, assertion 45, set 30, json 9, call 8, unprefixed 4, string 1.
 let
   class = {
-    list = "the operation takes its argument as a list and indexes or folds it without asking its domain first, so a non-list reaches the interpreter: `expected a list but found …`, naming neither the operation nor the input. The class `refusingOutside` closed for the structural containers. Disposition: den-hoag-jmwbf.";
-    set = "the operation takes its argument as an attribute set and selects from it without asking its domain first, so a non-set reaches the interpreter: `expected a set but found …`, naming neither the operation nor the input. Disposition: den-hoag-jmwbf.";
-    assertion = "a bare `assert` guards the argument. It is catchable, but it refuses with the interpreter's `assertion … failed`, which names no library and no operation, and the item asks for a NAMED refusal. Disposition: den-hoag-jmwbf.";
-    json = "the fold serialises a value carrying a function (`builtins.toJSON`) to render it, and aborts `cannot convert a function to JSON` instead of refusing the definition by name. Disposition: den-hoag-jmwbf.";
-    call = "the operation applies a value it never checked is callable: `attempt to call something which is not a function`. Disposition: den-hoag-jmwbf.";
-    string = "the operation interpolates its argument's elements as strings without asking their domain: `expected a string but found …`. Disposition: den-hoag-jmwbf.";
-    unprefixed = "the refusal is NAMED and catchable, but carries no `gen-<lib>` prefix: the undeclared-option refusal in nixpkgs' own wording (`The option … does not exist`, kept for parity by den-hoag-95i5r), and gen-types' `identity:` refusals. Whether the verdict admits these prefixes or the texts take one is a design question for the disposition row, not a defect this register hides. Disposition: den-hoag-jmwbf.";
+    list = "the operation takes its argument as a list and indexes or folds it without asking its domain first, so a non-list reaches the interpreter: `expected a list but found …`, naming neither the operation nor the input. The class `refusingOutside` closed for the structural containers.";
+    set = "the operation takes its argument as an attribute set and selects from it without asking its domain first, so a non-set reaches the interpreter: `expected a set but found …`, naming neither the operation nor the input.";
+    assertion = "a bare `assert` guards the argument. It is catchable, but it refuses with the interpreter's `assertion … failed`, which names no library and no operation, and the item asks for a NAMED refusal.";
+    json = "the fold serialises a value carrying a function (`builtins.toJSON`) to render it, and aborts `cannot convert a function to JSON` instead of refusing the definition by name.";
+    call = "the operation applies a value it never checked is callable: `attempt to call something which is not a function`.";
+    string = "the operation interpolates its argument's elements as strings without asking their domain: `expected a string but found …`.";
+    unprefixed = "the refusal is NAMED and catchable, but carries no `gen-<lib>` prefix: the undeclared-option refusal in nixpkgs' own wording (`The option … does not exist`, kept for parity), and gen-types' `identity:` refusals. Whether the verdict admits these prefixes or the texts take one is a design question for the disposition row, not a defect this register hides.";
   };
 in
 {

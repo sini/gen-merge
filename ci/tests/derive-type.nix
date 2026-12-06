@@ -1,4 +1,4 @@
-# `deriveType` — A DERIVED TYPE KEEPS ITS DERIVATION (den-hoag-5kic).
+# `deriveType` — A DERIVED TYPE KEEPS ITS DERIVATION.
 #
 # `base // Δ` over a completed type keeps the base's check and fold and loses everything closed over
 # the base's knot: it merges with itself to its base, rebuilds to its base, is absorbed by its base,
@@ -244,7 +244,7 @@ in
         fold = true;
       }) bases;
     };
-    # C6 — identity (ADR-0034): minted per component by default (den-hoag-6orb8 U2.3), never the
+    # C6 — identity (ADR-0034): minted per component by default, never the
     # base's.
     test-a-derivation-does-not-mint-as-its-base = {
       expr = {

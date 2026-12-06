@@ -1,5 +1,5 @@
 # A foreign record crossing a door comes back closed under the rebuilds a fold calls on it, with its check and its
-# `verify` stated where that fold asks membership (den-hoag-dw8d3, den-hoag-kw5bx, den-hoag-f66c6). nixpkgs' union
+# `verify` stated where that fold asks membership. nixpkgs' union
 # chooses a v2 member by its merge's `headError` and a non-v2 member by `check` per definition, so a `verify` stated
 # only in the merged value commits the union to the member and then refuses: these cells hold the union's choice. A
 # stock host redeclaring the copy rebuilds it through `typeMerge`, and its freeform plane through `substSubModules`:
@@ -355,7 +355,7 @@ in
       };
     };
     # D: the check `mkOptionType` carries over a re-homed nixpkgs container is stated in its `merge.v2`'s `headError`,
-    # the only part of it nixpkgs' fold reads, beside the definition the check admits (den-hoag-qb4hj)
+    # the only part of it nixpkgs' fold reads, beside the definition the check admits
     test-a-check-carried-over-a-rehomed-container-is-stated-in-its-head-error =
       let
         either = gm.mkOptionType (np.addCheck (np.either gSub np.str) notA2);

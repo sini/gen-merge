@@ -1,5 +1,5 @@
-# A COPY STATING `getSubModules = null` CONTRIBUTES NO MODULE SET OF ITS OWN (den-hoag-y4w78), AND A DECLARATION LIST
-# STATING NONE MOUNTS THE SETS ITS COPIES CARRY (den-hoag-b9fl0). nixpkgs reads a declaration's module set off its
+# A COPY STATING `getSubModules = null` CONTRIBUTES NO MODULE SET OF ITS OWN, AND A DECLARATION LIST
+# STATING NONE MOUNTS THE SETS ITS COPIES CARRY. nixpkgs reads a declaration's module set off its
 # `getSubModules` alone: `mergeOptionDecls` collects a declaration's set only where it is not `null`, and `fixupOptionType`
 # rebuilds the merged type over the collected list, except where that list is empty (nixpkgs d17afff), where it keeps the
 # merged type, the join of the copies' functors, which carries the union of their sets. So a nulled copy declared twice
@@ -91,7 +91,7 @@ let
         mkO = gm.mkOptionType;
       }
       .${d};
-  # each class's repro (den-hoag-58ja3 scout v1 `repro1.nix`), as a function of whether its copy is nulled
+  # each class's repro, as a function of whether its copy is nulled
   classesOver = sub: {
     # a door re-derives the module set from the copy's carried `substructure`
     N-D = {
@@ -242,7 +242,7 @@ let
 in
 {
   flake.tests.nulled-module-set =
-    # declared two, three and four times, gen's and a foreign module set: served as the twin serves (den-hoag-b9fl0)
+    # declared two, three and four times, gen's and a foreign module set: served as the twin serves
     nl.foldl' (a: b: a // b) { } (
       nl.mapCartesianProduct
         (
@@ -496,7 +496,7 @@ in
     )
     // {
       # a door's return over a type whose element is the door's own return reads its module set lazily: forcing it at the
-      # door ends in infinite recursion (den-hoag-y4w78 P1)
+      # door ends in infinite recursion
       test-control-a-self-referential-type-through-define-type-reads-its-module-set =
         let
           s = gm.types.defineType (gm.types.listOf s);

@@ -1,4 +1,4 @@
-# ONE VALUE IS DECIDED WITHOUT THE PHRASE (den-hoag-olrmz N1). Two declarations of one option whose types
+# ONE VALUE IS DECIDED WITHOUT THE PHRASE. Two declarations of one option whose types
 # differ ONLY in their phrase (`description`, or `descriptionClass`) are one value to the merge step: the wrapped
 # check each states is kept, so a rejected value is refused in either declaration order, and the merged type
 # publishes the phrase nixpkgs' merge publishes, its functor rebuild's, in either order (owner-ruled 2026-10-12:
@@ -78,7 +78,7 @@ let
   npTwin = orders (np.addCheck np.int noOne);
   each = f: builtins.mapAttrs (_: x: builtins.mapAttrs (_: f) (orders x)) families;
 
-  # ── THE SUBJECT LEAVES OUT A MODULE SET'S OWN EVALUATION (den-hoag-stage3-rolesmet-nestedtypes-xr243) ──
+  # ── THE SUBJECT LEAVES OUT A MODULE SET'S OWN EVALUATION ──
   # On a record stating a module set, `nestedTypes`, `unroledNested` and `descriptionClass` are outputs of that
   # set's evaluation, and "one value" never forces them: the set itself is compared. On any other record
   # `nestedTypes` is the carrying spelling and is still compared.
@@ -127,7 +127,7 @@ let
       gL
       (gL // { unroledNested.x = gt.str; })
     ];
-    # the module set evaluated over no definitions is an output of that set too (den-hoag-7fb0k)
+    # the module set evaluated over no definitions is an output of that set too
     gGraftEmpty = [
       gSub
       (gSub // { emptyValue.value.a = 5; })
@@ -141,7 +141,7 @@ let
       (gL // { emptyValue.value.x = 5; })
     ];
   };
-  # ── A REWRITTEN CHECK DECLARED THREE AND FOUR TIMES (den-hoag-7fb0k) ─────────────────────────────────────────
+  # ── A REWRITTEN CHECK DECLARED THREE AND FOUR TIMES ─────────────────────────────────────────
   # One check-rewritten copy of gen's submodule declared N times: from N = 3 the accumulator's kept record and the
   # next declaration hold two evaluations of one module set as their `emptyValue`, which one value no longer compares.
   # Both spellings of the rewrite, with no container and below gen's `attrsOf`, on gen's engine, and on nixpkgs'
@@ -181,7 +181,7 @@ let
       nixpkgsKeyed3 = onNixpkgs gt.attrsOf (x: { k = x; }) 3 r val;
       nixpkgsKeyed4 = onNixpkgs gt.attrsOf (x: { k = x; }) 4 r val;
     }) rewritten;
-  # ── A GEN CONTAINER OVER A REWRITTEN CHECK, UNDER NIXPKGS' ENGINE (den-hoag-umpfd) ─────────────────────────────
+  # ── A GEN CONTAINER OVER A REWRITTEN CHECK, UNDER NIXPKGS' ENGINE ─────────────────────────────
   # nixpkgs' fixup rebuilds a declared gen container over its element (`substSubModules`), and a `//` copy's rebuild
   # is its base's, so the container's rebuild carries the copy's check (`rebuildClosed.element`). Every container whose
   # rebuild re-carries an element, N = 1..8: {a=1} and {a=3} served, {a=2} refused. Both gen rewrites, and nixpkgs'

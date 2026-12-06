@@ -1,4 +1,4 @@
-# THE ENGINE'S OWN OPTION NAMES (`engineOptionNames`, den-hoag-jbddy) — the names an option tree serves
+# THE ENGINE'S OWN OPTION NAMES (`engineOptionNames`) — the names an option tree serves
 # beside the declared ones, per shape, read without evaluating a submodule. Each shape's record is the
 # root of that shape's `getSubOptions` here and in nixpkgs. The process plane pins that reading it runs
 # no evaluation (`engine-option-names`, ci/tests-process.nix).

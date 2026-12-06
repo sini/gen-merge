@@ -1,5 +1,5 @@
-# `deriveType` over a `verify`-stating copy of a nixpkgs container of a gen submodule EVALUATES THE DEFINITION
-# (den-hoag-mym0d D3). The import re-homes the stock container and hands the overlay back unhomed, so without the
+# `deriveType` over a `verify`-stating copy of a nixpkgs container of a gen submodule EVALUATES THE DEFINITION.
+# The import re-homes the stock container and hands the overlay back unhomed, so without the
 # overlay riding on that re-home the derivation's fold is a leaf's: a definition `{ a = 1; }` is served as itself,
 # the submodule's own `b` default never applied. One cell per container and copy kind, each read in nixpkgs'
 # `lib.evalModules` and in gen's `evalModuleTree`, as the option's own type and inside `either _ int`: an admitted
@@ -7,7 +7,7 @@
 # The `verify` that admits everything rejects nothing, so its `{ a = 2; }` is served evaluated too.
 # The exception is a `// { check }` copy of a union (`either`, `oneOf`), which states no module set: in gen's
 # engine it is the ad-hoc override nixpkgs refuses, so gen refuses it by name, the admitted definition too. In
-# nixpkgs' `lib.evalModules` the derivation still serves it, an open defect (den-hoag-8irpj) pinned here as it
+# nixpkgs' `lib.evalModules` the derivation still serves it, an open defect pinned here as it
 # reads, not as law.
 # Red, every cell, with the overlay left unhomed in `deriveTypeCore`.
 { genMerge, nixpkgsLib, ... }:
@@ -174,7 +174,7 @@ let
         ]
     );
   # the ad-hoc override on a union, refused in gen's engine; the nixpkgs-engine rows read as they do, an open
-  # defect (den-hoag-8irpj)
+  # defect
   adHocUnion =
     cn: kn:
     kn == "checkVerify"

@@ -1,6 +1,6 @@
 # A check nixpkgs' `addCheck` states over a nixpkgs submodule is enforced in gen's engine, alone and
 # beside another submodule declaration, at the top and as a container's element, through a gen
-# container too (den-hoag-8ip0d).
+# container too.
 #
 # nixpkgs rebuilds a module-set type at declaration (`fixupOptionType`, `substSubModules`), which
 # erases a wrapper's check, and a declaration fold joins module sets without one, so nixpkgs serves a
@@ -115,7 +115,7 @@ in
       expr = nested [ (np.attrsOf (gt.attrsOf W)) ];
       expected = enforced;
     };
-    # an ad-hoc `// { check }` override of a nixpkgs submodule is the same check (den-hoag-ukitj): beside
+    # an ad-hoc `// { check }` override of a nixpkgs submodule is the same check: beside
     # a gen submodule and as an element, what it admits is served and what it rejects is refused
     test-an-ad-hoc-override-of-a-submodule-is-enforced-as-a-wrapper-is = {
       expr =
@@ -276,7 +276,7 @@ in
         };
       };
     # a checked nixpkgs submodule as a member of gen's `either` or `oneOf`: the union merges its members
-    # pairwise, and a member's join at a module set is met as every step's is (den-hoag-78k2m), raw and
+    # pairwise, and a member's join at a module set is met as every step's is, raw and
     # through `mkOptionType`, beside the plain submodule's union, after it, and twice
     test-a-checked-nixpkgs-submodule-as-a-union-member-is-enforced-redeclared =
       let
@@ -339,7 +339,7 @@ in
         };
       };
     # the same record as the `freeformType` of two modules: the freeform plane's steps are met too, and the
-    # type merge's fixup carries the checks again over its rebuild (den-hoag-78k2m, `mergeTypeDefs`)
+    # type merge's fixup carries the checks again over its rebuild (`mergeTypeDefs`)
     test-a-checked-nixpkgs-submodule-as-a-freeformType-of-two-modules-is-enforced =
       let
         S = np.submodule { options.a = nixpkgsLib.mkOption { type = np.int; }; };

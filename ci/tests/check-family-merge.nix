@@ -64,7 +64,7 @@ let
   owedWhole = tys: val: if builtins.all (ty: ty.check val) tys then "SERVED" else "REFUSED";
 
   # a foreign leaf named `nm` refusing `n`, whose functor rebuilds at its own payload and whose join answers the left
-  # operand: payload-dependent, so two different payloads are two different declarations (den-hoag-auio2)
+  # operand: payload-dependent, so two different payloads are two different declarations
   payrebAs =
     nm: n:
     let
@@ -362,9 +362,9 @@ in
     #
     # `shared-completed-bad`: an author NAMED `int` (check: even) whose completed answer renames
     # neither operand is read as an exact gen join, and the join is the author's own gen data. The
-    # door's return closes that data (`typeMergeRel`'s merged record, den-hoag-dyagb), so the join
+    # door's return closes that data (`typeMergeRel`'s merged record), so the join
     # carries the author's check and 3 is refused, as the meet owes (ADR-0039).
-    # ★ den-hoag-hnd82's BOUNDARY is now the author declared through no door, in nixpkgs' engine:
+    # ★ The BOUNDARY is now the author declared through no door, in nixpkgs' engine:
     # its answer is still trusted as exact (hnd82's `lossy.nix`: six `bare` rows stand, the seventh
     # is this cell's, closed here).
     test-an-author-relation-s-renaming-join-is-met =
@@ -512,7 +512,7 @@ in
     };
 
     # A MERGE THAT WOULD DROP A WRAPPER'S CHECK MEETS IT, AT EVERY DEPTH (`mergeTypes`, lib/modules.nix;
-    # den-hoag-l1j4q, owner-ruled 2026-10-06). `addCheck` over a gen record keeps its base's name and
+    # owner-ruled 2026-10-06). `addCheck` over a gen record keeps its base's name and
     # relation, so the relation answers the bare base; the step restricts that answer by the wrapper's
     # check (`interface.metWith`), so the pair merges to the base's record and rejects what the wrapper
     # rejects: wrapper first or second, under a gen parametric, under a container, and in a
@@ -554,7 +554,7 @@ in
       };
 
     # A MET RECORD MERGED AGAIN KEEPS THE ENUM UNION (`interface.meetOf`'s `typeMerge`, which meets the
-    # next join through `metWith`; den-hoag-n8cpq item 2 on the meet). Three nixpkgs `enum`s over one
+    # next join through `metWith`). Three nixpkgs `enum`s over one
     # member each fold, in gen's engine, to their union in every order, so the member of the operand
     # joined last is served as nixpkgs serves it; a wrapper over a widened operand is still met, so the
     # value it rejects is rejected in every order while its other member is served, and also where
@@ -640,7 +640,7 @@ in
         all6 = r: builtins.genList (_: r) 6;
         # two constructions of one name and payload beside gen's `int`, at three and four declarations: the first step's
         # join is a declaration's own tree, so the declaration it meets is owed whole there, and the value either
-        # refinement rejects is rejected in every order (den-hoag-ob4k0), at the top and one role down
+        # refinement rejects is rejected in every order, at the top and one role down
         refinedAt =
           let
             shapes = {
@@ -938,7 +938,7 @@ in
       };
 
     # AN ENUM UNDER A STEP-FREE WRAPPER FOLDS TO THE UNION (`interface.metWith`'s `widens`, which reads
-    # the whole parameter tree; den-hoag-kbiu2). Two nixpkgs `nullOr`, `uniq` or `either` declarations over
+    # the whole parameter tree). Two nixpkgs `nullOr`, `uniq` or `either` declarations over
     # one-member enums are relativised to their own parameters as the bare enums are, so each member is
     # served in both orders, as nixpkgs serves it, and a value in no member is still rejected. Under a
     # step (`listOf`) the element level reaches the same union. A wrapper under the `nullOr` stays owed:
@@ -1011,7 +1011,7 @@ in
         };
       };
 
-    # A GEN ENUM UNDER A NIXPKGS WRAPPER FOLDS TO THE UNION (den-hoag-kbiu2 over n8cpq item 2): a gen
+    # A GEN ENUM UNDER A NIXPKGS WRAPPER FOLDS TO THE UNION: a gen
     # enum completed under nixpkgs' `enum` row, wrapped by each step-free nixpkgs wrapper and their nests
     # beside the same wrapper over a nixpkgs enum, serves both members in both orders, as nixpkgs serves
     # the all-nixpkgs pair. A value in neither member is still rejected.
@@ -1227,7 +1227,7 @@ in
         };
       };
 
-    # A NIXPKGS `addCheck` AROUND A GEN LEAF IS THE SAME IN EVERY ORDER (den-hoag-7kj5s, ADR-0034's Decision,
+    # A NIXPKGS `addCheck` AROUND A GEN LEAF IS THE SAME IN EVERY ORDER (ADR-0034's Decision,
     # ADR-0039's serve half and its correctness bound). The wrapper is a `//` copy whose only departure from
     # its completion is a witnessed `check`, and the meet carries that check, so the rename witness and the
     # relation's payload read take the copy's CARRIER (`interface.joinRenames`' `bare`, restated at the
@@ -1276,7 +1276,7 @@ in
           "b"
         ];
         # a met record (`y` rejected by its wrapped operand) re-completed by `mkOptionType`: the completion
-        # keeps its witnessed check (den-hoag-59gnz C1), so it is read as its join and the meet owes it the
+        # keeps its witnessed check, so it is read as its join and the meet owes it the
         # met check, in every order.
         recompleted = gm.mkOptionType (
           (gm.evalModuleTree { } [
@@ -1470,7 +1470,7 @@ in
               p = rej;
               bad = rej;
             };
-            # re-completion keeps the met record's witnessed check (den-hoag-59gnz C1), so the meet owes
+            # re-completion keeps the met record's witnessed check, so the meet owes
             # it and every order reads the law's verdict
             recompleted = {
               x = acc;
@@ -1480,7 +1480,7 @@ in
           };
       };
 
-    # A `//` COPY DEPARTING ANYWHERE BUT `check` IS MET IN EVERY ORDER (den-hoag-ndgcz, den-hoag-69w3d).
+    # A `//` COPY DEPARTING ANYWHERE BUT `check` IS MET IN EVERY ORDER.
     # A copy that replaces `verify` keeps its completion's `check`, witness and relation, so the step's
     # owed test (`rewritesCheck`) cannot see it, and the carrier read it as its own record: beside its
     # plain twin the meet dropped its verify (ADR-0025 item 1), and beside nixpkgs' `enum` its verdict
@@ -1523,7 +1523,7 @@ in
             name = "r";
             verify = notA;
           };
-          # den-hoag-69w3d's shape: `check` replaced, `verify` opened
+          # The shape: `check` replaced, `verify` opened
           checkAndVerify = E // {
             check = v: v != "a";
             verify = _: null;
@@ -1886,7 +1886,7 @@ in
           };
       };
 
-    # A RE-COMPLETION DOOR CARRIES A `//` COPY DEPARTING WITHIN ITS CARRIER AS IT IS (den-hoag-5kzqp).
+    # A RE-COMPLETION DOOR CARRIES A `//` COPY DEPARTING WITHIN ITS CARRIER AS IT IS.
     # Re-completed from its gen datum alone, a copy of a completed leaf lost the row its completion was
     # built under (`enum` published its caller's name with no payload, `string` published `string`) and
     # became its own record to every carrier reader, so through `defineType` it was refused where the
@@ -2051,7 +2051,7 @@ in
         };
       };
 
-    # THE IMPORT DOOR CARRIES A `//` COPY DEPARTING WITHIN ITS CARRIER AS IT IS (den-hoag-r23mj). Imported as a
+    # THE IMPORT DOOR CARRIES A `//` COPY DEPARTING WITHIN ITS CARRIER AS IT IS. Imported as a
     # record of its own, a copy of a completed gen type was rebuilt from its own functor and entered unminted,
     # so through `mkOptionType` it was refused where the raw copy is served: beside its gen twin in both orders
     # (`enum`, `struct`, `typedef`; beside a widening gen `enum` the union-admitted `c` too), beside nixpkgs'
@@ -2263,12 +2263,12 @@ in
         };
       };
 
-    # THE TWO CARRIER SPELLINGS AGREE (den-hoag-7kj5s). `interface.joinRenames`' `bare` is restated at the
+    # THE TWO CARRIER SPELLINGS AGREE. `interface.joinRenames`' `bare` is restated at the
     # entry of `default.nix`'s parametric relation rather than shared, for the load gates' cost, so the
     # carrier has two spellings. Each is read off its source and evaluated, and over one population both
     # name the same carrier, the one each record's class states: a `//` copy departing from its
     # completion only at fields the meet owes (`check`, `verify`) or that translate nothing (the
-    # name-carried ones) its completion (den-hoag-ndgcz), the met record `meetOf` built its join, and
+    # name-carried ones) its completion, the met record `meetOf` built its join, and
     # every other record itself — a met record re-completed by `mkOptionType` (its witness is no
     # longer its join's) among them. The population deliberately holds no met record over a foreign join
     # whose `check` is a bare function: `==` decides that witness differently per evaluator (Lix reads
@@ -2456,13 +2456,13 @@ in
               descriptionOnlyCopy = row (sh "e" 0 false) (sh "e" 0 false);
               met = row (sh "g" 1 true) (sh "g" 0 false);
               metOfMet = row (sh "g" 2 true) (sh "g" 0 false);
-              # re-completed, it keeps its witnessed check (den-hoag-59gnz C1): a met record read as its join
+              # re-completed, it keeps its witnessed check: a met record read as its join
               recompletedMet = row (sh "k" 1 true) (sh "k" 0 false);
             };
         };
       };
 
-    # A V2 JOIN WHOSE `check` IS NOT STATED COHERENT WITH ITS MERGE OWES THAT CHECK (den-hoag-a6690, C1). The
+    # A V2 JOIN WHOSE `check` IS NOT STATED COHERENT WITH ITS MERGE OWES THAT CHECK. The
     # partner is nixpkgs' `listOf int` with an ad-hoc `check` (at most one element): its v2 merge never runs that
     # check, nixpkgs' `checkV2MergeCoherence` reason. Declared after gen's `listOf`, the partner IS the join, so the
     # met record's merge also judges the join's own check: a long list is refused in every such sequence.
@@ -2509,7 +2509,7 @@ in
         };
       };
 
-    # A CARRIER GEN DID NOT CONSTRUCT HOLDS A GEN CONTAINER'S FOLD (den-hoag-a6690, C2). A partner stating no gen
+    # A CARRIER GEN DID NOT CONSTRUCT HOLDS A GEN CONTAINER'S FOLD. A partner stating no gen
     # relation (`typeMergeRel`) whose fold never judges an element (`shortLegacy`, `legacy`: a plain merge) is the
     # carrier, so gen's `listOf` / `attrsOf` is held by its own fold beside it and its element check is enforced in
     # every order. Beyond the grid: a stricter gen element beside a constant-functor carrier (`Gpos`, `adhoc`), and a
@@ -2767,7 +2767,7 @@ in
       };
     };
 
-    # OPEN DEFECT (den-hoag-auio2, ADR-0039 parity-defect rule (3)). This cell DESCRIBES an observed divergence; it
+    # OPEN DEFECT (ADR-0039 parity-defect rule (3)). This cell DESCRIBES an observed divergence; it
     # does not assert it correct. A foreign `int` whose functor rebuilds at its own payload (`binOp` answers the left
     # operand, so the join keeps only its check) is declared at two different non-empty payloads, each through gen's
     # `mkOptionType` door. The declared checks owe 7 a refusal (`meet`); gen serves it, as nixpkgs' twin does. The fix
@@ -2792,7 +2792,7 @@ in
         };
       };
 
-    # OPEN DEFECT (den-hoag-auio2, ADR-0039 parity-defect rule (3)). The same divergence under a name no recognition
+    # OPEN DEFECT (ADR-0039 parity-defect rule (3)). The same divergence under a name no recognition
     # reads (`myint`): this cell DESCRIBES it and must be flipped by the fix that serves the novel name, rewriting `gen`
     # to "REFUSED".
     test-open-defect-auio2-a-novel-name-payload-dependent-partner-serves-what-its-check-rejects =

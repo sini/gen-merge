@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A SEED'S DECLARATION ADDRESS IS LINEAR IN DEPTH AND BREADTH, as a THUNK-COUNT instrument with
-# bounds (den-hoag-mg94o).
+# bounds.
 #
 #   nix develop ./ci --command ./ci/bench/declat-cost.sh   -> per-shape readings, then WITHIN BOUND | OVER BOUND | INVALID
 #

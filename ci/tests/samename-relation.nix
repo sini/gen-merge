@@ -1,5 +1,5 @@
 # TWO SAME-NAMED `mkOptionType` DECLARATIONS MERGE ONLY WHEN THEY ARE ONE CONSTRUCTION
-# (`lib/types.nix` `mkOptionType`, den-hoag-bfc0k).
+# (`lib/types.nix` `mkOptionType`).
 #
 # A descriptor stating no relation used to merge on its NAME, and the later declaration won with
 # its own check: `gauge<10` then `gauge>100` refused 5 and accepted 500, and swapping the order

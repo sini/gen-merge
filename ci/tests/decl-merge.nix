@@ -576,7 +576,7 @@ in
 
     # zvidt: ONE option declared by a nixpkgs container and a gen container has ONE declared-type spine
     # whichever declaration comes first, under either engine: nixpkgs' own. `sig` asks `? typeMergeRel`,
-    # which every gen record states (a `? carries` test never reads a gen leaf: den-hoag-x4j3w). The partner's relation
+    # which every gen record states (a `? carries` test never reads a gen leaf). The partner's relation
     # decides the record at every container level (`interface.joinCarriedInStatedRelation`), so no
     # gen record survives into the declared type. `sig` reads whose record each level of the merged
     # spine is, through `nestedTypes`; `ref` is the same table with the gen side replaced by its
@@ -778,7 +778,7 @@ in
     # functor name and payload agree with their nixpkgs twin's (`str`, `path` and `pathLike` publish
     # nixpkgs' under an embedding, the next cell; `number` is not nixpkgs' `either`; `attrs` is a stated
     # divergence, not a defect: gen's `attrs` fold refuses a same-key collision and nixpkgs' `//` takes the
-    # last, so a foreign `attrs` stays refused, owner-ruled in den-hoag-241d7, specs/2026-09-16-gen-attrs-empty-value-spec.md §4.1). `expected` is a LITERAL spine, and `ref` (the gen
+    # last, so a foreign `attrs` stays refused, owner-ruled in, specs/2026-09-16-gen-attrs-empty-value-spec.md §4.1). `expected` is a LITERAL spine, and `ref` (the gen
     # side replaced by its nixpkgs twin, live) must equal the same literal, so a `ref` broken in step with
     # `mixed` cannot pass. `gg` is the control that the predicate sees a gen record at all.
     test-mixed-leaf-redeclaration-record-is-order-independent =
@@ -884,7 +884,7 @@ in
         # where its functor's relation serves. A partner whose own `typeMerge` disagrees with the relation its functor states: where gen
         # decides it gets the FUNCTOR's relation (4v489), never the partner's own `typeMerge`. Where the
         # partner decides under nixpkgs' engine it refuses, as it does beside nixpkgs' own `int`; gen's
-        # engine meets the pair (den-hoag-l1j4q), so gen first serves the partner's record with both checks.
+        # engine meets the pair, so gen first serves the partner's record with both checks.
         hand = np.types.int // {
           typeMerge = _: null;
         };
@@ -1081,7 +1081,7 @@ in
     #  - `acc`: a partner whose OWN relation joins a payload-free leaf of its name, keeping itself. Gen
     #    declared first, that relation decides and serves (the twin serves, keeping the partner's check);
     #    partner first, nixpkgs' engine decides as the twin does and refuses, while gen's engine meets the
-    #    partner's own join with the gen leaf (den-hoag-l1j4q) and serves `v`, which every check accepts.
+    #    partner's own join with the gen leaf and serves `v`, which every check accepts.
     #  - `control`: the same partner as `pay` stating no payload, over the value its check rejects. The
     #    twin serves it, dropping that check (nixpkgs' later-operand rule); the meet refuses it in gen's
     #    engine, and in nixpkgs' engine wherever gen's container relation is asked (partner first, under a
@@ -1090,7 +1090,7 @@ in
     #  - `genOnly`: the gen leaves no nixpkgs leaf twins, beside a `pay` partner of their name: refused in
     #    every row (no twin; ADR-0025 item 1 alone).
     #  - `accRejected`: the `acc` partner over a value the GEN leaf's check rejects, gen's engine, gen
-    #    declared first. The partner's relation decides and keeps itself; the meet (den-hoag-l1j4q)
+    #    declared first. The partner's relation decides and keeps itself; the meet
     #    restricts that join by the gen leaf's check, so the value is refused where nixpkgs' later-operand
     #    rule served it.
     # `expected` is a LITERAL, and every `*Ref` (the gen side replaced by its nixpkgs twin, live) must
@@ -1510,7 +1510,7 @@ in
           attrsOfBesideGen = rowsOf (t.defineType (t.attrsOf t.int)) (t.attrsOf t.int) { k = 1; };
           describedCopy = rowsOf described np.types.str "s";
           describedCopyDefined = rowsOf (t.defineType described) np.types.str "s";
-          # a copy REPLACING the predicate keeps its row through the door too (den-hoag-5kzqp): under
+          # a copy REPLACING the predicate keeps its row through the door too: under
           # nixpkgs' engine it is served beside `str` at a value both admit, and at a value only `str`
           # admits it is refused where nixpkgs asks the copy's own `typeMerge` (o21) and served where
           # nixpkgs asks `str`'s (o12), nixpkgs' own later-operand drop, as over its own copy of `str`
@@ -1558,7 +1558,7 @@ in
     # never one its name collides with. A caller's `enum "string"` against nixpkgs' `str` is a
     # renaming, so a join that answered `str` for it is not taken as keeping its check; a `//` copy of
     # gen-types' `string` under another name and predicate is read as `string`, its completion, whose
-    # relation it carries, and the meet owes its predicate (den-hoag-ndgcz); gen-types' own `string`
+    # relation it carries, and the meet owes its predicate; gen-types' own `string`
     # and `pathLike` are read as `str` and `path`, as the leaf rows state.
     test-join-witness-reads-the-row-a-record-reaches = {
       expr = {
@@ -1761,10 +1761,10 @@ in
     #  - gen `str` beside a partner keyed `str` with a payload and a stricter check (`strict`), which the
     #    leaf join declines: pins that a declined embedding join is REFUSED, never answered by `self`.
     # The witness's name test (`joinRenames` modulo `joinsAs`) is guarded by the cells it already reds.
-    # gen-types' `number` is nixpkgs' `either int float` (den-hoag-kawe8, a row whose parameters are
+    # gen-types' `number` is nixpkgs' `either int float` (a row whose parameters are
     # TYPES): its rows read nixpkgs' union record at both members, bare, at a float, and inside
     # `either number str`, and a value outside `number` (`numberBad`) is refused as the twin refuses it.
-    # `enum` (den-hoag-n8cpq) embeds nowhere and stays refused.
+    # `enum` embeds nowhere and stays refused.
     test-mixed-leaf-embedding-redeclaration-is-nixpkgs-answer =
       let
         engines = {
@@ -2027,7 +2027,7 @@ in
     #    over `number`, over gen `number`, or over a union holding it, beside the plain pair, refuses 7
     #    in gen's engine in both orders; 1, which every declaration admits, serves (the live control).
     #  - `r58p8`: gen `number` beside `either P float` whose member P is keyed `int` and whose own
-    #    relation accepts anything (den-hoag-r58p8's class): "s" has the twin's answer in every cell
+    #    relation accepts anything: "s" has the twin's answer in every cell
     #    (served partner-first before the meet, gen's check dropped).
     #  - `ownFunctor`: a partner whose `typeMerge` disagrees with its functor is joined in its
     #    functor's relation (`interface.joinInRebuiltPartner` never calls the partner's own), so 1.5
@@ -2332,7 +2332,7 @@ in
         # A foreign answer that ABORTS is no answer: nixpkgs' `either` relation runs nixpkgs' code over
         # gen's members, so it is taken through `tryEval`. The relation stays total (`rel`), and the
         # union mirrors its bare `path` member pair (`leaf`), whatever that pair answers (nixpkgs'
-        # record in both orders since gen `path` publishes `pathWith`'s payload, den-hoag-46zga).
+        # record in both orders since gen `path` publishes `pathWith`'s payload).
         epath = {
           rel =
             let
@@ -2399,7 +2399,7 @@ in
               o12 = "N(N,N)";
               o21 = "REFUSED";
             };
-            # gen's engine meets a foreign union join (den-hoag-l1j4q), so gen first is served
+            # gen's engine meets a foreign union join, so gen first is served
             handMet = {
               o12 = "N(N,N)";
               o21 = "N(N,N)";

@@ -1,4 +1,4 @@
-# THE REPLACEMENT BAR, STAGE 2 (ADR-0039; den-hoag-fwkzx): NixOS evaluated as NixOS evaluates it, through
+# THE REPLACEMENT BAR, STAGE 2 (ADR-0039): NixOS evaluated as NixOS evaluates it, through
 # nixpkgs' own `nixos/lib/eval-config.nix`, once with nixpkgs' lib and once with gen-merge's
 # `evalModuleTree` in its `evalModules` (`modules-sh-lib.nix`, stage 1's construction verbatim), and scored
 # per cell against a committed register (`nixos-bar-baseline.jsonl`). Cells (`nixos-bar-eval.nix`):
@@ -43,7 +43,7 @@
 # EVERY gen-merge lib/ change that moves a count reds this arm until the register is rewritten in the
 # same change (ADR-0032: "an optimization lowers the bound in the same change"), and a rise is admitted
 # only through the ratchet (`modules-sh-ratchet.sh`, trailer `Bar-Perf-Rise:`). Two units in flight on
-# the surface this arm reads (`den-hoag-options-checked-wrapper-mly8e` reshapes how an evaluation's
+# the surface this arm reads (one reshaping how an evaluation's
 # `.options` is read): the SECOND to land rewrites the register over the first, because the register is
 # per-revision exact and only the second lander's tree is the one it describes.
 #

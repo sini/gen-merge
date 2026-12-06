@@ -1,4 +1,4 @@
-# ONE EVALUATION of the stage-3 replacement-bar arm (den-hoag-stage3-home-manager-nk0o6, `hm-bar.nix`):
+# ONE EVALUATION of the stage-3 replacement-bar arm (`hm-bar.nix`):
 # home-manager's own drivers, unmodified but for `hm-bar.patch`, run on gen-merge's nixpkgs with `lib` either
 # nixpkgs' (engine "ref") or the lib `modules-sh-lib.nix` builds (engine "gen": nixpkgs' lib with `evalModules`
 # and `lib.modules.evalModules` = gen-merge's `evalModuleTree`), handed in as `pkgs.lib`. home-manager extends that `lib`

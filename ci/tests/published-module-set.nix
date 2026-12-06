@@ -1,4 +1,4 @@
-# A NESTED EVALUATION PUBLISHES NIXPKGS' MODULE SET (den-hoag-1k5mi, ADR-0039). nixpkgs' `submoduleWith`
+# A NESTED EVALUATION PUBLISHES NIXPKGS' MODULE SET (ADR-0039). nixpkgs' `submoduleWith`
 # builds a positioned child over `[ placeholder ] ++ setDefaultModuleLocation typeModules ++
 # [ { _module.args.name = last loc; } ] ++ definitions` and publishes that list as the child's `moduleType`
 # and as the base of its `extendModules`; over no definitions it is `[ placeholder ] ++ located typeModules`.
@@ -10,7 +10,7 @@
 # nixpkgs' value. A read that refuses reads `<error>` on either side. RED before the landing: 53 of 108 cells
 # per arm on gm and 54 on bx, the `again` record and the position after the definitions, among others.
 # The `docs` site's `getSubModules` lists nixpkgs' `noCheckForDocsModule` (6 cells per arm, RED before
-# den-hoag-docs-check-module-parity-47pw5; `./docs-evaluation.nix`).
+# the docs-module parity landing; `./docs-evaluation.nix`).
 { genMerge, nixpkgsLib, ... }:
 let
   fx = import ./_fixtures/published-module-set.nix {

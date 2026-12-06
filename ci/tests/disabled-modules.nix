@@ -1,4 +1,4 @@
-# MODULE REMOVAL (`disabledModules`, den-hoag-7o7i9): the reference's `collectModules`, in the one
+# MODULE REMOVAL (`disabledModules`): the reference's `collectModules`, in the one
 # collection (`lib/modules.nix`, `removal`). Every cell evaluates one module set on both engines and
 # reads both values: GREEN is gen-merge's value equal to the reference's, and to the literal the cell
 # states. The removal's refusals and the load checks it runs on removed and losing modules are the
@@ -305,8 +305,8 @@ in
       };
     };
     # A caller's `specialArgs._class` is the `_class` argument, never the class a removed or losing
-    # module is held to: the reference's `checkModule` reads the evaluation's `class` alone
-    # (den-hoag-zchgl). RED, evaluated at gen-merge eb5a2b5: gen refuses both, "expects class darwin".
+    # module is held to: the reference's `checkModule` reads the evaluation's `class` alone.
+    # RED, evaluated at gen-merge eb5a2b5: gen refuses both, "expects class darwin".
     test-a-callers-class-argument-holds-no-removed-or-losing-module =
       let
         args = {
@@ -345,7 +345,7 @@ in
         };
       };
     # With no `class` requested, the reference runs no class check at all, so a caller's `_class`
-    # turns none on (den-hoag-zchgl). RED, evaluated at gen-merge eb5a2b5: gen refuses all four,
+    # turns none on. RED, evaluated at gen-merge eb5a2b5: gen refuses all four,
     # "expects class nixos" / "expects class darwin".
     test-a-callers-class-argument-checks-nothing-without-a-class =
       let

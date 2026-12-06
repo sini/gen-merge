@@ -1,4 +1,4 @@
-# THE MODULE GRAPH (den-hoag-470xp, arm F): module imports are graph edges, a module is a node, and
+# THE MODULE GRAPH (arm F): module imports are graph edges, a module is a node, and
 # node identity is nixpkgs' key rule, in two namespaces (an explicit key or a path; an anonymous
 # module keyed by its importer). A diamond is two edges into one node, so a module imported twice
 # contributes once, by construction. The closure is breadth-first and the first occurrence reached
