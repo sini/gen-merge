@@ -12644,12 +12644,15 @@ in
         };
       };
     # A construction's certificate (`typeMergeRel.exact`) excuses an operand only where the answer carries it: the
-    # answer is the operand's own construction (its check witness), or a join stating parameters
-    # (ci/tests/author-check-certification.nix serves what every check admits). Each value below is rejected by one
-    # declaration's own check and nixpkgs serves it. RED (each): the certificate read as "the operand's relation is
-    # gen's", so an author record reusing gen's relation, a gen record holding another construction's relation, or
-    # a second construction of the same name had its check dropped and the value served; driven red per read
-    # (`metWith`'s first test, its `mayOwe`, `mergeTypesBy`'s inline test), each alone.
+    # answer is the operand's own construction (its check witness), or a fresh join: one stating parameters that is no
+    # operand's own construction (ci/tests/author-check-certification.nix serves what every check admits). Each value
+    # below is rejected by one declaration's own check and nixpkgs serves it. RED (each): the certificate read as "the
+    # operand's relation is gen's", so an author record reusing gen's relation, a gen record holding another
+    # construction's relation, or a second construction of the same name had its check dropped and the value served;
+    # driven red per read (`metWith`'s first test, its `mayOwe`, `mergeTypesBy`'s inline test), each alone. The
+    # `number` and `pathLike` cells: a leaf answer stating a payload is that leaf's own construction, whose payload
+    # certifies no other operand. RED (each): any payload-stating answer read as a join, so the borrower's or the
+    # same-name construction's check was dropped beside the leaf it names.
     flake.testsError.author-check-certification =
       let
         np = nixpkgsLib.types;
@@ -12697,6 +12700,36 @@ in
         px = t.listOf (t.defineType authS) // {
           inherit (gl) typeMergeRel;
         };
+        # the payload-stating leaves: an author record borrowing each one's relation, and a same-name construction
+        bn =
+          np.mkOptionType {
+            inherit (t.number) name;
+            check = v: v != 1;
+            inherit (t.number) merge;
+          }
+          // {
+            inherit (t.number) typeMergeRel;
+          };
+        bp =
+          np.mkOptionType {
+            inherit (t.pathLike) name;
+            check = v: v != "s";
+            inherit (t.pathLike) merge;
+          }
+          // {
+            inherit (t.pathLike) typeMergeRel;
+          };
+        tn = t.defineType {
+          inherit (t.number) name;
+          check = v: v != 1;
+          inherit (t.number) merge;
+        };
+        tpl = t.defineType {
+          inherit (t.pathLike) name;
+          check = v: v != "s";
+          inherit (t.pathLike) merge;
+        };
+        number = "signed integer or floating point number";
       in
       {
         test-a-borrowed-relation-keeps-its-author-check-after-gen-int = refused "signed integer" [
@@ -12791,6 +12824,30 @@ in
               gl
             ]
             [ 3 ];
+        test-a-borrowed-number-relation-keeps-its-author-check-after-gen-number = refused number [
+          t.number
+          bn
+        ] 1;
+        test-a-borrowed-number-relation-keeps-its-author-check-before-gen-number = refused number [
+          bn
+          t.number
+        ] 1;
+        test-a-borrowed-pathlike-relation-keeps-its-author-check-after-gen-pathlike = refused "path" [
+          t.pathLike
+          bp
+        ] "s";
+        test-a-borrowed-pathlike-relation-keeps-its-author-check-before-gen-pathlike = refused "path" [
+          bp
+          t.pathLike
+        ] "s";
+        test-a-same-name-definetype-keeps-its-check-before-gen-number = refused number [
+          tn
+          t.number
+        ] 1;
+        test-a-same-name-definetype-keeps-its-check-before-gen-pathlike = refused "path" [
+          tpl
+          t.pathLike
+        ] "s";
       };
     # nixpkgs' `definition` record (ci/tests/definition-record.nix): a refusal names the RECORD's file,
     # not the enclosing module's, on an option and on a module argument (nixpkgs names `/r/B.nix` and
