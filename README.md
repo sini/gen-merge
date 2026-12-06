@@ -2000,10 +2000,10 @@ and `int` in another, `config.p` and `options.p` refuse with the type-merge text
 `config.q` and `options.q.type.name` of an unrelated `q` read their answers. Which declarations are admitted does not
 depend on how many modules declare an option: a `type` read from a `_module.args` argument is
 admitted whether one module declares the option or several. **The cyclic case aborts uncatchably,
-a declared exception to the rule that every refusal is catchable**: where that argument's own value
+as nixpkgs does**: where that argument's own value
 reads the option it types (`_module.args.ty = if config.p == … then str else int` beside
 `options.p.type = ty`), the read dies with `infinite recursion encountered` at any declaration
-count, as nixpkgs does. Refusing it by name would mean refusing every stratum-2 read in a declared
+count. Refusing it by name would mean refusing every stratum-2 read in a declared
 `type`, including the common `(pkgs.formats.json { }).type`, which the guard admits.
 
 **A declaration that reads an earlier-resolved declaration is served: nixpkgs' renamed-option
@@ -3375,8 +3375,8 @@ same modules.
   444 MB RSS. No byte cap is placed on it: one would have to stay above the widest single leaf to
   keep parity, and it bounds no descent.
 
-- **A cycle closed through a foreign record's `description` aborts uncatchably, a declared
-  exception to the rule that every refusal is catchable.** A gen container reads a foreign member's
+- **A cycle closed through a foreign record's `description` aborts uncatchably, as nixpkgs' twin
+  does.** A gen container reads a foreign member's
   phrase from the member's own `description`, as nixpkgs' containers do. When that foreign phrase is
   itself a cycle, the read dies with `infinite recursion encountered`. There are three instances:
   `listOf nv` over nixpkgs' self-referential `nv = nullOr (oneOf [ str (attrsOf nv) (listOf nv) ])`,
@@ -3388,8 +3388,8 @@ same modules.
   same text within the budget. Before the phrase was derived all three served the constructor's name (`"listOf"`,
   `"nullOr"`) as their description; now the description, the docs over it and (for `listOf nv`)
   nixpkgs' refusal over it abort, as nixpkgs' twin `np.listOf nv` does in every arm.
-  `ci/tests-process-cells.nix` pins the three deaths, each with a live control. The exception is
-  argued, not merely declared: parity requires reading a foreign member's stated phrase; nothing
+  `ci/tests-process-cells.nix` pins the three deaths, each with a live control. The abort is
+  kept, not refused by name: parity requires reading a foreign member's stated phrase; nothing
   observable separates a foreign record's stated `description` from a derived one without forcing
   it; and the structural alternative, re-rendering a stock-named foreign composer from its
   `nestedTypes` without reading its `description`, departs from nixpkgs on every stock composer
@@ -3436,8 +3436,8 @@ same modules.
     `optionAttrSetToDocList` recursing through nested options, whose own remedy is
     `visible = "shallow"`.
 
-- **A type that is its own derivation, and an unguarded cycle, abort uncatchably, a declared
-  exception to the rule that every refusal is catchable.**
+- **A type that is its own derivation, and an unguarded cycle, abort uncatchably, as nixpkgs'
+  twins do.**
 
   - `d = deriveType { … } "d" d` states no constructor between `d` and itself: it is the equation
     `d = d`, and denotes no type. `deriveType` reads its base when it is built, so Nix black-holes
@@ -3457,8 +3457,8 @@ same modules.
   - `ci/tests-process-cells.nix` pins both deaths (`cyclic-derive-self`, `cyclic-unguarded`) on
     their channels, with a live control (`cyclic-guarded-control`).
 
-- **A foreign knot closed through a gen door aborts uncatchably at construction, a declared
-  exception to the rule that every refusal is catchable.** `r = mkOptionType (np.either np.int (np.listOf r))` and `d = deriveType { … } "d" (np.either np.int (np.listOf d))` die with `infinite recursion encountered` on every reader, where nixpkgs' twin (`np.mkOptionType` over the record,
+- **A foreign knot closed through a gen door aborts uncatchably at construction, where nixpkgs
+  serves.** `r = mkOptionType (np.either np.int (np.listOf r))` and `d = deriveType { … } "d" (np.either np.int (np.listOf d))` die with `infinite recursion encountered` on every reader, where nixpkgs' twin (`np.mkOptionType` over the record,
   `base // { … }`) constructs and serves its check. The import decides at construction whether a
   stock foreign container crosses as gen's own container (it may nest) or as itself (it cannot),
   and the two records differ in their key set: `split` and `recarry` against `phraseClass` and
@@ -3474,9 +3474,11 @@ same modules.
   answers "may nest" at its fuel's exhaustion and so re-homes a cyclic container; an acyclic
   foreign container there is `deriveType`'s named refusal, argued under its costs and residues. A cycle through a container outside
   the six is then the walk's named refusal at its fuel, with its three remedies.
-  `ci/tests-process-cells.nix` pins both deaths and the way out. The exception is
-  argued, not merely declared: a record whose key set does not wait on the walk is a fixed shape,
-  and both fixed shapes change answers given today. Crossing every stock container as itself
+  `ci/tests-process-cells.nix` pins both deaths and the way out. This is an open
+  defect (the owner's parity-defect rule, 2026-10-09), not a price and not an enumerated exception.
+  The abort is kept because the constructions known change answers given today: a record whose key
+  set does not wait on the walk is a fixed shape, and both fixed shapes do. That they do is not a
+  proof that no compliant construction exists. Crossing every stock container as itself
   stops re-homing one that nests and refuses `deriveType` over it; crossing every one as gen's
   container drops an override on one that nests nothing and admits `deriveType` over a foreign
   container, a base `deriveType` refuses by name.
@@ -3721,7 +3723,8 @@ same modules.
     FUNCTION reached by selection at each site, which is where the companions' compared
     components meet it (gen-schema, gen-aspects READMEs).
 
-  `closuresFirst`'s enumerated exceptions (a graft; a record in open caller content) and its value
+  `closuresFirst`'s two uncatchable aborts (a graft; a record in open caller content), which no
+  ruling enumerates, and its value
   move (a listed field that throws propagates) are stated at its declaration in `lib/interface.nix`.
   A `records` member that is not an attrset (`type = "str"`, a lambda) contributes `{ }` and the
   value decides (`test-a-non-record-in-records-answers`).

@@ -264,7 +264,8 @@ let
   # `records` are the type records sitting at positions the caller's grammar declares — `[ v ]` when
   # `v` is one. The field set is read off `exportFields`, so the protocol's names stay in this unit.
   #
-  # ★ ENUMERATED EXCEPTION TO TOTALITY (ADR-0025 item 1). The `==` can still abort, depending on
+  # ★ AN UNCATCHABLE ABORT, NOT ENUMERATED (ADR-0025 item 1 holds no item for it). The `==` can
+  # still abort, depending on
   # interning order, where the prefix is EQUAL and the value then reaches a back-edge before a
   # difference: (1) a GRAFT — every closure slot shared and another attribute holding distinct
   # cyclic data, which only a hand `//` of such data onto one construction produces; (2) a record at
@@ -275,7 +276,8 @@ let
   # `functor` first, and in every order when the type carries a back-edge under `description`.
   # Closing either needs an evaluator-observable value identity (a visited set), which pure Nix does
   # not expose; a walk that collected every record would force content the slot shortcut skips and
-  # so change which values compare equal.
+  # so change which values compare equal. That is an unmet requirement, not a proof that no
+  # construction exists.
   #
   # ★ ENUMERATED VALUE MOVE (not an abort). The prefix forces each listed field to WHNF before the
   # value is compared, so a record whose listed field throws propagates that throw where a bare `==`
