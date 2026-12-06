@@ -1,4 +1,4 @@
-# THE ENGINE'S `lib` IS AN INSTANTIATION PARAMETER (owner-ruled S4), as nixpkgs'
+# THE ENGINE'S `lib` IS AN INSTANTIATION PARAMETER (owner-ruled), as nixpkgs'
 # `lib/modules.nix` is `{ lib }:`. gen-merge built with a `lib` hands it to every module of every
 # evaluation it makes, nested ones included; built with none (`genMerge`), it hands none.
 #

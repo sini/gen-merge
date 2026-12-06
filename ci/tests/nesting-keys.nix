@@ -394,7 +394,7 @@ in
       };
     };
 
-  # S1 class (a), arm (v): a container that keys its elements by reading them,
+  # S1 class (a): a container that keys its elements by reading them,
   # holding nested trees, under `lazyAttrsOf`, is a CONTAINER NODE at the lazy position, whose own
   # `container` group keys its elements over its own definitions only, so no sibling is read to key
   # it. Below a step under any other over-approximating container it is a container node too
@@ -536,7 +536,7 @@ in
 
   # (ADR-0039, the serve half) a container that keys its elements by reading
   # them, holding nested trees, BELOW A STEP under an over-approximating container, is a CONTAINER
-  # NODE (S1 arm (v) generalized), and its own threaded fold reads it off its node wherever the walk
+  # NODE (generalized), and its own threaded fold reads it off its node wherever the walk
   # minted one: the evaluation's accessor states what the walk minted (`readsMintedNode`).
   # Three such containers: `lazyAttrsOf` under another name, whose fold marks its
   # elements itself; a consumer's `defineType` container, whose fold sets no mark; and nixpkgs' lazy

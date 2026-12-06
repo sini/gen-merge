@@ -6,9 +6,9 @@
 # never read it on the merged value). Each now states the copy's own check per definition and its `verify` in the v2
 # protocol's `headError`, so a union choosing its member moves on to the next one. A gen leaf container's copy declared
 # ONCE in nixpkgs' engine is not here: which reading its non-v2 fold publishes there is open.
-# Red at gen-merge main 048502b: every `*-split` and `*-bad` key of admdl / ynqbo (an uncatchable
+# Red at gen-merge main 048502b: every `*-split` and `*-bad` key of the two verify-copy cells (an uncatchable
 # `attribute 'a' missing`, or a refusal of a merged value the verify admits); every `*-four`, `*-bad` and `*-split` key
-# of l80pw / zhy56 / x7qe5, `laid-split-*` included (served); and the `gen-np-either-bad`, `gen-v2-*-bad` union keys
+# of the door-import cell, `laid-split-*` included (served); and the `gen-np-either-bad`, `gen-v2-*-bad` union keys
 # (refused where the other member admits the value). Each half is held by its own keys: `gen-v2-*-bad` red where the
 # meet states a v2 operand's `verify` by a throw in the value rather than in `headError`, and `laid-split-*` red where
 # the caller-checked door exits skip `rebuildClosed.root`.

@@ -5133,8 +5133,8 @@ let
   # A nesting type declares its tree; it does not evaluate it. Every evaluating field is a named
   # refusal where it is CALLED (the 2-arity `mergeDefs` and its `.reported`), naming the field and
   # the loc: the tree is a child of the one evaluation that holds it, and an evaluation reads it
-  # through the fold's threaded sibling. The exported foreign `merge` does not refuse; it bridges
-  # (item 7). The empty value is not a refusal: an evaluation's
+  # through the fold's threaded sibling. The exported foreign `merge` does not refuse; it bridges.
+  # The empty value is not a refusal: an evaluation's
   # own type reads it as that evaluation's on-demand `type` child (C, OQ6 (c′)), and a free-standing
   # type, which no gen evaluation holds, off the bridge's one root evaluation (B).
   calledNestingRefusal =
@@ -5823,7 +5823,7 @@ let
     go;
   keyedOverMemberAt = throughNullOr keyedOverAt;
   containerMemberAt = throughNullOr containerAt;
-  # THE FOLD'S HALF OF THE CONTAINER NODE, at gen's `defineType` door (S1 arm (v) generalized,
+  # THE FOLD'S HALF OF THE CONTAINER NODE, at gen's `defineType` door (generalized,
   # ADR-0039). The walk mints a node under every over-approximating container
   # that adds a step (`keyWalk`); WHAT it minted at a position is the evaluation accessor's
   # (`containerNodeAt`), never re-decided from this record. So every container built
@@ -6058,7 +6058,7 @@ let
     group: under: u: pos: t:
     "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${u.name or "<union>"}' at position ${builtins.toJSON pos}, whose member `${t.name or "<container>"}' holds nested trees, below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
 
-  # ── THE CONTAINER NODE's POSITION (S1 arm (v)) ──────────
+  # ── THE CONTAINER NODE's POSITION ───────────────────────
   # Below a step under an over-approximating container (`lazyAttrsOf`, or any other: a consumer's
   # stepped `defineType` container, a renamed one), a position whose type keys its nested trees by
   # reading their definitions —
@@ -6151,7 +6151,7 @@ let
   #     position is the walk's own root), the position is walked as the root is: that container's
   #     fold is its element's over the same definitions, so keying forces nothing the read does not;
   #   · below a step under any over-approximating container, a position `containerAt` holds is a
-  #     CONTAINER NODE (arm (v), generalized): one record,
+  #     CONTAINER NODE (generalized): one record,
   #     marked `container`, whose own walk keys it over its own definitions (`containerNode`), so
   #     keying it forces no sibling; `nullOr` adds no step and is looked through.
   # Only an EXACT container's elements have their definitions forced to key them, as that
@@ -6859,7 +6859,7 @@ let
           # or is refused by name before any fold is taken (`interface.threadedForeign`). A gen leaf
           # checker (`verify`, and no threaded sibling) and a gen container (`carries`) are their own
           # home and are answered here, inside the argument's one thunk, so a gen option pays a
-          # presence test and not a call (ez1yq C2 `leaf-cost`). A type that may nest is folded
+          # presence test and not a call. A type that may nest is folded
           # THREADED: its nested trees are children of this evaluation,
           # read at the group this option's path names, relative to the tree's prefix.
           #
@@ -7522,7 +7522,7 @@ let
   # type means the fold did not select a nested tree at this position. The rule, for a reader that
   # enumerates: a per-node reader of `result` over an enumeration reads it only for a selected child.
   #
-  # A CONTAINER NODE (S1 arm (v)) is the one child that is not a tree: its position
+  # A CONTAINER NODE is the one child that is not a tree: its position
   # is marked `mode = "container"` (`containerAt`), its seed addresses the position's definitions,
   # which it reads off the host's position record as a tree does (arm (B)), its own
   # `container` group keys the positions its member's walk reaches over those definitions only
@@ -7623,8 +7623,8 @@ let
       # - an anonymous import is its importer's anchor, `imports`, its index;
       # - an option default is the tree's address (none for a root) with `{ default = true; }`.
       # The attrset markers are never an option name, an attribute step or an index, so no two
-      # declarations share an address. The spelling carries module identity without the mint (7gp66 OQ4
-      # (b′)): in gen's engine keyed and path modules keep their address under reorder, an anonymous
+      # declarations share an address. The spelling carries module identity without the mint:
+      # in gen's engine keyed and path modules keep their address under reorder, an anonymous
       # module moves with its own position in its importer (design §1 item 2). Under a FOREIGN mount
       # the export bridge's root (`nestedTreeAt`) is handed nixpkgs' `{ file; value; }` list, which
       # carries no module key, so each seed is a top-level module of that root, anchored `a:<i>` by its

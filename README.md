@@ -838,7 +838,7 @@ container's element. The byte oracle still compares those values; the refusal do
 that adds no path level (`nullOr`) holds its instance at its own position. Pinned by
 `test-identity-outside-the-declaration-stratum-is-not-a-minted-identity`,
 `test-identity-wrapper-without-a-path-level-holds-its-instance-in-place`,
-`test-72izy-warm-config-read-forces-no-undeclared-identity` and `test-the-walk-reads-no-raw-payload`.
+`test-warm-config-read-forces-no-undeclared-identity` and `test-the-walk-reads-no-raw-payload`.
 
 **The decision trace.** Every result carries `.warmDecision` (always-on data, plus the one function field
 `next`; `mode = "cold"` on a plain compose):

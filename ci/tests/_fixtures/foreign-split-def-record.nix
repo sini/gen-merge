@@ -12,7 +12,7 @@
 #         coercedTo), nsub (nixpkgs submodule), ffree (freeformType)
 #   Two modules define the option, `_file = "zz"` (a = 1) then `"aa"` (a = 2).
 #
-# `addresses pos mg rd order`: the 8hlo3 declaration address of each element below a foreign level.
+# `addresses pos mg rd order`: the declaration address of each element below a foreign level.
 #   pos   glist (gen listOf E, the control), nest (coercedTo str _ (over (listOf (lazyAttrsOf E)))),
 #         nest2i / nest2o (two threaded levels, `over` at the inner / the outer one),
 #         awuser / awname (stock attrsWith, placeholder "user" / "name"),

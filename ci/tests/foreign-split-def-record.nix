@@ -1480,7 +1480,7 @@ in
       ];
     };
   };
-  # G3: the declaration address. gen's own `listOf` keeps it in both orders (8hlo3 A6); below a
+  # G3: the declaration address. gen's own `listOf` keeps it in both orders; below a
   # threaded foreign split every definition is built by the foreign merge, and the read is refused
   # catchably, including where the merge writes an attrset `file` of its own (`fileset`) and below a
   # foreign `coercedTo` over gen's own `attrsOf` (`ncogatt`), whose element definitions that wrapper's

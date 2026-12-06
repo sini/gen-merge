@@ -45,7 +45,7 @@ let
     ];
     o100 = [ { _module.args = L.mkOverride 100 { q = 1; }; } ];
     keyF = [ { _module.args.q = L.mkForce 1; } ];
-    fpxsd = [ { _module.args.name = L.mkForce "forced"; } ];
+    nameKeyF = [ { _module.args.name = L.mkForce "forced"; } ];
     # above the default: only the forced set stays
     force = [ { _module.args = L.mkForce { q = 1; }; } ];
     o10 = [ { _module.args = L.mkOverride 10 { q = 1; }; } ];
@@ -180,7 +180,7 @@ in
           "q"
           "r"
         ];
-        fpxsd = [
+        nameKeyF = [
           "q"
           "r"
         ];
@@ -198,7 +198,7 @@ in
         && !(builtins.elem "name" at'.${form})
         && !(builtins.elem form [
           "nameF"
-          "fpxsd"
+          "nameKeyF"
         ])
       then
         [ "name" ]

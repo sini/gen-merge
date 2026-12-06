@@ -48,7 +48,7 @@ let
   X = gt.defineType (np.attrsOf np.int // { verify = vA; });
   Xn = gt.defineType (np.attrs // { verify = vA; });
 
-  # the freeform plane of a stock host, `gt.lazyAttrsOf F` declared in two modules (dw8d3, kw5bx)
+  # the freeform plane of a stock host, `gt.lazyAttrsOf F` declared in two modules
   rejects = v: isAttrs v && (v.a or 0) == 1 && (v.b or null) == null;
   vf = v: if rejects v then "a is 1 and b is unset" else null;
   npSub = np.submodule {

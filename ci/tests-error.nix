@@ -1627,7 +1627,7 @@ in
           msg = "^gen-merge: option `x' is declared with types that do not merge \\(`string' and `int'\\); declared in a\\.nix, b\\.nix$";
         };
       };
-      # zcufn: a mixed nixpkgs/gen union whose members do not merge pairwise keeps GEN's named reason in
+      # A mixed nixpkgs/gen union whose members do not merge pairwise keeps GEN's named reason in
       # both orders. The rebuilt nixpkgs `either` relation answers nothing for this pair, so gen's own
       # member-wise relation decides, and `tryEval` alone could not tell this reason from an abort.
       test-mixed-union-members-that-do-not-merge-keep-gen-reason-np-first = {
@@ -1648,7 +1648,7 @@ in
           msg = "^gen-merge: option `x' is declared with types that do not merge \\(`either' and `either', whose members do not merge pairwise\\); declared in a\\.nix, b\\.nix$";
         };
       };
-      # zcufn: a definition no member accepts, under a mixed nixpkgs/gen `either int bool`, is refused
+      # A definition no member accepts, under a mixed nixpkgs/gen `either int bool`, is refused
       # with the nixpkgs × nixpkgs twin's text in both orders, because the declared type IS nixpkgs'
       # record. Where nixpkgs' declaration comes first, base read gen's own fold refusal ("no single
       # `either' member accepts") off the gen record it built.
@@ -1931,7 +1931,7 @@ in
         expr = declaredTwice attrsCompletedLeaf t.attrs;
         expected = "attrs";
       };
-      # e07bf: a refusal the DECIDING relation words is that relation's text, deciding type first.
+      # A refusal the DECIDING relation words is that relation's text, deciding type first.
       test-a-relation-worded-refusal-names-the-deciding-type-first = {
         expr =
           declaredTwice
@@ -2069,7 +2069,7 @@ in
           expr = defined sub [ (at "/p/F.nix" 5) ];
           expectedError = refuses "o" "submodule" "/p/F\\.nix";
         };
-        # THE FORCED-CONDITION LEAK (9f4bn's adjacent finding). `mkForce (mkIf false …)` survives
+        # THE FORCED-CONDITION LEAK. `mkForce (mkIf false …)` survives
         # discharge as the `mkIf` record itself, and wins on priority, so the fold is handed a set
         # where it expects a list. The guard reads the definitions AFTER discharge — where nixpkgs'
         # `checkedAndMerged` reads `defsFinal` — so only the leaking file is named, not `G.nix`,
@@ -3300,7 +3300,7 @@ in
       };
       # gen-types' `union` over a gen-merge STRUCTURAL member. A `submodule` carries `admits` and no
       # `verify`, so the union read the member's `verify` bare and aborted uncatchably with
-      # `attribute 'verify' missing`, on the fold and on a nixpkgs mount alike. gen-types (cyiuz)
+      # `attribute 'verify' missing`, on the fold and on a nixpkgs mount alike. gen-types
       # now refuses a member that is not a checker by name; this namespace needs no change of its
       # own, only the relock onto it. The two sites are two cells because a cell carries one
       # `expectedError`; the checker-only union beside them is their control.
@@ -4225,7 +4225,7 @@ in
           };
         };
         # In gen's own eval the same composite folds its element by the called fold, since it carries
-        # no `threaded` sibling, and the tree refuses: OQ2 α, "A container that
+        # no `threaded` sibling, and the tree refuses: "A container that
         # does not thread it is REFUSED BY NAME — never a silent standalone evaluation". It yielded
         # `{ a = 5; }` before the switch. What carries it forward is a composite that threads the
         # sibling: `mergeDefs = { __functor = …; threaded = ev: …; }`, folding its element through `ev`.
@@ -4505,7 +4505,7 @@ in
           };
         };
         # nixpkgs' function arm aborts uncatchably, or silently unwraps a `{ value = …; }` result, so
-        # there is no value to take and the refusal stays (as for 0q5u6's `anything`). RED (the
+        # there is no value to take and the refusal stays (as for `anything`). RED (the
         # default as nixpkgs' law unmodified): ☢, a function and no error.
         test-functions-refuse-naming-files = {
           expr = heddle thread (x: [ x ]) (x: [ (x + 1) ]);
@@ -6803,7 +6803,7 @@ in
           };
         };
       };
-    # 0s6zi — a tree merged as a container element carries no undeclared report, so it refuses a
+    # A tree merged as a container element carries no undeclared report, so it refuses a
     # key its own level does not declare, by name, with the element's location and the def's file.
     flake.testsError.container-element =
       let
@@ -6856,7 +6856,7 @@ in
             msg = msg ''x\."\[definition 1-entry 1\]"\.bogus'' ''x\."\[definition 1-entry 1\]"'';
           };
         };
-        # 9f4bn K4, the non-reporting half: an element whose every def is discharged takes the
+        # The empty-value site rule, the non-reporting half: an element whose every def is discharged takes the
         # tree's `whenEmpty`, the strict fold over no definitions, and the tree's own undeclared
         # `zz` is refused rather than dropped (nixpkgs at `check = false` drops it: the P1 boundary).
         test-an-empty-element-tree-refuses-its-own-finding = {
@@ -6888,7 +6888,7 @@ in
         };
       };
 
-    # tgj54 — at the bare site a finding is refused at its OWNER's level, in the owner's regime:
+    # At the bare site a finding is refused at its OWNER's level, in the owner's regime:
     # a strict nested tree refuses its own key as an option that does not exist.
     flake.testsError.bare-site =
       let
@@ -7968,7 +7968,7 @@ in
         };
       };
 
-    # The import refusal (OQ11 (d)) at both of its doors, and S2 (i)'s fuel
+    # The import refusal at both of its doors, and the fuel
     # refusal at the engine's. The engine's names `evalModuleTree` and the option; `mkOptionType`'s
     # names that door. Each names the container and what in it declared the element.
     # `ci/tests/nesting-threaded.nix` pins that each is catchable. The one `submodule` row of U2-o
@@ -7978,7 +7978,7 @@ in
       let
         np = nixpkgsLib.types;
         sub = t.submodule { options.x = gm.mkOption { type = t.int; }; };
-        # A record built through gen's own `mkOptionType` door whose fold is its rebuild's (6yfat).
+        # A record built through gen's own `mkOptionType` door whose fold is its rebuild's.
         coherentDoor =
           let
             ySub = np.submodule { options.x = nixpkgsLib.mkOption { type = np.int; }; };
@@ -8311,7 +8311,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `nullsub' declares a gen nesting type as an element [(]its `nestedTypes[.]elemType'[)], ${rule}";
           };
         };
-        # gijly: a root stating a module set with NO gen element whose rebuild is not an option type
+        # A root stating a module set with NO gen element whose rebuild is not an option type
         # is refused by name, where nixpkgs aborts on the null type it mounts.
         test-a-root-with-no-gen-element-whose-rebuild-is-not-a-type-is-refused-by-name = {
           expr = opt (nixpkgsLib.mkOptionType {
@@ -8325,7 +8325,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `nullsub' states a module set [(]`getSubModules'[)], and its `substSubModules' rebuild over that set is not an option type[.]";
           };
         };
-        # 6yfat: a door record stating a module set whose rebuild is not an option type is refused by
+        # A door record stating a module set whose rebuild is not an option type is refused by
         # name, where nixpkgs aborts on the null type it mounts.
         test-a-door-root-whose-rebuild-is-not-a-type-is-refused-by-name = {
           expr = opt (
@@ -8353,7 +8353,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `nullsub' states a module set [(]`getSubModules'[)], and its `substSubModules' rebuild over that set is not an option type[.]";
           };
         };
-        # 6yfat: a door record stating a v2 merge beside a plain `check` over a module set has its check
+        # A door record stating a v2 merge beside a plain `check` over a module set has its check
         # ride on the mount, as a foreign root's does: what the check rejects is refused.
         test-a-door-root-with-an-adhoc-check-refuses-what-it-rejects = {
           expr = opt (
@@ -8379,7 +8379,7 @@ in
             msg = "^gen-merge: a definition for option `h' is not of type `submodule', in `<unknown-file>'$";
           };
         };
-        # 6yfat: a door record stating `verify` is a gen leaf, never mounted: a refinement over a gen
+        # A door record stating `verify` is a gen leaf, never mounted: a refinement over a gen
         # submodule (gen-schema's `refined` shape) still refuses what it rejects under a gen container.
         test-a-door-record-stating-verify-keeps-its-refinement-under-a-gen-container = {
           expr = opt (t.attrsOf (
@@ -8408,7 +8408,7 @@ in
             msg = "^gen-merge: a definition for option `h[.]a' is not of the expected type: x must exceed 5";
           };
         };
-        # 6yfat: a door record's own `check` rides on its rebuild under a gen container, so the
+        # A door record's own `check` rides on its rebuild under a gen container, so the
         # definition it rejects is refused, where nixpkgs' fix-up erases the check.
         test-a-door-root-s-own-check-rides-on-its-rebuild-under-a-gen-container = {
           expr = opt (t.attrsOf (
@@ -8436,7 +8436,7 @@ in
             msg = "^gen-merge: a definition for option `h[.]a' is not of type";
           };
         };
-        # 6yfat: a crossed door record passed through the door again outside the class keeps the
+        # A crossed door record passed through the door again outside the class keeps the
         # `mount` its first crossing stated (`importedSubstructure` copies `substructure`), so the
         # class is re-tested where the mark is read (`crossedRoot`): under a gen container, gen-schema's
         # `refined` derivation of it still refuses what its refinement rejects.
@@ -8467,7 +8467,7 @@ in
             msg = "^gen-merge: a definition for option `h[.]a' is not of the expected type: x must exceed 5$";
           };
         };
-        # 6yfat: the same stale mark under an ad-hoc `// { check }` over a crossed door record: under a
+        # The same stale mark under an ad-hoc `// { check }` over a crossed door record: under a
         # gen container the override's check still refuses what it rejects, because the mount's
         # carriage is built from the record handed in (`mountOf`), never from its first crossing.
         test-an-adhoc-override-of-a-door-record-keeps-its-refusal-under-a-gen-container = {
@@ -8477,7 +8477,7 @@ in
             msg = "^gen-merge: a definition for option `h[.]a' is not of type";
           };
         };
-        # gijly: the record's own `check` rides on the root's rebuild (4ifgb M-B), so an `addCheck`
+        # The record's own `check` rides on the root's rebuild, so an `addCheck`
         # over a stock submodule root still refuses the definition it rejects.
         test-a-root-s-own-check-rides-on-its-rebuild = {
           expr = opt (np.addCheck (np.submodule {
@@ -8488,7 +8488,7 @@ in
             msg = "^gen-merge: a definition for option `h' is not of type `open submodule of attribute set of signed integer'";
           };
         };
-        # gijly: the record's own `check` rides on a rebuild that is gen's own type too, so an
+        # The record's own `check` rides on a rebuild that is gen's own type too, so an
         # `addCheck` over a root whose rebuild is a gen submodule still refuses what it rejects.
         test-a-root-s-own-check-rides-on-a-gen-rebuild = {
           expr = opt (np.addCheck (nixpkgsLib.mkOptionType {
@@ -8503,7 +8503,7 @@ in
             msg = "^gen-merge: a definition for option `h' is not of type `submodule'";
           };
         };
-        # gijly: the check rides on the rebuild of a payload-null copy of a freeform submodule too,
+        # The check rides on the rebuild of a payload-null copy of a freeform submodule too,
         # so the definition the `addCheck` rejects is refused, where nixpkgs' fix-up erases the check.
         test-a-copied-freeform-submodule-root-s-own-check-rides-on-its-rebuild = {
           expr = opt (np.addCheck (
@@ -8529,7 +8529,7 @@ in
             msg = "^gen-merge: a definition for option `h' is not of type `open submodule of attribute set of [(]submodule[)]'";
           };
         };
-        # gijly: a rebuild stating a `merge` but no `check` is no option type, refused by name.
+        # A rebuild stating a `merge` but no `check` is no option type, refused by name.
         test-a-root-whose-rebuild-states-no-check-is-refused-by-name = {
           expr = opt (nixpkgsLib.mkOptionType {
             name = "nocheck";
@@ -8543,7 +8543,7 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `nocheck' states a module set [(]`getSubModules'[)], and its `substSubModules' rebuild over that set is not an option type[.]";
           };
         };
-        # 2lmky: an ad-hoc `check` on a copied submodule rides on the mount, which would otherwise erase
+        # An ad-hoc `check` on a copied submodule rides on the mount, which would otherwise erase
         # it silently: what it rejects is refused by the checked fold.
         test-an-adhoc-check-on-a-copied-submodule-root-refuses-what-it-rejects = {
           expr = opt (
@@ -10429,8 +10429,8 @@ in
     # (`../tests/submodule-laziness.nix` holds the values). The recogniser is for
     # laziness only, so what it does not admit keeps its carrying spelling read: the same poison on
     # a `listOf`/`attrsOf` fires, and a hand-built container whose payload states `modules` beside a
-    # static gen nesting element, stating no `getSubModules`, keeps both ruled refusals (n6dh7
-    # OQ11 (d)'s nesting-element refusal). Its renaming join is met rather than refused (G11): the
+    # static gen nesting element, stating no `getSubModules`, keeps both ruled refusals (the
+    # import refusal's nesting-element refusal). Its renaming join is met rather than refused (G11): the
     # type's fold never applies its element, so every declared check accepts `[ 70000 ]` and nixpkgs
     # serves it too. Each has its `staticModules` twin. The undeclared control refuses naming the full path
     # as nixpkgs does, from the joined evaluation rather than one operand's.
@@ -11646,7 +11646,7 @@ in
         };
       };
 
-    # zvidt: a raw foreign container named like gen's `listOf` whose payload names MORE than the element
+    # A raw foreign container named like gen's `listOf` whose payload names MORE than the element
     # (`attrsWith`'s shape) is not read whole, so the container relation does not hand the pair to its
     # `binOp` (`interface.joinCarriedInStatedRelation`): it refuses by name, as it did before that rule,
     # and does not abort on the payload key it never offered. `tryEval` cannot tell the two apart.
@@ -11707,7 +11707,7 @@ in
         };
       };
 
-    # caxcw: a mixed `attrsOf` pair whose join refuses states the ELEMENT pair's reason, as the same
+    # A mixed `attrsOf` pair whose join refuses states the ELEMENT pair's reason, as the same
     # pair under `listOf` does (the control): the partner's element is read through the embedding
     # (`interface.embeddedOffered`), so "a partner that states no element type of its own" would be false.
     flake.testsError.mixed-embedded-redeclaration =
@@ -11744,13 +11744,13 @@ in
         };
       };
 
-    # 46zga: the refusals of the leaf relation NAME their partner, in both declaration orders. A gen
+    # The refusals of the leaf relation NAME their partner, in both declaration orders. A gen
     # leaf beside a foreign partner keyed under no embedding is refused naming that partner (`int`),
     # never as "a `str' partner": this is the one observable of `keyedUnderEmbedding`'s name test, since
     # a declined embedding join is refused either way. A partner keyed under the embedding whose relation
     # declines the join (`str` with a payload, a stricter check) and a constrained `pathWith`
     # (`pathInStore`) are each refused by the embedding's own reason. A gen leaf beside a SAME-KEYED
-    # partner stating a payload (1t2p5) is refused naming the payload, in both orders.
+    # partner stating a payload is refused naming the payload, in both orders.
     flake.testsError.leaf-embedding-refusal =
       let
         np = nixpkgsLib.types;
@@ -12540,7 +12540,7 @@ in
           check = c;
           merge = np.int.merge;
         };
-        # n4djd's shape: an author record reusing gen's relation verbatim over its own check
+        # An author record reusing gen's relation verbatim over its own check
         borrowing = c: np.mkOptionType (author c) // { inherit (t.int) typeMergeRel; };
         borrow = borrowing (v: isInt v && v < 3);
         auth = author (v: isInt v && v < 3);
@@ -14243,7 +14243,7 @@ in
         };
         test-a-check-refused-evaluation-freeform-config-refuses-by-the-check = {
           expr = fx.raw.s2Free;
-          expectedError = pin "khk2v-plant-check";
+          expectedError = pin "genonly-plant-check";
         };
         test-an-identity-refused-evaluation-option-defs-refuse-by-the-identity = {
           expr = fx.raw.idmValues;
@@ -15046,7 +15046,7 @@ in
     # (3): silent or abort to a named refusal). Before, `5`, `{ }` and `null` kept the base's rebuild
     # unannounced and a functor returning `5` aborted. A functor returning itself is not here: it aborts
     # (stack overflow) as on main and in nixpkgs, since refusing it would need a depth bound, barred at this
-    # interface (ADR-0033; the mly8e ceiling, abort for abort). The served rows, an applicable rewrite and a copy stating no module
+    # interface (ADR-0033; abort for abort). The served rows, an applicable rewrite and a copy stating no module
     # set: `ci/tests/nixpkgs-protocol.nix`.
     flake.testsError.copy-rebuild =
       let

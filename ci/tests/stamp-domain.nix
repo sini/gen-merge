@@ -1,6 +1,6 @@
 # gen-merge: what a completion's identity covers (`__stampReads`). gen-types' member tag
 # compares a minted member with the record its completion returned over these fields only, so forcing a
-# container's mark evaluates neither a submodule's module set (`unroledNested`, `description`: the a0c4z
+# container's mark evaluates neither a submodule's module set (`unroledNested`, `description`: the own-evaluation
 # rule) nor a caller's cell, while a member whose `verify` was replaced by a `//` still enters sealed.
 { genMerge, ... }:
 let

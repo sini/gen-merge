@@ -1047,7 +1047,7 @@ in
     };
   };
 
-  # 4zvc9 G1-B: a union over a foreign wrapper of a submodule under `lazyAttrsOf` gives nixpkgs'
+  # A union over a foreign wrapper of a submodule under `lazyAttrsOf` gives nixpkgs'
   # value. The walk's container node is the node the fold reads: `memberChain` stops at the record
   # that states it minted one, so the fold never reads a tree with no `value`. One test per cell, so
   # an uncatchable abort errors its own cell only.
@@ -1099,7 +1099,7 @@ in
         ]
     );
 
-  # 4zvc9 Unit 2 (lazy position walk): a union holding a container member is keyed where it is READ.
+  # The lazy position walk: a union holding a container member is keyed where it is READ.
   # Every `expected` is nixpkgs' evalModules over the same types and definitions, never a literal.
   # One test per cell, so an uncatchable abort errors its own cell only.
   flake.tests.nesting-threaded-union-lazy-walk =
@@ -1126,7 +1126,7 @@ in
         expr = (builtins.tryEval (builtins.deepSeq (read (optDefs (mk t sub) defs)) true)).success;
         expected = (builtins.tryEval (builtins.deepSeq (read (fwdDefs (mk np npSub) defs)) true)).success;
       };
-      forced = _: throw "4zvc9: a sibling's coercion was forced";
+      forced = _: throw "a sibling's coercion was forced";
       unions = {
         either = T: e: T.either e np.str;
         oneOf =
@@ -1322,7 +1322,7 @@ in
       );
     };
 
-  # 0hew4: the threaded channel's parity residue gives nixpkgs' value. A rebuild states its marked
+  # The threaded channel's parity residue gives nixpkgs' value. A rebuild states its marked
   # element one container further in (`uniq (attrsOf sub)`), read at any depth; a payload-null copy
   # of a stock submodule, or one given an element it never folds, is mounted as nixpkgs'
   # `fixupOptionType` mounts it, rebuilt over its own module set. One test per cell, so an
@@ -1404,7 +1404,7 @@ in
         expr = (builtins.tryEval (builtins.deepSeq (read (optDefs (mk t sub) defs)) true)).success;
         expected = (builtins.tryEval (builtins.deepSeq (read (fwdDefs (mk np npSub) defs)) true)).success;
       };
-      ctT = S: np.coercedTo np.str (_: throw "i2xjs: a sibling's coercion was forced") S;
+      ctT = S: np.coercedTo np.str (_: throw "a sibling's coercion was forced") S;
       ctOk = S: np.coercedTo np.str (s: { x = builtins.stringLength s; }) S;
       awP =
         S:
@@ -1514,10 +1514,10 @@ in
       ) twice b;
       test-uniq-over-coercedTo-throwing-sibling = pair (T: S: T.attrsOf (np.uniq (ctT S))) (ab "hello") b;
       test-coercedTo-over-coercedTo-throwing-sibling = pair (
-        T: S: T.attrsOf (np.coercedTo np.str (_: throw "i2xjs: forced") (np.coercedTo np.int toString S))
+        T: S: T.attrsOf (np.coercedTo np.str (_: throw "forced") (np.coercedTo np.int toString S))
       ) (ab "hello") b;
       test-coercedTo-over-attrsWith-throwing-sibling =
-        pair (T: S: T.attrsOf (np.coercedTo np.str (_: throw "i2xjs: forced") (awP S)))
+        pair (T: S: T.attrsOf (np.coercedTo np.str (_: throw "forced") (awP S)))
           [
             {
               a = "hello";
@@ -1643,7 +1643,7 @@ in
       };
     };
 
-  # gijly: a foreign root that states a module set and declares NO gen nesting element is mounted
+  # A foreign root that states a module set and declares NO gen nesting element is mounted
   # as nixpkgs' `fixupOptionType` mounts it, as its rebuild over that set, whose merge is the one
   # served; a stock nixpkgs root stating a module set is served the value it was served before.
   flake.tests.nesting-threaded-root-fixup =
@@ -1756,7 +1756,7 @@ in
         expr = (builtins.tryEval (builtins.deepSeq (read (optDefs (mk t sub) defs)) true)).success;
         expected = (builtins.tryEval (builtins.deepSeq (read (fwdDefs (mk np npSub) defs)) true)).success;
       };
-      forced = throw "mda6f: a sibling's definition was forced";
+      forced = throw "a sibling's definition was forced";
       bk = v: v.b.k;
       b0 = v: builtins.elemAt v.b 0;
       i1k = v: (builtins.elemAt v 1).k;
@@ -2113,7 +2113,7 @@ in
         };
     };
 
-  # 6yfat: a record built through gen's own `mkOptionType` door whose author stated its fold apart
+  # A record built through gen's own `mkOptionType` door whose author stated its fold apart
   # from its rebuild is mounted as that rebuild at an option root, as nixpkgs mounts the same exported
   # record; a door record whose fold is its rebuild's is served the value it was served before.
   flake.tests.nesting-threaded-gen-door =

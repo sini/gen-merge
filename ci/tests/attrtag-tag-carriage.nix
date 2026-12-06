@@ -1,5 +1,5 @@
 # A check on a nixpkgs `attrTag` TAG's type is enforced in gen's engine, at every arrangement and depth
-# (owner-ruled 2026-10-10 P2 arm (F)).
+# (owner-ruled 2026-10-10).
 #
 # gen's engine calls `attrTag`'s own merge (`functor.binOp`, which re-merges a redeclared tag through
 # `mergeOptionDecls`) and its rebuild (`substSubModules`, which rebuilds each tag over its module set). Both

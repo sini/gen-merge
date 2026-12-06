@@ -23,7 +23,7 @@
 #   <Decrease>: <hash> correction <reason>
 #       a register correction (a class row that was wrong-class, say), with its reason.
 #
-# Any other fall is a regression of a working cell (rx8sv rule 2) and refuses.
+# Any other fall is a regression of a working cell and refuses.
 #
 # THE PERF CLAUSE (a register with a perf trailer key). A RISE of a committed gen `thunks` or `bytes`
 # (ADR-0032's EXACT bound; a lowering needs no admission) must be admitted by `Bar-Perf-Rise: <hash>
@@ -111,11 +111,11 @@ control() {
   echo "modules-sh-ratchet: CONTROL FAILED: $*" >&2
   exit 2
 }
-# A tracker row id as a trailer cites it: the tracker's ids are slugs (`den-hoag-lock-currency-ruling-ez1yq`) as
-# well as short ids (`den-hoag-uccyi`). One pattern for every class that names a row, checked before any history
+# A tracker row id as a trailer cites it: the tracker's ids are slugs (`den-hoag-some-ruling-slug-a1b2c`) as
+# well as short ids (`den-hoag-a1b2c`). One pattern for every class that names a row, checked before any history
 # is read, so a pattern that stops matching the tracker's ids fails as a control, never as a wall of REFUSED.
 row='den-hoag-[a-z0-9.-]+'
-for c in den-hoag-uccyi den-hoag-lock-currency-ruling-ez1yq; do
+for c in den-hoag-a1b2c den-hoag-some-ruling-slug-a1b2c; do
   grep -qE "^relock $row\$" <<<"relock $c" || control "the row pattern does not match the row id $c"
 done
 for c in 'den-hoag-' 'den-hoag-UPPER' 'den-hoag-a b'; do

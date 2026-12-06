@@ -2271,7 +2271,7 @@ let
     + "`elemType'; it would carry one type and merge on another, so no reading of it is the type it "
     + "states. State the same type in both";
 
-  # A refusal's opening: the door and the option where the caller named them (7gp66 R6), as
+  # A refusal's opening: the door and the option where the caller named them (R6), as
   # `nestingImportRefusal` opens; bare where it asked the interface directly.
   doorAt =
     door: loc:
@@ -2291,11 +2291,11 @@ let
   # itself — UNLESS IT DECLARES A GEN NESTING ELEMENT. Then the container outside the six is
   # rebuilt through its own `substSubModules` so the evaluation threads to the nested tree
   # (`threadedForeign`), and where that rebuild does not state the element it
-  # is THE IMPORT REFUSAL (OQ11 (d)), by name, before any fold is taken. `door` names what the caller
-  # invoked (7gp66 R6): `evalModuleTree` at the engine's sites, which also carry the option's `loc`,
+  # is THE IMPORT REFUSAL, by name, before any fold is taken. `door` names what the caller
+  # invoked (R6): `evalModuleTree` at the engine's sites, which also carry the option's `loc`,
   # and `mkOptionType` at `importType`, which keeps the refusal (`importType`).
   #
-  # ★ THE STATED PRICE OF OQ11 (d) (owner, 2026-09-25): a foreign container that
+  # ★ THE STATED PRICE OF THE IMPORT REFUSAL (owner, 2026-09-25): a foreign container that
   # forwards to a gen nesting type it does NOT declare is unobservable, and becomes a silent
   # standalone evaluation through the bridge (`bridge`, below). So does a type carrying the declared
   # opt-out `declaresNesting = false`, by name.
@@ -2362,7 +2362,7 @@ let
   # AT ITS OWN READ (`guardedConfig`), on what nixpkgs' read of that option checks: its final definitions, before
   # `apply`, along the members nixpkgs forces. A freeform value is nixpkgs' own: its definitions are internal to
   # nixpkgs' `freeformConfig` and its merged value is not a definition, so a copy below a freeform type is served
-  # (OPEN DEFECT D4), as is one read through a sibling's cross-read inside the evaluation (D1).
+  # (an OPEN DEFECT), as is one read through a sibling's cross-read inside the evaluation.
   guardedSubmodule =
     t:
     if !(isStockSubmodule t) || t ? __guardedSubmodule then
@@ -3290,7 +3290,7 @@ let
         else
           fixed;
     in
-    # the rebuild first, before any read of the record's own roles (a0c4z: never take a read nixpkgs
+    # the rebuild first, before any read of the record's own roles (never take a read nixpkgs
     # never takes): at an option root, a rebuild that is an option type declaring no gen nesting
     # element is mounted, an ad-hoc `check` riding on it as any `check` does
     if isOptionRoot site && mountable && !(declaresNestingAt door loc fixed) then
@@ -4592,7 +4592,7 @@ let
       null;
 
   # A record's declared positions, by name, as the walks read them (`declaredWrapped`'s reading,
-  # keyed): `nestedTypes` unless it is an output of the record's own evaluation (a0c4z), and a
+  # keyed): `nestedTypes` unless it is an output of the record's own evaluation (the own-evaluation rule), and a
   # top-level `elemType`. An `attrTag` tag is an option record, read at its type.
   positionsOf =
     t:
@@ -5092,7 +5092,7 @@ let
       # directly over the gen element (`lazyAttrsOf e`), is keyed as gen keys `attrsOf (lazyAttrsOf
       # e)`: its keys by gen's own `attrsOf` split over the option's definitions (definedness, as
       # nixpkgs' strict merge forces), and each key's lower keys over that key's definitions where it
-      # is walked (`keyedOverAt`, mda6f), never over its merged value, which nixpkgs forces only where
+      # is walked (`keyedOverAt`), never over its merged value, which nixpkgs forces only where
       # the key is read. Below a node the definitions at a key are not in hand, so the step stays a
       # node there.
       overAt =
@@ -5451,7 +5451,7 @@ let
         # `i` (`es`), read off it as the node at that entry (`finishAt`, `heldAt`). A stock chain's
         # fold keeps the split's ranks wherever the level stands (`seen`), so no input seen reaches
         # an outcome of its own here: it states the rank premise where an element is read, and
-        # refuses at the position READ (q6d1z's rule) should a chain ever break it
+        # refuses at the position READ should a chain ever break it
         else if lv != null && lv ? es then
           builtins.genList (
             i:
@@ -5688,7 +5688,7 @@ let
           prelude.concatMap sitesOf v
         else
           [ ];
-      # ★ THE RECORD'S OWN `check` RIDES ON THE THREADED FOLD, as on the six's re-home (4ifgb M-B):
+      # ★ THE RECORD'S OWN `check` RIDES ON THE THREADED FOLD, as on the six's re-home:
       # `addCheck` is `t // { check; merge; }` and keeps the base container's `substSubModules`, so
       # the rebuild returns the STOCK container and a refinement is not part of it. It is carried as
       # a checked fold around the whole threaded fold, not as a copied field, because a v2 container
@@ -8676,11 +8676,11 @@ let
   );
   # WHAT A COMPLETION'S IDENTITY COVERS, stated on the record it completes for gen-types' member tag
   # (`__stampReads`): the fields gen's fold reads (`completionReads`), less the one that
-  # is an output of the record's own evaluation (`unroledNested`, the a0c4z rule: no walk reads it).
+  # is an output of the record's own evaluation (`unroledNested`, the own-evaluation rule: no walk reads it).
   # Every other field is metadata or derived from these, so a member departing only there is the type
   # its mark names, and none of them is forced to decide it.
   stampReads = attrNames (builtins.removeAttrs completionReads ownEvaluation);
-  # ★ THE FIELDS THAT ARE AN OUTPUT OF A RECORD'S OWN EVALUATION (gen-merge a0c4z), on a record whose
+  # ★ THE FIELDS THAT ARE AN OUTPUT OF A RECORD'S OWN EVALUATION, on a record whose
   # `nestedTypes` is (`evaluatesOwnRoles`): its module set's declarations decide each of them, so forcing
   # one to WHNF evaluates the module set, and inside a registry knot that is an uncatchable infinite
   # recursion on Nix and Determinate, which force every cell `==` compares. No entry
@@ -8728,7 +8728,7 @@ let
   # re-completion door re-states (`carriedCopy`). The engine reads a gen record's relation at its
   # `typeMergeRel` wherever one is stated (`lib/modules.nix` `relationMergeWithin`), so `typeMerge` reaches
   # gen's engine only through a foreign container's relation asking its element's exported field; there a
-  # carried copy's met relation keeps its check (its gate's `npwrap.nix`).
+  # carried copy's met relation keeps its check.
   carrierTolerated = exportClasses.nameCarried ++ [
     "check"
     "verify"
@@ -8742,7 +8742,7 @@ let
   # makes the copy its own record to every carrier reader. So the door returns it as it is, and where its
   # `verify` replaced its completion's it publishes the copy's declared domain, as the engine reads one
   # declaration alone (`meetOf`'s `dom`). For a verify-only copy that domain is a one-definition PROJECTION
-  # published as its own check witness (owner arm (ii)): a foreign engine enforces it per
+  # published as its own check witness (owner-ruled): a foreign engine enforces it per
   # definition, every gen reader sees the pair unrewritten and reads the copy's `verify` on the MERGED value
   # (its `merge` carries it). A copy stating an ad-hoc `check` beside its `verify` stays a witnessed rewrite. A container copy stating `verify` (`listOf`, `struct`) is carried too, its own
   # functor kept. `null` for every other record, which the door imports.
@@ -9553,7 +9553,7 @@ let
       # `_checkWitness` (below), so a `check` a wrapper rewrote is the one slot that no longer holds
       # the witness (`rewritesCheck`). The pair is spelled here rather than taken from
       # `witnessedCheck`, whose two-field result every exported type would read or copy
-      # (owner-ruled arm (c)); `default.nix`'s agreement door holds this spelling to
+      # (owner-ruled); `default.nix`'s agreement door holds this spelling to
       # its output. The record is extended by `isV2MergeCoherent`, because the export answers
       # `merge.v2` (below) and nixpkgs' `checkV2MergeCoherence` refuses a v2 type whose `check` does
       # not say it is the one its merge was built with.

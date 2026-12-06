@@ -56,7 +56,7 @@ let
         config.free = 7;
       }
     ]
-    ++ (if refuse then [ { config._module.check = throw "khk2v-plant-check"; } ] else [ ]);
+    ++ (if refuse then [ { config._module.check = throw "genonly-plant-check"; } ] else [ ]);
   s2 = evalModuleTree { } (ffModules true);
   s2clean = evalModuleTree { } (ffModules false);
 
@@ -194,12 +194,12 @@ in
     w3b = warmCell [
       decl
       defA
-      { config._module.check = mkDefault (throw "khk2v-plant-check"); }
+      { config._module.check = mkDefault (throw "genonly-plant-check"); }
     ] checkOverridden;
     w3c = warmCell [
       decl
       defA
-      { config._module.check = mkDefault (abort "khk2v-plant-abort"); }
+      { config._module.check = mkDefault (abort "genonly-plant-abort"); }
     ] checkOverridden;
     w3d =
       warmCell

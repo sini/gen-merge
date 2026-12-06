@@ -1164,7 +1164,7 @@ let
       )
         # The record is written twice, once per answer to whether the type refuses a key: a null-named
         # attribute still reserves its slot in every record, so the record of a type refusing nothing states
-        # no `refusedArgs` at all, and the branch costs the duplicated text (the 61r97 form, as `declArgs`).
+        # no `refusedArgs` at all, and the branch costs the duplicated text (the form `declArgs` takes).
         # The two literals are the same text but for that one line, held so by
         # `ci/tests/refused-args-literals.nix`.
         (
@@ -1860,7 +1860,7 @@ let
       # Both containers' THREADED fold reads the split: the lazy one's key
       # set is every key, so its values stay unforced until read, as its called fold's are.
       #
-      # The lazy fold MARKS its elements `under` (S1 arm (v)), once per fold call: an
+      # The lazy fold MARKS its elements `under`, once per fold call: an
       # element whose position the key walk made a container node is read off that node rather than
       # folded inline (`mergeDefsThreaded`). An element that nests directly is never a container
       # node, so that fold sets no mark (decided once, when the type is built). A container node

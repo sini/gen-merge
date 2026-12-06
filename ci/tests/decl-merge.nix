@@ -109,7 +109,7 @@ in
 {
   flake.tests.decl-merge = {
 
-    # e07bf: a redeclared option's TYPE is the nixpkgs bracketing of its declaration list,
+    # A redeclared option's TYPE is the nixpkgs bracketing of its declaration list,
     # [a,b,c] = (c > b) > a, and an earlier gen-native relation's refusal is never overruled.
     # Two engines, one table; `ref` is nixpkgs live, so a dead reference cannot pass silently.
     test-redeclaration-type-follows-the-nixpkgs-bracketing =
@@ -205,7 +205,7 @@ in
           renaming-int-str-Fx = "int";
         };
       };
-    # e07bf, the FREEFORM twin: the winner list folds the same way, `[A, fo, B]` included (A's
+    # The FREEFORM twin: the winner list folds the same way, `[A, fo, B]` included (A's
     # relation answers an `attrsOf int` whose element folds to 42, `fo` renames the functor, B is
     # `attrsOf int`: nixpkgs refuses, and a left fold with the later operand deciding would accept).
     # `ref` is nixpkgs live. A relation that renames is the one departure, by refusing.
@@ -276,7 +276,7 @@ in
         };
       };
 
-    # e07bf: two `submodule` declarations merge to a submodule over the union of their modules, in
+    # Two `submodule` declarations merge to a submodule over the union of their modules, in
     # the order nixpkgs' rebuild mounts them, later-first. The rebuild replaces the join's module list, so
     # this does not read `mkSubmodule`'s relation order; `nulled-module-set.test-order-*` pins that, on the
     # kept join. `ref` is nixpkgs live over the same records.
@@ -328,7 +328,7 @@ in
         };
       };
 
-    # 3pnlv: an option declared BENEATH an option typed `submodule` (the `nix.settings` shape) is one
+    # An option declared BENEATH an option typed `submodule` (the `nix.settings` shape) is one
     # more declaration of the submodule's own module set, as nixpkgs' `optionTreeToOption` reads it, in
     # either order, under gen's `submodule`, nixpkgs' and the tree-as-a-type, two levels down, and beside
     # a freeform type. Under a nixpkgs `submoduleWith` that states `specialArgs` the group's declaration
@@ -574,7 +574,7 @@ in
         };
       };
 
-    # zvidt: ONE option declared by a nixpkgs container and a gen container has ONE declared-type spine
+    # ONE option declared by a nixpkgs container and a gen container has ONE declared-type spine
     # whichever declaration comes first, under either engine: nixpkgs' own. `sig` asks `? typeMergeRel`,
     # which every gen record states (a `? carries` test never reads a gen leaf). The partner's relation
     # decides the record at every container level (`interface.joinCarriedInStatedRelation`), so no
@@ -771,9 +771,9 @@ in
         };
       };
 
-    # x4j3w: ONE option declared by a nixpkgs LEAF and by its gen twin has ONE declared-type record
+    # ONE option declared by a nixpkgs LEAF and by its gen twin has ONE declared-type record
     # whichever declaration comes first, under either engine: nixpkgs'. `sig` asks `? typeMergeRel`, which
-    # EVERY gen record states and no nixpkgs record does; the zvidt cell above asked `? carries`, which a
+    # EVERY gen record states and no nixpkgs record does; the container cell above asked `? carries`, which a
     # gen leaf never states, so it could not read a gen record at a leaf. The domain is the leaves whose
     # functor name and payload agree with their nixpkgs twin's (`str`, `path` and `pathLike` publish
     # nixpkgs' under an embedding, the next cell; `number` is not nixpkgs' `either`; `attrs` is a stated
@@ -882,7 +882,7 @@ in
         gg = table "gg" null null;
         # PIN OF THE PARTNER'S OWN DIVERGENCE, not of a gen property: the partner's `typeMerge` refuses
         # where its functor's relation serves. A partner whose own `typeMerge` disagrees with the relation its functor states: where gen
-        # decides it gets the FUNCTOR's relation (4v489), never the partner's own `typeMerge`. Where the
+        # decides it gets the FUNCTOR's relation, never the partner's own `typeMerge`. Where the
         # partner decides under nixpkgs' engine it refuses, as it does beside nixpkgs' own `int`; gen's
         # engine meets the pair, so gen first serves the partner's record with both checks.
         hand = np.types.int // {
@@ -1071,7 +1071,7 @@ in
         };
       };
 
-    # 1t2p5: a gen leaf beside a SAME-KEYED raw partner that STATES A PAYLOAD (`interface.statesPayload`).
+    # A gen leaf beside a SAME-KEYED raw partner that STATES A PAYLOAD (`interface.statesPayload`).
     # nixpkgs asks only the LATER declaration's relation, so the mixed pair has the twin's answer in each
     # order, as the leaf relation's payload refusal decides without vetoing (`vetoes = false`):
     #  - `pay`: a partner on nixpkgs' default relation, which asserts two leaves agree on a payload. The
@@ -1276,13 +1276,13 @@ in
         };
       };
 
-    # n8cpq: an embedding row is reached by the CONSTRUCTION it stands for, never by a caller-chosen
+    # An embedding row is reached by the CONSTRUCTION it stands for, never by a caller-chosen
     # name. A gen type NAMED like a row (`enum "path"`, `struct "path"`, `typedef { } "string"`, a
     # `mkOptionType` descriptor, a `defineType` record) beside the nixpkgs type that row stands for is refused in both
     # orders, as its nixpkgs twin is: keyed on the name, the order where nixpkgs' relation decides
     # served the partner's record with the gen check dropped, and `enum "attrsOf"` aborted. Live
     # control: gen-types' own `string` beside `str` serves, so the leaf rows still fire; the
-    # container rows' liveness is pinned by caxcw's and 46zga's cells below, which red when a
+    # container rows' liveness is pinned by the renamed-functor cells below, which red when a
     # constructor stops stating its row.
     test-embedding-row-is-keyed-on-construction =
       let
@@ -1453,7 +1453,7 @@ in
         };
       };
 
-    # n8cpq OQ-A: a COMPLETED gen type handed to the published `defineType` as it is (not a
+    # A COMPLETED gen type handed to the published `defineType` as it is (not a
     # caller-named type) keeps its row, as its name gave it before the re-key and as nixpkgs' twin
     # (the type redeclared) serves: completion is idempotent, so a record whose completion stamp holds
     # is returned as it is, containers (`attrsOf`, `lazyAttrsOf`, `deferredModule`) included. A `//`
@@ -1554,7 +1554,7 @@ in
         };
       };
 
-    # n8cpq: the join witness reads an operand's name modulo the row its RECORD reaches (`joinsAs`),
+    # The join witness reads an operand's name modulo the row its RECORD reaches (`joinsAs`),
     # never one its name collides with. A caller's `enum "string"` against nixpkgs' `str` is a
     # renaming, so a join that answered `str` for it is not taken as keeping its check; a `//` copy of
     # gen-types' `string` under another name and predicate is read as `string`, its completion, whose
@@ -1583,7 +1583,7 @@ in
       };
     };
 
-    # n8cpq item 2 (owner ruling on its OQ1, arm (b)): gen `enum`s union ACROSS NAMES and with nixpkgs'
+    # gen `enum`s union ACROSS NAMES and with nixpkgs'
     # `enum`, as nixpkgs' own `enum` does. Three declarations — gen `enum "e1" [ a ]`, gen `enum "e2"
     # [ b ]`, nixpkgs `enum [ c ]` — in all six orders on both engines equal the nixpkgs twin (every
     # gen enum replaced by nixpkgs' over the same members) at each member and at a PLANTED value `z`
@@ -1697,7 +1697,7 @@ in
         };
       };
 
-    # n8cpq item 2: a raw partner keyed `enum` whose functor's `binOp` answers only its own member,
+    # A raw partner keyed `enum` whose functor's `binOp` answers only its own member,
     # dropping the gen enum's, is REFUSED by name where gen's relation joins it (never served as the
     # dropping join); nixpkgs' engine rebuilds the partner from its functor's own constructor and
     # serves the union, which keeps both members.
@@ -1747,7 +1747,7 @@ in
         };
       };
 
-    # 46zga: the gen LEAVES whose nixpkgs twin publishes another functor name or payload, joined through
+    # The gen LEAVES whose nixpkgs twin publishes another functor name or payload, joined through
     # the leaf rows of `interface.embeddings`: gen-types' `string` is nixpkgs' `str`, `path` is
     # `pathWith { absolute = true; }` and `pathLike` is `pathWith { }`. A mixed redeclaration has nixpkgs'
     # answer whichever declaration comes first, under either engine, bare and under every container,
@@ -2017,7 +2017,7 @@ in
         };
       };
 
-    # kawe8: the `number` row's parameters are TYPES, so the export's `extrasAgree` decides whether a
+    # The `number` row's parameters are TYPES, so the export's `extrasAgree` decides whether a
     # payload's members ARE gen's `int` and `float` (`interface.membersAgree`), by their minted identity
     # under the completion stamp: the members of a second instance of this library agree (`==` over
     # type records is pointer identity and splits them), and nixpkgs' members, a raw `//` copy of gen
@@ -2026,7 +2026,7 @@ in
     #  - `planted`: ADR-0039's correctness bound reached through this row: nixpkgs `addCheck (v != 7)`
     #    over `number`, over gen `number`, or over a union holding it, beside the plain pair, refuses 7
     #    in gen's engine in both orders; 1, which every declaration admits, serves (the live control).
-    #  - `r58p8`: gen `number` beside `either P float` whose member P is keyed `int` and whose own
+    #  - `loosePartner`: gen `number` beside `either P float` whose member P is keyed `int` and whose own
     #    relation accepts anything: "s" has the twin's answer in every cell
     #    (served partner-first before the meet, gen's check dropped).
     #  - `ownFunctor`: a partner whose `typeMerge` disagrees with its functor is joined in its
@@ -2134,7 +2134,7 @@ in
             v7 = read "gm" Ts 7;
             v1 = read "gm" Ts 1;
           })) planted;
-          r58p8 = builtins.mapAttrs (eng: _: {
+          loosePartner = builtins.mapAttrs (eng: _: {
             mixed = forEach (Ts: read eng Ts "s") (orders t.number loose);
             twin = forEach (Ts: read eng Ts "s") (orders np.types.number loose);
           }) engines;
@@ -2186,7 +2186,7 @@ in
               swapped = "null";
             };
             planted = forEach (_: both plantedRow) planted;
-            r58p8 = {
+            loosePartner = {
               np = {
                 mixed = {
                   aFirst = ''either v="s"'';
@@ -2210,7 +2210,7 @@ in
           };
       };
 
-    # zcufn: ONE option declared by a nixpkgs union (`either`, `oneOf`) and a gen one has ONE declared
+    # ONE option declared by a nixpkgs union (`either`, `oneOf`) and a gen one has ONE declared
     # type whichever declaration comes first, under either engine: nixpkgs' own, at every member.
     # nixpkgs' `either` states its relation in `typeMerge` and publishes a functor whose `binOp` its
     # list payload cannot feed and whose `type` is the constructor curried over the members, so the
@@ -2220,7 +2220,7 @@ in
     # replaced by its nixpkgs twin, live, and pinned. `hand` is a partner named `either` whose own
     # `typeMerge` refuses everything: the rebuild never calls it, so the pair answers as the twin does.
     # `u8` pins the refusal the witness keeps (ADR-0025 item 1); nixpkgs' engine serves it gen-first,
-    # deciding alone (zvidt §2.4 item 1).
+    # deciding alone.
     test-mixed-union-redeclaration-record-is-order-independent =
       let
         engines = {
@@ -2435,7 +2435,7 @@ in
           };
       };
 
-    # 4v489: ONE option declared by a nixpkgs nesting type and a gen one has ONE answer whichever
+    # ONE option declared by a nixpkgs nesting type and a gen one has ONE answer whichever
     # declaration comes first, under either engine: nixpkgs' answer. gen's parameters embed into the
     # partner's richer `submoduleWith` payload, so the pair is joined by the partner's own relation in
     # both orders (`interface.joinInStatedRelation`) and the nested element is a nixpkgs record either
@@ -2638,7 +2638,7 @@ in
         };
       };
 
-    # z75vj: a redeclared nesting option's module set is the AUTHORED concatenation of every
+    # A redeclared nesting option's module set is the AUTHORED concatenation of every
     # declaration's own set, as nixpkgs' `fixupOptionType` rebuilds it, whatever kinds the declarations
     # are (nixpkgs submodule / tree, gen submodule / tree) and under any container. `l` reads the
     # merged list, so the module-union order is observable. `expected` is the SAME table under
@@ -3244,7 +3244,7 @@ in
           };
       };
 
-    # caxcw + khltw: ONE option declared by a nixpkgs container and the gen constructor whose
+    # ONE option declared by a nixpkgs container and the gen constructor whose
     # parameters embed in it under ANOTHER functor name (`attrsOf`/`lazyAttrsOf` in `attrsWith`,
     # `deferredModule` in `deferredModuleWith`) has nixpkgs' answer in both orders, under either
     # engine. `ref` is the same table with the gen side replaced by its nixpkgs twin, live. A foreign
@@ -3911,7 +3911,7 @@ in
       };
     };
 
-    # f010k: THE DECLARATION GUARD FORCES THE SPINE, NEVER THE MERGED RECORD. A declared `type` is a
+    # THE DECLARATION GUARD FORCES THE SPINE, NEVER THE MERGED RECORD. A declared `type` is a
     # descriptor field, so the guard decides leaf or group per declaring module and merges no
     # redeclared leaf. Two observable consequences, each a cell; the control (a read that reaches
     # the clashing option still refuses with the type-merge text) is on `../tests-error.nix`.

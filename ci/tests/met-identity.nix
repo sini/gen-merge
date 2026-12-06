@@ -116,7 +116,7 @@ let
     };
   };
   npSub = np.submodule {
-    key = "k4f4g-np-sub";
+    key = "met-identity-np-sub";
     options.a = nixpkgsLib.mkOption {
       type = np.int;
       default = 1;

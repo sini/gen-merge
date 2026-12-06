@@ -44,7 +44,7 @@ in
     )
     // builtins.listToAttrs (
       map (pos: {
-        name = "test-iff-${pos}-keys-pinned-b44rx";
+        name = "test-iff-${pos}-keys-pinned";
         value = {
           expr = {
             gen = fx.cell "gm" "iff" pos "keys";

@@ -132,7 +132,7 @@ let
 in
 {
   flake.tests.path-module-key = {
-    # mw1bg — two path modules with one in-file `key` are one module, at every level a closure reaches
+    # Two path modules with one in-file `key` are one module, at every level a closure reaches
     test-attrset-path-modules-sharing-a-key-are-one-module = {
       expr = atAll pa pb;
       expected = survives;

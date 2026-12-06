@@ -285,7 +285,7 @@ in
           };
         };
       };
-    # The reach is the check-rewritten nesting record. A coercedTo over the union is p06j3's refusal
+    # The reach is the check-rewritten nesting record. A coercedTo over the union is a ruled refusal
     # and stays one; the unrewritten door image keeps serving by the exported `merge`, so it is not
     # a threaded record, and the rewritten one is (the sibling is what the arm keeps).
     test-the-arm-does-not-reach-coercedTo-or-the-unrewritten-image = {

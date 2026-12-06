@@ -370,7 +370,7 @@ in
     # `submodule` (or as an `attrTag` tag) was served at the value its `verify` rejects. Each reach is read at
     # the rejected value and its passing twin; `lazy` reads `y` beside a sibling whose type is an error, which
     # nixpkgs never forces while only `y` is read, so the guard judges an option only where it is read.
-    # `freeform` pins OPEN DEFECT D4 as a value: a copy below a freeform type is still served.
+    # `freeform` pins an OPEN DEFECT as a value: a copy below a freeform type is still served.
     test-a-verify-copy-inside-a-nixpkgs-submodule-is-enforced-at-its-read =
       let
         C = gt.int // {

@@ -218,7 +218,7 @@ in
       };
     };
     # Under an exact container, each element is its own union position (gate P5), keyed where it is
-    # read (4zvc9 Unit 2): a CONTAINER NODE, as under a lazy container, whose own walk takes the
+    # read: a CONTAINER NODE, as under a lazy container, whose own walk takes the
     # member `choose` picks, so `q`'s string keys nothing inside its node and is never walked by `p`'s read.
     test-a-union-element-over-a-container-is-a-container-node = {
       expr = row (t.attrsOf (t.either (t.attrsOf sub) t.str)) [
@@ -284,7 +284,7 @@ in
     };
   };
 
-  # S1 arm (v): a container node is a child whose `result` is a VALUE, not a tree's
+  # A container node is a child whose `result` is a VALUE, not a tree's
   # evaluation, so a reader by identifier reads the position's `mode` before `result`: `.config` on a
   # container node is a missing attribute, which `tryEval` does not catch, so `refused` cannot guard
   # it. The node's own trees are its children, keyed relative to it in its `container` group.

@@ -114,7 +114,7 @@ let
   Ol = g: np.uniq (reshapeOf g (np.lazyAttrsOf (np.lazyAttrsOf el)));
   # a node over a node: the move at the outer lazy step, the eager record two steps down
   O3 = g: np.uniq (reshapeOf g (np.lazyAttrsOf (np.lazyAttrsOf (np.attrsOf el))));
-  # fozin's one-step level
+  # the one-step level
   O1 =
     g:
     np.uniq (
@@ -401,7 +401,7 @@ in
       m = three8;
       r = s: s.foo.j.i.k.a;
     };
-    # a lazy record below the node, and fozin's one-step level (`keyedWhereRead`)
+    # a lazy record below the node, and the one-step level (`keyedWhereRead`)
     swapFooLazy = {
       t = Ol swap;
       m = two;

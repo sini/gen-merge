@@ -1,4 +1,4 @@
-# A `typedef` STATING ITS OWN FOLD (the spec's U3 cells). gen-types carries
+# A `typedef` STATING ITS OWN FOLD. gen-types carries
 # `typedef { merge = m; } "tally" isInt`'s `merge` uninterpreted; the import boundary reads it as the
 # leaf's fold (`interface.statesFold`), as nixpkgs' `mergeDefinitions` folds a `mkOptionType`: each
 # definition passes the type before the fold, `merge loc` must be a function, and the result passes

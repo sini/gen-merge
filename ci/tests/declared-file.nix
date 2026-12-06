@@ -298,7 +298,7 @@ let
   elemNixpkgs = elemCells L.evalModules TY;
 
   # the rebuild carries every level's owed check, where nixpkgs' drops it: an `addCheck` copy below a
-  # gen `defineType`, and the same copy at the root, refuse the value the check rejects (uccyi census
+  # gen `defineType`, and the same copy at the root, refuse the value the check rejects (census
   # rows `gContNpSub addCheck defineType elemG` and `… root`)
   carriage =
     let

@@ -424,7 +424,7 @@ in
       };
     };
     # `mkIf false` discharges before any override is read: under `attrsOf` the key leaves config, and under
-    # `lazyAttrsOf` (both of 6dxwr's kept-empty arms) it stays at the element's empty value. Either way no
+    # `lazyAttrsOf` it stays at the element's empty value. Either way no
     # definition survives, and the key carries no band.
     test-no-definition-states = {
       expr = {

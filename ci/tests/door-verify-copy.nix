@@ -1,6 +1,6 @@
 # A verify copy of a type through the published doors (`types.defineType`, `mkOptionType`) is judged on its MERGED
 # value by gen's readers, as the raw copy is, and publishes a one-definition projection as its own check witness for
-# foreign readers (owner arm (ii)). An ad-hoc override beside the verify stays a per-definition check.
+# foreign readers (owner-ruled). An ad-hoc override beside the verify stays a per-definition check.
 {
   genMerge,
   nixpkgsLib,
@@ -273,7 +273,7 @@ in
           mapAttrs (_: c: {
             bad = readN 1 (gm.mkOptionType (c.m copy)) (c.w 20);
             ok = readN 1 (gm.mkOptionType (c.m copy)) (c.w 1) == twin c 1;
-            derived = readN 1 (gm.deriveType { } "uccyi" (c.m copy)) (c.w 1) == twin c 1;
+            derived = readN 1 (gm.deriveType { } "derived" (c.m copy)) (c.w 1) == twin c 1;
           }) containers
           // {
             LL =
@@ -284,7 +284,7 @@ in
                 bad = readN 2 (gm.mkOptionType (c.m copy)) (c.w 20);
                 # a nixpkgs leaf's copy: over gen's `int` the twice-derived join still states no `recarry`
                 derived =
-                  readN 2 (gm.deriveType { } "uccyi" (c.m (np.int // { inherit (copy) verify; }))) (c.w 1)
+                  readN 2 (gm.deriveType { } "derived" (c.m (np.int // { inherit (copy) verify; }))) (c.w 1)
                   == twin c 1;
               };
           };

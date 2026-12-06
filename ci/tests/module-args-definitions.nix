@@ -9,7 +9,7 @@
 # and nixpkgs' `evalModules` over gen's nesting types (the export bridge). The whole record is compared:
 # `files`, each definition's file, keys and values, `highestPrio`, `isDefined`, the value's keys and the
 # `name` the module sees. A value is shown as `<fn>` only when it is a function, so an internal entry
-# holding a module's `extendModules` in place of the engine's own reds (zgpaa gate F1/F2), and as
+# holding a module's `extendModules` in place of the engine's own reds, and as
 # `type:<name>` when it is a type, the internal entry's `moduleType`.
 # `_module.args = mkForce { q = 1; }` (`mf`) serves `{ q }` alone and a reader of `name` finds none, as
 # nixpkgs' does (the whole class is `./module-args-whole-set.nix`).

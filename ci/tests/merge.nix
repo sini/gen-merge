@@ -437,7 +437,7 @@ in
         };
       };
     };
-    # THE AGREEMENT HALF OF THE SAME FOLD (owner sitting ruling 2026-10-05, arm (i)).
+    # THE AGREEMENT HALF OF THE SAME FOLD (owner sitting ruling 2026-10-05).
     # Definitions that set one key to EQUAL values lose nothing, so the key serves the value nixpkgs'
     # `//` fold serves; only a disagreement refuses (`ci/tests-error.nix` `attrs-container`). Equal is
     # `==` on each definer's own value slot (`slotsDiffer`), so one function bound once and written at

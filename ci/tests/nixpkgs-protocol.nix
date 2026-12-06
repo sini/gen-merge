@@ -1522,9 +1522,9 @@ in
     #   submodule— names agree, payload SHAPES do not (nixpkgs `submoduleWith` carries `class`/
     #              `specialArgs`/… beside `modules`); truncating that into a gen-merge submodule would
     #              drop them silently, so gen's relation hands the pair to the partner's own `binOp`,
-    #              which reads both payloads whole, and the answer is nixpkgs' `submodule` (4v489).
-    #   enumElem — a gen-types PARAMETRIC leaf IS protocol-completed, so it has a `functor`. Post-k1uv
-    #              (43adfdc), its `typeMerge` decides by MINTED CONSTRUCTION: the two element enums here
+    #              which reads both payloads whole, and the answer is nixpkgs' `submodule`.
+    #   enumElem — a gen-types PARAMETRIC leaf IS protocol-completed, so it has a `functor`. Since gen-types'
+    #              construction mint (43adfdc), its `typeMerge` decides by MINTED CONSTRUCTION: the two element enums here
     #              are separately-built but IDENTICAL, so they mint the same digest and merge — and the
     #              container inherits that success through `mergeElemTypes`, exactly as it inherits a
     #              refusal for a DIFFERING pair (pinned at `test-parametric-leaf-typeMerge-relation`'
@@ -2663,7 +2663,7 @@ in
       ];
       docs = true;
     }) { v = "dflt"; };
-    # l5iea B3.1: a structured module's top-level `meta` is one more definition beside its `config`, as nixpkgs'
+    # A structured module's top-level `meta` is one more definition beside its `config`, as nixpkgs'
     # `unifyModuleSyntax` adds it (`addMeta`: `mkMerge [ config { meta = m.meta; } ]`), so a `config` that is a
     # property or defines `meta` itself keeps both. nixos' acme/default.nix is the `merge` shape; the plain one is
     # the control. Each shape is read against nixpkgs' own evaluation.

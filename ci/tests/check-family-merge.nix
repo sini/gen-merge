@@ -365,7 +365,7 @@ in
     # door's return closes that data (`typeMergeRel`'s merged record), so the join
     # carries the author's check and 3 is refused, as the meet owes (ADR-0039).
     # ★ The BOUNDARY is now the author declared through no door, in nixpkgs' engine:
-    # its answer is still trusted as exact (hnd82's `lossy.nix`: six `bare` rows stand, the seventh
+    # its answer is still trusted as exact (`lossy.nix`: six `bare` rows stand, the seventh
     # is this cell's, closed here).
     test-an-author-relation-s-renaming-join-is-met =
       let
@@ -2761,7 +2761,7 @@ in
         mixed-either-21 = "either";
         mixed-submodule-12 = "submodule";
         # the gen operand decides through its own `typeMergeRel`, which hands the pair to the partner's
-        # relation (4v489), so both orders answer nixpkgs' `submodule` and the witness is never reached
+        # relation, so both orders answer nixpkgs' `submodule` and the witness is never reached
 
         mixed-submodule-21 = "submodule";
       };
@@ -2772,7 +2772,7 @@ in
     # operand, so the join keeps only its check) is declared at two different non-empty payloads, each through gen's
     # `mkOptionType` door. The declared checks owe 7 a refusal (`meet`); gen serves it, as nixpkgs' twin does. The fix
     # that meets the partner flips `gen` to the `meet` and reds this cell: that fix rewrites `gen` to "REFUSED".
-    test-open-defect-auio2-a-payload-dependent-int-partner-serves-what-its-check-rejects =
+    test-open-defect-a-payload-dependent-int-partner-serves-what-its-check-rejects =
       let
         ds = [
           (payrebAs "int" 7)
@@ -2795,7 +2795,7 @@ in
     # OPEN DEFECT (ADR-0039 parity-defect rule (3)). The same divergence under a name no recognition
     # reads (`myint`): this cell DESCRIBES it and must be flipped by the fix that serves the novel name, rewriting `gen`
     # to "REFUSED".
-    test-open-defect-auio2-a-novel-name-payload-dependent-partner-serves-what-its-check-rejects =
+    test-open-defect-a-novel-name-payload-dependent-partner-serves-what-its-check-rejects =
       let
         ds = [
           (payrebAs "myint" 7)

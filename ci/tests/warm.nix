@@ -356,7 +356,7 @@ let
       config.id_hash = "thimble:" + builtins.hashString "sha256" config.spool;
     };
 
-  # ══ drxbc fixtures — WHERE A FOREIGN MODULE SET SITS ═══════════════════════════════════════════
+  # ══ FIXTURES — WHERE A FOREIGN MODULE SET SITS ═══════════════════════════════════════════
   #
   # `getSubModules` says which module set a type is built from, never where its instances sit. The
   # walk reads the placement off the `loc` the foreign protocol stamps on the options `getSubOptions`
@@ -448,7 +448,7 @@ let
     };
   };
 
-  # ══ 2b0bx fixtures — A `getSubOptions` THAT REACHES NO FUNCTION ═══════════════════════════════
+  # ══ FIXTURES — A `getSubOptions` THAT REACHES NO FUNCTION ═══════════════════════════════
   #
   # A functor set returning 5 (gen-prelude `applicability` verdict `false`) on a raw nixpkgs record. nixpkgs'
   # value path never calls the field: its declaration merge holds the record's rebuild over its own module set,
@@ -1495,7 +1495,7 @@ in
     # reads the NEXT map only under a key of the PRIOR one, so over an instance-free base the next
     # walk never runs and `inEditRead` is green whatever the walk forces. `movedRefused` is the
     # half that shows the walk ran at all: the same fixture with the instance moved must refuse.
-    test-72izy-warm-config-read-forces-no-undeclared-identity =
+    test-warm-config-read-forces-no-undeclared-identity =
       let
         undefinedIn = [
           {
@@ -1507,7 +1507,7 @@ in
           {
             _file = "b";
             options.boom = mkOption { type = t.str; };
-            config.boom = throw "72izy: a leaf nobody read was forced";
+            config.boom = throw "a leaf nobody read was forced";
           }
         ];
         other = [
@@ -1601,7 +1601,7 @@ in
           nullOr = arm (t.nullOr hostSub);
           npNullOr = served (np.nullOr npSub);
           npUniq = served (np.uniq npSub);
-          npUnique = served (np.unique { message = "72izy"; } npSub);
+          npUnique = served (np.unique { message = "warm-unique"; } npSub);
           absent = jsonEq (warmOf absent other).config (coldOf (absent ++ other)).config;
           foreignContainer = jsonEq (warmOf foreignReg other).config (coldOf (foreignReg ++ other)).config;
         };
@@ -1810,7 +1810,7 @@ in
           __functor = _: { __functor = _: npSub.getSubOptions; };
         });
         throws = modRow (overMod {
-          __functor = _: throw "2b0bx: a functor body that throws";
+          __functor = _: throw "a functor body that throws";
         });
         chain33Blind = modRow (overMod (mkChain 33 (_p: { })));
         stated = modRow statedCopy;

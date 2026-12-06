@@ -418,7 +418,7 @@ let
     np = read (k dial.np);
   }) rows;
 
-  # 9v4j0's nine docs cells: a nixpkgs evaluation renders an option holding `submodule` bare and in
+  # The nine docs cells: a nixpkgs evaluation renders an option holding `submodule` bare and in
   # each foreign wrapper, through make-options-doc's filter (`visible && !internal`).
   docsOf =
     T:
@@ -616,7 +616,7 @@ in
       };
     };
     # Its live control: the table is the 56 constructions, and the departure set is empty of every
-    # row but b47r5's, rather than every row reading the same refusal.
+    # row but the ruled one, rather than every row reading the same refusal.
     test-control-the-table-reads-every-construction-none-refused = {
       expr = {
         rows = builtins.length (builtins.attrNames sides);

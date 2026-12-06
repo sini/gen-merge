@@ -54,7 +54,7 @@
 #             The foreclosed arm is a DEFAULT: a defaulted formal cannot refuse, and the door below
 #             is the component. The convention `types`/`memo` state above governs here too.
 #   lib     : the library every module receives as its `lib` argument, as nixpkgs'
-#             `lib/modules.nix` is `{ lib }:` (owner-ruled S4). An instantiation
+#             `lib/modules.nix` is `{ lib }:` (owner-ruled). An instantiation
 #             PARAMETER, not a dependency: nothing here reads it. Omitted, it injects no `lib`, so a
 #             module reading one is refused by name as before. Given, it is what its modules receive.
 #             A given `null` is no library: nixpkgs' module system, which reads its `lib` itself, aborts
@@ -177,7 +177,7 @@ let
   #
   # `exportType` restates the PAIR too: it publishes the one record `witnessRecord` builds under
   # both field names itself, because taking `witnessedCheck`'s two-field result costs every exported
-  # type a set it must then read or copy (owner-ruled arm (c)). So `witnessedCheck`'s
+  # type a set it must then read or copy (owner-ruled). So `witnessedCheck`'s
   # output is the layout that spelling is held to: the door refuses a pair whose fields are not
   # exactly the two `exportType` spells (a field beyond them would be lost from every exported type),
   # a `witnessRecord` whose record is not shaped as the one `witnessedCheck` publishes, and a
@@ -383,7 +383,7 @@ let
     in
     if answer ? refused then throw answer.refused else answer.imported;
 
-  # A PARAMETRIC leaf's merge relation, revisited at gen-types' k1uv mint (43adfdc, pushed
+  # A PARAMETRIC leaf's merge relation, revisited at gen-types' construction mint (43adfdc, pushed
   # a1a5de3): a checker's identity is now minted over its CONSTRUCTION — constructor plus inert
   # arguments — rather than its name, and `typeEq`/`conservativeEq` (gen-types `lib/default.nix`)
   # dispatches on that mint via the tagged `__mint` sum. Two claims this relation used to make are
@@ -749,7 +749,7 @@ in
   inherit (core.interface) closuresFirst;
 
   # What a type wraps at a role (`"element"`, `"alternatives"`, `"moduleSet"`), whichever vocabulary
-  # states it: a gen record's `carries`, a foreign one's carrying spellings, read under the a0c4z rule
+  # states it: a gen record's `carries`, a foreign one's carrying spellings, read under the own-evaluation rule
   # (lib/interface.nix) so a record whose `nestedTypes` is an output of its own evaluation is never
   # read. A walk outside this library asking what a type wraps (gen-schema's `getRefKind`)
   # asks here, rather than restating either vocabulary or that rule.

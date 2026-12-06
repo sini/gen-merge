@@ -549,7 +549,7 @@ let
         3
         4
       ];
-      # wv300's judge: a `submodule`-typed `_module` leaf re-declaring `args`
+      # The judge: a `submodule`-typed `_module` leaf re-declaring `args`
       leafArgsUntyped = leafArgs { apply = a: a // { q = 1; }; };
       leafArgsUnspec = leafArgs {
         type = T.unspecified;
@@ -823,7 +823,7 @@ in
       expected = "REFUSED";
     };
 
-    # ── wv300's judge reads declarations: an explicit `unspecified` is refused, an untyped one served ─
+    # ── The judge reads declarations: an explicit `unspecified` is refused, an untyped one served ─
     test-a-leaf-redeclaring-args-untyped-is-served = twin "leafArgsUntyped";
     test-a-leaf-redeclaring-args-unspecified-is-refused = twin "leafArgsUnspec";
 

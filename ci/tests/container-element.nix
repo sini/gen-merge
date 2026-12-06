@@ -156,7 +156,7 @@ in
       };
     };
 
-    # THE EMPTY VALUE TAKES THE SAME SITE RULE (9f4bn K4). A tree whose OWN module set defines an
+    # THE EMPTY VALUE TAKES THE SAME SITE RULE. A tree whose OWN module set defines an
     # undeclared `zz`, used for an option nobody defines: where the report is carried the empty
     # value is the lax fold over no definitions, run where nixpkgs runs it (prefix `[ ]`, so the
     # tree's `prefix` reads empty), and `zz` is REPORTED at the option's path; nixpkgs gives
