@@ -454,8 +454,11 @@ in
     # `either`), each at nixpkgs' value. `refused` rows are reaches through `either`, `oneOf`, `coercedTo` and
     # `attrListOf`, at the root and nested, and below a `coercedTo`'s final member, where the copy's rejected value
     # was served. `open` pins the silent residue this landing leaves as OPEN DEFECTS on den-hoag-dk6zg (a value, so
-    # a change to it is seen): a copy read through a sibling's cross-read inside the evaluation (D1), below a record
-    # outside nixpkgs' vocabulary (D3), and below a freeform type (D4).
+    # a change to it is seen): a copy read through a sibling's cross-read inside the evaluation (D1), and below a
+    # freeform type (D4). `open.nonStockRead` pins the OPEN DEFECT that a copy below a hand-rolled record outside
+    # nixpkgs' vocabulary, whose merge reads it, is served inside a stock submodule at a value the copy rejects; its
+    # passing twin `served.nonStockReadOk` guards that a record holding the copy is not refused whole. A record whose
+    # merge never reads the copy (`served.nonStock`) is served at nixpkgs' own value: a working cell.
     test-a-verify-copy-inside-a-nixpkgs-submodule-is-read-where-nixpkgs-reads =
       let
         C = gt.int // {
@@ -463,6 +466,21 @@ in
         };
         never = throw "never forced";
         sub = t: np.submodule { options.y = nixpkgsLib.mkOption { type = t; }; };
+        # a hand-rolled record outside nixpkgs' vocabulary whose merge reads its nested copy
+        box = nixpkgsLib.mkOptionType {
+          name = "box";
+          check = builtins.isAttrs;
+          merge = loc: defs: {
+            v =
+              (nixpkgsLib.modules.mergeDefinitions loc C (
+                map (d: {
+                  inherit (d) file;
+                  value = d.value.v;
+                }) defs
+              )).mergedValue;
+          };
+          nestedTypes.inner = C;
+        };
         mid =
           t: apply:
           np.submodule {
@@ -495,6 +513,15 @@ in
                 {
                   y = "s";
                 };
+            nonStock = got (sub (
+              nixpkgsLib.mkOptionType {
+                name = "box";
+                check = builtins.isAttrs;
+                merge = loc: defs: { v = (builtins.head defs).value.v; };
+                nestedTypes.inner = C;
+              }
+            )) { y.v = 7; };
+            nonStockReadOk = got (sub box) { y.v = 3; };
           };
           # a function's body is folded when it is called
           calledFunctionTo =
@@ -599,14 +626,7 @@ in
                   config.z = config.y;
                 }
               )) { y = 7; }).z;
-            nonStock = got (sub (
-              nixpkgsLib.mkOptionType {
-                name = "box";
-                check = builtins.isAttrs;
-                merge = loc: defs: { v = (builtins.head defs).value.v; };
-                nestedTypes.inner = C;
-              }
-            )) { y.v = 7; };
+            nonStockRead = got (sub box) { y.v = 7; };
             freeform = (got (np.submodule { freeformType = np.attrsOf (np.either np.str C); }) { k = 7; }).k;
           };
         };
@@ -618,6 +638,8 @@ in
             eitherRightUnforced.y = 1;
             coercedEitherUnforced.y.y = 2;
             freeformEither = "foo";
+            nonStock.y.v = 7;
+            nonStockReadOk.y.v = 3;
           };
           calledFunctionTo = false;
           refused = builtins.mapAttrs (_: _: false) {
@@ -639,7 +661,7 @@ in
           };
           open = {
             crossRead = 7;
-            nonStock.y.v = 7;
+            nonStockRead.y.v = 7;
             freeform = 7;
           };
         };

@@ -2458,7 +2458,8 @@ let
   # option is read, through `getSubModules` (nixpkgs `lib/types.nix`: `listOf`, `attrListOf`, `attrsWith`, `nullOr`,
   # `unique`, `functionTo` forward it to their element, `coercedTo` to `finalType` and asserts on `coercedType`,
   # `attrTag` asks every tag's type)? An `either` forwards nothing, so its members are not on it; a record outside
-  # that vocabulary is not walked (den-hoag-dk6zg OPEN DEFECT D3).
+  # that vocabulary is not walked (OPEN DEFECT: a `//` copy below a hand-rolled record whose merge reads it is served,
+  # inside a stock submodule, at a value the copy's `verify` rejects).
   frontierAt =
     p:
     let

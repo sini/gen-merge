@@ -2536,7 +2536,7 @@ refuses there with no copy anywhere, at an option typed by an `either` or by a c
 (`gen-merge: a definition for option … is not of the expected type: …`), which drops the type's
 description. An option read both by a sibling inside the evaluation and from outside it is folded
 twice, once by nixpkgs and once by the guard, so its `apply` runs twice; the values agree. **Open
-defects**, served where nixpkgs' own `addCheck` refuses, each pinned as a value in
+defects**, served at a value the copy's `verify` rejects, each pinned as a value in
 `check-carriage.test-a-verify-copy-inside-a-nixpkgs-submodule-is-read-where-nixpkgs-reads`: a copy read
 through a sibling's cross-read inside the evaluation (`config.z = config.y`, read at `z`), since the guard
 holds the evaluation's returned value and not its fixpoint; a copy below a record outside nixpkgs'
