@@ -7098,6 +7098,12 @@ let
   # which declines it, and by the leaf relation, which refuses it where it decides (lib/types.nix
   # `nullaryRel`).
   statesPayload = t: ((t.functor or { }).payload or null) != null;
+  # Whether a join `m` of the operands `os` is a FRESH join: it states a payload and is no operand's own construction
+  # (no operand's check witness is `m`'s). A payload-stating answer that IS an operand's construction is that operand's
+  # leaf answer, its payload that operand's own parameters, so it certifies no other operand's check
+  freshJoin =
+    m: os:
+    statesPayload m && builtins.all (o: (o._checkWitness or null) != (m._checkWitness or null)) os;
 
   # ── THE MEET'S IDENTITY (owner-ruled 2026-10-14: mint the meet) ────────────
   # A met record is a gen-merge CONSTRUCTION, `gen-merge.meet`, over its join and the operands it owes,
@@ -7360,17 +7366,21 @@ let
   # The answer of every type merge: `m` met with each operand whose check it does not carry.
   #  - A gen operand's construction certificate (`typeMergeRel.exact`) says its relation is gen's, not that
   #    `m` carries its check. It is read against `m`: the operand is carried where `m` is its own construction
-  #    (one check witness, compared by `==` as the check-witness protocol compares it) or `m` states a payload,
-  #    a join a parametric relation built over its operands' parameters. A leaf answer carries one
-  #    construction's check, its own, so an author record reusing gen's relation over its own check, a gen
-  #    record holding another construction's relation, and a second construction of the same name each owe
-  #    theirs. Otherwise only a foreign operand, a witnessed rewrite (a wrapper's check, or a met record), or a
-  #    foreign answer can owe one (`mayOwe`, asked before any comparison: a certified step compares
-  #    nothing). An operand that IS `m` owes nothing.
-  #    The payload test does not ask WHOSE parameters: an answer stating a payload that is not a join over
-  #    this operand's parameters still certifies it (gen's `number` and `pathLike` state one on their own
-  #    answer; a container relation transplanted onto another container answers a join over the relation's
-  #    parameters, not its holder's). That residue is an open defect.
+  #    (one check witness, compared by `==` as the check-witness protocol compares it), `m` is a container join
+  #    (`carries`: its rebuild re-carries each role's check one role down, asked first, as `mergeTypesBy` asks it, so
+  #    two calls of one container construction are carried whatever their witnesses), or `m` is a fresh join
+  #    (`freshJoin`): it states a payload, a join a parametric relation built over its operands' parameters, and
+  #    is no operand's own construction. A leaf answer carries one construction's check, its own, and a payload
+  #    it states is that construction's parameters (gen's `number` and `pathLike` state one on their own
+  #    answer), so an author record reusing gen's relation over its own check, a gen record holding another
+  #    construction's relation, and a second construction of the same name each owe theirs. Otherwise only a
+  #    foreign operand, a witnessed rewrite (a wrapper's check, or a met record), or a foreign answer can owe
+  #    one (`mayOwe`, asked before any comparison: a certified step compares nothing). An operand that IS `m`
+  #    owes nothing.
+  #    The certificate is still read as presence: it does not ask WHICH construction a relation was written
+  #    for, so a container relation transplanted onto another container answers a fresh join over the
+  #    relation's parameters, not its holder's, and two records borrowing one leaf's relation without it meet
+  #    as a fresh join. That residue is an open defect.
   #  - A module set's join is the union of its declarations, itself the meet of what they declare, and its
   #    own check is the module shape: its records are never compared (a comparison would evaluate their
   #    modules). Every check it does not carry rides on it instead, as the declaration list's fixup carries
@@ -7443,7 +7453,7 @@ let
             !(o ? check || o ? admits)
             ||
               o ? typeMergeRel.exact
-              && (((o._checkWitness or null) == (m._checkWitness or null)) || (m.functor.payload or null) != null)
+              && (m ? carries || ((o._checkWitness or null) == (m._checkWitness or null)) || freshJoin m os)
           )
           && !(rewritesCheck o)
           && !(replacesVerify o)
@@ -7463,6 +7473,8 @@ let
           # same pair: its earlier operand and the accumulator, by `own`'s read of each (the accumulator's `mergeDefs`, which
           # demands its own kept folds); the debt is owed by its checks alone
           answers = if rewrites == null then null else rewrites.answers or null;
+          # the first test's fresh-join read, once per meet: forced only where an owed operand's witness is not the join's
+          isFreshJoin = freshJoin m os;
           mayOwe =
             o:
             # a held operand owes nothing at a thread-free meet over a held carrier that states it holds it (`holds`: its
@@ -7493,7 +7505,7 @@ let
                 !(o ? check || o ? admits)
                 ||
                   o ? typeMergeRel.exact
-                  && (((o._checkWitness or null) == (m._checkWitness or null)) || (m.functor.payload or null) != null)
+                  && (m ? carries || ((o._checkWitness or null) == (m._checkWitness or null)) || isFreshJoin)
               )
               || !(m ? typeMergeRel)
               || (o ? _checkWitness && o ? check && o.check != o._checkWitness)
@@ -7592,7 +7604,7 @@ let
             else if rewrites == null || !(rewrites ? own) then
               rel notM
             else if rewrites ? bNames then
-              metWith.anything.refuseUnreconciledMint meets m mayOwe completeExport rewrites.bNames
+              metWith.anything.refuseUnreconciledMint meets m mayOwe isFreshJoin completeExport rewrites.bNames
               # the step's own operands relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
               ++ builtins.concatLists (
                 builtins.genList (
@@ -8106,9 +8118,9 @@ let
       # A node holding a pending declaration is owed committed against `m` (`close`), as the fold records it (lib/modules.nix
       # `structuring`); that view is read here, and never recorded
       refuseUnreconciledMint =
-        meets: m: mayOwe: vocabularyDefect: d:
+        meets: m: mayOwe: isFreshJoin: vocabularyDefect: d:
         if isAttrs m && d.pending != [ ] then
-          metWith.anything.refuseUnreconciledMint meets m mayOwe vocabularyDefect (
+          metWith.anything.refuseUnreconciledMint meets m mayOwe isFreshJoin vocabularyDefect (
             metWith.anything.close null m d // { pending = [ ]; }
           )
         else
@@ -8126,15 +8138,16 @@ let
               else
                 [ (metWith.anything.ctorOf set (filter keep) minPrio) ];
             readPair = meets != false || !(m ? typeMergeRel);
-            # a certified set: owed whole beside a join stating no relation, carried whole by a join stating a payload, and
-            # otherwise decided by witness: a set stating none is carried exactly by a join stating none
+            # a certified set: owed whole beside a join stating no relation, carried whole by a FRESH join (`freshJoin`: one
+            # stating a payload that is no operand's own construction), and otherwise decided by witness: a set stating none
+            # is carried exactly by a join stating none
             structuring =
               set: minPrio:
               if set.n == 0 then
                 [ ]
               else if readPair then
                 refuseParametricMerge set minPrio
-              else if (m.functor.payload or null) != null then
+              else if isFreshJoin then
                 [ ]
               else if set.inlineOwn == 0 then
                 (if (m._checkWitness or null) == null then [ ] else refuseParametricMerge set minPrio)

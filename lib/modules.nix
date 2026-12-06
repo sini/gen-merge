@@ -1003,10 +1003,11 @@ let
       null
     else if !(dropsWrappedCheck m a || dropsWrappedCheck m b) then
       # a gen relation's answer carries a certified operand where it is that operand's own construction (one
-      # check witness) or a join stating parameters: nothing is owed, and nothing is allocated (`metWith`'s
-      # first test, inline, and its scope). `m ? carries` comes first: it answers a container join without
-      # forcing that join's functor or witness. `statesPayload` is read through `interface`, which alone
-      # utters the payload's protocol name.
+      # check witness) or a fresh join, stating parameters and neither operand's own construction: nothing is
+      # owed, and nothing is allocated (`metWith`'s first test, inline, and its scope; reached past the operand's own
+      # witness test, the partner's makes the payload disjunct `interface.freshJoin` over the pair). `m ? carries` comes first: it answers
+      # a container join without forcing that join's functor or witness. `statesPayload` is read through
+      # `interface`, which alone utters the payload's protocol name.
       if
         m ? typeMergeRel
         && (
@@ -1014,7 +1015,9 @@ let
           ||
             a ? typeMergeRel.exact
             && (
-              m ? carries || (a._checkWitness or null) == (m._checkWitness or null) || interface.statesPayload m
+              m ? carries
+              || (a._checkWitness or null) == (m._checkWitness or null)
+              || interface.statesPayload m && (b._checkWitness or null) != (m._checkWitness or null)
             )
         )
         && (
@@ -1022,7 +1025,9 @@ let
           ||
             b ? typeMergeRel.exact
             && (
-              m ? carries || (b._checkWitness or null) == (m._checkWitness or null) || interface.statesPayload m
+              m ? carries
+              || (b._checkWitness or null) == (m._checkWitness or null)
+              || interface.statesPayload m && (a._checkWitness or null) != (m._checkWitness or null)
             )
         )
         && !(a ? holds)
