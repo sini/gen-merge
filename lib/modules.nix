@@ -6347,7 +6347,7 @@ let
   # refuses at that key. THE STATED PRICE: an undefined chain of `importedTypeWalkFuel` or more
   # directly typed nesting levels is refused even where it is finite; Nix has no reference
   # equality, so recursion and depth cannot be told apart, and the fuel is the bound S2 already
-  # prices. Container nodes count as nested trees do (`containerNode`, den-hoag-tm9sm), and there
+  # prices. Container nodes count as nested trees do (`containerNode`), and there
   # the price falls on enumeration alone: a read through the fold stops at the first undefined
   # container node, whose value is its type's empty value or else refuses as undefined, never a
   # fold. `noun` names the refused position: "nested tree" or "container node", a plain string, so

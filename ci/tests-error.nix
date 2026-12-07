@@ -9468,10 +9468,10 @@ in
             msg = "^gen-merge: `evalModuleTree': option `x' holds a nested tree with no definition inside 32 enclosing nested trees that have none either: a nesting type that holds itself grows undefined trees without end, and the walk refuses past its fuel of 32 rather than hang[.] Define the position, or reach the recursion through a container whose keys are data [(]`attrsOf', `listOf'[)]$";
           };
         };
-        # The same growth through container nodes alone (den-hoag-tm9sm): a container node minting a
+        # The same growth through container nodes alone: a container node minting a
         # container node over an empty seed, with no tree between, is refused by the same name. `recC`
-        # is a container node only while `canNest` answers `true` at its fuel's exhaustion
-        # (den-hoag-03kig); a move of that answer reds these cells.
+        # is a container node only while `canNest` answers `true` at its fuel's exhaustion;
+        # a move of that answer reds these cells.
         test-container-growth-over-empty-seeds-names-the-fuel = {
           expr = enumerate (recC true) [ ];
           expectedError = {
