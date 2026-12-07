@@ -2377,7 +2377,7 @@ let
       in
       # an element below may owe a verify the foreign fold cannot read (`owedCopyBelow`), asked only of a
       # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
-      if r != null && (canNest t || owedCopyBelow t) then
+      if r != null && (canNest t || homedCopyBelow t) then
         (
           let
             rebuilt =
@@ -2741,6 +2741,12 @@ let
   # alone; a copy whose `check` was rewritten (the published door's, or an author's) states its own
   staleCopyAt = copyAt (x: replacesVerify x && !(rewritesCheck x));
   owedCopyBelow = t: prelude.any owedCopyAt (declaredWrapped t);
+  # a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes an explicitly incoherent mark;
+  # `rebuildClosed.doorDeclared` is the only writer of an explicit `false` on a stamped return (`rebuildClosed.root`'s
+  # declared mark sits on unstamped records only)
+  returnedIncoherent = x: x ? __typeSelf && x ? verify && !(x.check.isV2MergeCoherent or true);
+  homedCopyAt = copyAt (x: replacesVerify x || returnedIncoherent x);
+  homedCopyBelow = t: prelude.any homedCopyAt (declaredWrapped t);
   # Is `e` a foreign container `homedAt` completes (`completedOver`) or re-homes for an owed copy below it?
   # A gen container asks it of its element ONCE, when it is built, and folds an element so answering
   # through `homedAt` at its position, as the threaded twin homes every element (`modules.mergeDefsThreaded`):
@@ -4422,8 +4428,24 @@ let
     # a module-set record on its merged value and never on a projection), and, where its rebuild carries no `verify` of
     # its own (`owed`), that rebuild and the relation beside it closed (`rebuilt`). Every other record is
     # returned unchanged. Members of `rebuildClosed`, so the library's load pays nothing for them.
-    door =
-      r:
+    door = rebuildClosed.doorBy rebuildClosed.verifiedMerge.projection;
+    # `door` over a STOCK-OWNED record `d` (one stating no gen relation): the projection states the coherence `d`
+    # declared, read as nixpkgs reads it. Gen-owned records keep `door` and its mark as they were; that mark is held,
+    # not certified, and the cells it serves stay open parity defects under ADR-0039's parity-defect rule. The explicit
+    # `false` is NOT carried through a second gen door: a `doorDeclared` return states gen's relation, so `deriveType`,
+    # `defineType` or a verify copy (`carriedCopy`) over it publishes the constant mark again, an open parity defect
+    # under the same rule
+    doorDeclared =
+      d:
+      rebuildClosed.doorBy (
+        own: vf: base:
+        rebuildClosed.verifiedMerge.projection own vf base
+        // {
+          isV2MergeCoherent = !(isV2 d) || (d.check.isV2MergeCoherent or false);
+        }
+      );
+    doorBy =
+      mk: r:
       if
         !(
           isAttrs r
@@ -4449,7 +4471,7 @@ let
           recarried = (r.merge or { }) ? __verifiedMerge;
           owed = rebuildClosed.stale r || recarried;
           own = r.check.__verifyProjection or r.check;
-          projection = rebuildClosed.verifiedMerge.projection own r.verify base;
+          projection = mk own r.verify base;
           result =
             r
             // {
@@ -9028,7 +9050,7 @@ let
       !(isNesting t)
       && statesWrapped t
       && importedRehomeAt "mkOptionType" null t != null
-      && (canNest t || owedCopyBelow t)
+      && (canNest t || homedCopyBelow t)
     then
       (
         let
@@ -10072,6 +10094,8 @@ in
     keepStamp
     carriedCopy
     rebuildClosed
+    owedCopyBelow
+    homedCopyBelow
     carrierTolerated
     importReads
     ownEvaluation
