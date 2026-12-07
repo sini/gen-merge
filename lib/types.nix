@@ -564,22 +564,29 @@ let
         )
           (
             interface.rebuildClosed.imported base (
-              interface.rebuildClosed.door (
-                # a gen record whose check a caller rewrote since its completion is closed over it before it is derived from
-                # (`interface.rebuildClosed.own`), as `defineType` closes one
-                deriveTypeCore (
-                  if
-                    base ? typeMergeRel
-                    && (base ? _checkWitness && base ? check && base.check != base._checkWitness)
-                    && !(
-                      builtins.isFunction (base.__typeSelf or null) && interface.departsOnlyOutside { check = null; } base
-                    )
-                  then
-                    interface.rebuildClosed.own base base
-                  else
-                    base
-                ) (o // { inherit id; })
+              # a stock-owned base states its own coherence through the door; a gen-owned one takes `door` unchanged
+              (
+                if base ? typeMergeRel then
+                  interface.rebuildClosed.door
+                else
+                  interface.rebuildClosed.doorDeclared base
               )
+                (
+                  # a gen record whose check a caller rewrote since its completion is closed over it before it is derived from
+                  # (`interface.rebuildClosed.own`), as `defineType` closes one
+                  deriveTypeCore (
+                    if
+                      base ? typeMergeRel
+                      && (base ? _checkWitness && base ? check && base.check != base._checkWitness)
+                      && !(
+                        builtins.isFunction (base.__typeSelf or null) && interface.departsOnlyOutside { check = null; } base
+                      )
+                    then
+                      interface.rebuildClosed.own base base
+                    else
+                      base
+                  ) (o // { inherit id; })
+                )
             )
           )
       );
@@ -3153,18 +3160,19 @@ in
       else
         interface.rebuildClosed.imported t (
           interface.rebuildClosed.root t (
-            interface.rebuildClosed.door (
-              mkOptionType (
-                if
-                  t ? typeMergeRel
-                  && (t ? _checkWitness && t ? check && t.check != t._checkWitness)
-                  && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
-                then
-                  (s: interface.rebuildClosed.own s s) (interface.rebuildClosed.stated t)
-                else
-                  t
+            (if t ? typeMergeRel then interface.rebuildClosed.door else interface.rebuildClosed.doorDeclared t)
+              (
+                mkOptionType (
+                  if
+                    t ? typeMergeRel
+                    && (t ? _checkWitness && t ? check && t.check != t._checkWitness)
+                    && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
+                  then
+                    (s: interface.rebuildClosed.own s s) (interface.rebuildClosed.stated t)
+                  else
+                    t
+                )
               )
-            )
           )
         )
     # a gen record whose check a caller rewrote since its completion is closed over it first, as `defineType` closes one
@@ -3203,6 +3211,9 @@ in
       interface.sameValue.dropped t (mkOptionType t)
     else if t ? typeMergeRel || !(t ? _type) || !(interface.isOptionType t) then
       mkOptionType t
+    # a stock host over an incoherent door or derive return (and no owed copy) is homed by each engine as raw is
+    else if interface.homedCopyBelow t && !(interface.owedCopyBelow t) then
+      interface.rebuildClosed t
     else if interface.isOptionType t && !(t ? substructure) then
       interface.sameValue.dropped t (interface.rebuildClosed.imported t (mkOptionType t))
     else

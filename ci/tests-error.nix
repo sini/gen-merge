@@ -15198,5 +15198,77 @@ in
         name = "types-mkOptionType";
         f = t.mkOptionType;
       };
+
+    # A stock container of a gen submodule, copied `// { check; verify }`, is stock-owned: `deriveType` over it states the
+    # incoherence the copy declared, and a door over a stock union holding that derivation is homed as the union raw.
+    # In nixpkgs' `lib.evalModules` each route meets nixpkgs' own coherence guard, by the phrase it meets raw, with the
+    # admitted definition (`tests/stock-owned-door-coherence.nix` reads the same rows by value). Red, every cell but the
+    # two raw copies (controls), with the stock-owned door stating gen's constant coherence: each is then served.
+    flake.testsError.stock-owned-door-coherence =
+      let
+        np = nixpkgsLib.types;
+        gs = t.submodule {
+          key = "stock-owned-door-coherence-error-gs";
+          options.a = gm.mkOption {
+            type = t.int;
+            default = 0;
+          };
+        };
+        copy =
+          ty:
+          ty
+          // {
+            check = v: ty.check v && !(builtins.isAttrs v && (v.a or null) == 3);
+            verify = _: null;
+          };
+        derive = ty: gm.deriveType { } "stock-owned-door-coherence-error" ty;
+        npRead =
+          ty: v:
+          force
+            (nixpkgsLib.evalModules {
+              modules = [
+                { options.x = nixpkgsLib.mkOption { type = ty; }; }
+                { x = v; }
+              ];
+            }).config.x;
+        guard =
+          d:
+          "^The option `x' has a type `${d}' that uses\nan ad-hoc `type // \\{ check = \\.\\.\\.; \\}' override, which is incompatible with\nthe v2 merge mechanism\\.\n";
+        refused = d: {
+          type = "ThrownError";
+          msg = guard d;
+        };
+        routes = {
+          raw = ty: ty;
+          mkOptionType = gm.mkOptionType;
+          defineType = t.defineType;
+        };
+        ten = np.attrsOf gs;
+      in
+      {
+        test-derive-of-a-stock-union-at-the-root-meets-nixpkgs-guard = {
+          expr = npRead (derive (copy (np.either gs np.str))) { a = 1; };
+          expectedError = refused "\\(submodule\\) or string";
+        };
+        test-a-stock-union-at-the-root-meets-nixpkgs-guard-raw = {
+          expr = npRead (copy (np.either gs np.str)) { a = 1; };
+          expectedError = refused "\\(submodule\\) or string";
+        };
+        test-derive-of-a-stock-attrsOf-in-a-union-meets-nixpkgs-guard = {
+          expr = npRead (np.either (derive (copy ten)) np.str) { n.a = 1; };
+          expectedError = refused "attribute set of \\(submodule\\)";
+        };
+        test-a-stock-attrsOf-in-a-union-meets-nixpkgs-guard-raw = {
+          expr = npRead (np.either (copy ten) np.str) { n.a = 1; };
+          expectedError = refused "attribute set of \\(submodule\\)";
+        };
+      }
+      // nixpkgsLib.mapAttrs' (
+        n: f:
+        nixpkgsLib.nameValuePair "test-${n}-of-a-stock-union-of-a-stock-derivation-meets-nixpkgs-guard" {
+          expr = npRead (f (np.either (derive (copy ten)) np.int)) { n.a = 1; };
+          expectedError = refused "attribute set of \\(submodule\\)";
+        }
+      ) routes;
   };
 }
