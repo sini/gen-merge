@@ -8281,6 +8281,7 @@ let
             );
           typeMergeRel = {
             exact = true;
+            key = "submodule";
             __functor =
               _:
               (
@@ -8289,7 +8290,7 @@ let
                   pm = interface.importedOffered "moduleSet" other;
                   partnerArgs = other.specialArgs or { };
                 in
-                if (other.name or null) != "submodule" then
+                if interface.keyOf other != "submodule" then
                   { refused = "`submodule' and `${interface.nameOf other}'"; }
                 else if pm == null then
                   let

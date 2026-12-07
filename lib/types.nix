@@ -210,6 +210,7 @@ let
         # `mkOptionType` door retains its author's relation and is joined here as its raw form is.
         nullaryRel = {
           exact = true;
+          key = name;
           __functor =
             _: other:
             if isAttrs other && other ? typeMergeRel && !(other ? retainedRelation) then
@@ -468,6 +469,7 @@ let
           typeMergeRel =
             imported.typeMergeRel or {
               exact = true;
+              key = keyOf imported;
               __functor = _: sealedRel exported;
             };
           # the import door strips the check-witness pair as protocol names; a rewriting descriptor's
@@ -642,6 +644,7 @@ let
       lift = b: deriveTypeCore b spec;
       relation = {
         exact = true;
+        key = "derivation:${id}";
         __functor =
           _: other:
           let
@@ -1221,6 +1224,7 @@ let
                 );
               typeMergeRel = {
                 exact = true;
+                key = "submodule";
                 __functor =
                   _:
                   (
@@ -1477,6 +1481,7 @@ let
                 );
               typeMergeRel = {
                 exact = true;
+                key = "submodule";
                 __functor =
                   _:
                   (
@@ -1754,6 +1759,7 @@ let
           );
         typeMergeRel = {
           exact = true;
+          key = "listOf";
           __functor = _: (elementRel "listOf" listOf element);
           rewrites = mkMerge: elementRelIn mkMerge null "listOf" listOf element;
         };
@@ -1977,6 +1983,7 @@ let
         # rebuild keeps THIS container's name, so the distinction survives substitution.
         typeMergeRel = {
           exact = true;
+          key = tyName;
           __functor = _: (rel tyName (attrsOfWith tyName) element);
           rewrites = mkMerge: elementRelIn mkMerge row tyName (attrsOfWith tyName) element;
         };
@@ -2116,6 +2123,7 @@ let
       # sides of the pair, which tells the reader nothing they did not already have.
       typeMergeRel = {
         exact = true;
+        key = "attrs";
         __functor =
           _:
           (
@@ -2227,6 +2235,7 @@ let
       # survive the join rather than being dropped by a nullary answer of `self`.
       typeMergeRel = {
         exact = true;
+        key = "deferredModule";
         __functor =
           _:
           (
@@ -2418,6 +2427,7 @@ let
           );
         typeMergeRel = {
           exact = true;
+          key = "nullOr";
           __functor = _: (elementRel "nullOr" nullOr element);
           rewrites = mkMerge: elementRelIn mkMerge null "nullOr" nullOr element;
         };
@@ -2613,6 +2623,7 @@ let
         # test for a gen partner sits here, so a gen × gen pair builds nothing for it.
         typeMergeRel = {
           exact = true;
+          key = "either";
           __functor =
             _:
             (
@@ -3291,6 +3302,7 @@ in
                   );
                 typeMergeRel = {
                   exact = true;
+                  key = "postFold";
                   __functor = _: sealedRel self;
                 };
                 substructure = {

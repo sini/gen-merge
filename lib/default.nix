@@ -643,6 +643,7 @@ let
               // {
                 typeMergeRel = {
                   exact = true;
+                  key = base.name;
                   __functor = _: rel exported;
                 };
               }
@@ -653,6 +654,7 @@ let
               // {
                 typeMergeRel = {
                   exact = true;
+                  key = base.name;
                   __functor = _: rel exported;
                 };
               }

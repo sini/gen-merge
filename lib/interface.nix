@@ -1717,6 +1717,21 @@ let
   # — and `exportType` publishes the same identity as the functor name a foreign engine keys on. On
   # a record without the datum it is the name, so nothing built otherwise moves.
   keyOf =
+    x:
+    if isAttrs x && x ? __derivation then
+      "derivation:${x.__derivation.id}"
+    # a gen relation states the constructor key it decides by (`typeMergeRel.key`), so a `//` copy restating
+    # `name` keeps its base's key
+    else if isAttrs x && x ? typeMergeRel.key then
+      x.typeMergeRel.key
+    else
+      x.name or null;
+
+  # THE KEY AS IT WAS BEFORE A RELATION STATED ONE: the `__derivation` arm, then `name`. Read only by `wrapsKeyOf`,
+  # whose swap keeps keying a wrapper's base by display name, so a stated `key` leaves its selection as it was: its three
+  # callers (`lib/modules.nix` `relationMergeWithin` and the veto exemption, `importedDecidable` below) answer as
+  # before this landing
+  keyOfAtBase =
     x: if isAttrs x && x ? __derivation then "derivation:${x.__derivation.id}" else x.name or null;
 
   # ── THE NAME THAT GOVERNED ──────────────────────────────────────────────────────────────────────
@@ -1844,7 +1859,8 @@ let
   # `t` declares none and is of that record's key, so `t` is the unrefined form of `w`'s parameters and its own
   # relation knows nothing of what `w` adds. The wrapping operand's relation is asked instead, with `t` as its
   # partner, and it asks its base's relation for the base join (gen-schema `refined`).
-  wrapsKeyOf = w: t: w ? wraps && isAttrs w.wraps && !(t ? wraps) && keyOf (wrappedBase w) == keyOf t;
+  wrapsKeyOf =
+    w: t: w ? wraps && isAttrs w.wraps && !(t ? wraps) && keyOfAtBase (wrappedBase w) == keyOfAtBase t;
 
   importedDecidable =
     let
@@ -4268,6 +4284,7 @@ let
               {
                 typeMergeRel = {
                   exact = true;
+                  ${if x.typeMergeRel ? key then "key" else null} = x.typeMergeRel.key;
                   __functor =
                     _: f:
                     let
