@@ -1717,7 +1717,15 @@ let
   # — and `exportType` publishes the same identity as the functor name a foreign engine keys on. On
   # a record without the datum it is the name, so nothing built otherwise moves.
   keyOf =
-    x: if isAttrs x && x ? __derivation then "derivation:${x.__derivation.id}" else x.name or null;
+    x:
+    if isAttrs x && x ? __derivation then
+      "derivation:${x.__derivation.id}"
+    # a gen relation states the constructor key it decides by (`typeMergeRel.key`), so a `//` copy restating
+    # `name` keeps its base's key
+    else if isAttrs x && x ? typeMergeRel.key then
+      x.typeMergeRel.key
+    else
+      x.name or null;
 
   # ── THE NAME THAT GOVERNED ──────────────────────────────────────────────────────────────────────
   # The foreign protocol keys a redeclaration on the FUNCTOR name, not the type name (`protoTypeMerge'
@@ -1844,7 +1852,20 @@ let
   # `t` declares none and is of that record's key, so `t` is the unrefined form of `w`'s parameters and its own
   # relation knows nothing of what `w` adds. The wrapping operand's relation is asked instead, with `t` as its
   # partner, and it asks its base's relation for the base join (gen-schema `refined`).
-  wrapsKeyOf = w: t: w ? wraps && isAttrs w.wraps && !(t ? wraps) && keyOf (wrappedBase w) == keyOf t;
+  # The swap keeps keying a wrapper's base as it did before a relation stated a key: the `__derivation` arm, then
+  # `name`, written in place rather than bound beside `keyOf`, so the reading allocates nothing per library load
+  # and, past the three guards, exactly what one `keyOf` call did (the argument thunk and one call frame each side)
+  wrapsKeyOf =
+    w: t:
+    w ? wraps
+    && isAttrs w.wraps
+    && !(t ? wraps)
+    &&
+      (x: if isAttrs x && x ? __derivation then "derivation:${x.__derivation.id}" else x.name or null) (
+        wrappedBase w
+      )
+      == (x: if isAttrs x && x ? __derivation then "derivation:${x.__derivation.id}" else x.name or null)
+        t;
 
   importedDecidable =
     let
@@ -4268,6 +4289,7 @@ let
               {
                 typeMergeRel = {
                   exact = true;
+                  ${if x.typeMergeRel ? key then "key" else null} = x.typeMergeRel.key;
                   __functor =
                     _: f:
                     let

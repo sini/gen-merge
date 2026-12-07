@@ -247,9 +247,12 @@ in
         noRowMounted = 1;
       };
     };
-    # THE STATED INCOHERENCE, pinned (spec OQ-T1): a renamed copy keeps its identity at both doors,
-    # while the relation keys on the name and refuses it beside the plain type.
-    test-a-renamed-copy-is-one-type-by-identity-and-two-by-its-relation = {
+    # A renamed copy is one type by identity AND by its relation. A `//` copy restating only `name` keeps its
+    # base's relation, and that relation states the key it decides by, so beside the plain type (here one role
+    # down, as a container's element) it merges as its base and serves the value both admit. The key decides,
+    # never the display name: a value the base rejects is still refused by its check, and a copy of ANOTHER type
+    # wearing this one's name is refused by the relation (`mergeTypes`, which asks the first operand's relation).
+    test-a-renamed-copy-is-one-type-by-identity-and-by-its-relation = {
       expr = {
         defineId = id int (gt.defineType (int // { name = "port"; }));
         importId = id int (gm.mkOptionType (int // { name = "port"; }));
@@ -261,12 +264,26 @@ in
               (gt.listOf (gt.defineType (int // { name = "port"; })))
             ]
             [ 1 ];
+        listBesideRejected =
+          ev
+            [
+              (gt.listOf int)
+              (gt.listOf (gt.defineType (int // { name = "port"; })))
+            ]
+            [ "s" ];
+        relBeside =
+          gm.mergeTypes (gt.listOf int) (gt.listOf (gt.defineType (int // { name = "port"; }))) != null;
+        relOtherTypeNamedLikeBase =
+          gm.mergeTypes (gt.listOf int) (gt.listOf (gt.defineType (gt.str // { name = "int"; }))) == null;
       };
       expected = {
         defineId = "=";
         importId = "=";
         typeEq = true;
-        listBeside = "REFUSED";
+        listBeside = [ 1 ];
+        listBesideRejected = "REFUSED";
+        relBeside = true;
+        relOtherTypeNamedLikeBase = true;
       };
     };
     # A foreign record is not `defineType`'s to complete, so it is returned as it is and the engine
