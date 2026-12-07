@@ -1,0 +1,721 @@
+# Who owns a door's record decides what coherence its return states. A stock container of a gen submodule, copied
+# `// { check; verify }`, is stock-owned: `deriveType` and `mkOptionType` over it state the incoherence the copy declared,
+# so nixpkgs' `lib.evalModules` refuses the return where nixpkgs refuses the copy raw. A record stating gen's relation
+# (`typeMergeRel`) is gen-owned and keeps the door's mark as it was. Each reading is S (served, the definition
+# evaluated), R (refused) or the value served. The tests named `test-open-*` pin served rows that nixpkgs refuses: they
+# are open parity defects under ADR-0039's parity-defect rule, pinned as they read so a change to them is visible, and
+# not certified coherent.
+# Red: with the stock-owned door stating gen's constant coherence, `test-stock-owned` and
+# `test-door-over-a-stock-host-in-nixpkgs` serve their union rows in nixpkgs' engine.
+{ genMerge, nixpkgsLib, ... }:
+let
+  gm = genMerge;
+  gt = gm.types;
+  nl = nixpkgsLib;
+  np = nl.types;
+  inherit (builtins)
+    any
+    attrValues
+    concatMap
+    deepSeq
+    isAttrs
+    isList
+    listToAttrs
+    toJSON
+    tryEval
+    ;
+  gs = gt.submodule {
+    key = "stock-owned-door-coherence-gs";
+    options.a = gm.mkOption {
+      type = gt.int;
+      default = 0;
+    };
+    options.b = gm.mkOption {
+      type = gt.int;
+      default = 0;
+    };
+  };
+  ns = np.submodule {
+    key = "stock-owned-door-coherence-ns";
+    options.a = nl.mkOption {
+      type = np.int;
+      default = 0;
+    };
+    options.b = nl.mkOption {
+      type = np.int;
+      default = 0;
+    };
+  };
+  # a number judged at any depth, so one copy serves every base: the check refuses 3, the verify rejects 2
+  hasN = n: v: v == n || isAttrs v && any (hasN n) (attrValues v) || isList v && any (hasN n) v;
+  copy =
+    t:
+    t
+    // {
+      check = v: t.check v && !(hasN 3 v);
+      verify = v: if hasN 2 v then "stock-owned-door-coherence: verify rejects 2" else null;
+    };
+  derive = t: gm.deriveType { } "stock-owned-door-coherence" t;
+  sub = k: { a = k; };
+  full = k: {
+    a = k;
+    b = 0;
+  };
+  # base: the declared container (copied by `copy`), where a number sits in a definition, and the value served
+  bases = {
+    # gen containers of a submodule, and gen containers with no module set: gen-owned
+    ns1c = {
+      c = gt.nullOr ns;
+      w = sub;
+      s = full;
+    };
+    gs1c = {
+      c = gt.nullOr gs;
+      w = sub;
+      s = full;
+    };
+    nse = {
+      c = gt.either ns gt.str;
+      w = sub;
+      s = full;
+    };
+    gse = {
+      c = gt.either gs gt.str;
+      w = sub;
+      s = full;
+    };
+    gei = {
+      c = gt.either gt.int gt.str;
+      w = k: k;
+      s = k: k;
+    };
+    gni = {
+      c = gt.nullOr gt.int;
+      w = k: k;
+      s = k: k;
+    };
+    # stock containers of a gen submodule: stock-owned
+    seg = {
+      c = np.either gs np.str;
+      w = sub;
+      s = full;
+    };
+    ten = {
+      c = np.attrsOf gs;
+      w = k: { n = sub k; };
+      s = k: { n = full k; };
+    };
+    # a caller's copy over `deriveType`'s return of a stock base: it states gen's relation by inheritance
+    p2 = {
+      c = derive (copy (np.attrsOf gs));
+      w = k: { n = sub k; };
+      s = k: { n = full k; };
+    };
+  };
+  routes = {
+    raw = t: t;
+    inherit derive;
+    mkOptionType = gm.mkOptionType;
+    defineType = gt.defineType;
+  };
+  # the alternative (a string) admits none of the definitions
+  positions = {
+    root = t: t;
+    npU = t: np.either t np.str;
+    npL = t: np.either np.str t;
+  };
+  # a stock host of `D = derive (copy c)`, and where D's definition sits in it
+  hosts = {
+    eitherL = {
+      t = d: np.either d np.int;
+      w = v: v;
+    };
+    eitherR = {
+      t = d: np.either np.int d;
+      w = v: v;
+    };
+    listOf = {
+      t = np.listOf;
+      w = v: [ v ];
+    };
+    nullOr = {
+      t = np.nullOr;
+      w = v: v;
+    };
+  };
+  # a second gen door over a stock base's `deriveType` return
+  seconds = {
+    derive = derive;
+    verifyCopy = d: gm.mkOptionType (d // { verify = _: null; });
+    defineType = gt.defineType;
+  };
+  engines = {
+    nixpkgs =
+      t: v:
+      (nl.evalModules {
+        modules = [
+          { options.x = nl.mkOption { type = t; }; }
+          { x = v; }
+        ];
+      }).config.x;
+    gen =
+      t: v:
+      (gm.evalModuleTree { } [
+        { options.x = gm.mkOption { type = t; }; }
+        { x = v; }
+      ]).config.x;
+  };
+  # S: served, and served the evaluated definition; R: refused; anything else is the value served, verbatim
+  read =
+    e: t: v: s:
+    let
+      o = tryEval (deepSeq (engines.${e} t v) (engines.${e} t v));
+    in
+    if !o.success then
+      "R"
+    else if o.value == s then
+      "S"
+    else
+      toJSON o.value;
+  ns3 = [
+    1
+    2
+    3
+  ];
+  # base/route/position/engine/k
+  grid =
+    bs: rs: ps: es: ks:
+    listToAttrs (
+      concatMap (
+        b:
+        concatMap (
+          r:
+          concatMap (
+            p:
+            concatMap (
+              e:
+              map (
+                k:
+                let
+                  B = bases.${b};
+                in
+                {
+                  name = "${b}/${r}/${p}/${e}/a${toString k}";
+                  value = read e (positions.${p} (routes.${r} (copy B.c))) (B.w k) (B.s k);
+                }
+              ) ks
+            ) es
+          ) ps
+        ) rs
+      ) bs
+    );
+  # D/host/route/engine/k
+  g3b =
+    ds: hs: rs: es: ks:
+    listToAttrs (
+      concatMap (
+        dn:
+        concatMap (
+          hn:
+          concatMap (
+            r:
+            concatMap (
+              e:
+              map (
+                k:
+                let
+                  B = bases.${dn};
+                  H = hosts.${hn};
+                in
+                {
+                  name = "${dn}/${hn}/${r}/${e}/a${toString k}";
+                  value = read e (routes.${r} (H.t (derive (copy B.c)))) (H.w (B.w k)) (H.w (B.s k));
+                }
+              ) ks
+            ) es
+          ) rs
+        ) hs
+      ) ds
+    );
+  # second/position/engine/k
+  second =
+    ss: ps: es: ks:
+    listToAttrs (
+      concatMap (
+        sn:
+        concatMap (
+          p:
+          concatMap (
+            e:
+            map (
+              k:
+              let
+                B = bases.ten;
+              in
+              {
+                name = "${sn}/${p}/${e}/a${toString k}";
+                value = read e (positions.${p} (seconds.${sn} (derive (copy B.c)))) (B.w k) (B.s k);
+              }
+            ) ks
+          ) es
+        ) ps
+      ) ss
+    );
+  bothEngines = [
+    "nixpkgs"
+    "gen"
+  ];
+in
+{
+  flake.tests.stock-owned-door-coherence = {
+    # A stock container of a gen submodule, copied `// { check; verify }`, is stock-owned: `deriveType` and `mkOptionType`
+    # over it state the coherence the copy declared, so in nixpkgs' `lib.evalModules` nixpkgs' coherence guard refuses the
+    # derivation where it refuses the copy raw (the stock union at the root, the stock `attrsOf` inside a union). In gen's
+    # engine every route reads as raw does.
+    test-stock-owned = {
+      expr = grid [ "seg" "ten" ] [ "raw" "derive" "mkOptionType" ] [ "root" "npU" ] bothEngines ns3;
+      expected = {
+        "seg/derive/npU/gen/a1" = "R";
+        "seg/derive/npU/gen/a2" = "R";
+        "seg/derive/npU/gen/a3" = "R";
+        "seg/derive/npU/nixpkgs/a1" = "R";
+        "seg/derive/npU/nixpkgs/a2" = "R";
+        "seg/derive/npU/nixpkgs/a3" = "R";
+        "seg/derive/root/gen/a1" = "R";
+        "seg/derive/root/gen/a2" = "R";
+        "seg/derive/root/gen/a3" = "R";
+        "seg/derive/root/nixpkgs/a1" = "R";
+        "seg/derive/root/nixpkgs/a2" = "R";
+        "seg/derive/root/nixpkgs/a3" = "R";
+        "seg/mkOptionType/npU/gen/a1" = "R";
+        "seg/mkOptionType/npU/gen/a2" = "R";
+        "seg/mkOptionType/npU/gen/a3" = "R";
+        "seg/mkOptionType/npU/nixpkgs/a1" = "R";
+        "seg/mkOptionType/npU/nixpkgs/a2" = "R";
+        "seg/mkOptionType/npU/nixpkgs/a3" = "R";
+        "seg/mkOptionType/root/gen/a1" = "R";
+        "seg/mkOptionType/root/gen/a2" = "R";
+        "seg/mkOptionType/root/gen/a3" = "R";
+        "seg/mkOptionType/root/nixpkgs/a1" = "R";
+        "seg/mkOptionType/root/nixpkgs/a2" = "R";
+        "seg/mkOptionType/root/nixpkgs/a3" = "R";
+        "seg/raw/npU/gen/a1" = "R";
+        "seg/raw/npU/gen/a2" = "R";
+        "seg/raw/npU/gen/a3" = "R";
+        "seg/raw/npU/nixpkgs/a1" = "R";
+        "seg/raw/npU/nixpkgs/a2" = "R";
+        "seg/raw/npU/nixpkgs/a3" = "R";
+        "seg/raw/root/gen/a1" = "R";
+        "seg/raw/root/gen/a2" = "R";
+        "seg/raw/root/gen/a3" = "R";
+        "seg/raw/root/nixpkgs/a1" = "R";
+        "seg/raw/root/nixpkgs/a2" = "R";
+        "seg/raw/root/nixpkgs/a3" = "R";
+        "ten/derive/npU/gen/a1" = "S";
+        "ten/derive/npU/gen/a2" = "R";
+        "ten/derive/npU/gen/a3" = "R";
+        "ten/derive/npU/nixpkgs/a1" = "R";
+        "ten/derive/npU/nixpkgs/a2" = "R";
+        "ten/derive/npU/nixpkgs/a3" = "R";
+        "ten/derive/root/gen/a1" = "S";
+        "ten/derive/root/gen/a2" = "R";
+        "ten/derive/root/gen/a3" = "R";
+        "ten/derive/root/nixpkgs/a1" = "S";
+        "ten/derive/root/nixpkgs/a2" = "R";
+        "ten/derive/root/nixpkgs/a3" = "R";
+        "ten/mkOptionType/npU/gen/a1" = "S";
+        "ten/mkOptionType/npU/gen/a2" = "R";
+        "ten/mkOptionType/npU/gen/a3" = "R";
+        "ten/mkOptionType/npU/nixpkgs/a1" = "R";
+        "ten/mkOptionType/npU/nixpkgs/a2" = "R";
+        "ten/mkOptionType/npU/nixpkgs/a3" = "R";
+        "ten/mkOptionType/root/gen/a1" = "S";
+        "ten/mkOptionType/root/gen/a2" = "R";
+        "ten/mkOptionType/root/gen/a3" = "R";
+        "ten/mkOptionType/root/nixpkgs/a1" = "S";
+        "ten/mkOptionType/root/nixpkgs/a2" = "R";
+        "ten/mkOptionType/root/nixpkgs/a3" = "R";
+        "ten/raw/npU/gen/a1" = "S";
+        "ten/raw/npU/gen/a2" = "R";
+        "ten/raw/npU/gen/a3" = "R";
+        "ten/raw/npU/nixpkgs/a1" = "R";
+        "ten/raw/npU/nixpkgs/a2" = "R";
+        "ten/raw/npU/nixpkgs/a3" = "R";
+        "ten/raw/root/gen/a1" = "S";
+        "ten/raw/root/gen/a2" = "R";
+        "ten/raw/root/gen/a3" = "R";
+        "ten/raw/root/nixpkgs/a1" = "S";
+        "ten/raw/root/nixpkgs/a2" = "S";
+        "ten/raw/root/nixpkgs/a3" = "S";
+      };
+    };
+    # A door over a stock host of a derivation reads as the host raw in gen's engine, whichever owner the derivation's base
+    # has and on either side of the union.
+    test-door-over-a-stock-host-in-gen = {
+      expr = g3b [
+        "ns1c"
+        "gs1c"
+        "ten"
+      ] [ "eitherL" "eitherR" "listOf" "nullOr" ] [ "raw" "mkOptionType" "defineType" ] [ "gen" ] [ 1 2 ];
+      expected = {
+        "gs1c/eitherL/defineType/gen/a1" = "S";
+        "gs1c/eitherL/defineType/gen/a2" = "R";
+        "gs1c/eitherL/mkOptionType/gen/a1" = "S";
+        "gs1c/eitherL/mkOptionType/gen/a2" = "R";
+        "gs1c/eitherL/raw/gen/a1" = "S";
+        "gs1c/eitherL/raw/gen/a2" = "R";
+        "gs1c/eitherR/defineType/gen/a1" = "S";
+        "gs1c/eitherR/defineType/gen/a2" = "R";
+        "gs1c/eitherR/mkOptionType/gen/a1" = "S";
+        "gs1c/eitherR/mkOptionType/gen/a2" = "R";
+        "gs1c/eitherR/raw/gen/a1" = "S";
+        "gs1c/eitherR/raw/gen/a2" = "R";
+        "gs1c/listOf/defineType/gen/a1" = "S";
+        "gs1c/listOf/defineType/gen/a2" = "R";
+        "gs1c/listOf/mkOptionType/gen/a1" = "S";
+        "gs1c/listOf/mkOptionType/gen/a2" = "R";
+        "gs1c/listOf/raw/gen/a1" = "S";
+        "gs1c/listOf/raw/gen/a2" = "R";
+        "gs1c/nullOr/defineType/gen/a1" = "S";
+        "gs1c/nullOr/defineType/gen/a2" = "R";
+        "gs1c/nullOr/mkOptionType/gen/a1" = "S";
+        "gs1c/nullOr/mkOptionType/gen/a2" = "R";
+        "gs1c/nullOr/raw/gen/a1" = "S";
+        "gs1c/nullOr/raw/gen/a2" = "R";
+        "ns1c/eitherL/defineType/gen/a1" = "S";
+        "ns1c/eitherL/defineType/gen/a2" = "R";
+        "ns1c/eitherL/mkOptionType/gen/a1" = "S";
+        "ns1c/eitherL/mkOptionType/gen/a2" = "R";
+        "ns1c/eitherL/raw/gen/a1" = "S";
+        "ns1c/eitherL/raw/gen/a2" = "R";
+        "ns1c/eitherR/defineType/gen/a1" = "S";
+        "ns1c/eitherR/defineType/gen/a2" = "R";
+        "ns1c/eitherR/mkOptionType/gen/a1" = "S";
+        "ns1c/eitherR/mkOptionType/gen/a2" = "R";
+        "ns1c/eitherR/raw/gen/a1" = "S";
+        "ns1c/eitherR/raw/gen/a2" = "R";
+        "ns1c/listOf/defineType/gen/a1" = "S";
+        "ns1c/listOf/defineType/gen/a2" = "R";
+        "ns1c/listOf/mkOptionType/gen/a1" = "S";
+        "ns1c/listOf/mkOptionType/gen/a2" = "R";
+        "ns1c/listOf/raw/gen/a1" = "S";
+        "ns1c/listOf/raw/gen/a2" = "R";
+        "ns1c/nullOr/defineType/gen/a1" = "S";
+        "ns1c/nullOr/defineType/gen/a2" = "R";
+        "ns1c/nullOr/mkOptionType/gen/a1" = "S";
+        "ns1c/nullOr/mkOptionType/gen/a2" = "R";
+        "ns1c/nullOr/raw/gen/a1" = "S";
+        "ns1c/nullOr/raw/gen/a2" = "R";
+        "ten/eitherL/defineType/gen/a1" = "S";
+        "ten/eitherL/defineType/gen/a2" = "R";
+        "ten/eitherL/mkOptionType/gen/a1" = "S";
+        "ten/eitherL/mkOptionType/gen/a2" = "R";
+        "ten/eitherL/raw/gen/a1" = "S";
+        "ten/eitherL/raw/gen/a2" = "R";
+        "ten/eitherR/defineType/gen/a1" = "S";
+        "ten/eitherR/defineType/gen/a2" = "R";
+        "ten/eitherR/mkOptionType/gen/a1" = "S";
+        "ten/eitherR/mkOptionType/gen/a2" = "R";
+        "ten/eitherR/raw/gen/a1" = "S";
+        "ten/eitherR/raw/gen/a2" = "R";
+        "ten/listOf/defineType/gen/a1" = "S";
+        "ten/listOf/defineType/gen/a2" = "R";
+        "ten/listOf/mkOptionType/gen/a1" = "S";
+        "ten/listOf/mkOptionType/gen/a2" = "R";
+        "ten/listOf/raw/gen/a1" = "S";
+        "ten/listOf/raw/gen/a2" = "R";
+        "ten/nullOr/defineType/gen/a1" = "S";
+        "ten/nullOr/defineType/gen/a2" = "R";
+        "ten/nullOr/mkOptionType/gen/a1" = "S";
+        "ten/nullOr/mkOptionType/gen/a2" = "R";
+        "ten/nullOr/raw/gen/a1" = "S";
+        "ten/nullOr/raw/gen/a2" = "R";
+      };
+    };
+    # The same over a stock-owned derivation in nixpkgs' `lib.evalModules`: a union host refuses the derivation's declared
+    # incoherence on every route, raw included; a host that reads no member coherence (`listOf`, `nullOr`) serves.
+    test-door-over-a-stock-host-in-nixpkgs = {
+      expr =
+        g3b [ "ten" ] [ "eitherL" "eitherR" "listOf" "nullOr" ] [ "raw" "mkOptionType" "defineType" ]
+          [ "nixpkgs" ]
+          [ 1 2 ];
+      expected = {
+        "ten/eitherL/defineType/nixpkgs/a1" = "R";
+        "ten/eitherL/defineType/nixpkgs/a2" = "R";
+        "ten/eitherL/mkOptionType/nixpkgs/a1" = "R";
+        "ten/eitherL/mkOptionType/nixpkgs/a2" = "R";
+        "ten/eitherL/raw/nixpkgs/a1" = "R";
+        "ten/eitherL/raw/nixpkgs/a2" = "R";
+        "ten/eitherR/defineType/nixpkgs/a1" = "R";
+        "ten/eitherR/defineType/nixpkgs/a2" = "R";
+        "ten/eitherR/mkOptionType/nixpkgs/a1" = "R";
+        "ten/eitherR/mkOptionType/nixpkgs/a2" = "R";
+        "ten/eitherR/raw/nixpkgs/a1" = "R";
+        "ten/eitherR/raw/nixpkgs/a2" = "R";
+        "ten/listOf/defineType/nixpkgs/a1" = "S";
+        "ten/listOf/defineType/nixpkgs/a2" = "R";
+        "ten/listOf/mkOptionType/nixpkgs/a1" = "S";
+        "ten/listOf/mkOptionType/nixpkgs/a2" = "R";
+        "ten/listOf/raw/nixpkgs/a1" = "S";
+        "ten/listOf/raw/nixpkgs/a2" = "R";
+        "ten/nullOr/defineType/nixpkgs/a1" = "S";
+        "ten/nullOr/defineType/nixpkgs/a2" = "R";
+        "ten/nullOr/mkOptionType/nixpkgs/a1" = "S";
+        "ten/nullOr/mkOptionType/nixpkgs/a2" = "R";
+        "ten/nullOr/raw/nixpkgs/a1" = "S";
+        "ten/nullOr/raw/nixpkgs/a2" = "R";
+      };
+    };
+    # OPEN: over a derivation of a gen container's copy, nixpkgs' `lib.evalModules` serves a union host on every route,
+    # where nixpkgs' own twin refuses; an open parity defect under ADR-0039's parity-defect rule, pinned as it reads.
+    test-open-door-over-a-stock-host-of-a-gen-copy = {
+      expr =
+        g3b [ "ns1c" "gs1c" ]
+          [ "eitherL" "eitherR" "listOf" "nullOr" ]
+          [ "raw" "mkOptionType" "defineType" ]
+          [ "nixpkgs" ]
+          [ 1 2 ];
+      expected = {
+        "gs1c/eitherL/defineType/nixpkgs/a1" = "S";
+        "gs1c/eitherL/defineType/nixpkgs/a2" = "R";
+        "gs1c/eitherL/mkOptionType/nixpkgs/a1" = "S";
+        "gs1c/eitherL/mkOptionType/nixpkgs/a2" = "R";
+        "gs1c/eitherL/raw/nixpkgs/a1" = "S";
+        "gs1c/eitherL/raw/nixpkgs/a2" = "R";
+        "gs1c/eitherR/defineType/nixpkgs/a1" = "S";
+        "gs1c/eitherR/defineType/nixpkgs/a2" = "R";
+        "gs1c/eitherR/mkOptionType/nixpkgs/a1" = "S";
+        "gs1c/eitherR/mkOptionType/nixpkgs/a2" = "R";
+        "gs1c/eitherR/raw/nixpkgs/a1" = "S";
+        "gs1c/eitherR/raw/nixpkgs/a2" = "R";
+        "gs1c/listOf/defineType/nixpkgs/a1" = "S";
+        "gs1c/listOf/defineType/nixpkgs/a2" = "R";
+        "gs1c/listOf/mkOptionType/nixpkgs/a1" = "S";
+        "gs1c/listOf/mkOptionType/nixpkgs/a2" = "R";
+        "gs1c/listOf/raw/nixpkgs/a1" = "S";
+        "gs1c/listOf/raw/nixpkgs/a2" = "R";
+        "gs1c/nullOr/defineType/nixpkgs/a1" = "S";
+        "gs1c/nullOr/defineType/nixpkgs/a2" = "R";
+        "gs1c/nullOr/mkOptionType/nixpkgs/a1" = "S";
+        "gs1c/nullOr/mkOptionType/nixpkgs/a2" = "R";
+        "gs1c/nullOr/raw/nixpkgs/a1" = "S";
+        "gs1c/nullOr/raw/nixpkgs/a2" = "R";
+        "ns1c/eitherL/defineType/nixpkgs/a1" = "S";
+        "ns1c/eitherL/defineType/nixpkgs/a2" = "R";
+        "ns1c/eitherL/mkOptionType/nixpkgs/a1" = "S";
+        "ns1c/eitherL/mkOptionType/nixpkgs/a2" = "R";
+        "ns1c/eitherL/raw/nixpkgs/a1" = "S";
+        "ns1c/eitherL/raw/nixpkgs/a2" = "R";
+        "ns1c/eitherR/defineType/nixpkgs/a1" = "S";
+        "ns1c/eitherR/defineType/nixpkgs/a2" = "R";
+        "ns1c/eitherR/mkOptionType/nixpkgs/a1" = "S";
+        "ns1c/eitherR/mkOptionType/nixpkgs/a2" = "R";
+        "ns1c/eitherR/raw/nixpkgs/a1" = "S";
+        "ns1c/eitherR/raw/nixpkgs/a2" = "R";
+        "ns1c/listOf/defineType/nixpkgs/a1" = "S";
+        "ns1c/listOf/defineType/nixpkgs/a2" = "R";
+        "ns1c/listOf/mkOptionType/nixpkgs/a1" = "S";
+        "ns1c/listOf/mkOptionType/nixpkgs/a2" = "R";
+        "ns1c/listOf/raw/nixpkgs/a1" = "S";
+        "ns1c/listOf/raw/nixpkgs/a2" = "R";
+        "ns1c/nullOr/defineType/nixpkgs/a1" = "S";
+        "ns1c/nullOr/defineType/nixpkgs/a2" = "R";
+        "ns1c/nullOr/mkOptionType/nixpkgs/a1" = "S";
+        "ns1c/nullOr/mkOptionType/nixpkgs/a2" = "R";
+        "ns1c/nullOr/raw/nixpkgs/a1" = "S";
+        "ns1c/nullOr/raw/nixpkgs/a2" = "R";
+      };
+    };
+    # OPEN: `defineType` over the stock copies. Over the stock `attrsOf`, inside a union, nixpkgs' `lib.evalModules` serves
+    # where the copy raw is refused (`defineType`'s first arm); an open parity defect under ADR-0039's parity-defect rule,
+    # pinned as it reads.
+    test-open-define-type-over-a-stock-copy = {
+      expr = grid [ "seg" "ten" ] [ "defineType" ] [ "root" "npU" ] bothEngines ns3;
+      expected = {
+        "seg/defineType/npU/gen/a1" = "R";
+        "seg/defineType/npU/gen/a2" = "R";
+        "seg/defineType/npU/gen/a3" = "R";
+        "seg/defineType/npU/nixpkgs/a1" = "R";
+        "seg/defineType/npU/nixpkgs/a2" = "R";
+        "seg/defineType/npU/nixpkgs/a3" = "R";
+        "seg/defineType/root/gen/a1" = "R";
+        "seg/defineType/root/gen/a2" = "R";
+        "seg/defineType/root/gen/a3" = "R";
+        "seg/defineType/root/nixpkgs/a1" = "R";
+        "seg/defineType/root/nixpkgs/a2" = "R";
+        "seg/defineType/root/nixpkgs/a3" = "R";
+        "ten/defineType/npU/gen/a1" = "S";
+        "ten/defineType/npU/gen/a2" = "R";
+        "ten/defineType/npU/gen/a3" = "R";
+        "ten/defineType/npU/nixpkgs/a1" = "S";
+        "ten/defineType/npU/nixpkgs/a2" = "R";
+        "ten/defineType/npU/nixpkgs/a3" = "R";
+        "ten/defineType/root/gen/a1" = "S";
+        "ten/defineType/root/gen/a2" = "R";
+        "ten/defineType/root/gen/a3" = "R";
+        "ten/defineType/root/nixpkgs/a1" = "S";
+        "ten/defineType/root/nixpkgs/a2" = "R";
+        "ten/defineType/root/nixpkgs/a3" = "R";
+      };
+    };
+    # OPEN: a door over a copy of a gen container with no module set serves the admitted definition in nixpkgs'
+    # `lib.evalModules` where the copy raw is refused; an open parity defect under ADR-0039's parity-defect rule, pinned as
+    # it reads.
+    test-open-gen-owned-no-module-set = {
+      expr =
+        grid [ "gei" "gni" ] [ "raw" "mkOptionType" "defineType" ] [ "root" "npU" ] [ "nixpkgs" ]
+          ns3;
+      expected = {
+        "gei/defineType/npU/nixpkgs/a1" = "S";
+        "gei/defineType/npU/nixpkgs/a2" = "R";
+        "gei/defineType/npU/nixpkgs/a3" = "R";
+        "gei/defineType/root/nixpkgs/a1" = "S";
+        "gei/defineType/root/nixpkgs/a2" = "R";
+        "gei/defineType/root/nixpkgs/a3" = "R";
+        "gei/mkOptionType/npU/nixpkgs/a1" = "S";
+        "gei/mkOptionType/npU/nixpkgs/a2" = "R";
+        "gei/mkOptionType/npU/nixpkgs/a3" = "R";
+        "gei/mkOptionType/root/nixpkgs/a1" = "S";
+        "gei/mkOptionType/root/nixpkgs/a2" = "R";
+        "gei/mkOptionType/root/nixpkgs/a3" = "R";
+        "gei/raw/npU/nixpkgs/a1" = "R";
+        "gei/raw/npU/nixpkgs/a2" = "R";
+        "gei/raw/npU/nixpkgs/a3" = "R";
+        "gei/raw/root/nixpkgs/a1" = "R";
+        "gei/raw/root/nixpkgs/a2" = "R";
+        "gei/raw/root/nixpkgs/a3" = "R";
+        "gni/defineType/npU/nixpkgs/a1" = "S";
+        "gni/defineType/npU/nixpkgs/a2" = "R";
+        "gni/defineType/npU/nixpkgs/a3" = "R";
+        "gni/defineType/root/nixpkgs/a1" = "S";
+        "gni/defineType/root/nixpkgs/a2" = "R";
+        "gni/defineType/root/nixpkgs/a3" = "R";
+        "gni/mkOptionType/npU/nixpkgs/a1" = "S";
+        "gni/mkOptionType/npU/nixpkgs/a2" = "R";
+        "gni/mkOptionType/npU/nixpkgs/a3" = "R";
+        "gni/mkOptionType/root/nixpkgs/a1" = "S";
+        "gni/mkOptionType/root/nixpkgs/a2" = "R";
+        "gni/mkOptionType/root/nixpkgs/a3" = "R";
+        "gni/raw/npU/nixpkgs/a1" = "R";
+        "gni/raw/npU/nixpkgs/a2" = "R";
+        "gni/raw/npU/nixpkgs/a3" = "R";
+        "gni/raw/root/nixpkgs/a1" = "R";
+        "gni/raw/root/nixpkgs/a2" = "R";
+        "gni/raw/root/nixpkgs/a3" = "R";
+      };
+    };
+    # OPEN: `deriveType` and the doors over a copy of a gen container of a submodule serve in nixpkgs' `lib.evalModules`
+    # where the copy raw is refused; an open parity defect under ADR-0039's parity-defect rule, pinned as it reads.
+    test-open-gen-owned-container-copy = {
+      expr = grid [
+        "ns1c"
+        "gs1c"
+        "nse"
+        "gse"
+      ] [ "raw" "derive" "mkOptionType" "defineType" ] [ "root" "npU" "npL" ] [ "nixpkgs" ] [ 1 ];
+      expected = {
+        "gs1c/defineType/npL/nixpkgs/a1" = "S";
+        "gs1c/defineType/npU/nixpkgs/a1" = "S";
+        "gs1c/defineType/root/nixpkgs/a1" = "S";
+        "gs1c/derive/npL/nixpkgs/a1" = "S";
+        "gs1c/derive/npU/nixpkgs/a1" = "S";
+        "gs1c/derive/root/nixpkgs/a1" = "S";
+        "gs1c/mkOptionType/npL/nixpkgs/a1" = "S";
+        "gs1c/mkOptionType/npU/nixpkgs/a1" = "S";
+        "gs1c/mkOptionType/root/nixpkgs/a1" = "S";
+        "gs1c/raw/npL/nixpkgs/a1" = "R";
+        "gs1c/raw/npU/nixpkgs/a1" = "R";
+        "gs1c/raw/root/nixpkgs/a1" = "S";
+        "gse/defineType/npL/nixpkgs/a1" = "S";
+        "gse/defineType/npU/nixpkgs/a1" = "S";
+        "gse/defineType/root/nixpkgs/a1" = "S";
+        "gse/derive/npL/nixpkgs/a1" = "S";
+        "gse/derive/npU/nixpkgs/a1" = "S";
+        "gse/derive/root/nixpkgs/a1" = "S";
+        "gse/mkOptionType/npL/nixpkgs/a1" = "S";
+        "gse/mkOptionType/npU/nixpkgs/a1" = "S";
+        "gse/mkOptionType/root/nixpkgs/a1" = "S";
+        "gse/raw/npL/nixpkgs/a1" = "R";
+        "gse/raw/npU/nixpkgs/a1" = "R";
+        "gse/raw/root/nixpkgs/a1" = "R";
+        "ns1c/defineType/npL/nixpkgs/a1" = "S";
+        "ns1c/defineType/npU/nixpkgs/a1" = "S";
+        "ns1c/defineType/root/nixpkgs/a1" = "S";
+        "ns1c/derive/npL/nixpkgs/a1" = "S";
+        "ns1c/derive/npU/nixpkgs/a1" = "S";
+        "ns1c/derive/root/nixpkgs/a1" = "S";
+        "ns1c/mkOptionType/npL/nixpkgs/a1" = "S";
+        "ns1c/mkOptionType/npU/nixpkgs/a1" = "S";
+        "ns1c/mkOptionType/root/nixpkgs/a1" = "S";
+        "ns1c/raw/npL/nixpkgs/a1" = "R";
+        "ns1c/raw/npU/nixpkgs/a1" = "R";
+        "ns1c/raw/root/nixpkgs/a1" = "S";
+        "nse/defineType/npL/nixpkgs/a1" = "S";
+        "nse/defineType/npU/nixpkgs/a1" = "S";
+        "nse/defineType/root/nixpkgs/a1" = "S";
+        "nse/derive/npL/nixpkgs/a1" = "R";
+        "nse/derive/npU/nixpkgs/a1" = "R";
+        "nse/derive/root/nixpkgs/a1" = "R";
+        "nse/mkOptionType/npL/nixpkgs/a1" = "S";
+        "nse/mkOptionType/npU/nixpkgs/a1" = "S";
+        "nse/mkOptionType/root/nixpkgs/a1" = "S";
+        "nse/raw/npL/nixpkgs/a1" = "R";
+        "nse/raw/npU/nixpkgs/a1" = "R";
+        "nse/raw/root/nixpkgs/a1" = "R";
+      };
+    };
+    # OPEN: a caller's copy over `deriveType`'s return of a stock copy states gen's relation by inheritance and is gen-owned:
+    # inside a union it serves on every gen route where nixpkgs refuses it raw; an open parity defect under ADR-0039's
+    # parity-defect rule, pinned as it reads.
+    test-open-copy-over-a-stock-derivation = {
+      expr = grid [ "p2" ] [ "raw" "derive" "mkOptionType" "defineType" ] [ "root" "npU" ] bothEngines [
+        1
+      ];
+      expected = {
+        "p2/defineType/npU/gen/a1" = "S";
+        "p2/defineType/npU/nixpkgs/a1" = "S";
+        "p2/defineType/root/gen/a1" = "S";
+        "p2/defineType/root/nixpkgs/a1" = "S";
+        "p2/derive/npU/gen/a1" = "S";
+        "p2/derive/npU/nixpkgs/a1" = "S";
+        "p2/derive/root/gen/a1" = "S";
+        "p2/derive/root/nixpkgs/a1" = "S";
+        "p2/mkOptionType/npU/gen/a1" = "S";
+        "p2/mkOptionType/npU/nixpkgs/a1" = "S";
+        "p2/mkOptionType/root/gen/a1" = "S";
+        "p2/mkOptionType/root/nixpkgs/a1" = "S";
+        "p2/raw/npU/gen/a1" = "S";
+        "p2/raw/npU/nixpkgs/a1" = "R";
+        "p2/raw/root/gen/a1" = "S";
+        "p2/raw/root/nixpkgs/a1" = "S";
+      };
+    };
+    # OPEN: a second gen door over `deriveType`'s return of a stock copy (`deriveType`, a verify copy through
+    # `mkOptionType`, `defineType`) publishes gen's coherent mark again, so inside a union it serves in nixpkgs'
+    # `lib.evalModules` where the copy raw is refused; an open parity defect under ADR-0039's parity-defect rule, pinned as
+    # it reads.
+    test-open-second-gen-door = {
+      expr = second [ "derive" "verifyCopy" "defineType" ] [ "npU" ] bothEngines ns3;
+      expected = {
+        "defineType/npU/gen/a1" = "S";
+        "defineType/npU/gen/a2" = "R";
+        "defineType/npU/gen/a3" = "R";
+        "defineType/npU/nixpkgs/a1" = "S";
+        "defineType/npU/nixpkgs/a2" = "R";
+        "defineType/npU/nixpkgs/a3" = "R";
+        "derive/npU/gen/a1" = "S";
+        "derive/npU/gen/a2" = "R";
+        "derive/npU/gen/a3" = "R";
+        "derive/npU/nixpkgs/a1" = "S";
+        "derive/npU/nixpkgs/a2" = "R";
+        "derive/npU/nixpkgs/a3" = "R";
+        "verifyCopy/npU/gen/a1" = "S";
+        "verifyCopy/npU/gen/a2" = "R";
+        "verifyCopy/npU/gen/a3" = "R";
+        "verifyCopy/npU/nixpkgs/a1" = "S";
+        "verifyCopy/npU/nixpkgs/a2" = "R";
+        "verifyCopy/npU/nixpkgs/a3" = "R";
+      };
+    };
+  };
+}

@@ -5,11 +5,13 @@
 # `lib.evalModules` and in gen's `evalModuleTree`, as the option's own type and inside `either _ int`: an admitted
 # definition is served evaluated (`b = 0`), and a definition one of the copy's own predicates rejects is refused.
 # The `verify` that admits everything rejects nothing, so its `{ a = 2; }` is served evaluated too.
-# The exception is a `// { check }` copy of a union (`either`, `oneOf`), which states no module set: in gen's
-# engine it is the ad-hoc override nixpkgs refuses, so gen refuses it by name, the admitted definition too. In
-# nixpkgs' `lib.evalModules` the derivation still serves it, an open defect pinned here as it
-# reads, not as law.
-# Red, every cell, with the overlay left unhomed in `deriveTypeCore`.
+# The exception is a `// { check }` copy, an ad-hoc override, which the derivation keeps as the copy declared it. Over
+# a union (`either`, `oneOf`), which states no module set, gen's engine refuses it by name, the admitted definition too.
+# In nixpkgs' `lib.evalModules` the copy is stock-owned, so the derivation states the incoherence it declared and
+# nixpkgs' coherence guard refuses the admitted definition wherever it refuses the copy raw: inside a union, and at the
+# root of a union.
+# Red, every cell, with the overlay left unhomed in `deriveTypeCore`; the `// { check }` rows, with the derivation of a
+# stock copy stating gen's constant coherence.
 { genMerge, nixpkgsLib, ... }:
 let
   gm = genMerge;
@@ -173,8 +175,7 @@ let
           }
         ]
     );
-  # the ad-hoc override on a union, refused in gen's engine; the nixpkgs-engine rows read as they do, an open
-  # defect
+  # the ad-hoc override on a union, refused in gen's engine and at nixpkgs' root
   adHocUnion =
     cn: kn:
     kn == "checkVerify"
@@ -236,10 +237,12 @@ in
                   {
                     gen-root-admitted = "REFUSED";
                     gen-union-admitted = "REFUSED";
+                    nixpkgs-root-admitted = "REFUSED";
                   }
                 else
                   { }
-              );
+              )
+              // (if kn == "checkVerify" then { nixpkgs-union-admitted = "REFUSED"; } else { });
           };
         }
       ) (builtins.attrNames copies)
