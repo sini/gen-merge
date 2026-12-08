@@ -2368,7 +2368,7 @@ let
           }
         )
       else if declaresNestingAt door loc t then
-        openForeign null null door loc t
+        (if refinedBelow t then threadedForeign door loc t else openForeign null null door loc t)
       else if
         !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
       then
@@ -3340,6 +3340,9 @@ let
         # re-homed as before
         (
           if importedRehomeAt door loc t == null then
+            if refinedBelow t then
+              threadedForeignWith threads door loc t
+            else
             openForeign (isOptionRoot site) (
               if !(isOptionRoot site) || site ? overridden && site ? sitesAt && length (filter (x: x.decl ? type) (site.sitesAt loc)) > 1 then
                 null
@@ -4786,6 +4789,25 @@ let
   # At `homedAt` the record's own `check` is the record written's, in the re-home's form, as a recognised
   # container's re-home carries it. At `homedRootFixed` the record keeps the rebuild's: the written check rides on
   # its fold (`checkedThreaded`), which names the container.
+  #
+  # A ROOT THE OPEN FOLD CANNOT CARRY STAYS ON THE THREADED FOLD. The open fold restores a foreign refinement only on
+  # its container's direct element (`carriedElement`); a witnessed record rewriting its check below a declared
+  # position that states no witness (walked by `positionsOf` under the walks' fuel, as `openEmpty` walks) is erased by
+  # the rebuild. Such a root is routed as before the open path (`threadedForeign`), so each of its cells keeps the
+  # threaded fold's answer, a named refusal where that fold refuses; the open fold never serves it unchecked.
+  refinedBelow =
+    t:
+    let
+      below = d: prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf d));
+      go =
+        fuel: ds:
+        prelude.any (
+          d:
+          isAttrs d
+          && (if d ? _checkWitness then rewritesCheck d else fuel > 0 && go (fuel - 1) (below d))
+        ) ds;
+    in
+    go importedTypeWalkFuel (prelude.concatMap (d: if isAttrs d && !(d ? _checkWitness) then below d else [ ]) (below t));
   openChildRefusal =
     group: loc: t:
     "gen-merge: graph: option ${
@@ -4793,16 +4815,6 @@ let
     }: the nested trees at and below `${
       if loc == null then "<the type>" else showOption loc
     }' are folded by the foreign merge of `${nameOf t}', so they are served as the option's value and are not nodes of this evaluation's graph. This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys. Read the trees through the option's value";
-  # The refusal at an open fold's element whose foreign refinement sits below another container of `t`
-  # (`openForeign`'s `deepRefined`), in the import refusal's form.
-  deepRefinementRefusal =
-    door: loc: t:
-    "${doorAt door loc}the option type `${nameOf t}' folds a gen nesting element that a foreign check (an "
-    + "`addCheck' or a `check' override) refines below another container inside it, deeper than gen's open "
-    + "fold carries a refinement (the container's direct element), so a definition here is refused rather "
-    + "than served without that check. Declare the check on the submodule itself or on the container's direct "
-    + "element, or state `declaresNesting = false' on the type and take the stated price: a nested tree it "
-    + "forwards to is then evaluated standalone";
   # The open path's evaluation accessor: the export `bridge`, never `exportBridge` (whose
   # `rootRebuilds = false` a `//` would copy silently), stating the root answer `rr`, and handing
   # every definition a `declAt` that refuses by the exception's text. An entry that never reads
@@ -4851,31 +4863,6 @@ let
           ) declared;
         in
         if e ? _checkWitness && rewritten != [ ] then checkedFold (head rewritten) fold else fold;
-      # A FOREIGN REFINEMENT DEEPER THAN `carriedElement` RESTORES, REFUSED BY NAME: a witnessed record that rewrites
-      # its check, met below a declared position stating no witness (walked as `openEmpty` walks, by
-      # `positionsOf` under the walks' fuel). The rebuild erases it and nothing here carries it, so a definition
-      # reaching its element is refused rather than served unchecked. Bound once per record: an open fold with no
-      # such refinement reads `[ ]` and pays nothing per element.
-      deepRefined =
-        let
-          below = d: prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf d));
-          go =
-            fuel: ds:
-            prelude.concatMap (
-              d:
-              if !(isAttrs d) then
-                [ ]
-              else if d ? _checkWitness then
-                (if rewritesCheck d then [ d ] else [ ])
-              else if fuel > 0 then
-                go (fuel - 1) (below d)
-              else
-                [ ]
-            ) ds;
-        in
-        go importedTypeWalkFuel (prelude.concatMap (d: if isAttrs d && !(d ? _checkWitness) then below d else [ ]) declared);
-      deeplyRefined =
-        e: deepRefined != [ ] && e ? _checkWitness && prelude.any (d: d._checkWitness == e._checkWitness) deepRefined;
       # The empty value nixpkgs' fold reads off the element it is handed, under root answer `rr`: the
       # export's where the fix-up rebuilds, else the copy of `e` declared at the element's position
       # (matched by witness as `carriedElement` matches, below any foreign record the marker passes
@@ -4911,11 +4898,7 @@ let
           genFace e
           // {
             emptyValue = openEmpty rr e;
-            merge =
-              if deeplyRefined e then
-                (eloc: _: throw (deepRefinementRefusal door eloc t))
-              else
-                carriedElement e (eloc: edefs: (e.mergeDefs.threaded (openAccessor rr root loc t)) eloc edefs);
+            merge = carriedElement e (eloc: edefs: (e.mergeDefs.threaded (openAccessor rr root loc t)) eloc edefs);
           }
         );
       fold = rr: root: checkedThreaded (importedFold (rebuilt rr root));
