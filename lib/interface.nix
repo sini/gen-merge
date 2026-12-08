@@ -2679,7 +2679,7 @@ let
   owedCopyBelow = t: prelude.any owedCopyAt (declaredWrapped t);
   # a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes an explicitly incoherent mark;
   # `rebuildClosed.doorDeclared` is the only writer of an explicit `false` on a stamped return (`rebuildClosed.root`'s
-  # declared mark sits on unstamped records only)
+  # and `rebuildClosed.declaredTop`'s declared marks sit on unstamped records only)
   returnedIncoherent = x: x ? __typeSelf && x ? verify && !(x.check.isV2MergeCoherent or true);
   homedCopyAt = copyAt (x: replacesVerify x || returnedIncoherent x);
   homedCopyBelow = t: prelude.any homedCopyAt (declaredWrapped t);
@@ -4380,6 +4380,25 @@ let
           isV2MergeCoherent = !(isV2 d) || (d.check.isV2MergeCoherent or false);
         }
       );
+    # `rebuildClosed` over a STOCK-OWNED record stating `verify`: the top check states the coherence the record declared,
+    # read as nixpkgs reads it; the rebuilds (`substSubModules`, `typeMerge`) keep the carriage as they were. A record
+    # stating no `verify` keeps `rebuildClosed`'s return, an open parity defect under ADR-0039's parity-defect rule
+    declaredTop =
+      t:
+      (
+        c:
+        if t ? verify && t ? typeMerge && isList (t.getSubModules or null) then
+          c
+          // {
+            check = {
+              __functor = _: c.check;
+              isV2MergeCoherent = !(isV2 t) || (t.check.isV2MergeCoherent or false);
+            };
+          }
+        else
+          c
+      )
+        (rebuildClosed t);
     doorBy =
       mk: r:
       if
