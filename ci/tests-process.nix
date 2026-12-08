@@ -107,7 +107,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk met-cost spine-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
-            graph-cost reuse-cost"
+            graph-cost reuse-cost either-gate-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -744,15 +744,30 @@
           done
           endblk; fi
 
+          if sel either-gate-cost; then blk either-gate-cost 2
+          # ADR-0032: a re-homed nixpkgs `either` whose only incoherent member states a module
+          # set, as thunks per option between k = 100 and 200. The coherence gate reads adHocChecked's module-set clause,
+          # so it builds no rebuild for a member coh exempts; without the clause each option pays one. The bound is the
+          # landed figure, in THUNKS; an optimization lowers it in the same change.
+          thunksOf either-gate-modset-100
+          [ "$val" = "100" ] || die either-gate-modset-100 "expected value 100, got '$val'"
+          t100=$thunks
+          thunksOf either-gate-modset-200
+          [ "$val" = "200" ] || die either-gate-modset-200 "expected value 200, got '$val'"
+          per=$(((thunks - t100) / 100))
+          [ "$per" -le "1266" ] || die either-gate-modset-200 "a re-homed either over an ad-hoc module-set member costs $per thunks per option, over its bound 1266"
+          echo "either-gate-cost: $per thunks per option (bound 1266)"
+          endblk; fi
+
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "106" ] || die runner "expected 106 evaluations, ran $ran"
-            echo "tests-process: 106 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "108" ] || die runner "expected 108 evaluations, ran $ran"
+            echo "tests-process: 108 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 106 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 108 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

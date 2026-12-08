@@ -98,6 +98,48 @@ let
       ) (np.range 1 k);
     in
     if group then (eval nest).config.q.${nm k} else (eval root).config.${nm k};
+  # k options `np.either np.str (np.either np.str leaf)`, `leaf` an ad-hoc `// { check }` copy of a gen container over a
+  # gen submodule: an incoherent v2 member stating a module set, the only member of the union `adHocChecked` could
+  # catch, and it exempts it
+  eitherGateModset =
+    k:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      sub = {
+        key = "either-gate-modset-sub";
+        options.a = m.mkOption {
+          type = np.int;
+          default = 0;
+        };
+      };
+      leaf0 = m.types.nullOr (m.types.submodule sub);
+      leaf = leaf0 // {
+        check = v: leaf0.check v && (!(builtins.isAttrs v) || (v.a or 0) != 2);
+      };
+      ks = builtins.genList (i: "o${toString i}") k;
+      cfg =
+        (eval [
+          {
+            options = builtins.listToAttrs (
+              map (n: {
+                name = n;
+                value = m.mkOption { type = np.either np.str (np.either np.str leaf); };
+              }) ks
+            );
+          }
+          {
+            config = builtins.listToAttrs (
+              map (n: {
+                name = n;
+                value = {
+                  a = 1;
+                };
+              }) ks
+            );
+          }
+        ]).config;
+    in
+    builtins.foldl' (s: n: s + cfg.${n}.a) 0 ks;
   # `<name>:<q>` read off the child `x` of an `attrsOf (submodule …)` whose second module is `extra`.
   nameAt =
     extra:
@@ -1311,6 +1353,9 @@ let
         ])
         (d.check "s")
       ];
+    # THE RE-HOMED EITHER'S COHERENCE GATE BUILDS NOTHING FOR A MODULE-SET MEMBER (ADR-0032)
+    either-gate-modset-100 = eitherGateModset 100;
+    either-gate-modset-200 = eitherGateModset 200;
   };
 in
 cells.${arm}
