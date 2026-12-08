@@ -274,6 +274,66 @@ let
       nest = k: if k == 0 then sub else m.types.listOf (nest (k - 1));
     in
     builtins.length (nest d).getSubModules;
+  # A chain of `n` levels with a stock option type stating no `verify` imported through the published `mkOptionType`
+  # at EVERY level: `deep`, `attrsOf` nested; `union`, `either (import (attrsOf <below>)) int` nested; `hit`, M3's
+  # witness host (`deriveType`'s return over a stock copy) at the bottom, read in nixpkgs' `lib.evalModules`, where
+  # every import fires M3. Each import's `declaredBelow` reads the verdicts its child import carries, so the walks
+  # add a constant per level (`tests-process.nix` holds the bound). `deep` and `union` read 1; `hit` reads 0 (refused).
+  importChainCost =
+    shape: n:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      nl = import "${nixpkgsSrc}/lib";
+      imp = m.mkOptionType;
+      val = d: if d == 0 then 1 else { k = val (d - 1); };
+      one = t: [
+        { options.x = m.mkOption { type = t; }; }
+        { config.x = val n; }
+      ];
+      deep = d: if d == 0 then np.int else imp (np.attrsOf (deep (d - 1)));
+      union = d: if d == 0 then np.int else np.either (imp (np.attrsOf (union (d - 1)))) np.int;
+      gs = m.types.submodule {
+        key = "import-chain-cost-gs";
+        options.a = m.mkOption {
+          type = m.types.int;
+          default = 0;
+        };
+        options.b = m.mkOption {
+          type = m.types.int;
+          default = 0;
+        };
+      };
+      hasN =
+        k: v:
+        v == k
+        || builtins.isAttrs v && builtins.any (hasN k) (builtins.attrValues v)
+        || builtins.isList v && builtins.any (hasN k) v;
+      # a caller's copy: its check is a plain function, so the door states it incoherent
+      copy =
+        t:
+        t
+        // {
+          check = v: t.check v && !(hasN 3 v);
+          verify = v: if hasN 2 v then "import-chain-cost: verify rejects 2" else null;
+        };
+      host = imp (np.either (m.types.deriveType { } "import-chain-cost" (copy (np.attrsOf gs))) np.int);
+      hit = d: if d == 0 then host else imp (np.attrsOf (hit (d - 1)));
+      wv = d: if d == 0 then { n.a = 1; } else { k = wv (d - 1); };
+      config = c: builtins.deepSeq c 1;
+    in
+    if shape == "hit" then
+      let
+        ev =
+          (nl.evalModules {
+            modules = [
+              { options.x = nl.mkOption { type = hit n; }; }
+              { x = wv n; }
+            ];
+          }).config.x;
+      in
+      if (builtins.tryEval (builtins.deepSeq ev ev)).success then 1 else 0
+    else
+      config (m.evalModuleTree { } (one (if shape == "deep" then deep n else union n))).config;
   graphCost =
     removal: n:
     let
@@ -815,6 +875,13 @@ let
     # depth 1 and 30.
     spine-cost-1 = spineCost 1;
     spine-cost-30 = spineCost 30;
+    # A stock import at every level of a chain, read by the runner as thunks per level between n = 8 and 16.
+    import-chain-cost-deep-8 = importChainCost "deep" 8;
+    import-chain-cost-deep-16 = importChainCost "deep" 16;
+    import-chain-cost-union-8 = importChainCost "union" 8;
+    import-chain-cost-union-16 = importChainCost "union" 16;
+    import-chain-cost-hit-8 = importChainCost "hit" 8;
+    import-chain-cost-hit-16 = importChainCost "hit" 16;
     # A module graph read over n anonymous modules, every node's `disabled` forced,
     # read by the runner as thunks per module: with no removal the key set is bound once per read, so
     # a node costs what it did before removal existed; with one, the marking is one walk.

@@ -231,6 +231,11 @@ first line of each).
   the declaration a door copy stands for, beside its completion's `type`. nixpkgs hands a
   redeclaration's relation only the partner's functor, so the functor carries it. gen-aspects'
   guard-record marker spells the same key with another meaning (a homonym, rule H).
+- `__declaredBelow` — writer `rebuildClosed.carryBelow` (`lib/interface.nix`, on the return of `mkOptionType` over a stock option type stating no `verify`), reader `rebuildClosed.belowWalk` (`lib/interface.nix`):
+  `{ over; at; owed; }`, the return's own `declaredBelow` verdicts and the slot they were taken over
+  (`wrapsOver`). A walk reaching the return reads them instead of descending, so an import at every
+  level of a chain folds each level once. It appears in the return's `attrNames`; a `//` copy that
+  replaces the slot is re-walked.
 
 **nixpkgs' module-system keys** (rule N: the keys are nixpkgs', and gen-merge holds their
 protocol here).
