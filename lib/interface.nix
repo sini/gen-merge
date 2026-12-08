@@ -4440,14 +4440,65 @@ let
       );
     # a record holding, below it, a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes an
     # explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `doorDeclared` is the only writer of an explicit
-    # `false` on a stamped return (`root`'s declared mark sits on unstamped records only)
+    # `false` on a stamped return (`root`'s declared mark sits on unstamped records only). Both walks are folds over
+    # the declared tree, and a published import's return carries its own verdicts (`carryBelow`), so a chain with an
+    # import at every level folds each level once rather than once per import above it. Past the walk's fuel the
+    # carried verdict is the unbounded fold's: it reads what lies below the carrier, where a fresh walk would have
+    # stopped at its exhaustion answer, and it walks to the end of each carrier's segment to read it
     declaredBelow =
+      t:
+      prelude.any rebuildClosed.belowAt (declaredWrapped t)
+      && !(prelude.any rebuildClosed.belowOwed (declaredWrapped t));
+    # `copyAt`'s walk (same fuel, order and short-circuit), stopping at a carrier whose verdict was taken over the slot
+    # it still declares (`wrapsOver`) and reading that verdict's `key`
+    belowWalk =
+      key: owed:
       let
-        at = copyAt (
-          x: replacesVerify x || x ? __typeSelf && x ? verify && !(x.check.isV2MergeCoherent or true)
-        );
+        go =
+          fuel: t:
+          isAttrs t
+          && (
+            owed t
+            ||
+              fuel > 0
+              && (
+                if t ? __declaredBelow && rebuildClosed.wrapsOver t == t.__declaredBelow.over then
+                  t.__declaredBelow.${key}
+                else
+                  prelude.any (go (fuel - 1)) (if t._type or null == "option" then [ t.type ] else declaredWrapped t)
+              )
+          );
       in
-      t: prelude.any at (declaredWrapped t) && !(owedCopyBelow t);
+      go importedTypeWalkFuel;
+    belowAt = rebuildClosed.belowWalk "at" (
+      x: replacesVerify x || x ? __typeSelf && x ? verify && !(x.check.isV2MergeCoherent or true)
+    );
+    belowOwed = rebuildClosed.belowWalk "owed" replacesVerify;
+    # the one slot `declaredWrapped` reads on `t`, read as it reads it, so comparing it forces nothing the walk does not
+    wrapsOver =
+      t:
+      if t ? carries then
+        t.carries
+      else if !(evaluatesOwnRoles t) && { } != (t.nestedTypes or { }) then
+        t.nestedTypes
+      else
+        t.elemType or null;
+    # a no-`verify` stock import's return (`mkOptionType`'s three arms below the `verify` arm), with its own verdicts
+    # as one lazy `__declaredBelow` field: a later walk reaching it reads them instead of descending. A `//` copy
+    # that replaces the slot no longer matches `over`, and its walk descends as before
+    carryBelow =
+      r:
+      if !(isAttrs r) then
+        r
+      else
+        r
+        // {
+          __declaredBelow = {
+            over = rebuildClosed.wrapsOver r;
+            at = prelude.any rebuildClosed.belowAt (declaredWrapped r);
+            owed = prelude.any rebuildClosed.belowOwed (declaredWrapped r);
+          };
+        };
     doorBy =
       mk: r:
       if

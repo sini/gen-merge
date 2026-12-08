@@ -106,8 +106,8 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost childfold-cost graph-cost
-            reuse-cost"
+            prefix-keyed identity-walk met-cost spine-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
+            graph-cost reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -586,6 +586,28 @@
           echo "spine-cost: $per thunks from depth 1 to 30 (bound 4321)"
           endblk; fi
 
+          if sel import-chain-cost; then blk import-chain-cost 6
+          # ADR-0032: a stock option type stating no `verify`, imported through the published `mkOptionType` at
+          # every level of a chain, as thunks per level between n = 8 and 16. Each import's `declaredBelow` reads the
+          # verdicts the import below it carries (`rebuildClosed.carryBelow`), so its two walks add a constant per
+          # level; walked afresh at every import they read +61 / +147 / +153 thunks per level here on deep / union /
+          # hit, and grow with the depth. The rest of the deep and union figures is not flat: the published import's
+          # own re-home still re-walks the foreign suffix per level. The bounds are the landed figures, in THUNKS: they
+          # read the same on Nix, Determinate and Lix. An optimization lowers them in the same change.
+          for bound in deep:415:1 union:823:1 hit:98:0; do
+            shape=''${bound%%:*} rest=''${bound#*:}
+            max=''${rest%%:*} want=''${rest#*:}
+            thunksOf "import-chain-cost-$shape-8"
+            [ "$val" = "$want" ] || die "import-chain-cost-$shape-8" "expected value $want, got '$val'"
+            t8=$thunks
+            thunksOf "import-chain-cost-$shape-16"
+            [ "$val" = "$want" ] || die "import-chain-cost-$shape-16" "expected value $want, got '$val'"
+            per=$(((thunks - t8) / 8))
+            [ "$per" -le "$max" ] || die "import-chain-cost-$shape-16" "a stock import per level ($shape) costs $per thunks, over its bound $max; ADR-0032: a rise is authorized only after a minimality attempt, re-anchored in the landing commit"
+            echo "import-chain-cost $shape: $per thunks per level (bound $max; $t8 at n = 8, $thunks at n = 16)"
+          done
+          endblk; fi
+
           if sel staged-cost; then blk staged-cost 2
           # ADR-0032: the staged declaration passes' cost, as the thunks a rename's alias adds over
           # the same option defined directly. The passes are tried once at a constant depth and an earlier pass is
@@ -725,12 +747,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "100" ] || die runner "expected 100 evaluations, ran $ran"
-            echo "tests-process: 100 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "106" ] || die runner "expected 106 evaluations, ran $ran"
+            echo "tests-process: 106 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 100 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 106 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
