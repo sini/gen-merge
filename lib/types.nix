@@ -3212,7 +3212,7 @@ in
     else if t ? typeMergeRel || !(t ? _type) || !(interface.isOptionType t) then
       mkOptionType t
     # a stock host over an incoherent door or derive return (and no owed copy) is homed by each engine as raw is
-    else if interface.homedCopyBelow t && !(interface.owedCopyBelow t) then
+    else if interface.rebuildClosed.declaredBelow t then
       interface.rebuildClosed t
     else if interface.isOptionType t && !(t ? substructure) then
       interface.sameValue.dropped t (interface.rebuildClosed.imported t (mkOptionType t))
