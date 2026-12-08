@@ -347,7 +347,7 @@
           [ -z "$chainFails" ] || die nullor-chain "$evaluatorFamily:''${chainFails#; }"
           endblk; fi
 
-          if sel engine-option-names; then blk engine-option-names 12
+          if sel engine-option-names; then blk engine-option-names 14
           # The engine's option names cost no evaluation; its control, the same names
           # read off `getSubOptions`, evaluates, and both print one record.
           names='{ freeformSubmodule = [ "_freeformOptions" "_module" ]; submodule = [ "_module" ]; }'
@@ -361,6 +361,19 @@
           [ "$val" = "$names" ] || die engine-option-names-control "expected $names, got '$val'"
           n=$(traced)
           [ "$n" -ge 1 ] || die engine-option-names-control "the spy's control expected an evaluation, counted $n"
+          # The names the engine serves under `_module` likewise cost no evaluation; their control
+          # reads them off `getSubOptions`, which evaluates.
+          moduleNames='[ "args" "check" "freeformType" "specialArgs" ]'
+          evalArm engine-module-option-names
+          [ "$rc" -eq 0 ] || die engine-module-option-names "expected exit 0, got $rc"
+          [ "$val" = "$moduleNames" ] || die engine-module-option-names "expected $moduleNames, got '$val'"
+          n=$(traced)
+          [ "$n" = "0" ] || die engine-module-option-names "expected 0 evaluations, the spy counted $n"
+          evalArm engine-module-option-names-control
+          [ "$rc" -eq 0 ] || die engine-module-option-names-control "expected exit 0, got $rc"
+          [ "$val" = "$moduleNames" ] || die engine-module-option-names-control "expected $moduleNames, got '$val'"
+          n=$(traced)
+          [ "$n" -ge 1 ] || die engine-module-option-names-control "the spy's control expected an evaluation, counted $n"
           # ONE gen-scope evaluation per `evalModuleTree`, however many nested
           # trees its value holds. The spy counts `scope.eval` calls; its live control reads 2.
           for arm in one-eval-flat one-eval-sub-one one-eval-attrs-two one-eval-list-two one-eval-sub-empty one-eval-deep one-eval-np-attrs; do
@@ -781,12 +794,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "120" ] || die runner "expected 120 evaluations, ran $ran"
-            echo "tests-process: 120 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "122" ] || die runner "expected 122 evaluations, ran $ran"
+            echo "tests-process: 122 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 120 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 122 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

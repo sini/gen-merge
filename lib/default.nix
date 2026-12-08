@@ -759,6 +759,11 @@ in
   # refusing a name the engine owns reads it without evaluating a submodule.
   inherit (core) engineOptionNames;
 
+  # The option names the engine serves under `_module` in every evaluation, as nixpkgs'
+  # `internalModule` declares them, read off the same constructor, so a consumer admitting the
+  # engine's own `_module` keys reads them without evaluating a submodule.
+  inherit (core) engineModuleOptionNames;
+
   # The comparison subject of a value that can carry a type record, for a relation outside this
   # library deciding "one construction" over one (gen-schema's `constructionRelation`) — the same
   # subject `mkOptionType`'s own relation decides by (lib/interface.nix).

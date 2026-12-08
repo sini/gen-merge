@@ -10,6 +10,7 @@
 let
   gm = genMerge;
   names = t: builtins.attrNames (t.getSubOptions [ ]);
+  moduleNames = t: builtins.attrNames (t.getSubOptions [ ])._module;
   shapes = types: submodule: {
     submodule = names (submodule { });
     freeformSubmodule = names (submodule {
@@ -44,6 +45,37 @@ in
           "_module"
         ];
       };
+    };
+
+    # The names served under `_module` are published beside them, read off the same constructor: an
+    # option the engine starts declaring there is published with no edit here, at both shapes.
+    test-the-published-module-names-are-the-served-ones = {
+      expr = {
+        submodule = gm.engineModuleOptionNames == moduleNames (gm.submodule { });
+        freeformSubmodule =
+          gm.engineModuleOptionNames
+          == moduleNames (gm.submodule { freeformType = gm.types.lazyAttrsOf gm.types.raw; });
+      };
+      expected = {
+        submodule = true;
+        freeformSubmodule = true;
+      };
+    };
+
+    test-the-published-module-names = {
+      expr = gm.engineModuleOptionNames;
+      expected = [
+        "args"
+        "check"
+        "freeformType"
+        "specialArgs"
+      ];
+    };
+
+    # nixpkgs' `internalModule` declares the same four.
+    test-the-published-module-names-are-nixpkgs-ones = {
+      expr = gm.engineModuleOptionNames == moduleNames (nixpkgsLib.types.submodule { });
+      expected = true;
     };
 
     # nixpkgs' `internalModule` and `submoduleWith` serve the same names at the same shapes.

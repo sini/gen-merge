@@ -3773,6 +3773,12 @@ constructors that serve the names, run over a tree declaring nothing, so reading
 submodule: a consumer refusing a name the engine owns (gen-aspects' `keySemantics` door) reads it
 as data, where a submodule's own `getSubOptions` runs two evaluations
 (`ci/tests/engine-option-names.nix`; the process plane's `engine-option-names` counts 0).
+The names one level down, the options the engine serves under `_module` at both shapes (`args`,
+`check`, `freeformType`, `specialArgs`, nixpkgs' `internalModule` set), are published beside it as
+`engineModuleOptionNames`, read off the same constructor and likewise evaluating nothing: a consumer
+admitting the engine's own `_module` keys (gen-schema's `_module` guard) reads them as data. It is a
+sibling rather than a third field, since `engineOptionNames` is keyed by shape and this list holds
+at both.
 
 The module reader is nixpkgs' `unifyModuleSyntax`: a module is structured iff it carries `config` or
 `options`, a structured module admits exactly nixpkgs' `attrsToRemove` and refuses any other key by

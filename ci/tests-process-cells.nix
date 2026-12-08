@@ -853,6 +853,10 @@ let
         submodule = names (st.submodule { });
         freeformSubmodule = names (st.submodule { freeformType = st.lazyAttrsOf st.raw; });
       };
+    engine-module-option-names = builtins.deepSeq spied.engineModuleOptionNames spied.engineModuleOptionNames;
+    engine-module-option-names-control =
+      builtins.attrNames
+        ((st.submodule { }).getSubOptions [ ])._module;
     # U2-g: ONE evaluation, however many nested trees the value holds (each reads 1).
     one-eval-flat =
       (spied.evalModuleTree { } [
