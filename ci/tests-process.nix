@@ -106,7 +106,8 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost reuse-cost"
+            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost childfold-cost graph-cost
+            reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -655,6 +656,25 @@
           echo "empty-read-cost: $per thunks per key (bound $max; $t100 at n = 100, $thunks at n = 400)"
           endblk; fi
 
+          if sel childfold-cost; then blk childfold-cost 6
+          # ADR-0032: a refined element read through the shared-loc arm (`entriesRead`, `childFold`), as thunks per key
+          # pair between n = 100 and 300 pairs, at depth 1, 2 and 4: the host's child walks the forwarding chain to the
+          # position's declared check once per call, so its cost per pair is linear in the depth and constant in n. A walk
+          # re-run per element call, or one that grows with the sites, reds it. The bounds are the landed figures under the
+          # evaluator reading highest (Lix), in THUNKS; an optimization lowers them in the same change.
+          for bound in d1:977 d2:1233 d4:1745; do
+            d=''${bound%%:*} max=''${bound#*:}
+            thunksOf "childfold-cost-$d-100"
+            [ "$val" = "200" ] || die "childfold-cost-$d-100" "expected value 200, got '$val'"
+            t100=$thunks
+            thunksOf "childfold-cost-$d-300"
+            [ "$val" = "600" ] || die "childfold-cost-$d-300" "expected value 600, got '$val'"
+            per=$(((thunks - t100) / 200))
+            [ "$per" -le "$max" ] || die "childfold-cost-$d-300" "a refined element read through the shared-loc arm costs $per thunks per key pair at $d, over its bound $max; ADR-0032: a rise is authorized only after a minimality attempt, re-anchored in the landing commit"
+            echo "childfold-cost $d: $per thunks per key pair (bound $max)"
+          done
+          endblk; fi
+
           if sel graph-cost; then blk graph-cost 4
           # ADR-0032: a module graph read, as thunks per module between n = 100 and 400, every
           # node's `disabled` forced. With no removal the bound is the figure before removal existed (gen-merge
@@ -700,12 +720,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "94" ] || die runner "expected 94 evaluations, ran $ran"
-            echo "tests-process: 94 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "100" ] || die runner "expected 100 evaluations, ran $ran"
+            echo "tests-process: 100 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 94 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 100 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
