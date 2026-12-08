@@ -39,11 +39,16 @@ in
     test-a-door-whose-relation-answers-null-before-gen-int-serves-as-nixpkgs = serves "d/null/PG";
     test-a-door-whose-relation-throws-before-gen-int-serves-as-nixpkgs = serves "d/throw/PG";
     test-a-door-whose-relation-aborts-before-gen-int-serves-as-nixpkgs = serves "d/abort/PG";
+    # the same door before two gen-native declarations whose step built a met record: the door's step is asked of the
+    # met accumulator, owing its debt, and the author's relation is not applied there either
+    test-a-door-whose-relation-answers-null-before-a-met-int-serves-as-nixpkgs = serves "M/null/4";
+    test-a-door-whose-relation-throws-before-a-met-int-serves-as-nixpkgs = serves "M/throw/4";
+    test-a-door-whose-relation-aborts-before-a-met-int-serves-as-nixpkgs = serves "M/abort/4";
     # a renamed door's compatible relation is still asked, and it serves
     test-a-renamed-door-whose-relation-answers-int-before-gen-int-serves-as-nixpkgs = serves "e/compat/PG";
-    # gen's `int` first: gen-native relations decide, the author's is not applied; nixpkgs aborts here, in the
-    # door's relation, so the expected value is the base's own
-    test-gen-int-before-an-aborting-door-serves-4 = {
+    # OPEN: gen's `int` first, an aborting door later. gen serves beyond nixpkgs here with no stated merge law: nixpkgs
+    # aborts, in the door's relation. Pinned as it reads, not required
+    test-open-gen-int-before-an-aborting-door-serves-4 = {
       expr = gen "d/abort/GP";
       expected = 4;
     };
