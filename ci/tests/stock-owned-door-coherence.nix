@@ -237,6 +237,32 @@ let
         ) hs
       ) ds
     );
+  # D/host/twin/engine/k: the host over the copy itself, no derivation; the reference a derivation's host reads against
+  # (deriveType's contract: the derivation refuses what the base refuses)
+  twin =
+    ds: hs: es: ks:
+    listToAttrs (
+      concatMap (
+        dn:
+        concatMap (
+          hn:
+          concatMap (
+            e:
+            map (
+              k:
+              let
+                B = bases.${dn};
+                H = hosts.${hn};
+              in
+              {
+                name = "${dn}/${hn}/twin/${e}/a${toString k}";
+                value = read e (H.t (copy B.c)) (H.w (B.w k)) (H.w (B.s k));
+              }
+            ) ks
+          ) es
+        ) hs
+      ) ds
+    );
   # second/position/engine/k
   second =
     ss: ps: es: ks:
@@ -350,7 +376,9 @@ in
       };
     };
     # A door over a stock host of a derivation reads as the host raw in gen's engine, whichever owner the derivation's base
-    # has and on either side of the union.
+    # has and on either side of the union. Red: with gen-owned records routed to `doorDeclared` too (both ownership sites
+    # in `types.nix`), a gen container's derivation states its declared incoherence and the six `ns1c` union rows at a1
+    # refuse in gen's engine.
     test-door-over-a-stock-host-in-gen = {
       expr = g3b [
         "ns1c"
@@ -433,12 +461,15 @@ in
       };
     };
     # The same over a stock-owned derivation in nixpkgs' `lib.evalModules`: a union host refuses the derivation's declared
-    # incoherence on every route, raw included; a host that reads no member coherence (`listOf`, `nullOr`) serves.
+    # incoherence on every route, raw included; a host that reads no member coherence (`listOf`, `nullOr`) serves. Beside
+    # them, each host over the copy with no derivation (`twin`), the reference: nixpkgs refuses it in a union as it
+    # refuses the derivation there. At a2 the derivation also reads the copy's `verify`, which the twin never reads.
     test-door-over-a-stock-host-in-nixpkgs = {
       expr =
         g3b [ "ten" ] [ "eitherL" "eitherR" "listOf" "nullOr" ] [ "raw" "mkOptionType" "defineType" ]
           [ "nixpkgs" ]
-          [ 1 2 ];
+          [ 1 2 ]
+        // twin [ "ten" ] [ "eitherL" "eitherR" "listOf" "nullOr" ] [ "nixpkgs" ] [ 1 2 ];
       expected = {
         "ten/eitherL/defineType/nixpkgs/a1" = "R";
         "ten/eitherL/defineType/nixpkgs/a2" = "R";
@@ -464,6 +495,14 @@ in
         "ten/nullOr/mkOptionType/nixpkgs/a2" = "R";
         "ten/nullOr/raw/nixpkgs/a1" = "S";
         "ten/nullOr/raw/nixpkgs/a2" = "R";
+        "ten/eitherL/twin/nixpkgs/a1" = "R";
+        "ten/eitherL/twin/nixpkgs/a2" = "R";
+        "ten/eitherR/twin/nixpkgs/a1" = "R";
+        "ten/eitherR/twin/nixpkgs/a2" = "R";
+        "ten/listOf/twin/nixpkgs/a1" = "S";
+        "ten/listOf/twin/nixpkgs/a2" = "S";
+        "ten/nullOr/twin/nixpkgs/a1" = "S";
+        "ten/nullOr/twin/nixpkgs/a2" = "S";
       };
     };
     # OPEN: over a derivation of a gen container's copy, nixpkgs' `lib.evalModules` serves a union host on every route,
