@@ -1,0 +1,18 @@
+--- a/lib/modules.nix	2026-12-07 23:21:57.774166926 -0800
++++ b/lib/modules.nix	2026-12-07 23:21:57.757167252 -0800
+@@ -6302,7 +6302,14 @@
+           let
+             c = chosenAt loc defs t;
+           in
+-          if c == null then [ ] else walk null group c pos loc defs
++          if c == null then
++            [ ]
++          # At an OPTION root a chosen open member is not walked: the root keys it as `unionKeys` keys an open member,
++          # with nothing, so the option-root divergence stays where it was (the README's "directly below the union")
++          else if root == "option" && c ? __openForeign then
++            [ ]
++          else
++            walk null group c pos loc defs
+         else if t ? choose then
+           map (
+             r:
