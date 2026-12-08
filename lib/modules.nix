@@ -1108,9 +1108,13 @@ let
   #     relation answers in the order where the twin decides — the leaf relation's payload refusal, and
   #     a refusal of a FOREIGN partner (raw, or stating its author's relation, `retainedRelation`) by
   #     the leaf relation (`lib/types.nix` `nullaryRel`) or by a stated foreign relation
-  #     (`interface.foreignRel`). A refusal of a gen-native later operand still vetoes; that is a hold,
-  #     not a law (README "Redeclaring an option"). nixpkgs never asks the earlier operand, so neither
-  #     does this step: the later operand decides, and the refusal only names the pair where that relation
+  #     (`interface.foreignRel`). A refusal of a gen-native later operand still vetoes, except where the
+  #     earlier operand states its author's relation over one nullary functor named as its own type name
+  #     (the key agreement, below): there gen's decider and nixpkgs' read one key, so the veto is not asked.
+  #     Elsewhere the veto over a gen-native later operand is a hold, not a law (README "Redeclaring an
+  #     option"), and the earlier operand IS asked, which nixpkgs never does. On a `vetoes = false` refusal
+  #     and on a key-agreeing pair the step does as nixpkgs does: the later operand decides, and the refusal
+  #     only names the pair where that relation
   #     gives no join (a foreign relation's assert included, taken through `tryEval` on this path
   #     alone, as `interface.joinInRebuiltPartner` takes one). A partner relation's own `throw` is
   #     caught the same way, so it is reported in gen's words and the partner's are lost; an `abort`
@@ -1135,7 +1139,20 @@ let
       # partner's, and an element container's foreign partner's (`relationMergeWithin` above)
       veto =
         if
-          earlier ? typeMergeRel && decidable && !(later ? wraps && interface.wrapsKeyOf later earlier)
+          earlier ? typeMergeRel
+          && decidable
+          && !(later ? wraps && interface.wrapsKeyOf later earlier)
+          # the key agreement: the hold over a retained earlier relation exists only where gen's decider keys the partner
+          # by type name and nixpkgs' by functor name (`interface.foreignRel`); where the earlier operand's retained
+          # relation keys it as its own type name (`interface.retainsOwnKey`) before a gen-native type, both deciders read
+          # one key, so the veto is not asked and the author's relation is not applied. Spelled in the condition, not
+          # bound, so a step allocates nothing for it.
+          && !(
+            earlier ? retainedRelation
+            && later ? typeMergeRel
+            && !(later ? retainedRelation)
+            && interface.retainsOwnKey earlier
+          )
         then
           (
             if

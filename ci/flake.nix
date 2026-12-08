@@ -249,6 +249,8 @@
         ./tests-error-null-chain.nix
         # A union's checked membership: a member that is no type, refused at `check` and named at the fold.
         ./tests-error-member-read.nix
+        # A door declared beside a gen-native type: the refusals, the aborts, and the key agreement's conjuncts.
+        ./tests-error-door-earlier-key.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.
