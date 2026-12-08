@@ -2318,9 +2318,48 @@ let
           let
             rebuilt =
               if r.container == "either" then
-                constructors.either (homedAt door loc (elemAt r.alternatives 0)) (
-                  homedAt door loc (elemAt r.alternatives 1)
-                )
+                if
+                  (
+                    { alternatives, ... }:
+                    # the module-set clause: coh exempts such a member, so opening the gate for it builds a no-op rebuild
+                    !((elemAt alternatives 0).check.isV2MergeCoherent or false)
+                    && ((elemAt alternatives 0).merge or { }) ? v2
+                    && ((elemAt alternatives 0).getSubModules or null) == null
+                    ||
+                      !((elemAt alternatives 1).check.isV2MergeCoherent or false)
+                      && ((elemAt alternatives 1).merge or { }) ? v2
+                      && ((elemAt alternatives 1).getSubModules or null) == null
+                  )
+                    r
+                then
+                  # ★ AN INCOHERENT v2 MEMBER OF A RE-HOMED NIXPKGS `either` IS REFUSED AS NIXPKGS' `either` REFUSES
+                  # IT (ADR-0039 rule (2), narrow application): pinned nixpkgs
+                  # coherence holds at the stock-host merge.v2 boundary with a gen member participating. The member
+                  # is judged by `adHocChecked`, gen's own rule, so one stating a module set keeps that rule's
+                  # exemption: gen folds such a record and no stock-owned merge.v2 refusal path exists for it, which
+                  # is what the exception requires. Those members (a module set, or a container over one, gen's or
+                  # nixpkgs') are HELD served as they are today, not because ADR-0039 b1
+                  # licenses them.
+                  let
+                    coh =
+                      x:
+                      if isAttrs x && adHocChecked x && isAttrs (x.mergeDefs or { }) then
+                        x
+                        // {
+                          mergeDefs = (x.mergeDefs or { }) // {
+                            headJudge = l: _: adHocFold x l [ ];
+                          };
+                        }
+                      else
+                        x;
+                  in
+                  constructors.either (coh (homedAt door loc (elemAt r.alternatives 0))) (
+                    coh (homedAt door loc (elemAt r.alternatives 1))
+                  )
+                else
+                  constructors.either (homedAt door loc (elemAt r.alternatives 0)) (
+                    homedAt door loc (elemAt r.alternatives 1)
+                  )
               else
                 constructors.${r.container} (homedAt door loc r.element);
           in
