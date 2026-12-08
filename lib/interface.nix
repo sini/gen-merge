@@ -4376,7 +4376,7 @@ let
       );
     # a record holding, below it, a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes an
     # explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `doorDeclared` is the only writer of an explicit
-    # `false` on a stamped return (`root`'s declared mark sits on unstamped records only)
+    # `false` on a stamped return (`root`'s and `declaredTop`'s declared marks sit on unstamped records only)
     declaredBelow =
       let
         at = copyAt (
@@ -4384,6 +4384,25 @@ let
         );
       in
       t: prelude.any at (declaredWrapped t) && !(owedCopyBelow t);
+    # `rebuildClosed` over a STOCK-OWNED record stating `verify`: the top check states the coherence the record declared,
+    # read as nixpkgs reads it; the rebuilds (`substSubModules`, `typeMerge`) keep the carriage as they were. A record
+    # stating no `verify` keeps `rebuildClosed`'s return, an open parity defect under ADR-0039's parity-defect rule
+    declaredTop =
+      t:
+      (
+        c:
+        if t ? verify && t ? typeMerge && isList (t.getSubModules or null) then
+          c
+          // {
+            check = {
+              __functor = _: c.check;
+              isV2MergeCoherent = !(isV2 t) || (t.check.isV2MergeCoherent or false);
+            };
+          }
+        else
+          c
+      )
+        (rebuildClosed t);
     doorBy =
       mk: r:
       if

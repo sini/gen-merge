@@ -1701,10 +1701,14 @@ override is met as the redeclaration meet meets any two types, so its check is e
 type. Imported through a door, the override is judged at each join nixpkgs asks the door for: a join
 that is the override again (its functor rebuilds it) is refused by name, declared once beside another
 type or declared twice, and a join that is a coherent type is served, the override's check owed on the
-values its own merge admits. On a **submodule-bearing** v2 type (`submodule`, `attrsOf submodule`, …) nixpkgs does not refuse the override
-but erases it without a word when it rebuilds the type at declaration (`substSubModules`); gen-merge
-enforces it as the check it is, as it enforces an `addCheck` there: a value it admits is served, and a
-value it rejects is refused by name, a deliberate departure from a silent answer. An ad-hoc `check` on a
+values its own merge admits. On a **submodule-bearing** v2 type (`submodule`, `attrsOf submodule`, …), where
+nixpkgs rebuilds the type at declaration (an option's own type, and the element of a module-set
+container), nixpkgs does not refuse the override but erases it without a word (`substSubModules`);
+gen-merge enforces it as the check it is, as it enforces an `addCheck` there: a value it admits is served, and a
+value it rejects is refused by name, a deliberate departure from a silent answer. In nixpkgs'
+`lib.evalModules` a stock union (`either`, `oneOf`) holding the override reads the type's own check and
+does not rebuild it, so it refuses the override as nixpkgs refuses it, raw and through `defineType`
+alike, where the override states `verify`. An ad-hoc `check` on a
 non-v2 submodule-bearing type (`deferredModule`, `attrTag`, `functionTo`, `uniq`) cannot be told from
 the one its constructor shipped, and is applied.
 
