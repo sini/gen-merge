@@ -13482,18 +13482,22 @@ in
       };
     # A `carries` stated by hand that a read has no answer of the record's own for is refused by name,
     # catchably, at the read (ADR-0025 item 1): each cell below was an uncatchable
-    # `attribute … missing`, `expected a set` or `elemAt` abort before. The refusal text is written at
-    # each read, so each read has its own cell, and a copy drifting from `msg` fails that cell by name.
+    # `attribute … missing`, `expected a set` or `elemAt` abort before. The refusal text is one file,
+    # `lib/carries-text.nix`, imported at each read with that read's name and role, so a cell pins the
+    # text and the arguments of the read it reaches.
     # The served shapes are in `./tests/hand-made-carriage.nix`.
     flake.testsError.hand-made-carriage =
       let
-        sub = t.submodule {
+        subModule = {
           key = "hand-made-carriage-sub";
           options.a = gm.mkOption {
             type = t.int;
             default = 0;
           };
         };
+        sub = t.submodule subModule;
+        # A submodule refusing a base module argument, built by `mkSubmodule`'s other record.
+        rsub = gm.refusingSubmodule null [ "config" ] subModule;
         v1.a = 1;
         notSet = ty: ty // { carries = 5; };
         noElem = ty: ty // { carries.alternatives = [ sub ]; };
@@ -13571,6 +13575,13 @@ in
         test-an-either-carrying-one-alternative-declared-twice-in-nixpkgs-is-refused-by-name =
           refused (np (twice (t.defineType (noElem (t.either sub t.str)))) v1) "either"
             "alternatives";
+        test-a-refusing-submodule-carrying-no-module-set-declared-twice-in-nixpkgs-is-refused-by-name =
+          refused (np (twice (t.defineType (noElem rsub))) v1) "submodule"
+            "moduleSet";
+        test-a-post-fold-carrying-no-element-declared-twice-in-nixpkgs-is-refused-by-name = refused (np (
+          twice
+            (t.defineType (noElem (t.postFold (v: v) sub)))
+        ) v1) "postFold" "element";
         # The published path: a fresh descriptor through `types.mkType` whose `carries` is no set.
         test-a-fresh-descriptor-whose-carries-is-no-set-is-refused-by-name =
           let
