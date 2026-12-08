@@ -823,14 +823,7 @@ let
       roles = attrNames carries;
     in
     if !(isAttrs carries) then
-      throw (
-        "gen-merge: the option type `${name}' states a `carries' gen cannot read at `carries': `carries' "
-        + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-        + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-        + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-        + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-        + "together in `types.mkType'"
-      )
+      throw (import ./carries-text.nix name "carries")
     else if length roles != 1 then
       throw (
         "gen-merge: the type `${name}' declares ${toString (length roles)} carried roles ("
@@ -1418,14 +1411,7 @@ let
     if isAttrs roles then
       prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues roles)
     else
-      throw (
-        "gen-merge: the option type `${nameOf t}' states a `carries' gen cannot read at `carries': `carries' "
-        + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-        + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-        + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-        + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-        + "together in `types.mkType'"
-      );
+      throw (import ./carries-text.nix (nameOf t) "carries");
 
   # Does this element have a substructure of its own to substitute INTO? Presence, not truthiness — a
   # container rebuilding over a module set passes the set to its element, and an element with nothing
@@ -6718,28 +6704,10 @@ let
             if isAttrs x.carries then
               prelude.foldl' (
                 acc: r:
-                acc
-                //
-                  (roleSpelling.${r} or (throw (
-                    "gen-merge: the option type `${nameOf x}' states a `carries' gen cannot read at `${r}': `carries' "
-                    + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                    + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                    + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                    + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                    + "together in `types.mkType'"
-                  ))
-                  ).nested
-                    x.carries.${r}
+                acc // (roleSpelling.${r} or (throw (import ./carries-text.nix (nameOf x) r))).nested x.carries.${r}
               ) { } (attrNames x.carries)
             else
-              throw (
-                "gen-merge: the option type `${nameOf x}' states a `carries' gen cannot read at `carries': `carries' "
-                + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                + "together in `types.mkType'"
-              )
+              throw (import ./carries-text.nix (nameOf x) "carries")
           )
         else if evaluatesOwnRoles x then
           { }
