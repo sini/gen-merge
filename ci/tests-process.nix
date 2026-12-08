@@ -106,7 +106,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost reuse-cost"
+            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost declat-path-cost reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -674,14 +674,41 @@
           done
           endblk; fi
 
+          if sel declat-path-cost; then blk declat-path-cost 4
+          # A `//` copy stating its own `nests`, per option between n = 100 and 400, read EXACTLY in thunks and calls.
+          # The stock path pays nothing for the copy: the record, its fold and its completion are as written. Its
+          # 1035 is the open-children topic's own (main reads 1034; the +1 is held pending its admission). Below an
+          # open root, the threaded gate hands the fold the record's tree: 941 / 753, the admitted price.
+          for bound in stock:1035:892 open:941:753; do
+            cell=''${bound%%:*} rest=''${bound#*:}
+            maxT=''${rest%%:*} maxC=''${rest#*:}
+            thunksOf "declat-path-$cell-100"
+            [ "$val" = "100" ] || die "declat-path-$cell-100" "expected value 100, got '$val'"
+            t100=$thunks
+            c100=$(tr -d ' \n' < "$TMPDIR/stats" | grep -o '"nrFunctionCalls":[0-9]*' | cut -d: -f2 || true)
+            [ -n "$c100" ] || die "declat-path-$cell-100" "the evaluator wrote no nrFunctionCalls: cannot measure"
+            thunksOf "declat-path-$cell-400"
+            [ "$val" = "400" ] || die "declat-path-$cell-400" "expected value 400, got '$val'"
+            c400=$(tr -d ' \n' < "$TMPDIR/stats" | grep -o '"nrFunctionCalls":[0-9]*' | cut -d: -f2 || true)
+            [ -n "$c400" ] || die "declat-path-$cell-400" "the evaluator wrote no nrFunctionCalls: cannot measure"
+            perT=$(((thunks - t100) / 300)) perC=$(((c400 - c100) / 300))
+            [ "$perT" = "$maxT" ] && [ "$perC" = "$maxC" ] ||
+              die "declat-path-$cell-400" "a copy stating its own nests costs $perT thunks / $perC calls per option ($cell), not $maxT / $maxC"
+            echo "declat-path-cost $cell: $perT thunks / $perC calls per option (exact $maxT / $maxC)"
+          done
+          endblk; fi
+
           if sel reuse-cost; then blk reuse-cost 12
           # ADR-0032: a published module set re-evaluated, as thunks per child between n = 100 and
           # 400, at each site that re-evaluates it (the type reused, `extendModules`, `emptyValue`). The located
           # name modules and wrappers are nixpkgs' own list, so the rise they brought is authorized while the row
           # stays at or under its reference arm, nixpkgs over the same construction: gen/ref <= 1. Every site's set
           # carries the child's definitions, so each reads the sum of the children's `v`. Each site also holds gen's
-          # landed figure as its bound (ADR-0032: an optimization lowers the bound in the same change).
-          for bound in again:1171 extN:1030 emptyV:1046; do
+          # landed figure as its bound (ADR-0032: an optimization lowers the bound in the same change). `again` holds
+          # 1174, the open-children path's admitted price (+3 per child over 1171, flat). `emptyV` holds 1048, a priced
+          # admission bound to gen-scope a71eefb: its +2 per child over 1046 (flat) is that pin's alone, gen-merge's
+          # delta is 0, and it lapses if the pin moves.
+          for bound in again:1174 extN:1030 emptyV:1048; do
             cell=''${bound%%:*} max=''${bound#*:}
             for eng in gen nixpkgs; do
               thunksOf "reuse-cost-$cell-$eng-100"
@@ -700,12 +727,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "94" ] || die runner "expected 94 evaluations, ran $ran"
-            echo "tests-process: 94 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "98" ] || die runner "expected 98 evaluations, ran $ran"
+            echo "tests-process: 98 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 94 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 98 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

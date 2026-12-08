@@ -5608,7 +5608,17 @@ let
         prefix = site.loc;
         inherit (site.nests) specialArgs check coreShortCircuit;
       }
-      // (if site ? __openRoot then { root = site.__openRoot // { nests = site.nests; collected = map site.nests.entry site.defs ++ site.nests.modules; }; } else { })
+      // (
+        if site ? __openRoot then
+          {
+            root = site.__openRoot // {
+              nests = site.nests;
+              collected = map site.nests.entry site.defs ++ site.nests.modules;
+            };
+          }
+        else
+          { }
+      )
       // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
     );
   # The door's EMPTY VALUE: the tree over no definitions at no position, named by the placeholder,
@@ -5771,6 +5781,29 @@ let
     fold loc (
       if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
         threadedUnder ev loc t
+      # UNDER THE THREADED GATE AND THE OPEN FOLD, A NESTING FOLD FOLDS THE TREE ITS RECORD STATES (the exported
+      # fold, `interface.bridged`, folds the constructor's, as nixpkgs' mount calls it). A `//` copy stating a `nests`
+      # that is not the slot its fold was completed with (`mergeDefs.completed`) states a tree its fold never closed
+      # over, and the fold hands every site its constructor's. An accessor that evaluates the site it is handed (the bridge's, `emptyChild` its mark, as
+      # `interface.emptyAccessor` reads it) is handed the record's own, its empty child too; the graph's answers from
+      # the graph (`childTree` reads `member.nests`) and is never asked. The record, its fold and its completion are
+      # untouched, so every reader of the fold's provenance reads the record as written. Spelled inline here and at
+      # `interface.openForeign`'s element, so a fold of any other record pays no call for it.
+      else if
+        ev ? emptyChild
+        && t ? nests
+        && (t.mergeDefs.completed or null) != null
+        && t.nests != (t.mergeDefs.completed.nests or null)
+      then
+        threadedAs (
+          ev
+          // {
+            child =
+              site: ev.child (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+            emptyChild =
+              site: ev.emptyChild (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+          }
+        ) t
       else
         threadedAs ev t
     );
@@ -6005,13 +6038,18 @@ let
               (host.reader.getHostAt "positions").group
             else
               # an open position's record states no `group` (`openRecord`), so its group is read off the groups by
-              # name; a closed record and the absent-position default state it, so the default is never evaluated
-              # off the open path
+              # name, through the tree's one index (`groupsNamed`); a closed record and the absent-position default
+              # state it, so the default is never evaluated off the open path
               (host.result._nested.positions.${group}.${builtins.toJSON site.position} or { group.type = null; })
-              .group or (head (filter (g: g.name == group) host.result._nested.groups))
+              .group or (head host.result._nested.groupsNamed.${group})
           )
       else if site ? rootEntry then
-        (if group == "container" then (host.reader.getHostAt "positions").group else head (filter (g: g.name == group) host.result._nested.groups)).root or null
+        (
+          if group == "container" then
+            (host.reader.getHostAt "positions").group
+          else
+            head host.result._nested.groupsNamed.${group}
+        ).root or null
       else
         host.reader.getNta "nested" group (builtins.toJSON site.position) knotAttr;
   };
@@ -6211,8 +6249,8 @@ let
   # Only an EXACT container's elements have their definitions forced to key them, as that
   # container's own fold forces them; an over-approximated position's definitions are a thunk,
   # read when its seed is.
-  # The walk is bound once per ROOT KIND, the one fact its inputs do not carry: an OPTION's position (`positionsOf`)
-  # or a CONTAINER NODE's (`containerNode`). Both are walked alike, except that a union at the walk's own root counts
+  # The walk is bound once per ROOT KIND, the one fact its inputs do not carry: an OPTION's position (`nestedGroups`'
+  # `positions`) or a CONTAINER NODE's (`containerNode`). Both are walked alike, except that a union at the walk's own root counts
   # an open member as a container member only at a node (`containerAtRoot`), and an option root walks no chosen open
   # member. The kind is fixed per walk, never an argument: the self-calls pass nothing more.
   keyWalkWith =
@@ -6538,94 +6576,102 @@ let
           };
           definitions = map (d: { inherit (d) file value; }) freeform.defs;
         };
-      positionsOf =
-        j: g:
-        map
-          (
-            r:
-            if r ? open then
-              openRecord r
-            else if emptyRun >= interface.importedTypeWalkFuel && r.defs == [ ] then
-              throw (emptyRunRefusal r.loc)
-            else
-              # `nestedPosition`'s record, and what the child's own evaluation reads besides (the v10
-              # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
-              # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
-              # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
-              {
-                inherit (r)
-                  key
-                  loc
-                  member
-                  defs
-                  ;
-                group = g;
-                address = map (d: {
-                  attr = "definitions";
-                  def = j;
-                  inherit (d) at;
-                }) r.defs;
-                mode = if r ? container then "container" else positionMode g.hostMode r.type r.key;
-                emptyRun = if r.defs == [ ] then emptyRun + 1 else 0;
-              }
-          )
-          (
-            keyWalkOption null g.loc
-              (
-                if
-                  g.type ? carries
-                  && !(
-                    # presence first, so a gen root that crossed nothing pays no call
-                    g.type ? substructure.mount
-                    ||
-                      (
-                        g.type ? carries.element.substructure.mount
-                        || g.type ? carries.element.carries.element.substructure.mount
-                        || g.type ? carries.element.carries.element.carries.element
-                        || g.type ? carries.element && !(g.type ? carries.element.substructure)
-                        ||
-                          g.type ? carries.element.carries.element && !(g.type ? carries.element.carries.element.substructure)
-                      )
-                      && interface.reachesModuleSet g.type
-                  )
-                then
-                  g.type
-                else
-                  interface.homedRootAt "evalModuleTree" g.loc g g.type
-              )
-              [ ]
-              g.loc
-              (
-                prelude.imap0 (
-                  i: d:
-                  d
-                  // {
-                    at = [
-                      i
-                      "value"
-                    ];
-                  }
-                ) g.definitions
-              )
-          );
+      # Each group's position records, keyed as the walk keyed them; the walk is applied in place, once per group.
       positions = listToAttrs (
         prelude.imap0 (j: g: {
           inherit (g) name;
           value = listToAttrs (
-            map (p: {
-              name = builtins.toJSON p.key;
-              value = p;
-            }) (positionsOf j g)
+            map
+              (p: {
+                name = builtins.toJSON p.key;
+                value = p;
+              })
+              (
+                map
+                  (
+                    r:
+                    if r ? open then
+                      openRecord r
+                    else if emptyRun >= interface.importedTypeWalkFuel && r.defs == [ ] then
+                      throw (emptyRunRefusal r.loc)
+                    else
+                      # `nestedPosition`'s record, and what the child's own evaluation reads besides (the v10
+                      # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
+                      # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
+                      # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
+                      {
+                        inherit (r)
+                          key
+                          loc
+                          member
+                          defs
+                          ;
+                        group = g;
+                        address = map (d: {
+                          attr = "definitions";
+                          def = j;
+                          inherit (d) at;
+                        }) r.defs;
+                        mode = if r ? container then "container" else positionMode g.hostMode r.type r.key;
+                        emptyRun = if r.defs == [ ] then emptyRun + 1 else 0;
+                      }
+                  )
+                  (
+                    keyWalkOption null g.loc
+                      (
+                        if
+                          g.type ? carries
+                          && !(
+                            # presence first, so a gen root that crossed nothing pays no call
+                            g.type ? substructure.mount
+                            ||
+                              (
+                                g.type ? carries.element.substructure.mount
+                                || g.type ? carries.element.carries.element.substructure.mount
+                                || g.type ? carries.element.carries.element.carries.element
+                                || g.type ? carries.element && !(g.type ? carries.element.substructure)
+                                ||
+                                  g.type ? carries.element.carries.element && !(g.type ? carries.element.carries.element.substructure)
+                              )
+                              && interface.reachesModuleSet g.type
+                          )
+                        then
+                          g.type
+                        else
+                          interface.homedRootAt "evalModuleTree" g.loc g g.type
+                      )
+                      [ ]
+                      g.loc
+                      (
+                        prelude.imap0 (
+                          i: d:
+                          d
+                          // {
+                            at = [
+                              i
+                              "value"
+                            ];
+                          }
+                        ) g.definitions
+                      )
+                  )
+              )
           );
         }) groups
       );
     in
-    # Every field is a binding the walk already holds, so the record costs no thunk: the per-group
+    # Every field but `groupsNamed` is a binding the walk already holds, so the record costs one thunk, the
+    # tree's group index, and `positions` applies the key walk in place rather than through a bound function,
+    # which would cost another: the per-group
     # `definitions` (`nestedDefinitions`) and the `nta.nested` product are derived where they are
     # read, and `inputs`, the groups' own inputs, is read back by `seedDeclAts` alone
     # (`nestedDeclAts`).
     {
       inherit groups positions emptySelf;
+      # The groups by name, derived once per tree and forced only where a group is read by name (an open
+      # position's, `evAt`): one lookup per read, where a filter over the groups is one scan per open position,
+      # which grows with the option count. `groupBy` keeps list order, so its head is the filter's.
+      groupsNamed = builtins.groupBy (g: g.name) groups;
       inputs = args;
       # THE EVALUATION'S OWN TYPE'S EMPTY VALUE: one empty-seed position,
       # the `type` NTA's only child, whose member is the tree's own type, so its child is the tree

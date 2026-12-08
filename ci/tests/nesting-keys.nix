@@ -503,16 +503,17 @@ in
           5
         ];
       };
-      # Enumerating the node set forces the group's key walk: the string definition takes the union's
-      # string member, so no container member is walked over it.
-      test-a-unions-string-definition-under-unique-enumerates-its-node-set = {
+      # The union under `unique` is an open root, so enumerating the node set is a graph read of an open child,
+      # where the foreign fold put no tree: it refuses by name (ADR-0012 ledger, amendment 2026-10-11, the fourth
+      # cell the ruled class moves; the class, not the count, was ruled). The value is served (the sibling cells).
+      test-a-unions-string-definition-under-unique-refuses-its-node-set-by-name = {
         expr =
           let
             ids =
               (evalExposed (host (np.uniq (t.either (t.attrsOf sub) t.str)) [ "s" ]))._evaluation.allNodeIds;
           in
           (builtins.tryEval (builtins.deepSeq ids ids)).success;
-        expected = true;
+        expected = false;
       };
       # The sibling-forcing reason, at the root: a sibling's key set reads the read element's nested
       # config. nixpkgs keys a lazy container without reading it, and so does the walk.

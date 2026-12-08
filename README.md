@@ -1477,7 +1477,12 @@ Two rules that look like details and are not:
   its new `admits` together, as `addCheck` conjoins them, and a value the new `admits` drops is
   refused by name in gen's evaluation and in nixpkgs', while a value it keeps is served as the plain
   record serves it. `anything` and `unspecified` fold totally and state no `admits`, so a copy stating
-  one departs from its completion. `raw` has no fold of its own (the engine's leaf fold folds it, and
+  one departs from its completion. A `//` copy of a completed nesting record (a `submodule`) that
+  rewrites its `nests` likewise states a tree its fold never closed over. The record, its fold and its
+  completion stay as written; the engine's threaded gate and the open fold hand a bridge accessor the
+  record's own `nests`, so the open path evaluates the tree the record states and a `declAt` read on an
+  open child refuses by name. The exported fold, as nixpkgs' mount of the record calls it, folds the
+  constructor's tree. `raw` has no fold of its own (the engine's leaf fold folds it, and
   closes over no domain), so a foldless record stating `admits` and no `verify` is read the same way;
   on a foldless import (`mkOptionType gt.raw`, whose `admits` is its `check`'s view) the conjunction
   is idempotent. A copy removing `admits` states no domain and is completed as it is.

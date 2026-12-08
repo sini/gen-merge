@@ -315,6 +315,68 @@ let
         ]).config.o;
     in
     builtins.length (builtins.filter (k: o.${k} == [ ]) keys);
+  # n options each holding a `//` copy of a submodule that states its own `nests` (an entry recording what it reads),
+  # each defined `{ k.x = 1; }` and read at `k.x`: on the stock path (nixpkgs' `attrsOf` of the copy) or below an open
+  # root (that `attrsOf` under an identity override). The runner reads thunks and calls at n = 100 and 400.
+  declatPathCost =
+    open: n:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      t = m.types;
+      ids =
+        a:
+        a
+        // {
+          merge = loc: defs: a.merge loc defs;
+          substSubModules = s: ids (a.substSubModules s);
+        };
+      s0 = t.submodule {
+        options.x = m.mkOption { type = t.int; };
+        options.seen = m.mkOption {
+          type = t.listOf t.anything;
+          default = [ ];
+        };
+      };
+      recording = t.defineType (
+        s0
+        // {
+          nests = s0.nests // {
+            entry = d: {
+              imports = [ (s0.nests.entry { inherit (d) file value; }) ];
+              config.seen = [ (d.declAt or null) ];
+            };
+            declAt = true;
+          };
+        }
+      );
+      ty = if open then ids (np.attrsOf recording) else np.attrsOf recording;
+      names = builtins.genList (i: "o${toString i}") n;
+      cfg =
+        (m.evalModuleTree { } [
+          {
+            _file = "decl.nix";
+            options = builtins.listToAttrs (
+              map (k: {
+                name = k;
+                value = m.mkOption { type = ty; };
+              }) names
+            );
+          }
+          {
+            _file = "def.nix";
+            config = builtins.listToAttrs (
+              map (k: {
+                name = k;
+                value = {
+                  k.x = 1;
+                };
+              }) names
+            );
+          }
+        ]).config;
+      read = map (k: cfg.${k}.k.x) names;
+    in
+    builtins.deepSeq read (builtins.length read);
   # n positioned children of an `attrsOf` submodule, each reading one site that re-evaluates its published
   # module set: its `moduleType` reused as an option type, `extendModules`, or
   # `moduleType.emptyValue`. On gen's engine, or on nixpkgs' (the reference arm), over one construction.
@@ -785,6 +847,10 @@ let
     graph-cost-400 = graphCost false 400;
     graph-cost-removal-100 = graphCost true 100;
     graph-cost-removal-400 = graphCost true 400;
+    declat-path-stock-100 = declatPathCost false 100;
+    declat-path-stock-400 = declatPathCost false 400;
+    declat-path-open-100 = declatPathCost true 100;
+    declat-path-open-400 = declatPathCost true 400;
     # A discharged read of a declared option's key, read by the runner as thunks per key.
     empty-read-cost-100 = emptyReadCost 100;
     empty-read-cost-400 = emptyReadCost 400;

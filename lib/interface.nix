@@ -2368,7 +2368,7 @@ let
           }
         )
       else if declaresNestingAt door loc t then
-        (if refinedBelow t then threadedForeign door loc t else openForeign null null door loc t)
+        (if foreignBelow t then threadedForeign door loc t else openForeign null null door loc t)
       else if
         !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
       then
@@ -3340,30 +3340,33 @@ let
         # re-homed as before
         (
           if importedRehomeAt door loc t == null then
-            if refinedBelow t then
+            if foreignBelow t then
               threadedForeignWith threads door loc t
             else
-            openForeign (isOptionRoot site) (
-              if !(isOptionRoot site) || site ? overridden && site ? sitesAt && length (filter (x: x.decl ? type) (site.sitesAt loc)) > 1 then
-                null
-              else
-                {
-                  _file =
-                    let
-                      f = if site ? sitesAt.file && site.sitesAt.file != null then site.sitesAt.file loc else null;
-                    in
-                    if f != null then
-                      f
-                    else if site ? sitesAt then
-                      (head (filter (x: x.decl ? type) (site.sitesAt loc) ++ [ { file = "<unknown-file>"; } ])).file
-                    else
-                      "<unknown-file>";
-                  key = "";
-                  nk = "";
-                  m0 = null;
-                  content = null;
-                }
-            ) door loc t
+              openForeign (isOptionRoot site) (
+                if
+                  !(isOptionRoot site)
+                  || site ? overridden && site ? sitesAt && length (filter (x: x.decl ? type) (site.sitesAt loc)) > 1
+                then
+                  null
+                else
+                  {
+                    _file =
+                      let
+                        f = if site ? sitesAt.file && site.sitesAt.file != null then site.sitesAt.file loc else null;
+                      in
+                      if f != null then
+                        f
+                      else if site ? sitesAt then
+                        (head (filter (x: x.decl ? type) (site.sitesAt loc) ++ [ { file = "<unknown-file>"; } ])).file
+                      else
+                        "<unknown-file>";
+                    key = "";
+                    nk = "";
+                    m0 = null;
+                    content = null;
+                  }
+              ) door loc t
           else
             homedAt door loc t
         )
@@ -4790,23 +4793,19 @@ let
   # container's re-home carries it. At `homedRootFixed` the record keeps the rebuild's: the written check rides on
   # its fold (`checkedThreaded`), which names the container.
   #
-  # A ROOT THE OPEN FOLD CANNOT CARRY STAYS ON THE THREADED FOLD. The open fold restores a foreign refinement only on
-  # its container's direct element (`carriedElement`); a witnessed record rewriting its check below a declared
-  # position that states no witness (walked by `positionsOf` under the walks' fuel, as `openEmpty` walks) is erased by
-  # the rebuild. Such a root is routed as before the open path (`threadedForeign`), so each of its cells keeps the
-  # threaded fold's answer, a named refusal where that fold refuses; the open fold never serves it unchecked.
-  refinedBelow =
+  # A ROOT THE OPEN FOLD CANNOT CARRY STAYS ON THE THREADED FOLD. The open fold restores a foreign refinement only on a
+  # witnessed record at its container's declared position (`carriedElement`, by witness). A record there that states no
+  # witness and may nest (a nixpkgs container over the gen element, refined by `addCheck` or a `// { check }` or not:
+  # a foreign record's rewritten check cannot be told from its stock one) is rebuilt through its own
+  # `substSubModules`, and every check on it or below it is erased with nothing to restore it. Such a root is routed as
+  # before the open path (`threadedForeign`), so each of its cells keeps the threaded fold's answer, a named refusal
+  # where that fold refuses; the open fold never serves it unchecked. A witnessed record ends the question: a gen
+  # element is `carriedElement`'s, and a gen container carries its own element's checks.
+  foreignBelow =
     t:
-    let
-      below = d: prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf d));
-      # `deep`: below a declared position, where `carriedElement` no longer reaches
-      go =
-        deep: fuel:
-        prelude.any (
-          d: isAttrs d && (if d ? _checkWitness then deep && rewritesCheck d else fuel > 0 && go true (fuel - 1) (below d))
-        );
-    in
-    go false importedTypeWalkFuel (below t);
+    prelude.any (d: isAttrs d && !(d ? _checkWitness) && canNest d) (
+      prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf t))
+    );
   openChildRefusal =
     group: loc: t:
     "gen-merge: graph: option ${
@@ -4826,7 +4825,11 @@ let
       child =
         site:
         bridge.child (
-          site // { defs = map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs; } // (if root == null then { } else { __openRoot = root; })
+          site
+          // {
+            defs = map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs;
+          }
+          // (if root == null then { } else { __openRoot = root; })
         );
     };
   openForeign =
@@ -4897,7 +4900,32 @@ let
           genFace e
           // {
             emptyValue = openEmpty rr e;
-            merge = carriedElement e (eloc: edefs: (e.mergeDefs.threaded (openAccessor rr root loc t)) eloc edefs);
+            merge = carriedElement e (
+              eloc: edefs:
+              # the tree the element states, as the engine's threaded fold hands it (`modules.nix` `threadedWith`)
+              (
+                if
+                  e ? nests
+                  && (e.mergeDefs.completed or null) != null
+                  && e.nests != (e.mergeDefs.completed.nests or null)
+                then
+                  (
+                    ev:
+                    e.mergeDefs.threaded (
+                      ev
+                      // {
+                        child =
+                          site: ev.child (if isAttrs site && site ? nests then site // { inherit (e) nests; } else site);
+                      }
+                    )
+                  )
+                    (openAccessor rr root loc t)
+                else
+                  e.mergeDefs.threaded (openAccessor rr root loc t)
+              )
+                eloc
+                edefs
+            );
           }
         );
       fold = rr: root: checkedThreaded (importedFold (rebuilt rr root));
@@ -4935,7 +4963,9 @@ let
         };
         mergeDefs = {
           __functor = _: fold false null;
-          threaded = ev: fold (ev.child ev) (if ev.containerNodes or false then ev.child { rootEntry = true; } else null);
+          threaded =
+            ev:
+            fold (ev.child ev) (if ev.containerNodes or false then ev.child { rootEntry = true; } else null);
         };
       };
   threadedForeign =

@@ -8650,16 +8650,26 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `submodule' declares a gen nesting type as an element [(]its `nestedTypes[.]elemType'[)], ${rule}";
           };
         };
-        # Condition (2) (M4): `functionTo` folds its element inside the function it returns, where its
-        # merge exposes no site, so a nested-tree read there is refused by name; a member that never
-        # reads the tree (a string definition) still answers (`nesting-threaded-rehome`).
-        test-a-tree-folded-where-the-merge-does-not-expose-it-is-refused-by-name = {
-          expr = call (np.functionTo (t.either (tree null) t.str)) (_: {
+        # Condition (2) (M4), retired on the open path: `functionTo` folds its element inside the function it returns,
+        # and over a gen element it is an open root (`interface.foreignBelow` reads no foreign record that may nest),
+        # so the tree is served at nixpkgs' value where it was refused by name (ADR-0039 rule (3)). A member that never
+        # reads the tree (a string definition) answers as before (`nesting-threaded-rehome`).
+        test-a-tree-folded-where-the-merge-does-not-expose-it-is-served-at-nixpkgs-value = {
+          # the value itself, deep-forced: `call` forces to `null`, which is a refusal cell's reading
+          expr =
+            let
+              v =
+                (gm.evalModuleTree { } [
+                  {
+                    options.h = gm.mkOption { type = np.functionTo (t.either (tree null) t.str); };
+                    config.h = _: { a = 1; };
+                  }
+                ]).config.h
+                  null;
+            in
+            builtins.deepSeq v v;
+          expected = {
             a = 1;
-          });
-          expectedError = {
-            type = "ThrownError";
-            msg = "^gen-merge: `evalModuleTree' at option `h[.]<function body>': the option type `functionTo' folds its gen nesting element at a position its own merge does not expose when the option is merged [(]inside a value it returns, such as a function body[)], so that nested tree cannot be threaded into this evaluation[.] Declare the tree at a position the merge returns as a value, or state `declaresNesting = false' on the type and take the stated price: a nested tree it forwards to is then evaluated standalone$";
           };
         };
         # M8: the record's own `check` rides on the threaded fold, and the verdict names the
@@ -8944,9 +8954,9 @@ in
             msg = "^gen-merge: option `s[.]t[.]bogus' is not declared by the nested tree that owns it$";
           };
         };
-        # An identity override nixpkgs' mount keeps threads, so its definitions are built
-        # by the foreign merge and a `declAt` read is refused BY NAME, never served empty (a
-        # stated price). The served value and the stock control are `ci/tests/nesting-threaded.nix`.
+        # An identity override nixpkgs' mount keeps over a gen element is an open root, so its child is folded by the
+        # foreign merge and a `declAt` read is refused BY NAME, never served empty (a stated price): the one-graph
+        # exception's text (ADR-0012). The served value and the stock control are `ci/tests/nesting-threaded.nix`.
         test-an-identity-override-nixpkgs-mount-keeps-refuses-its-addresses-by-name = {
           expr =
             let
@@ -8980,7 +8990,46 @@ in
             opt (ids (np.attrsOf recording)) { k.x = 1; };
           expectedError = {
             type = "ThrownError";
-            msg = "^gen-merge: `declAt': option `h': the definition at `h[.]k' was built by the foreign merge of `attrsOf', which hands each definition only `[{] file; value; [}]' and states no declaring position, so it has no declaration address$";
+            msg = "^gen-merge: graph: option `h': the nested trees at and below `h[.]k' are folded by the foreign merge of `attrsOf', so they are served as the option's value and are not nodes of this evaluation's graph[.] This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys[.] Read the trees through the option's value$";
+          };
+        };
+        # The same copy on the stock path (nixpkgs' `attrsOf`, not overridden): the record is as written, so a
+        # definition no module can be built from is refused by the fold's own text, as for the constructor's record.
+        test-a-non-module-definition-into-a-stock-copy-is-refused-by-the-folds-own-text = {
+          expr =
+            let
+              s0 = t.submodule {
+                options.x = gm.mkOption { type = t.int; };
+                options.seen = gm.mkOption {
+                  type = t.listOf t.anything;
+                  default = [ ];
+                };
+              };
+              recording = t.defineType (
+                s0
+                // {
+                  nests = s0.nests // {
+                    entry = d: {
+                      imports = [ (s0.nests.entry { inherit (d) file value; }) ];
+                      config.seen = [ (d.declAt or null) ];
+                    };
+                    declAt = true;
+                  };
+                }
+              );
+            in
+            force
+              (gm.evalModuleTree { } [
+                {
+                  options.h = gm.mkOption { type = np.attrsOf recording; };
+                  config.h = {
+                    k = 5;
+                  };
+                }
+              ]).config.h.k.x;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: option `h[.]k' has definitions `submodule' cannot consume [(]<unknown-file>[)]$";
           };
         };
       };
@@ -11985,6 +12034,11 @@ in
       let
         fsdr = import ./tests/_fixtures/foreign-split-def-record.nix { inherit genMerge nixpkgsLib; };
         fsdrRefusal = fsdrRefusalOf "coercedTo";
+        # An open root (its declared position is the gen element or a gen container, `interface.foreignBelow`): every
+        # graph read of its child, `declAt` included, refuses by the one-graph exception's name (ADR-0012).
+        fsdrOpenRefusalOf =
+          container:
+          "^gen-merge: graph: option `xs': the nested trees at and below `xs[.][a-z]' are folded by the foreign merge of `${container}', so they are served as the option's value and are not nodes of this evaluation's graph[.] This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys[.] Read the trees through the option's value$";
         fsdrRefusalOf =
           container:
           "^gen-merge: `declAt': option `xs.*': the definition at `xs.*' was built by the foreign merge of `${container}', which hands each definition only `\\{ file; value; }' and states no declaring position, so it has no declaration address$";
@@ -12113,21 +12167,21 @@ in
           expr = builtins.deepSeq (fsdr.addresses "awuser" "stock" "at" "ab") null;
           expectedError = {
             type = "ThrownError";
-            msg = fsdrRefusalOf "attrsOf";
+            msg = fsdrOpenRefusalOf "attrsOf";
           };
         };
         test-declat-refused-awuser-stock-ba = {
           expr = builtins.deepSeq (fsdr.addresses "awuser" "stock" "at" "ba") null;
           expectedError = {
             type = "ThrownError";
-            msg = fsdrRefusalOf "attrsOf";
+            msg = fsdrOpenRefusalOf "attrsOf";
           };
         };
         test-declat-refused-ncogatt-stock-ab = {
           expr = builtins.deepSeq (fsdr.addresses "ncogatt" "stock" "at" "ab") null;
           expectedError = {
             type = "ThrownError";
-            msg = fsdrRefusal;
+            msg = fsdrOpenRefusalOf "coercedTo";
           };
         };
       };
