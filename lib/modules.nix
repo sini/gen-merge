@@ -4648,6 +4648,8 @@ let
         # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
         # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
         # `admits` is read once.
+        # The two slots are bound as formals and compared with the record's operand on the left, as one
+        # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
         else if
           type != null
           && type ? admits
@@ -4659,10 +4661,13 @@ let
               || type ? choose
               ||
                 (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
-                && (k: builtins.intersectAttrs k type == builtins.intersectAttrs k type.mergeDefs.completed) {
-                  admits = null;
-                  mergeDefs = null;
-                }
+                &&
+                  (
+                    { admits, mergeDefs, ... }:
+                    ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
+                      mergeDefs
+                  )
+                    type
             )
           )
           && !(all (d: type.admits d.value) typeDefs)
@@ -4785,6 +4790,8 @@ let
     # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
     # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
     # `admits` is read once.
+    # The two slots are bound as formals and compared with the record's operand on the left, as one
+    # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
     else if
       type != null
       && type ? admits
@@ -4796,10 +4803,13 @@ let
           || type ? choose
           ||
             (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
-            && (k: builtins.intersectAttrs k type == builtins.intersectAttrs k type.mergeDefs.completed) {
-              admits = null;
-              mergeDefs = null;
-            }
+            &&
+              (
+                { admits, mergeDefs, ... }:
+                ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
+                  mergeDefs
+              )
+                type
         )
       )
       && !(all (d: type.admits d.value) typeDefs)
@@ -5021,6 +5031,8 @@ let
         # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
         # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
         # `admits` is read once.
+        # The two slots are bound as formals and compared with the record's operand on the left, as one
+        # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
         else if
           type != null
           && type ? admits
@@ -5032,10 +5044,13 @@ let
               || type ? choose
               ||
                 (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
-                && (k: builtins.intersectAttrs k type == builtins.intersectAttrs k type.mergeDefs.completed) {
-                  admits = null;
-                  mergeDefs = null;
-                }
+                &&
+                  (
+                    { admits, mergeDefs, ... }:
+                    ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
+                      mergeDefs
+                  )
+                    type
             )
           )
           && !(all (d: type.admits d.value) typeDefs)
