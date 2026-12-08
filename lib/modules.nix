@@ -1376,7 +1376,9 @@ let
         # step's join there where the join widens its tree, `interface.metWith.anything.seen`; where the join is its own tree,
         # pending, relativised once by the first later join that widens it: ADR-0039 THE MEET, "relativised once, at the join
         # that widens it"). A step owes each node's set as one operand: it pays one extension per node it descends,
-        # never the debt re-read per step and per role (`d` the form at the top, `completedLeaves` the step's join)
+        # never the set's members re-read per step and per role (`d` the form at the top, `completedLeaves` the step's join);
+        # the node's listed operands (`mkBefore`: holds, rewrites, replaced verifies, witness mismatches, and a role-bearing
+        # declaration after one of those) are still owed one operand each at every step
         defineEmbedded =
           o: j: raw: completedLeaves:
           let

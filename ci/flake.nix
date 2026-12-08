@@ -249,6 +249,8 @@
         ./tests-error-null-chain.nix
         # A union's checked membership: a member that is no type, refused at `check` and named at the fold.
         ./tests-error-member-read.nix
+        # `tests/role-bearing-debt.nix`'s order control: the words whose listed form forces the aborting door first.
+        ./tests-error-role-bearing-debt.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.

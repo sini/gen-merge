@@ -7255,7 +7255,11 @@ let
         && (
           rewrites == null
           || !(rewrites ? bNames)
-          || rewrites.bNames.plain.n == 0 && rewrites.bNames.exact.n == 0 && rewrites.bNames.minPrio.n == 0
+          ||
+            rewrites.bNames.plain.n == 0
+            && rewrites.bNames.exact.n == 0
+            && rewrites.bNames.minPrio.n == 0
+            && rewrites.bNames.roleBearing.n == 0
         )
         && (rewrites == null || !(rewrites ? answers))
       then
@@ -7341,6 +7345,8 @@ let
               filter (o: completeExport != closuresFirst [ o ] o) maybe;
           fresh =
             # (a step owing a debt reads it off the thread here and below, binding nothing on a meet that owes none)
+            # a set member (every owed set, `roleBearing` included) is keyed by its `definitionOf` (`elemsOf`); a listed one by
+            # its own record
             if rewrites != null && rewrites ? bNames then
               !(builtins.elem completeExport rewrites.bNames.completedLeaves)
               && !(builtins.elem completeExport rewrites.keys)
@@ -7719,11 +7725,15 @@ let
       # `verify` read once on the merged value where no completion states it (`lint`); both are conjunctions, so the
       # debt's are folded ONE DECLARATION AT A TIME as the fold folds it (`elemsOf`): a step owing k declarations owes one
       # record extended once, never a list of k re-read at every step and every role (ADR-0039 THE MEET, every declared check,
-      # each once per value; ADR-0032, no per-step re-derivation). Only a declaration whose owing no join decides is folded in
+      # each once per value). Only a declaration whose owing no join decides is folded in
       # (`refuseSharedMark`): `plain`, stating no relation, owed at every join; `exact`, a certified leaf, owed exactly where the join
-      # states no relation (a carrier with no payload compares witnesses per declaration, as `metWith` does). Any other
-      # declaration (a hold, a rewrite, a role-carrying relation, a replaced `verify`) stays a listed operand (`mkBefore`),
-      # met as before.
+      # states no relation (a carrier with no payload compares witnesses per declaration, as `metWith` does); `roleBearing`, a
+      # relation with no `exact` witness that carries a role, owed at every join with the hold trigger its members would raise
+      # as listed operands folded into one bit (`held`), and folded only while the node lists no operand, so the forcing order
+      # stays the listed form's. Any other declaration (a hold, a rewrite, a replaced `verify`, a witness mismatch, a
+      # role-bearing one after a listed operand) stays a listed operand (`mkBefore`), met as before. A set's `ctorOf` operand
+      # carries `spelledRead`, so `once`'s two-operand dedupe no longer folds two equal entries at a role node into one: they
+      # are held twice, idempotently (`metIdentity` reads the longer list).
       completeType =
         o:
         let
@@ -7764,7 +7774,12 @@ let
         else if !(o ? typeMergeRel) then
           "plain"
         else if !(o ? typeMergeRel.exact) then
-          "mkBefore"
+          (
+            if o ? carries.element || o ? carries.alternatives || (o.functor.payload or null) ? elemType then
+              "roleBearing"
+            else
+              "mkBefore"
+          )
         else if
           !(o ? carries.element || o ? carries.alternatives || (o.functor.payload or null) ? elemType)
         then
@@ -7819,6 +7834,9 @@ let
         plain = metWith.anything.linkset;
         exact = metWith.anything.linkset;
         minPrio = metWith.anything.linkset;
+        roleBearing = metWith.anything.linkset // {
+          held = false;
+        };
         mkBefore = [ ];
         pending = [ ];
         lifted = null;
@@ -7882,11 +7900,31 @@ let
           # one update over the node: only the set `x`'s kind names is rebuilt; the others are the node's own
           d
           // (
-            if k == "mkBefore" then
+            # a role-bearing declaration joins its set only while the node lists no operand: every set member then
+            # precedes every listed one in folding order, so the meet forces the owed checks in the order the listed
+            # form forced them, and a check that aborts aborts where it did (ADR-0025 item 1's abort set is unmoved)
+            if k == "mkBefore" || k == "roleBearing" && d.mkBefore != [ ] then
               { mkBefore = d.mkBefore ++ [ x ]; }
             else
               {
-                ${k} = metWith.anything.shorthandMeta d.${k} x definitionOf;
+                ${k} =
+                  metWith.anything.shorthandMeta d.${k} x definitionOf
+                  // (
+                    # the hold trigger `metWith` reads per listed operand, folded at the member's own step and stored as
+                    # a constant: a constant cost per step (one copy of the set), never a re-read of the members. It is
+                    # main's trigger: `keep`'s `mayOwe` arm is vacuous for a member (a check, no `exact`, no `holds`), and
+                    # the one member `keep` drops, one equal to the join, makes the join state `typeMergeRel`, so the
+                    # trigger's `!(m ? typeMergeRel)` is false there either way
+                    if k != "roleBearing" then
+                      { }
+                    else if
+                      d.roleBearing.held
+                      || x ? typeMergeRel && !(x ? retainedRelation) && (x ? carries.element || x ? carries.alternatives)
+                    then
+                      { held = true; }
+                    else
+                      { held = false; }
+                  );
                 completedLeaves = d.completedLeaves ++ [ definitionOf ];
               }
           )
@@ -7947,6 +7985,7 @@ let
           (if d.plain.n == 0 then [ ] else refuseParametricMerge d.plain false)
           ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
           ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true)
+          ++ (if d.roleBearing.n == 0 then [ ] else refuseParametricMerge d.roleBearing d.roleBearing.held)
           ++ filter keep d.mkBefore;
       # the debt node `d`, holding a pending declaration, met by the join `m`: each pending tree `m` widens is relativised
       # there, once and for good (ADR-0039 THE MEET, "relativised once, at the join that widens it"): every one widened, the
