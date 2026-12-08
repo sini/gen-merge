@@ -7985,7 +7985,14 @@ let
           (if d.plain.n == 0 then [ ] else refuseParametricMerge d.plain false)
           ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
           ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true)
-          ++ (if d.roleBearing.n == 0 then [ ] else refuseParametricMerge d.roleBearing d.roleBearing.held)
+          ++ (
+            if d.roleBearing.n == 0 then
+              [ ]
+            else if d.roleBearing.held then
+              refuseParametricMerge d.roleBearing true
+            else
+              refuseParametricMerge d.roleBearing false
+          )
           ++ filter keep d.mkBefore;
       # the debt node `d`, holding a pending declaration, met by the join `m`: each pending tree `m` widens is relativised
       # there, once and for good (ADR-0039 THE MEET, "relativised once, at the join that widens it"): every one widened, the
