@@ -2313,7 +2313,7 @@ let
       in
       # an element below may owe a verify the foreign fold cannot read (`owedCopyBelow`), asked only of a
       # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
-      if r != null && (canNest t || homedCopyBelow t) then
+      if r != null && (canNest t || owedCopyBelow t) then
         (
           let
             rebuilt =
@@ -2677,12 +2677,6 @@ let
   # alone; a copy whose `check` was rewritten (the published door's, or an author's) states its own
   staleCopyAt = copyAt (x: replacesVerify x && !(rewritesCheck x));
   owedCopyBelow = t: prelude.any owedCopyAt (declaredWrapped t);
-  # a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes an explicitly incoherent mark;
-  # `rebuildClosed.doorDeclared` is the only writer of an explicit `false` on a stamped return (`rebuildClosed.root`'s
-  # declared mark sits on unstamped records only)
-  returnedIncoherent = x: x ? __typeSelf && x ? verify && !(x.check.isV2MergeCoherent or true);
-  homedCopyAt = copyAt (x: replacesVerify x || returnedIncoherent x);
-  homedCopyBelow = t: prelude.any homedCopyAt (declaredWrapped t);
   # Is `e` a foreign container `homedAt` completes (`completedOver`) or re-homes for an owed copy below it?
   # A gen container asks it of its element ONCE, when it is built, and folds an element so answering
   # through `homedAt` at its position, as the threaded twin homes every element (`modules.mergeDefsThreaded`):
@@ -4380,6 +4374,16 @@ let
           isV2MergeCoherent = !(isV2 d) || (d.check.isV2MergeCoherent or false);
         }
       );
+    # a record holding, below it, a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes an
+    # explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `doorDeclared` is the only writer of an explicit
+    # `false` on a stamped return (`root`'s declared mark sits on unstamped records only)
+    declaredBelow =
+      let
+        at = copyAt (
+          x: replacesVerify x || x ? __typeSelf && x ? verify && !(x.check.isV2MergeCoherent or true)
+        );
+      in
+      t: prelude.any at (declaredWrapped t) && !(owedCopyBelow t);
     doorBy =
       mk: r:
       if
@@ -8994,7 +8998,7 @@ let
       !(isNesting t)
       && statesWrapped t
       && importedRehomeAt "mkOptionType" null t != null
-      && (canNest t || homedCopyBelow t)
+      && (canNest t || owedCopyBelow t)
     then
       (
         let
@@ -10037,8 +10041,6 @@ in
     keepStamp
     carriedCopy
     rebuildClosed
-    owedCopyBelow
-    homedCopyBelow
     carrierTolerated
     importReads
     ownEvaluation
