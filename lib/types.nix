@@ -590,8 +590,9 @@ let
       id = spec.id or null;
       key = spec.key or null;
       fields = spec.fields or (_: { });
+      rewrites = interface.rewritesCheck base;
       gen =
-        if base ? typeMergeRel && !(interface.rewritesCheck base) then
+        if base ? typeMergeRel && !rewrites then
           base
         else
           let
@@ -614,9 +615,14 @@ let
       cut = classes.derived ++ classes.tied ++ classes.identity ++ classes.datum;
       fixed = filter (n: !(builtins.elem n interface.exportClasses.nameCarried)) cut ++ classes.behaviour;
       # A witnessed rewrite of the base's `check` is its STATED domain, not this boundary's output
-      # (the export keeps it as it keeps its own): the pair crosses the cut.
+      # (the export keeps it as it keeps its own): the pair crosses the cut. It is read off the base, not
+      # off `gen`: the import's general arm consumes the pair as protocol names and carries the rewrite
+      # only in its checked fold, so a domain read off its translation is cut (the `mkOptionType` door
+      # carries a rewriting descriptor's pair past the import the same way).
       stated =
-        if interface.rewritesCheck gen || gen ? _checkWitness && (gen ? split || gen ? choose) then
+        if
+          rewrites || interface.rewritesCheck gen || gen ? _checkWitness && (gen ? split || gen ? choose)
+        then
           [
             "check"
             "_checkWitness"
@@ -714,6 +720,7 @@ let
       defineType (
         identify (
           builtins.removeAttrs gen (filter (n: !(builtins.elem n stated)) cut)
+          // (if rewrites then { inherit (base) check _checkWitness; } else { })
           // delta
           // {
             name = spec.name or delta.name or gen.name or "raw";

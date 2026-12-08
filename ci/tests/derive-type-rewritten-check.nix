@@ -10,6 +10,15 @@
 # refused by name, as nixpkgs refuses it, the accepted value too, and declared twice it is met and served.
 # Each served cell is paired with its refusing twin, and `unrewritten` is the control that the refusing
 # cells fire on the rewrite and not on every module set.
+#
+# Over a `verify` copy of a gen `nullOr` of a keyed NIXPKGS submodule, checked by `addCheck` or `// { check }`,
+# the join of two declarations is itself a rewritten record whose element nests nothing, so the
+# derivation's lift re-completes it through the import's general arm, which consumes the check pair as
+# protocol names. The lift used to read the derivation's stated domain off that translation and cut the
+# check, so the relation's `merged` type, and the engine at two, three and four declarations, served the
+# value the laid check rejects. The same rows over a gen submodule (which re-imports as itself) and with no
+# laid check are the controls, and the door's own reading (`check`, one declaration) is pinned on every row,
+# since the derivation now states the base's pair at its first construction too.
 {
   genMerge,
   genTypes,
@@ -152,6 +161,72 @@ let
   every =
     pop: f:
     mapAttrs (_: S: mapAttrs (_: _: mapAttrs (_: _: mapAttrs (_: _: f S) arrs) doors) forms) pop;
+  # A `verify` copy of a gen `nullOr` of a module set, the laid check rejecting `a = 3`, taken raw and through
+  # each door before it is derived; `none` lays no check (the control the refusals fire on the check).
+  nl = nixpkgsLib;
+  npSub = np.submodule {
+    key = "derive-type-rewritten-check-np";
+    options.a = nl.mkOption {
+      type = np.int;
+      default = 0;
+    };
+  };
+  gSub = gt.submodule {
+    key = "derive-type-rewritten-check-g";
+    options.a = gm.mkOption {
+      type = gt.int;
+      default = 0;
+    };
+  };
+  notThree = v: !(builtins.isAttrs v) || (v.a or null) != 3;
+  verified =
+    S:
+    gt.nullOr S
+    // {
+      verify = v: if builtins.isAttrs v && (v.a or null) == 4 then "a = 4 rejected by verify" else null;
+    };
+  laidRows = {
+    npAdd = np.addCheck (verified npSub) notThree;
+    npOvr =
+      let
+        V = verified npSub;
+      in
+      V
+      // {
+        check = v: V.check v && notThree v;
+      };
+    genAdd = np.addCheck (verified gSub) notThree;
+    npNone = verified npSub;
+  };
+  laidDoors = {
+    raw = c: c;
+    defineType = gt.defineType;
+    mkOptionType = gm.mkOptionType;
+  };
+  laidVals = {
+    qbad = {
+      a = 3;
+    };
+    ok = {
+      a = 1;
+    };
+  };
+  # `t` declared `n` times, with one definition of `v`
+  declared =
+    n: t: v:
+    read (builtins.genList (_: decl t) n ++ [ { x = v; } ]);
+  # one reading per door, row and value
+  laidTable =
+    f:
+    mapAttrs (
+      _: door: mapAttrs (_: c: mapAttrs (_: v: f (deriveBare (door c)) v) laidVals) laidRows
+    ) laidDoors;
+  deriveBare = gt.deriveType { } "d";
+  # what every door reads, given one row-and-value answer
+  laidEvery =
+    g: mapAttrs (_: _: mapAttrs (r: _: mapAttrs (val: _: g r val) laidVals) laidRows) laidDoors;
+  # a value the laid check rejects is refused on every row but `npNone`
+  laidHolds = r: val: val == "qbad" && r != "npNone";
   # the ad-hoc override on the `either` declared alone, which is refused rather than served
   adHocOnce =
     table:
@@ -286,6 +361,78 @@ in
           self = true;
           notItsBase = false;
           separateConstructions = false;
+        };
+      };
+    # The relation's `merged` type over a joined base keeps the laid check: it rejects what the check rejects
+    # and admits what every check admits, raw and through both doors.
+    test-the-lift-of-a-laid-verify-copy-keeps-its-check = {
+      expr = laidTable (t: v: (t.typeMergeRel t).merged.check v);
+      expected = laidEvery (r: val: !(laidHolds r val));
+    };
+    # Declared two, three and four times in gen's engine, the value the laid check rejects is refused and the
+    # value every check admits is served at the value it holds.
+    test-a-laid-verify-copy-redeclared-refuses-what-its-check-rejects = {
+      expr = laidTable (
+        t: v: {
+          N2 = declared 2 t v;
+          N3 = declared 3 t v;
+          N4 = declared 4 t v;
+        }
+      );
+      expected = laidEvery (
+        r: val:
+        let
+          o = if laidHolds r val then "REFUSED" else laidVals.${val};
+        in
+        {
+          N2 = o;
+          N3 = o;
+          N4 = o;
+        }
+      );
+    };
+    # The derivation itself, before any join: its `check` and one declaration read as they did before the
+    # derivation stated its base's pair, on every row and door.
+    test-a-laid-verify-copy-derived-once-reads-as-its-base = {
+      expr = laidTable (
+        t: v: {
+          check = t.check v;
+          N1 = declared 1 t v;
+        }
+      );
+      expected = laidEvery (
+        r: val: {
+          check = !(laidHolds r val);
+          N1 = if laidHolds r val then "REFUSED" else laidVals.${val};
+        }
+      );
+    };
+    # A rewritten base the import reaches by its general arm with no module set: a checked `listOf int`.
+    test-a-derivation-over-a-checked-leaf-container-reads-as-its-base =
+      let
+        t = deriveBare (np.addCheck (gt.listOf gt.int) (v: !(builtins.elem 3 v)));
+        at = v: {
+          check = t.check v;
+          N1 = declared 1 t v;
+          N2 = declared 2 t v;
+        };
+      in
+      {
+        expr = {
+          bad = at [ 3 ];
+          ok = at [ 1 ];
+        };
+        expected = {
+          bad = {
+            check = false;
+            N1 = "REFUSED";
+            N2 = "REFUSED";
+          };
+          ok = {
+            check = true;
+            N1 = [ 1 ];
+            N2 = [ 1 ];
+          };
         };
       };
   };

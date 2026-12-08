@@ -4058,8 +4058,8 @@ let
     # is forged (ADR-0034). The doors' `verify` arm, which answers before that test, hands a checked `// { verify }`
     # copy it re-completes to `own` too, over its `stated` check, and `own` states the record's `verify` on every rebuild it answers;
     # a checked gen `nullOr` of a keyed nixpkgs submodule declared twice keeps its
-    # check through `carryBy`'s root carriage. Still residue: `deriveType` over a checked verify copy of a gen `nullOr` of
-    # a keyed nixpkgs submodule, in gen's engine, drops the laid check declared twice.
+    # check through `carryBy`'s root carriage, and a derivation over one keeps it through its lift, which states the
+    # joined base's pair (`deriveTypeCore`).
     # Each join is decided on the join itself, the record nixpkgs' coherence guard judges: a join that
     # is an ad-hoc override again (a v2 record whose functor rebuilds it) is refused by name, and a coherent join owes
     # `t`'s check on the values `t`'s own parameters admit, which for a v2 override are those its v2 merge was built at.
