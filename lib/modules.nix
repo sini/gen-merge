@@ -5608,6 +5608,7 @@ let
         prefix = site.loc;
         inherit (site.nests) specialArgs check coreShortCircuit;
       }
+      // (if site ? __openRoot then { root = site.__openRoot // { nests = site.nests; collected = map site.nests.entry site.defs ++ site.nests.modules; }; } else { })
       // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
     );
   # The door's EMPTY VALUE: the tree over no definitions at no position, named by the placeholder,
@@ -6009,6 +6010,8 @@ let
               (host.result._nested.positions.${group}.${builtins.toJSON site.position} or { group.type = null; })
               .group or (head (filter (g: g.name == group) host.result._nested.groups))
           )
+      else if site ? rootEntry then
+        (if group == "container" then (host.reader.getHostAt "positions").group else head (filter (g: g.name == group) host.result._nested.groups)).root or null
       else
         host.reader.getNta "nested" group (builtins.toJSON site.position) knotAttr;
   };
@@ -7469,20 +7472,17 @@ let
           then
             mapAttrs (
               _: g:
-              let
-                # read by a primop, so a closed group pays no call per position for the test
-                opens = builtins.catAttrs "open" (builtins.attrValues g);
-              in
+              # read by a primop, so a closed group pays no call per position for the test
               # a group holding an open position is a CANDIDATE GROUP: its closed positions answer by key, and a
               # read of any other key or an enumeration refuses by the open position's text
-              if opens == [ ] then
+              if builtins.catAttrs "open" (builtins.attrValues g) == [ ] then
                 mapAttrs (_: q: q.address) g
               else
                 scope.mkCandidates {
                   members = mapAttrs (_: q: q.address) (
                     builtins.removeAttrs g (filter (k: g.${k} ? open) (attrNames g))
                   );
-                  incomplete = head opens;
+                  incomplete = head (builtins.catAttrs "open" (builtins.attrValues g));
                 }
             ) (self.get id knotAttr)._nested.positions
           else

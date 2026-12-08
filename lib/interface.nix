@@ -2368,7 +2368,7 @@ let
           }
         )
       else if declaresNestingAt door loc t then
-        openForeign null door loc t
+        openForeign null null door loc t
       else if
         !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
       then
@@ -3340,7 +3340,27 @@ let
         # re-homed as before
         (
           if importedRehomeAt door loc t == null then
-            openForeign (isOptionRoot site) door loc t
+            openForeign (isOptionRoot site) (
+              if !(isOptionRoot site) || site ? overridden && site ? sitesAt && length (filter (x: x.decl ? type) (site.sitesAt loc)) > 1 then
+                null
+              else
+                {
+                  _file =
+                    let
+                      f = if site ? sitesAt.file && site.sitesAt.file != null then site.sitesAt.file loc else null;
+                    in
+                    if f != null then
+                      f
+                    else if site ? sitesAt then
+                      (head (filter (x: x.decl ? type) (site.sitesAt loc) ++ [ { file = "<unknown-file>"; } ])).file
+                    else
+                      "<unknown-file>";
+                  key = "";
+                  nk = "";
+                  m0 = null;
+                  content = null;
+                }
+            ) door loc t
           else
             homedAt door loc t
         )
@@ -4778,18 +4798,18 @@ let
   # every definition a `declAt` that refuses by the exception's text. An entry that never reads
   # `declAt` never forces it.
   openAccessor =
-    rr: loc: t:
+    rr: root: loc: t:
     bridge
     // {
       rootRebuilds = rr;
       child =
         site:
         bridge.child (
-          site // { defs = map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs; }
+          site // { defs = map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs; } // (if root == null then { } else { __openRoot = root; })
         );
     };
   openForeign =
-    rootRebuilds: door: loc: t:
+    rootRebuilds: root: door: loc: t:
     let
       refusal = nestingImportRefusal door loc t;
       # the element as the container's closure reads it: gen's own check, and no module set for an
@@ -4850,17 +4870,17 @@ let
         else
           (head ws).emptyValue or e.emptyValue;
       rebuilt =
-        rr:
+        rr: root:
         rebuiltOver refusal t (
           e:
           genFace e
           // {
             emptyValue = openEmpty rr e;
-            merge = carriedElement e (eloc: edefs: (e.mergeDefs.threaded (openAccessor rr loc t)) eloc edefs);
+            merge = carriedElement e (eloc: edefs: (e.mergeDefs.threaded (openAccessor rr root loc t)) eloc edefs);
           }
         );
-      fold = rr: checkedThreaded (importedFold (rebuilt rr));
-      base = rebuilt (if rootRebuilds == null then true else rootRebuilds);
+      fold = rr: root: checkedThreaded (importedFold (rebuilt rr root));
+      base = rebuilt (if rootRebuilds == null then true else rootRebuilds) root;
       written = t.emptyValue or { };
       check =
         if t.check.isV2MergeCoherent or false || isV2 t then
@@ -4874,23 +4894,27 @@ let
       base
       // {
         __openForeign = true;
-        merge = fold rootRebuilds;
+        getSubModules = t.getSubModules or null;
+        substSubModules = t.substSubModules;
+        merge = fold rootRebuilds root;
         emptyValue = if rootRebuilds then base.emptyValue else written;
       }
     else
       base
       // {
         __openForeign = true;
+        getSubModules = t.getSubModules or null;
+        substSubModules = t.substSubModules;
         inherit check;
-        merge = fold true;
+        merge = fold true null;
         emptyValue = written;
         __openEmpty = {
           reached = rebuildsRecord t;
           rebuilt = importedEmpty base;
         };
         mergeDefs = {
-          __functor = _: fold false;
-          threaded = ev: fold (ev.child ev);
+          __functor = _: fold false null;
+          threaded = ev: fold (ev.child ev) (if ev.containerNodes or false then ev.child { rootEntry = true; } else null);
         };
       };
   threadedForeign =
