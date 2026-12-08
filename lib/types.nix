@@ -3213,11 +3213,13 @@ in
       mkOptionType t
     # a stock host over an incoherent door or derive return (and no owed copy) is homed by each engine as raw is
     else if interface.rebuildClosed.declaredBelow t then
-      interface.rebuildClosed t
+      interface.rebuildClosed.carryBelow (interface.rebuildClosed t)
     else if interface.isOptionType t && !(t ? substructure) then
-      interface.sameValue.dropped t (interface.rebuildClosed.imported t (mkOptionType t))
+      interface.rebuildClosed.carryBelow (
+        interface.sameValue.dropped t (interface.rebuildClosed.imported t (mkOptionType t))
+      )
     else
-      interface.rebuildClosed.imported t (mkOptionType t);
+      interface.rebuildClosed.carryBelow (interface.rebuildClosed.imported t (mkOptionType t));
   # ── A POST-FOLD RESHAPE, BY CONSTRUCTION ─────────────────────────────────────────────────────────────
   # `postFold g element` folds `element` at its own loc, adding no step, and its value is `g` over that
   # folded value: `g ∘ fold`, never `fold ∘ map h`. `g` is handed the folded value and never the
