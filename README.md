@@ -3604,6 +3604,10 @@ same modules.
   - a foreign author relation under a renamed type before a gen-native type, `[mkOptionType fR, gt.int]`
     at 2 with `fR` named `fnR` over the functor `int` and stating `typeMerge = _: null`, where nixpkgs
     serves 2 (where `fR`'s `typeMerge` aborts, gen-merge aborts with it);
+  - an `int` door whose `typeMerge` aborts, declared first at 4 where nixpkgs serves 4, in three shapes the key
+    agreement does not reach, each an open defect: before a raw nixpkgs `int` (no gen-native partner), before a
+    second door (the later operand states its author's relation too), and stating `functor.wrapped`. gen-merge
+    aborts in the door's relation;
   - a gen union before a nixpkgs one: gen `either int bool` before `either u8 bool` at 5 and `true`;
   - a gen `enum [ "a" ]` before a nixpkgs `enum [ "z" ]` whose relation answers its own values, at
     `"a"` and `"z"`, where nixpkgs serves each though one declaration alone refuses it, an open defect

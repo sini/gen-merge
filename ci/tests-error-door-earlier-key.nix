@@ -38,6 +38,10 @@ let
       msg = "'${msg}'$";
     };
   };
+  # the meet's refusal of a definition one declaration's own check rejects. It names the met type (`signed integer'), not
+  # the check, which is a function and states no name; which check refuses is each cell's construction: the value is one
+  # only that check rejects
+  notInt = "gen-merge: a definition for option `x' is not of type `signed integer', in `<unknown-file>'";
   undeclaredPair =
     a: b:
     "gen-merge: option `x' is declared with types that do not merge (`${a}' and `${b}'); declared in <unknown-file>, <unknown-file>";
@@ -64,6 +68,14 @@ in
     # a nullary door named `listOf' before gen's `listOf': the key agrees, gen's container relation decides and refuses
     # in its own words, as nixpkgs refuses (its payload assertion)
     test-a-nullary-listof-door-before-gen-listof-refuses-in-gen-words = refuses "K2/listOf" "gen-merge: option `x' is declared with types that do not merge (`listOf' and a partner that states no element type of its own); declared in <unknown-file>, <unknown-file>";
+    # a key-agreeing door stricter than gen's `int' (`x > 10'), its relation aborting: gen's `int' decides and is met with
+    # the door's check; 5 is rejected by `x > 10' alone (nixpkgs, never applying the earlier check, serves it)
+    test-a-key-agreeing-door-stricter-than-gen-int-refuses-by-its-check = refuses "K1/strict" notInt;
+    # the door before a met accumulator, at a value only the accumulator's `lt100' rejects: the debt is still owed, and
+    # 500 is refused by `lt100' (nixpkgs, dropping `addCheck' at the join, serves it)
+    test-a-door-answering-null-before-a-met-int-refuses-what-a-declaration-rejects = refuses "M/null/500" notInt;
+    test-a-door-that-throws-before-a-met-int-refuses-what-a-declaration-rejects = refuses "M/throw/500" notInt;
+    test-a-door-that-aborts-before-a-met-int-refuses-what-a-declaration-rejects = refuses "M/abort/500" notInt;
     # the key agreement's conjuncts, one cell each: every door's relation aborts, so a dropped conjunct serves
     # `payload == null': nixpkgs refuses (its payload assertion); without the conjunct gen's `int' serves 4
     test-an-aborting-door-stating-a-payload-before-gen-int-aborts = aborts "C/payload" "tp-abort";
