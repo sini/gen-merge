@@ -181,6 +181,7 @@ in
   flake.tests.purity.test-scan-subject-is-the-library-tree = {
     expr = map (s: s.name) sources;
     expected = [
+      "lib/carries-text.nix"
       "lib/default.nix"
       "lib/interface.nix"
       "lib/linkset.nix"

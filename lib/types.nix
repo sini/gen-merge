@@ -1221,14 +1221,7 @@ let
                   if isAttrs c && c ? moduleSet then
                     c.moduleSet
                   else
-                    throw (
-                      "gen-merge: the option type `submodule' states a `carries' gen cannot read at `moduleSet': `carries' "
-                      + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                      + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                      + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                      + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                      + "together in `types.mkType'"
-                    )
+                    throw (import ./carries-text.nix "submodule" "moduleSet")
                 );
               typeMergeRel = {
                 exact = true;
@@ -1487,14 +1480,7 @@ let
                   if isAttrs c && c ? moduleSet then
                     c.moduleSet
                   else
-                    throw (
-                      "gen-merge: the option type `submodule' states a `carries' gen cannot read at `moduleSet': `carries' "
-                      + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                      + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                      + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                      + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                      + "together in `types.mkType'"
-                    )
+                    throw (import ./carries-text.nix "submodule" "moduleSet")
                 );
               typeMergeRel = {
                 exact = true;
@@ -1778,17 +1764,7 @@ let
             recarry =
               c:
               listOf (
-                if isAttrs c && c ? element then
-                  c.element
-                else
-                  throw (
-                    "gen-merge: the option type `listOf' states a `carries' gen cannot read at `element': `carries' "
-                    + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                    + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                    + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                    + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                    + "together in `types.mkType'"
-                  )
+                if isAttrs c && c ? element then c.element else throw (import ./carries-text.nix "listOf" "element")
               );
             typeMergeRel = {
               exact = true;
@@ -1997,17 +1973,7 @@ let
         recarry =
           c:
           attrsOfWith tyName (
-            if isAttrs c && c ? element then
-              c.element
-            else
-              throw (
-                "gen-merge: the option type `${tyName}' states a `carries' gen cannot read at `element': `carries' "
-                + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                + "together in `types.mkType'"
-              )
+            if isAttrs c && c ? element then c.element else throw (import ./carries-text.nix tyName "element")
           );
         # gen-merge keeps `attrsOf`/`lazyAttrsOf` as distinct type NAMES where nixpkgs unifies both
         # under one constructor discriminated by a payload field. Distinct names are the conservative
@@ -2460,17 +2426,7 @@ let
             recarry =
               c:
               nullOr (
-                if isAttrs c && c ? element then
-                  c.element
-                else
-                  throw (
-                    "gen-merge: the option type `nullOr' states a `carries' gen cannot read at `element': `carries' "
-                    + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                    + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                    + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                    + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                    + "together in `types.mkType'"
-                  )
+                if isAttrs c && c ? element then c.element else throw (import ./carries-text.nix "nullOr" "element")
               );
             typeMergeRel = {
               exact = true;
@@ -2655,14 +2611,7 @@ let
               if isAttrs c && c ? alternatives && isList c.alternatives && length c.alternatives == 2 then
                 either (head c.alternatives) (elemAt c.alternatives 1)
               else
-                throw (
-                  "gen-merge: the option type `either' states a `carries' gen cannot read at `alternatives': `carries' "
-                  + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                  + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                  + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                  + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                  + "together in `types.mkType'"
-                );
+                throw (import ./carries-text.nix "either" "alternatives");
             # ★ ONE CARVE-OUT, against a RAW FOREIGN partner (nixpkgs' `either`, whose relation is in its
             # `typeMerge` and not its functor): the partner rebuilt from its published functor decides
             # (`interface.joinInRebuiltPartner`), as `elementRel`'s carve-out does for a container. The
@@ -3373,14 +3322,7 @@ in
                     if isAttrs c && c ? element then
                       c.element
                     else
-                      throw (
-                        "gen-merge: the option type `postFold' states a `carries' gen cannot read at `element': `carries' "
-                        + "states by role what a type carries (`element', `alternatives' or `moduleSet'), as an attribute "
-                        + "set its constructor writes beside its `recarry' and its fold, so a `carries' stated by hand (a "
-                        + "`//' over a constructed type, or a descriptor's own) must state the role its readers ask for. "
-                        + "Build the type with its constructor over what it should carry, or state `carries' and `recarry' "
-                        + "together in `types.mkType'"
-                      )
+                      throw (import ./carries-text.nix "postFold" "element")
                   );
                 typeMergeRel = {
                   exact = true;

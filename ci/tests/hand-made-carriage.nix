@@ -33,6 +33,18 @@ let
   };
   sub = t.submodule (subOpts gm.mkOption t.int);
   ntSub = nt.submodule (subOpts nixpkgsLib.mkOption nt.int);
+  # `../tests-error.nix`'s `hand-made-carriage` fixture, `a` alone, so each control of a refusal cell
+  # there is that cell less its forged `carries`.
+  subOptsA = mkOption: int: {
+    key = "hand-made-carriage-sub";
+    options.a = mkOption {
+      type = int;
+      default = 0;
+    };
+  };
+  subA = t.submodule (subOptsA gm.mkOption t.int);
+  ntSubA = nt.submodule (subOptsA nixpkgsLib.mkOption nt.int);
+  rsub = gm.refusingSubmodule null [ "config" ] (subOptsA gm.mkOption t.int);
   noElem = ty: ty // { carries.alternatives = [ sub ]; };
   # `x`'s value under gen's engine, and under nixpkgs' engine, over the same type.
   gen =
@@ -47,6 +59,18 @@ let
     try
       (nixpkgsLib.evalModules {
         modules = [
+          { options.x = nixpkgsLib.mkOption { type = ty; }; }
+          { x = v; }
+        ];
+      }).config.x;
+  # The same under nixpkgs' engine, `x` declared twice, as each `recarry` refusal in
+  # `../tests-error.nix` declares it.
+  npTwice =
+    ty: v:
+    try
+      (nixpkgsLib.evalModules {
+        modules = [
+          { options.x = nixpkgsLib.mkOption { type = ty; }; }
           { options.x = nixpkgsLib.mkOption { type = ty; }; }
           { x = v; }
         ];
@@ -99,5 +123,14 @@ in
     test-a-lazy-attrs-copy-carrying-no-element-under-gen-attrs-serves-the-twin = cell gen (t.attrsOf (
       noElem (t.lazyAttrsOf sub)
     )) (nt.attrsOf (nt.lazyAttrsOf ntSub)) two;
+    # The controls of `mkSubmodule`'s refusing record and of `postFold`: each is its refusal cell's
+    # type, fixture and value with the forged `carries` taken off, declared twice in nixpkgs, and
+    # serves, so the refusal cells refuse the forged `carries` and nothing else.
+    test-a-refusing-submodule-declared-twice-in-nixpkgs-serves-the-twin =
+      cell npTwice (t.defineType rsub) ntSubA
+        { a = 1; };
+    test-a-post-fold-declared-twice-in-nixpkgs-serves-the-twin = cell npTwice (t.defineType (
+      t.postFold (v: v) subA
+    )) ntSubA { a = 1; };
   };
 }
