@@ -247,6 +247,12 @@ let
     ];
     datum = [ "__derivation" ];
   };
+  # Fields a derivation never inherits that no class above names yet. `__meetJoin` states that its record is met
+  # over a join whose functor is not the record's own (`meetOf`), which is false of a derivation of that record: a
+  # derivation is not its base, and its join is its own relation's. So the field is cut with the source's tied ones
+  # (ADR-0039, THE MEET); which class it belongs to, with its identity reading, is not decided here. `types.nix`
+  # reads this list as it reads the classes, never the name.
+  deriveUnclassedCut = [ "__meetJoin" ];
 
   # ── THE COMPARISON SUBJECT OF A VALUE THAT CAN CARRY A TYPE RECORD ────────────
   # An exported record is CYCLIC — `exportType` publishes `functor.type` as the record itself — and
@@ -3340,6 +3346,10 @@ let
   # completed element (`completedOver`)
   carryBy =
     top: o: r:
+    carryWith true top o r;
+  # `reclose` false: a record carried AS ITSELF (no declaration is owed by it) keeps its own exported `typeMerge`
+  carryWith =
+    reclose: top: o: r:
     let
       holds = o.check.__verifyProjection or o.check;
     in
@@ -3444,7 +3454,31 @@ let
             let
               x = r.substSubModules m;
             in
-            if isAttrs x then carryBy top o x else x;
+            if isAttrs x then carryWith reclose top o x else x;
+        }
+      else
+        { }
+    )
+    # and under its exported `typeMerge`, which nixpkgs' join calls on the carried record and which answers for `r`
+    # without `o`: the join owes `o`'s check relative to `o`'s own parameters (`rebuildClosed.joinedOf`, the judge
+    # `own` closes a join over), its `verify` beside it, so a widening partner's values outside them stay the join's
+    # (ADR-0039 THE MEET, reading 7; a drop in gen's own rebuild is gen's, the converse)
+    // (
+      if reclose && r ? typeMerge then
+        {
+          typeMerge =
+            f:
+            let
+              j = r.typeMerge f;
+            in
+            if isAttrs j && adHocChecked j then
+              carryWith false top j j
+            else if isAttrs j then
+              carryBy top (
+                rebuildClosed.joinedOf (o // { check = holds; }) // builtins.intersectAttrs { verify = null; } o
+              ) j
+            else
+              j;
         }
       else
         { }
@@ -4046,28 +4080,14 @@ let
               isV2MergeCoherent = true;
             };
       };
-    # ★ A GEN RECORD A CALLER CHECKED, CLOSED BEFORE A DOOR COMPLETES IT: `imported`'s closure with no
-    # guard, `r`'s rebuilds and gen data closed over `t`'s check, relative to `t`'s base. A caller's check laid on a gen
-    # record (nixpkgs' `addCheck`, or `// { check }`) is a `//` copy, so the record's rebuilds and gen data ride into it
-    # closed over its earlier checks only; a door completing it derives every exported field from those data, and
-    # nixpkgs' join (`typeMerge`, declared twice) and fixup (`substSubModules`, a module set declared once) dropped the
-    # caller's check. So each published door (`defineType`, `mkOptionType`, `deriveType`) hands its completion `own t t`
-    # in place of a gen record `t` whose check departs from its witness and from its completion's
-    # (`departsOnlyOutside { check = null; }`: a copy departing elsewhere, a `// { description }`, is not closed again).
-    # The closure runs BEFORE the completion, so the stamp the completion ties is tied over the closed record, and none
-    # is forged (ADR-0034). The doors' `verify` arm, which answers before that test, hands a checked `// { verify }`
-    # copy it re-completes to `own` too, over its `stated` check, and `own` states the record's `verify` on every rebuild it answers;
-    # a checked gen `nullOr` of a keyed nixpkgs submodule declared twice keeps its
-    # check through `carryBy`'s root carriage. Still residue: `deriveType` over a checked verify copy of a gen `nullOr` of
-    # a keyed nixpkgs submodule, in gen's engine, drops the laid check declared twice.
-    # Each join is decided on the join itself, the record nixpkgs' coherence guard judges: a join that
-    # is an ad-hoc override again (a v2 record whose functor rebuilds it) is refused by name, and a coherent join owes
-    # `t`'s check on the values `t`'s own parameters admit, which for a v2 override are those its v2 merge was built at.
-    own =
-      t: r:
+    # ★ `t`'s CHECK OWED RELATIVE TO `t`'s OWN PARAMETERS ON A JOIN (ADR-0039 THE MEET, reading 7: relativised once,
+    # at the join that widens it). The record `own` closes a join over, and the one `carryBy` closes its own exported
+    # `typeMerge` over, so the two re-closures judge one way: `t`'s check is asked first, and membership in `t`'s
+    # base only of a value it rejects, so a value a widening partner admits outside `t`'s parameters is not `t`'s to
+    # judge. A record naming no base (no functor, no relation) owes its check whole. A member of `rebuildClosed`.
+    joinedOf =
+      t:
       let
-        # `t`'s check, a coherent check: an ad-hoc override's is carried as nixpkgs' `addCheck` carries one, judging each
-        # definition, on a join that is coherent; a join that is the override again is refused by name (`close`)
         o = {
           check = {
             __functor = _: t.check;
@@ -4078,7 +4098,9 @@ let
           let
             p = importedPartner (t.functor or null);
           in
-          if isAttrs p && !(p ? typeMergeRel) && p ? typeMerge && p ? functor then
+          if rewritesCheck t && t ? recarry && t ? carries && !(t ? carries.moduleSet) then
+            t.recarry t.carries
+          else if isAttrs p && !(p ? typeMergeRel) && p ? typeMerge && p ? functor then
             p.typeMerge p.functor
           else if t ? typeMerge && t ? functor then
             t.typeMerge t.functor
@@ -4093,129 +4115,158 @@ let
           && !(isV2 b)
           && (b.getSubModules or null) == null
           && ((t.functor or { }).payload or null) ? elemType;
-        joined =
-          if !(isAttrs b) || !(b ? check) then
-            o
-          else
-            o
-            // {
-              check = {
-                # `t`'s check is asked first, and membership only of a value it rejects, as the `params` arm and `meetOf`
-                # ask: an accepted value is forced no further than the check reads. Membership is the
-                # base's head and, where the base's functor states a payload, `b`'s own merge of the value as one
-                # definition, forced. An override base's head is its v2 merge's `headError`, as `eitherChosen` asks a v2
-                # member, never its check, which is the debt. A base whose functor states no payload is judged by its
-                # head alone. For a foreign base its payload is its own parameters (ADR-0039 reading 5), so it states
-                # none a join can widen; for a gen base that a null payload states none a join widens is measured, not
-                # read from the payload (`checkedAttrsOf`, `checkedListOf`, `union` and `struct` are null-payload and
-                # state parameters, and no join of them widens): `caller-check-membership`'s widening cell moves if
-                # one does
-                __functor =
-                  _: v:
-                  let
-                    member =
-                      (
-                        if adHocChecked b then
-                          (b.merge.v2 {
-                            loc = [ "<base>" ];
-                            defs = [
-                              {
-                                file = "<base>";
-                                value = v;
-                              }
-                            ];
-                          }).headError == null
-                        else
-                          b.check v
-                      )
-                      && (
-                        ((b.functor or { }).payload or null) == null
-                        || (
-                          let
-                            r = builtins.tryEval (
-                              builtins.deepSeq (b.merge
-                                [ "<base>" ]
-                                [
-                                  {
-                                    file = "<base>";
-                                    value = v;
-                                  }
-                                ]
-                              ) true
-                            );
-                          in
-                          r.success && r.value
-                        )
-                      );
-                  in
-                  if params then
-                    t.check v
-                    || !(
-                      let
-                        p = importedRehomeAt recognitionDoor null b;
+      in
+      if !(isAttrs b) || !(b ? check) then
+        o
+      else
+        o
+        // {
+          check = {
+            # `t`'s check is asked first, and membership only of a value it rejects, as the `params` arm and `meetOf`
+            # ask: an accepted value is forced no further than the check reads. Membership is the
+            # base's head and, where the base's functor states a payload, `b`'s own merge of the value as one
+            # definition, forced. An override base's head is its v2 merge's `headError`, as `eitherChosen` asks a v2
+            # member, never its check, which is the debt. A base whose functor states no payload is judged by its
+            # head alone. For a foreign base its payload is its own parameters (ADR-0039 reading 5), so it states
+            # none a join can widen; for a gen base that a null payload states none a join widens is measured, not
+            # read from the payload (`checkedAttrsOf`, `checkedListOf`, `union` and `struct` are null-payload and
+            # state parameters, and no join of them widens): `caller-check-membership`'s widening cell moves if
+            # one does
+            __functor =
+              _: v:
+              let
+                member =
+                  (
+                    if adHocChecked b then
+                      (b.merge.v2 {
+                        loc = [ "<base>" ];
                         defs = [
                           {
                             file = "<base>";
                             value = v;
                           }
                         ];
-                        # the element-check precheck `metWith`'s `__stockCheck` states, asked first
-                        roles = statedRoles b;
-                        name = (b.functor or { }).name or null;
+                      }).headError == null
+                    else
+                      b.check v
+                  )
+                  && (
+                    ((b.functor or { }).payload or null) == null
+                    || (
+                      let
                         r = builtins.tryEval (
-                          if roles ? alternatives then
-                            prelude.any (a: a.check v) roles.alternatives
-                          else if !(roles ? element) then
-                            true
-                          else if name == "nullOr" then
-                            v == null || roles.element.check v
-                          else if name == "listOf" then
-                            isList v && all (x: isAttrs x && x ? _type || roles.element.check x) v
-                          else if name == "attrsWith" then
-                            isAttrs v && all (x: isAttrs x && x ? _type || roles.element.check x) (builtins.attrValues v)
-                          else
-                            true
+                          builtins.deepSeq (b.merge
+                            [ "<base>" ]
+                            [
+                              {
+                                file = "<base>";
+                                value = v;
+                              }
+                            ]
+                          ) true
                         );
-                        verdict =
-                          if r.success && !r.value then
-                            member && p == null
-                          else if p == null then
-                            member
-                          else
-                            let
-                              j =
-                                if p.container == "either" then
-                                  constructors.either (elemAt p.alternatives 0) (elemAt p.alternatives 1)
-                                else
-                                  constructors.${p.container} p.element;
-                            in
-                            if isV2 j then
-                              (
-                                let
-                                  result = j.merge.v2 {
-                                    loc = [ "<base>" ];
-                                    inherit defs;
-                                  };
-                                  x = builtins.tryEval (builtins.deepSeq result.value true);
-                                in
-                                (j.check v) && x.success && x.value
-                              )
-                            else
-                              j.check v
-                              && (
-                                let
-                                  x = builtins.tryEval (builtins.deepSeq (j.merge [ "<base>" ] defs) true);
-                                in
-                                x.success && x.value
-                              );
                       in
-                      verdict
+                      r.success && r.value
                     )
-                  else
-                    t.check v || !member;
-                isV2MergeCoherent = true;
-              };
-            };
+                  );
+              in
+              if params then
+                t.check v
+                || !(
+                  let
+                    p = importedRehomeAt recognitionDoor null b;
+                    defs = [
+                      {
+                        file = "<base>";
+                        value = v;
+                      }
+                    ];
+                    # the element-check precheck `metWith`'s `__stockCheck` states, asked first
+                    roles = statedRoles b;
+                    name = (b.functor or { }).name or null;
+                    r = builtins.tryEval (
+                      if roles ? alternatives then
+                        prelude.any (a: a.check v) roles.alternatives
+                      else if !(roles ? element) then
+                        true
+                      else if name == "nullOr" then
+                        v == null || roles.element.check v
+                      else if name == "listOf" then
+                        isList v && all (x: isAttrs x && x ? _type || roles.element.check x) v
+                      else if name == "attrsWith" then
+                        isAttrs v && all (x: isAttrs x && x ? _type || roles.element.check x) (builtins.attrValues v)
+                      else
+                        true
+                    );
+                    verdict =
+                      if r.success && !r.value then
+                        member && p == null
+                      else if p == null then
+                        member
+                      else
+                        let
+                          j =
+                            if p.container == "either" then
+                              constructors.either (elemAt p.alternatives 0) (elemAt p.alternatives 1)
+                            else
+                              constructors.${p.container} p.element;
+                        in
+                        if isV2 j then
+                          (
+                            let
+                              result = j.merge.v2 {
+                                loc = [ "<base>" ];
+                                inherit defs;
+                              };
+                              x = builtins.tryEval (builtins.deepSeq result.value true);
+                            in
+                            (j.check v) && x.success && x.value
+                          )
+                        else
+                          j.check v
+                          && (
+                            let
+                              x = builtins.tryEval (builtins.deepSeq (j.merge [ "<base>" ] defs) true);
+                            in
+                            x.success && x.value
+                          );
+                  in
+                  verdict
+                )
+              else
+                t.check v || !member;
+            isV2MergeCoherent = true;
+          };
+        };
+    # ★ A GEN RECORD A CALLER CHECKED, CLOSED BEFORE A DOOR COMPLETES IT: `imported`'s closure with no
+    # guard, `r`'s rebuilds and gen data closed over `t`'s check, relative to `t`'s base. A caller's check laid on a gen
+    # record (nixpkgs' `addCheck`, or `// { check }`) is a `//` copy, so the record's rebuilds and gen data ride into it
+    # closed over its earlier checks only; a door completing it derives every exported field from those data, and
+    # nixpkgs' join (`typeMerge`, declared twice) and fixup (`substSubModules`, a module set declared once) dropped the
+    # caller's check. So each published door (`defineType`, `mkOptionType`, `deriveType`) hands its completion `own t t`
+    # in place of a gen record `t` whose check departs from its witness and from its completion's
+    # (`departsOnlyOutside { check = null; }`: a copy departing elsewhere, a `// { description }`, is not closed again).
+    # The closure runs BEFORE the completion, so the stamp the completion ties is tied over the closed record, and none
+    # is forged (ADR-0034). The doors' `verify` arm, which answers before that test, hands a checked `// { verify }`
+    # copy it re-completes to `own` too, over its `stated` check, and `own` states the record's `verify` on every rebuild it answers;
+    # a checked gen `nullOr` of a keyed nixpkgs submodule declared twice keeps its
+    # check through `carryBy`'s root carriage, and a derivation over one keeps it on every rebuild it makes: its lift
+    # completes through `door` and its re-carry states the base's laid pair (`deriveTypeCore`).
+    # Each join is decided on the join itself, the record nixpkgs' coherence guard judges: a join that
+    # is an ad-hoc override again (a v2 record whose functor rebuilds it) is refused by name, and a coherent join owes
+    # `t`'s check on the values `t`'s own parameters admit, which for a v2 override are those its v2 merge was built at.
+    own =
+      t: r:
+      let
+        # `t`'s check, a coherent check: an ad-hoc override's is carried as nixpkgs' `addCheck` carries one, judging each
+        # definition, on a join that is coherent; a join that is the override again is refused by name (`close`)
+        o = {
+          check = {
+            __functor = _: t.check;
+            isV2MergeCoherent = true;
+          };
+        };
+        joined = rebuildClosed.joinedOf t;
         # `t`'s `verify`, stated on each rebuild this closure answers as `rebuildClosed`'s own closure states it
         # below the root (`rebuildClosed.verify`: a v2 merge reads it on the merged value in `headError`, where a
         # union choosing its member reads a rejection; a non-v2 one is lifted, its own check per definition).
@@ -4239,7 +4290,7 @@ let
               let
                 # a join that is itself an ad-hoc override is refused by name, as nixpkgs' coherence guard refuses the
                 # same join; any other join owes `oc`
-                c = if adHocChecked x then carryBy false x x else carryBy false oc x;
+                c = if adHocChecked x then carryWith false false x x else carryBy false oc x;
               in
               owed (c // rebuild oc c)
             )
@@ -9938,6 +9989,7 @@ in
     sameValue
     carriedPhrase
     deriveClasses
+    deriveUnclassedCut
     exportClasses
     exportFields
     exportType

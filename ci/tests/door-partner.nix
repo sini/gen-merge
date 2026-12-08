@@ -938,6 +938,171 @@ in
       expr = bothDoors overrideJoins;
       expected = twin overrideJoins;
     };
+    # A door return whose own join is an ad-hoc override (`adhocJ`) and whose NEXT join is coherent (`adhocJ`'s own
+    # functor is stock `attrsWith`), declared one to four times. The declaration's check `pD` rejects `{ q = 1; }` and
+    # the join's check `pJ` rejects `{ bad = 1; }`, so a reading names which record a later join owes. A join carried
+    # as itself owes no declaration, so from three declarations `{ bad = 1; }` is served, as the bare record serves it
+    # and nixpkgs does, and `{ q = 1; }` stays refused (ADR-0039 THE MEET, reading 6: a fold owes the declarations it
+    # has folded, never its accumulated carrier's check). RED (`{ bad = 1; }` refused through the doors from three
+    # declarations, "a definition is rejected by the check of a declaration of this option") where the join carried
+    # as itself is re-closed over its own check.
+    test-a-door-return-whose-own-join-is-an-override-owes-no-check-of-that-join-at-a-later-join =
+      let
+        pD = v: builtins.isAttrs v && !(v ? q);
+        pJ = v: builtins.isAttrs v && !(v ? bad);
+        adhocJ = np.attrsOf np.int // {
+          check = pJ;
+        };
+        rawR = np.mkOptionType {
+          name = "attrsOf";
+          check = pD;
+          merge = (np.attrsOf np.int).merge;
+          functor = (np.attrsOf np.int).functor // {
+            type = _: adhocJ;
+          };
+          nestedTypes.elemType = np.int;
+        };
+        vals = {
+          ok = {
+            k = 2;
+          };
+          bad = {
+            bad = 1;
+          };
+          q = {
+            q = 1;
+          };
+        };
+        perN = f: {
+          N1 = f 1;
+          N2 = f 2;
+          N3 = f 3;
+          N4 = f 4;
+        };
+        refused = {
+          ok = "REFUSED";
+          bad = "REFUSED";
+          q = "REFUSED";
+        };
+        servedPast = {
+          ok = ''{"k":2}'';
+          bad = ''{"bad":1}'';
+          q = "REFUSED";
+        };
+      in
+      {
+        expr =
+          builtins.mapAttrs (_: D: perN (n: builtins.mapAttrs (_: v: gen (builtins.genList (_: D) n) v) vals))
+            {
+              door = door rawR;
+              tdoor = tdoor rawR;
+              raw = rawR;
+            };
+        expected = {
+          door = {
+            N1 = refused;
+            N2 = refused;
+            N3 = servedPast;
+            N4 = servedPast;
+          };
+          tdoor = {
+            N1 = refused;
+            N2 = refused;
+            N3 = servedPast;
+            N4 = servedPast;
+          };
+          raw = {
+            N1 = refused;
+            N2 = servedPast // {
+              bad = "REFUSED";
+            };
+            N3 = servedPast;
+            N4 = servedPast;
+          };
+        };
+      };
+    # The same chain reversed: the door return's own FIRST join is coherent (`cohJ`, the stock `attrsOf int` check) and
+    # its NEXT join is the ad-hoc override (`adhocJ`). From three declarations the fold meets the override on a join the
+    # declaration's carriage re-closes, and refuses it by name as nixpkgs refuses it (the twin refuses every value at
+    # three); the next join is coherent again. RED (`{ k = 2; }` and `{ bad = 1; }` served through the doors from
+    # three declarations) where that re-close lays the declared check over the override as a coherent check
+    # instead of carrying the override as itself.
+    test-a-door-return-whose-later-join-is-an-override-is-refused-by-name-there =
+      let
+        pD = v: builtins.isAttrs v && !(v ? q);
+        pJ = v: builtins.isAttrs v && !(v ? bad);
+        adhocJ = np.attrsOf np.int // {
+          check = pJ;
+        };
+        # built by `mkOptionType`, so its `typeMerge` derives from the functor stated here
+        cohJ = np.mkOptionType {
+          inherit (np.attrsOf np.int) name check merge;
+          functor = (np.attrsOf np.int).functor // {
+            type = _: adhocJ;
+          };
+          nestedTypes.elemType = np.int;
+        };
+        rawR = np.mkOptionType {
+          name = "attrsOf";
+          check = pD;
+          merge = (np.attrsOf np.int).merge;
+          functor = (np.attrsOf np.int).functor // {
+            type = _: cohJ;
+          };
+          nestedTypes.elemType = np.int;
+        };
+        vals = {
+          ok = {
+            k = 2;
+          };
+          bad = {
+            bad = 1;
+          };
+          q = {
+            q = 1;
+          };
+        };
+        perN = f: {
+          N1 = f 1;
+          N2 = f 2;
+          N3 = f 3;
+          N4 = f 4;
+        };
+        refused = {
+          ok = "REFUSED";
+          bad = "REFUSED";
+          q = "REFUSED";
+        };
+        served = {
+          ok = ''{"k":2}'';
+          bad = ''{"bad":1}'';
+          q = "REFUSED";
+        };
+        throughDoor = {
+          N1 = refused;
+          N2 = served;
+          N3 = refused;
+          N4 = served;
+        };
+      in
+      {
+        expr =
+          builtins.mapAttrs (_: D: perN (n: builtins.mapAttrs (_: v: gen (builtins.genList (_: D) n) v) vals))
+            {
+              door = door rawR;
+              tdoor = tdoor rawR;
+              raw = rawR;
+            };
+        expected = {
+          door = throughDoor;
+          tdoor = throughDoor;
+          raw = throughDoor // {
+            N3 = served // {
+              bad = "REFUSED";
+            };
+          };
+        };
+      };
     test-an-override-under-either-in-a-door-return-own-join-reads-nixpkgs-refusal = {
       expr = bothDoors (eCells eitherWords);
       expected = twin (eCells eitherWords);

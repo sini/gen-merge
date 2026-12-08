@@ -639,7 +639,10 @@ let
         else
           interface.typeDefect base;
       named = "`deriveType' over `${nameOf base}'";
-      lift = b: deriveTypeCore b spec;
+      # Every rebuild the derivation makes is completed through the door its own completion passes, so a base's
+      # laid check rides on the lift as on the declaration (ADR-0039 THE MEET with its converse: a drop in gen's own
+      # rebuild is gen's).
+      lift = b: interface.rebuildClosed.door (deriveTypeCore b spec);
       relation = {
         exact = true;
         __functor =
@@ -713,7 +716,7 @@ let
     else
       defineType (
         identify (
-          builtins.removeAttrs gen (filter (n: !(builtins.elem n stated)) cut)
+          builtins.removeAttrs gen (filter (n: !(builtins.elem n stated)) cut ++ interface.deriveUnclassedCut)
           // delta
           // {
             name = spec.name or delta.name or gen.name or "raw";
@@ -749,7 +752,21 @@ let
             else
               { }
           )
-          // (if gen ? recarry then { recarry = c: lift (gen.recarry c); } else { })
+          # The re-carried record states the base's laid pair, as `homedAt` carries a record's own check over its
+          # rebuild: the re-carriage is the derivation's own rebuild, and the lift re-imports a bare record.
+          // (
+            if gen ? recarry then
+              {
+                recarry =
+                  c:
+                  let
+                    x = lift (gen.recarry c);
+                  in
+                  if interface.rewritesCheck base then x // { inherit (base) check _checkWitness; } else x;
+              }
+            else
+              { }
+          )
           // (if gen ? withArgs then { withArgs = a: lift (gen.withArgs a); } else { })
           // (
             if sub == null then

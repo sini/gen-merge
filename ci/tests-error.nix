@@ -14427,6 +14427,16 @@ in
           };
           expectedError = notOf "x.j.k";
         };
+        # the same door return declared three times: each later join it answers is the override again, carried as
+        # itself, so the fold refuses it by name as at two declarations. RED (`{ k = 2; }` served) where a later join
+        # re-closes the override over a coherent copy of its check
+        test-a-door-return-whose-own-join-is-an-override-declared-three-times-names-the-override = {
+          expr = x [ (door rawExtra) (door rawExtra) (door rawExtra) ] { k = 2; };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: the option `x' has a type `attrsOf' that uses an ad-hoc `type // \\{ check = \\.\\.\\.; \\}' override, which the v2 merge protocol refuses; state the check with `addCheck' instead$";
+          };
+        };
         test-an-element-clash-names-the-element-pair = {
           expr = x [ (t.attrsOf np.int) (door (t.attrsOf np.str)) ] { k = 2; };
           expectedError = undeclared "`attrsOf' over `int' and `attrsOf' over `str', whose element types do not merge";
