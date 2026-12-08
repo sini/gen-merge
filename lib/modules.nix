@@ -2517,6 +2517,11 @@ let
       ) (strategies.lazyAttrsOf strategies.raw) [ ]
     );
   };
+  # The option names this engine serves under `_module` in every evaluation, read off the same
+  # constructor over a tree declaring nothing (`moduleOwn.serve`): names only, so no evaluation runs and
+  # no record is forced. A sibling of `engineOptionNames`, not a field of it: that record is keyed by
+  # type shape, and this one lists the names one level down, under the `_module` it holds at both.
+  engineModuleOptionNames = attrNames (moduleOwn.serve [ ] { } { })._module;
   # The base module argument names this engine supplies to a module before any caller key: the keys of
   # `declArgs` and `baseArgs` below, over every shape (positioned or not, an engine built with `lib` or
   # without), sorted. A type may refuse a caller's value only for one of these (`refusingSubmodule`):
@@ -10794,6 +10799,8 @@ in
     # The option names the engine serves beside the declared ones, for the public record of the
     # same name (lib/default.nix), built from the constructors that serve them.
     engineOptionNames
+    # The option names the engine serves under `_module`, for the public record of the same name.
+    engineModuleOptionNames
     # The base module argument names the engine supplies, read by `refusingSubmodule` (lib/default.nix).
     baseArgNames
     structuredKeys
