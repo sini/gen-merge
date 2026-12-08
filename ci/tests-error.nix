@@ -13370,7 +13370,9 @@ in
           mergeDefs = fold;
         };
         # A library constant's fold is a record stating its completion, so a copy rewriting only the
-        # fold's function keeps `completed`; the engine compares the fold slot too, raw and through `defineType`
+        # fold's function keeps `completed`; the engine compares the fold slot too. Raw, the copy keeps its witness. Through
+        # `defineType` the witness is re-minted: Lix compares the two equal (functions by object), so the fold slot
+        # decides; Nix and Determinate compare them unequal (functions by cell), so the witness alone leaves the copy uncertified.
         foldExtend = {
           attrs = t.attrs;
           optionType = t.optionType;
@@ -13396,6 +13398,82 @@ in
             "test-${k}-fold-function-copy-${dn}-refuses-outside" = refused (door (fnCopy c)) "s" k;
           }) fnDoors
         ) foldExtend;
+        # A raw `//` copy of a constant restating a narrower `admits` keeps the constant's witness and fold, so the guard
+        # compares its `admits` slot with the completion's and reads the narrower one, served inside, refused outside.
+        narrowed = {
+          attrs = {
+            ty = t.attrs // {
+              admits = v: builtins.isAttrs v && v ? a;
+            };
+            inside.a = 1;
+            outside.b = 1;
+            show = v: v;
+            shown.a = 1;
+          };
+          deferredModule = {
+            ty = t.deferredModule // {
+              admits = builtins.isAttrs;
+            };
+            inside = { };
+            outside = { ... }: { };
+            show = builtins.typeOf;
+            shown = "set";
+          };
+          optionType = {
+            ty = t.optionType // {
+              admits = v: (v.name or null) == "int";
+            };
+            inside = t.int;
+            outside = t.str;
+            show = v: v.name;
+            shown = "int";
+          };
+        };
+        narrowedCells = nixpkgsLib.concatMapAttrs (k: c: {
+          "test-${k}-copy-restating-a-narrower-admits-refuses-outside" = refused c.ty c.outside k;
+          "test-${k}-copy-restating-a-narrower-admits-serves-inside" = {
+            expr = c.show (read c.ty c.inside);
+            expected = c.shown;
+          };
+        }) narrowed;
+        # The compare's operands and forcing order. A copy whose `admits` is null aborts at the re-read, as the
+        # comparison of two key sets of different sizes leaves it uncertified. With a shared `mergeDefs` slot the
+        # record's `admits`, the left operand, is forced before the completion's, whichever name the evaluator
+        # interned first (which slot a compare forces first otherwise follows that order, so no cell here reads it).
+        nullAdmits = ty: {
+          expr = builtins.deepSeq (read (ty // { admits = null; }) 1) null;
+          expectedError = {
+            type = "TypeError";
+            msg = "^attempt to call something which is not a function but null: null";
+          };
+        };
+        sharedFold =
+          let
+            md = {
+              __functor = _: t.attrs.mergeDefs;
+              completed = C;
+            };
+            C = t.attrs // {
+              admits = abort "x";
+              mergeDefs = md;
+            };
+          in
+          t.attrs
+          // {
+            admits = throw "t";
+            mergeDefs = md;
+          };
+        operandCells = {
+          test-anything-copy-with-null-admits-aborts-at-the-re-read = nullAdmits t.anything;
+          test-unspecified-copy-with-null-admits-aborts-at-the-re-read = nullAdmits t.unspecified;
+          test-a-shared-fold-forces-the-records-admits-first = {
+            expr = builtins.deepSeq (read sharedFold { a = 1; }) null;
+            expectedError = {
+              type = "ThrownError";
+              msg = "^t$";
+            };
+          };
+        };
         # A nesting fold is the record's own only while it is the fold the record was completed with
         # (the completion's tie). A `//` copy of a submodule rewriting `threaded`, or replacing the fold whole, is
         # refused outside by the record's own check, raw, through `defineType` and as a container's element; so is an
@@ -13566,6 +13644,8 @@ in
         test-attrs-fold-function-copy-serves-inside = served (fnCopy t.attrs) { a = 1; };
       }
       // fnCells
+      // narrowedCells
+      // operandCells
       // nestCells
       // importCells;
 
