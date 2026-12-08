@@ -1481,6 +1481,60 @@ let
         }
       else
         null;
+  # ── WHICH DECLARED POSITION AN ELEMENT A FOREIGN REBUILD HANDS BACK IS FOLDED AT ──────────────────
+  # A foreign rebuild hands each element back as the record its `substSubModules` closes over, from
+  # before any refinement, so the refinement the element owes is found by its witness on the declared
+  # side. Every `sameValue.foreignForwarding` row forwards to ONE role (`forwardStep`'s foreign arm),
+  # so along a chain of such rows the element's position is a function of the container alone: the
+  # first witnessed record the chain reaches is the one declared at the element's own position, at
+  # any depth. `null` where the chain leaves the table (an unrecognised record, `attrTag`, a gen
+  # container), reaches another witness, or exhausts the fuel: no position is attributed, and nothing
+  # is refused here.
+  attributedAt =
+    fuel: e: d:
+    if !(isAttrs d) then
+      null
+    else if d ? _checkWitness then
+      (if d._checkWitness == e._checkWitness then d else null)
+    else if fuel <= 0 then
+      null
+    else
+      let
+        st = forwardStep d;
+      in
+      if st != null && st ? row then attributedAt (fuel - 1) e st.element else null;
+  # The refinement carried on an element of container `t` by its witness alone: the first declared
+  # record among `t`'s direct positions that `e`'s witness names and whose `check` is rewritten.
+  carriedElement =
+    t: e: fold:
+    let
+      nt = t.nestedTypes or { };
+      declared = prelude.attrValues nt ++ (if t ? elemType then [ t.elemType ] else [ ]);
+      rewritten = filter (
+        d: isAttrs d && d ? _checkWitness && d._checkWitness == e._checkWitness && rewritesCheck d
+      ) declared;
+    in
+    if e ? _checkWitness && rewritten != [ ] then checkedFold (head rewritten) fold else fold;
+  # The refinement an element of foreign container `t` owes, carried on its fold: the check declared
+  # at the element's own position where the chain attributes one (`attributedAt`), else
+  # `carriedElement`'s. The walk is read once per application to `(t, e)`, outside the fold's
+  # per-call arguments.
+  # ★ AN OPEN DEFECT, NOT A PRICE (the owner's parity-defect rule, 2026-10-09, rule 1): where the
+  # chain is not attributed (a container with two or more positions outside the table), one witness
+  # names every position holding the record, so `carriedElement` applies the first refined one's
+  # check to an element folded at any of them: a refusal at a position that owes none, and silence
+  # at a refined position below the container's direct ones. Neither is accepted semantics.
+  refinedFold =
+    t: e: fold:
+    let
+      a = if e ? _checkWitness then attributedAt importedTypeWalkFuel e t else null;
+    in
+    if a == null then
+      carriedElement t e fold
+    else if rewritesCheck a then
+      checkedFold a fold
+    else
+      fold;
   # Does a type forward its `getSubModules` to a nesting type's module set: a chain of forwarding steps
   # (`forwardStep`, a gen container's or a stock one's) ending at a nesting type? nixpkgs locates a module
   # set only there (`mergeOptionDecls`), and a union forwards none (`either', `oneOf'). Walked by steps,
@@ -5298,7 +5352,7 @@ let
       # element (`threadedAt`'s `merge`).
       childFold =
         ev: position: s:
-        carriedElement s.type (
+        refinedFold t s.type (
           eloc: edefs:
           mergeDefsThreaded (
             ev
@@ -5709,14 +5763,6 @@ let
       # `substSubModules` closes over, from before the refinement, so the declared element is found
       # by its witness, the one record a rewrite keeps.
       declared = prelude.attrValues nt ++ (if t ? elemType then [ t.elemType ] else [ ]);
-      carriedElement =
-        e: fold:
-        let
-          rewritten = filter (
-            d: isAttrs d && d ? _checkWitness && d._checkWitness == e._checkWitness && rewritesCheck d
-          ) declared;
-        in
-        if e ? _checkWitness && rewritten != [ ] then checkedFold (head rewritten) fold else fold;
       # The chain's threaded fold over the option's `loc` and `defs`, each element threaded under
       # `ev` at its steps below `base`, where `lv` (the level at `base`, `rB` the capture fold's
       # result there) placed it; any other element's nested-tree read refuses by name.
@@ -5926,7 +5972,7 @@ let
               # returns, such as `functionTo`'s function body) keeps its fold, and its accessor's
               # `child` refuses by name: only a nested-tree read refuses, so a member that never
               # reads the tree still answers (ADR-0025 item 1).
-              merge = carriedElement e (
+              merge = refinedFold t e (
                 if qh == null then
                   eloc: edefs:
                   let
