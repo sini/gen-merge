@@ -3347,7 +3347,10 @@ let
   carryBy =
     top: o: r:
     carryWith true top o r;
-  # `reclose` false: a record carried AS ITSELF (no declaration is owed by it) keeps its own exported `typeMerge`
+  # `reclose` false: the carried record keeps its own exported `typeMerge`. Its re-close is skipped only where the
+  # identical debt is discharged at the same boundary, in the same order: a record carried AS ITSELF (no declaration is
+  # owed by it), and `rebuildClosed.own`'s `close` of a join stating a module list, whose `rebuild` closes each of its
+  # joins and fixups over the same `joined`
   carryWith =
     reclose: top: o: r:
     let
@@ -4284,13 +4287,18 @@ let
           else
             x: x;
         close =
-          oc: x:
+          rc: oc: x:
           if isAttrs x then
             (
               let
                 # a join that is itself an ad-hoc override is refused by name, as nixpkgs' coherence guard refuses the
-                # same join; any other join owes `oc`
-                c = if adHocChecked x then carryWith false false x x else carryBy false oc x;
+                # same join; any other join owes `oc`, re-closed unless `rc` is false and `rebuild` replaces the
+                # carried record's fixup as well as its joins
+                c =
+                  if adHocChecked x then
+                    carryWith false false x x
+                  else
+                    carryWith (rc || !(isList (x.getSubModules or null))) false oc x;
               in
               owed (c // rebuild oc c)
             )
@@ -4306,7 +4314,7 @@ let
                   let
                     j = x.typeMerge f;
                   in
-                  if j == null then null else close joined j;
+                  if j == null then null else close false joined j;
               }
             else
               { }
@@ -4327,7 +4335,7 @@ let
                     if isAttrs (j.merged or null) then
                       j
                       // {
-                        merged = close joined j.merged;
+                        merged = close false joined j.merged;
                       }
                     else
                       j;
@@ -4343,7 +4351,7 @@ let
                   if isAttrs (j.merged or null) then
                     j
                     // {
-                      merged = close joined j.merged;
+                      merged = close false joined j.merged;
                     }
                   else
                     j;
@@ -4360,7 +4368,7 @@ let
                     let
                       j = x.retainedRelation.typeMerge f;
                     in
-                    if j == null then null else close joined j;
+                    if j == null then null else close false joined j;
                 };
               }
             else
@@ -4369,7 +4377,7 @@ let
           // (
             if isList (x.getSubModules or null) && x ? substSubModules then
               let
-                sub = m: close oc (x.substSubModules m);
+                sub = m: close true oc (x.substSubModules m);
               in
               {
                 substSubModules = sub;
