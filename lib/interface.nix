@@ -3266,8 +3266,13 @@ let
               imports = [ m ];
             }) t.getSubModules
           );
+      # a functor is followed to what it returns (gen-prelude's `applicability`); only a `false` verdict is
+      # unmountable, so a chain the walk's fuel does not reach is applied as nixpkgs applies it (ADR-0033)
       mountable =
-        (isFunction s || isAttrs s && s ? __functor) && isAttrs fixed && fixed ? merge && fixed ? check;
+        (isFunction s || (prelude.applicability s).verdict != false)
+        && isAttrs fixed
+        && fixed ? merge
+        && fixed ? check;
       # judged on the record as written (a re-homing disagreement), then mounted as the rebuild over
       # the real module set, whose merge is the one served, the record's own `check` riding on it
       mounted =

@@ -8325,6 +8325,38 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `nullsub' states a module set [(]`getSubModules'[)], and its `substSubModules' rebuild over that set is not an option type[.]";
           };
         };
+        # The same root whose rebuild is a functor returning no function (gen-prelude's `applicability`
+        # answers false) is refused by name too, where calling it aborts uncatchably in both engines.
+        test-a-root-whose-rebuild-is-a-functor-returning-no-function-is-refused-by-name = {
+          expr = opt (nixpkgsLib.mkOptionType {
+            name = "fnsub";
+            check = builtins.isAttrs;
+            merge = nixpkgsLib.mergeOneOption;
+            getSubModules = [ ];
+            substSubModules = {
+              __functor = _: 5;
+            };
+          }) { x = 2; };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: `evalModuleTree' at option `h': the option type `fnsub' states a module set [(]`getSubModules'[)], and its `substSubModules' rebuild over that set is not an option type[.]";
+          };
+        };
+        # A copy of a built nixpkgs submodule, its rebuild rewritten to such a functor, the same.
+        test-a-submodule-copy-whose-rebuild-is-a-functor-returning-no-function-is-refused-by-name = {
+          expr = opt (
+            np.submodule { options.x = nixpkgsLib.mkOption { type = np.int; }; }
+            // {
+              substSubModules = {
+                __functor = _: 5;
+              };
+            }
+          ) { x = 2; };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: `evalModuleTree' at option `h': the option type `submodule' states a module set [(]`getSubModules'[)], and its `substSubModules' rebuild over that set is not an option type[.]";
+          };
+        };
         # A door record stating a module set whose rebuild is not an option type is refused by
         # name, where nixpkgs aborts on the null type it mounts.
         test-a-door-root-whose-rebuild-is-not-a-type-is-refused-by-name = {
