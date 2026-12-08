@@ -2053,9 +2053,14 @@ names the pair only where that relation gives no join; a partner relation's own 
 reported in gen's words. So a nixpkgs `int` alias whose `typeMerge` answers `int`, declared after gen's
 `int`, serves what both declarations admit, and `[gt.str, Fint]` with `Fint = int // { typeMerge = _: str; }`
 merges to nixpkgs' `str` met with `Fint`'s check, refusing `"a"` and `1`. Against a **gen-native** later type (one stating `typeMergeRel`
-and no `retainedRelation`) those two relations' refusals still end the step. That is a hold, not a
-law: the leaf relation, deciding, keys a partner stating a relation by its type name where nixpkgs keys
-by functor name, and would serve where nixpkgs refuses. Every other gen relation's refusal of a later
+and no `retainedRelation`) those two relations' refusals still end the step, except where the earlier
+declaration states its author's relation over one nullary functor (no `payload`, no `wrapped`) named as
+its own type name. There the leaf relation and nixpkgs' decider read one key, so the later type decides,
+as in nixpkgs, and the author's relation is never applied: `[mkOptionType fnull, gt.int]` at 4, with
+`fnull = int` stating `typeMerge = _: null`, serves 4, and so does one whose `typeMerge` aborts.
+Elsewhere the refusal ending the step is a hold, not a law: the leaf relation, deciding, keys a partner
+stating a relation by its type name where nixpkgs keys by functor name, and would serve where nixpkgs
+refuses. Every other gen relation's refusal of a later
 type also ends the step. Where nixpkgs serves such a pair these refusals are open defects, listed
 under [Known byte-mode boundaries](#known-byte-mode-boundaries-deliberate). A foreign relation keeps the
 authority nixpkgs gives it, also over a join that drops a name an operand states, authored or
@@ -3596,8 +3601,9 @@ same modules.
 
   - two constructions of one name, `[mkOptionType { name = "int"; check = lt10; }, gt.int]` at 5, where
     each admits 5 (at 50 the refusal is the meet's: `lt10` rejects it);
-  - a foreign author relation before a gen-native type, `[mkOptionType fnull, gt.int]` at 4 with
-    `fnull = int` stating `typeMerge = _: null`, which the raw `[fnull, gt.int]` serves;
+  - a foreign author relation under a renamed type before a gen-native type, `[mkOptionType fR, gt.int]`
+    at 2 with `fR` named `fnR` over the functor `int` and stating `typeMerge = _: null`, where nixpkgs
+    serves 2 (where `fR`'s `typeMerge` aborts, gen-merge aborts with it);
   - a gen union before a nixpkgs one: gen `either int bool` before `either u8 bool` at 5 and `true`;
   - a gen `enum [ "a" ]` before a nixpkgs `enum [ "z" ]` whose relation answers its own values, at
     `"a"` and `"z"`, where nixpkgs serves each though one declaration alone refuses it, an open defect

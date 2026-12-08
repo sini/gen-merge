@@ -1899,6 +1899,16 @@ let
   # relation knows nothing of what `w` adds. The wrapping operand's relation is asked instead, with `t` as its
   # partner, and it asks its base's relation for the base join (gen-schema `refined`).
   wrapsKeyOf = w: t: w ? wraps && isAttrs w.wraps && !(t ? wraps) && keyOf (wrappedBase w) == keyOf t;
+  # A record whose retained author relation states one nullary functor (no `payload`, no `wrapped`) named as the record's
+  # own key: nixpkgs' decider keys it by that functor name and gen's leaf relation by the type name, and here the two are
+  # one, so a redeclaration step need not ask its relation (`lib/modules.nix` `bandedLeaves`). Of the functor, `name` and
+  # `payload` are what nixpkgs' decider reads of the same operand, and `wrapped` what import reads of one stating `binOp`
+  # (`functorRefusal`).
+  retainsOwnKey =
+    t:
+    (t.retainedRelation.functor.payload or null) == null
+    && (t.retainedRelation.functor.wrapped or null) == null
+    && (t.retainedRelation.functor.name or null) == keyOf t;
 
   importedDecidable =
     let
@@ -10043,6 +10053,7 @@ in
     departsWithinCarrier
     keyOf
     wrapsKeyOf
+    retainsOwnKey
     nameOf
     functorNamesOf
     moduleOwnTypeAdmits
