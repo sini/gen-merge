@@ -4799,15 +4799,14 @@ let
     t:
     let
       below = d: prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf d));
+      # `deep`: below a declared position, where `carriedElement` no longer reaches
       go =
-        fuel: ds:
+        deep: fuel:
         prelude.any (
-          d:
-          isAttrs d
-          && (if d ? _checkWitness then rewritesCheck d else fuel > 0 && go (fuel - 1) (below d))
-        ) ds;
+          d: isAttrs d && (if d ? _checkWitness then deep && rewritesCheck d else fuel > 0 && go true (fuel - 1) (below d))
+        );
     in
-    go importedTypeWalkFuel (prelude.concatMap (d: if isAttrs d && !(d ? _checkWitness) then below d else [ ]) (below t));
+    go false importedTypeWalkFuel (below t);
   openChildRefusal =
     group: loc: t:
     "gen-merge: graph: option ${
