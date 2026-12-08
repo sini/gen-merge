@@ -660,9 +660,9 @@
           # ADR-0032: a refined element read through the shared-loc arm (`entriesRead`, `childFold`), as thunks per key
           # pair between n = 100 and 300 pairs, at depth 1, 2 and 4: each read walks the forwarding chain to the
           # position's declared check once, so its cost per pair is linear in the depth and constant in n. The bounds are
-          # the landed figures in THUNKS, per evaluator family (Lix allocates more per pair on its own route), so a rise
-          # of one thunk per pair reds every column: a second walk per read lands 16 to 52 over them. An optimization
-          # lowers them in the same change.
+          # the landed figures in THUNKS, per evaluator family (Lix creates more thunks per pair on its own route), so
+          # a rise of one thunk per pair reds every column: a second walk per read lands 16 to 52 over them. An
+          # optimization lowers them in the same change.
           case $evaluatorFamily in
             Lix) bounds="d1:977 d2:1233 d4:1745" ;;
             *) bounds="d1:919 d2:1175 d4:1687" ;;
