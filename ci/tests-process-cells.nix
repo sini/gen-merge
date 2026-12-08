@@ -603,6 +603,74 @@ let
       vals = map (k: e.config.${k}) names;
     in
     builtins.deepSeq vals (builtins.length vals);
+  # n options of one type whose fold the engine guards by comparing the record's `admits` and fold with its
+  # completion's, each declared once and defined inside the type, every option's value forced through the shape's
+  # projection (a type-valued option is not deep-forced through its cyclic `completed`).
+  witnessedFoldCost =
+    shape: n:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      t = m.types;
+      id = v: v;
+      shapes = {
+        # the declared option's fold (`mergeDefsRichWith`)
+        decl-attrs = {
+          ty = t.attrs;
+          v.a = 1;
+          show = id;
+        };
+        decl-deferredModule = {
+          ty = t.deferredModule;
+          v = { };
+          show = builtins.typeOf;
+        };
+        decl-optionType = {
+          ty = t.optionType;
+          v = t.int;
+          show = v: v.name;
+        };
+        # an element's fold (`foldJudged`)
+        attrsOf-attrs = {
+          ty = t.attrsOf t.attrs;
+          v.k.a = 1;
+          show = id;
+        };
+        # a partial container's element fold (`mergeDefsPartial`), its elements forced
+        partialAttrsOf-attrs = {
+          ty = m.partialAttrsOf t.attrs;
+          v.k.a = 1;
+          show = id;
+        };
+        # one door-imported type, bound once
+        door-shared = {
+          ty = m.mkOptionType np.int;
+          v = 1;
+          show = id;
+        };
+      };
+      s = shapes.${shape};
+      names = builtins.genList (i: "o${toString i}") n;
+      e = eval [
+        {
+          options = builtins.listToAttrs (
+            map (k: {
+              name = k;
+              value = m.mkOption { type = s.ty; };
+            }) names
+          );
+        }
+        {
+          config = builtins.listToAttrs (
+            map (k: {
+              name = k;
+              value = s.v;
+            }) names
+          );
+        }
+      ];
+      vals = map (k: s.show e.config.${k}) names;
+    in
+    builtins.deepSeq vals (builtins.length vals);
   childResult =
     r: key:
     (r._evaluation.get (scope.mintNtaId {
@@ -904,6 +972,19 @@ let
     met-cost-s2-200 = metCost "s2" 200;
     met-cost-s3-100 = metCost "s3" 100;
     met-cost-s3-200 = metCost "s3" 200;
+    # A witnessed fold's cost, read by the runner as thunks per option.
+    witnessed-fold-cost-decl-attrs-100 = witnessedFoldCost "decl-attrs" 100;
+    witnessed-fold-cost-decl-attrs-200 = witnessedFoldCost "decl-attrs" 200;
+    witnessed-fold-cost-decl-deferredModule-100 = witnessedFoldCost "decl-deferredModule" 100;
+    witnessed-fold-cost-decl-deferredModule-200 = witnessedFoldCost "decl-deferredModule" 200;
+    witnessed-fold-cost-decl-optionType-100 = witnessedFoldCost "decl-optionType" 100;
+    witnessed-fold-cost-decl-optionType-200 = witnessedFoldCost "decl-optionType" 200;
+    witnessed-fold-cost-attrsOf-attrs-100 = witnessedFoldCost "attrsOf-attrs" 100;
+    witnessed-fold-cost-attrsOf-attrs-200 = witnessedFoldCost "attrsOf-attrs" 200;
+    witnessed-fold-cost-partialAttrsOf-attrs-100 = witnessedFoldCost "partialAttrsOf-attrs" 100;
+    witnessed-fold-cost-partialAttrsOf-attrs-200 = witnessedFoldCost "partialAttrsOf-attrs" 200;
+    witnessed-fold-cost-door-shared-100 = witnessedFoldCost "door-shared" 100;
+    witnessed-fold-cost-door-shared-200 = witnessedFoldCost "door-shared" 200;
     # The staged declaration passes' cost, read by the runner as the thunks the rename
     # adds over the direct definition.
     staged-cost-plain = stagedCost false;

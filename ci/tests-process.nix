@@ -106,7 +106,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost spine-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
+            prefix-keyed identity-walk met-cost witnessed-fold-cost spine-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
             graph-cost reuse-cost either-gate-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -568,6 +568,25 @@
           done
           endblk; fi
 
+          if sel witnessed-fold-cost; then blk witnessed-fold-cost 12
+          # ADR-0032: the cost of a fold the engine guards by comparing a record's `admits` and fold slots with its
+          # completion's, as thunks per option between n = 100 and 200, n options each declared once and defined
+          # inside the type: the declared option's fold, an element's, a partial container's element and a
+          # door-imported type. The bounds are the landed figures, in THUNKS (they read the same on Nix, Determinate
+          # and Lix); an optimization lowers its bound in the same change.
+          for bound in decl-attrs:56 decl-deferredModule:50 decl-optionType:57 attrsOf-attrs:84 partialAttrsOf-attrs:89 door-shared:50; do
+            shape=''${bound%%:*} max=''${bound#*:}
+            thunksOf "witnessed-fold-cost-$shape-100"
+            [ "$val" = "100" ] || die "witnessed-fold-cost-$shape-100" "expected value 100, got '$val'"
+            t100=$thunks
+            thunksOf "witnessed-fold-cost-$shape-200"
+            [ "$val" = "200" ] || die "witnessed-fold-cost-$shape-200" "expected value 200, got '$val'"
+            per=$(((thunks - t100) / 100))
+            [ "$per" -le "$max" ] || die "witnessed-fold-cost-$shape-200" "a witnessed fold ($shape) costs $per thunks per option, over its bound $max"
+            echo "witnessed-fold-cost $shape: $per thunks per option (bound $max)"
+          done
+          endblk; fi
+
           if sel spine-cost; then blk spine-cost 2
           # ADR-0032: the spine's cost over a chain of `listOf` over a submodule, as the thunks to read
           # its module set at depth 30 over depth 1. A gen container answers its own `getSubModules = null` once the rest
@@ -762,12 +781,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "108" ] || die runner "expected 108 evaluations, ran $ran"
-            echo "tests-process: 108 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "120" ] || die runner "expected 120 evaluations, ran $ran"
+            echo "tests-process: 120 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 108 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 120 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

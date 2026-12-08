@@ -1667,7 +1667,8 @@ a `//` copy that restates `admits`, or rewrites only the fold's function
 (`t.attrs // { mergeDefs = t.attrs.mergeDefs // { __functor = …; }; }`), keeps `completed` while
 its fold no longer closes over what it states, so its `admits` is read. The witness costs a call
 through the fold record (one value per fold of a constant), and on `attrs`, `deferredModule` and
-`optionType` the slot comparison costs more per option than the second `admits` read it replaces.
+`optionType` the slot comparison costs one thunk less per option than the second `admits` read it
+replaces, and up to two calls and 136 bytes more (`ci/tests-process.nix` `witnessed-fold-cost`).
 One copy is still served against its `admits`:
 a container's `//` copy that keeps its fold and restates `admits` without passing either door (raw,
 or through `types.mkType`), which is served as its fold serves. A copy that borrows another import's
