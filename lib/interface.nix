@@ -2010,7 +2010,7 @@ let
         fuel: t:
         if !(isAttrs t) then
           false
-        else if isNesting t || t ? __threadedForeign then
+        else if isNesting t || t ? __threadedForeign || t ? __openForeign then
           true
         else if t ? canNest then
           t.canNest
@@ -2037,9 +2037,20 @@ let
         fuel: t:
         fuel > 0
         && t ? carries.element
-        && !(t ? nests || t ? __threadedForeign || t ? carries.alternatives || t ? carries.moduleSet)
+        && !(
+          t ? nests
+          || t ? __threadedForeign
+          || t ? carries.alternatives
+          || t ? carries.moduleSet
+          || t ? __openForeign
+        )
         && (
-          !(t.carries.element ? carries || t.carries.element ? nests || t.carries.element ? __threadedForeign)
+          !(
+            t.carries.element ? carries
+            || t.carries.element ? nests
+            || t.carries.element ? __threadedForeign
+            || t.carries.element ? __openForeign
+          )
           && (
             ((t.carries.element.functor or { }).payload or null) ? modules
             && (t.carries.element.getSubModules or null) != null
@@ -2367,7 +2378,14 @@ let
   # opt-out `declaresNesting = false`, by name.
   homedAt =
     door: loc: t:
-    if !(isAttrs t) || t ? verify || t ? carries || t ? __threadedForeign || isNesting t then
+    if
+      !(isAttrs t)
+      || t ? verify
+      || t ? carries
+      || t ? __threadedForeign
+      || isNesting t
+      || t ? __openForeign
+    then
       t
     else if !(statesWrapped t) then
       guardedSubmodule t
@@ -2453,7 +2471,7 @@ let
           }
         )
       else if declaresNestingAt door loc t then
-        threadedForeign door loc t
+        (if foreignBelow t then threadedForeign door loc t else openForeign null null door loc t)
       else if
         !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
       then
@@ -2787,7 +2805,7 @@ let
   owesThroughForeign =
     e:
     isAttrs e
-    && !(e ? verify || e ? carries || e ? __threadedForeign || isNesting e)
+    && !(e ? verify || e ? carries || e ? __threadedForeign || isNesting e || e ? __openForeign)
     && statesWrapped e
     && !(canNest e)
     && guardedBelow e
@@ -3430,7 +3448,33 @@ let
         # re-homed as before
         (
           if importedRehomeAt door loc t == null then
-            threadedForeignWith threads door loc t
+            if foreignBelow t then
+              threadedForeignWith threads door loc t
+            else
+              openForeign (isOptionRoot site) (
+                if
+                  !(isOptionRoot site)
+                  || site ? overridden && site ? sitesAt && length (filter (x: x.decl ? type) (site.sitesAt loc)) > 1
+                then
+                  null
+                else
+                  {
+                    _file =
+                      let
+                        f = if site ? sitesAt.file && site.sitesAt.file != null then site.sitesAt.file loc else null;
+                      in
+                      if f != null then
+                        f
+                      else if site ? sitesAt then
+                        (head (filter (x: x.decl ? type) (site.sitesAt loc) ++ [ { file = "<unknown-file>"; } ])).file
+                      else
+                        "<unknown-file>";
+                    key = "";
+                    nk = "";
+                    m0 = null;
+                    content = null;
+                  }
+              ) door loc t
           else
             homedAt door loc t
         )
@@ -4933,6 +4977,202 @@ let
   # `oneOf` (or any foreign record) below a threaded container, whose rebuild dereferences its
   # stock rebuild's `null`, aborts where nixpkgs serves (204 shapes at b4b4688); a container's own
   # rebuild of a sibling is the same class. PU is not built; no construction is in view.
+  # ── OPEN CHILDREN OF A FOREIGN FOLD: SERVED AS VALUES, REFUSED AS NODES (V-β) ───────────
+  # A foreign container outside the six, declaring a gen nesting element, is folded by its own merge:
+  # rebuilt through its own `substSubModules` (`rebuiltOver`), so its `merge` and `check` are its own,
+  # and its gen element folds each call's definitions as ONE root evaluation of that nested tree
+  # (`openAccessor`), which is what the foreign merge would receive from any module system. The
+  # nested trees it folds are not nodes of the graph: the key walk records one `open` position
+  # there, and every graph read of it refuses by `openChildRefusal`. The reason is the root gap: a
+  # foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY.
+  #
+  # `rootRebuilds` is the routing site's answer to "does nixpkgs' fix-up rebuild the records below
+  # the option's root?", or `null` where the site has none (`homedAt`). At `homedRootFixed` it is
+  # fixed (`isOptionRoot site`): the record folds by its `merge`, and its own `emptyValue` is the
+  # record nixpkgs keeps there. At `homedAt` it is the accessor's: the record states `mergeDefs`, so
+  # the engine's threaded twin hands the fold its accessor and the fold asks `ev.child ev`; its own
+  # `emptyValue` is the record written, and `__openEmpty` beside it states whether the fix-up reaches
+  # it and the rebuild's empty value, which `threadedAs`' `whenEmpty` reads. A fold handed no
+  # accessor (the value-only called fold) folds as nixpkgs' unfixed fold does, with `false`.
+  # At `homedAt` the record's own `check` is the record written's, in the re-home's form, as a recognised
+  # container's re-home carries it. At `homedRootFixed` the record keeps the rebuild's: the written check rides on
+  # its fold (`checkedThreaded`), which names the container.
+  #
+  # A ROOT THE OPEN FOLD CANNOT CARRY STAYS ON THE THREADED FOLD. The open fold restores a foreign refinement only on a
+  # witnessed record at its container's declared position (`carriedElement`, by witness). A record there that states no
+  # witness and may nest (a nixpkgs container over the gen element, refined by `addCheck` or a `// { check }` or not:
+  # a foreign record's rewritten check cannot be told from its stock one) is rebuilt through its own
+  # `substSubModules`, and every check on it or below it is erased with nothing to restore it. Such a root is routed as
+  # before the open path (`threadedForeign`), so each of its cells keeps the threaded fold's answer, a named refusal
+  # where that fold refuses; the open fold never serves it unchecked. A witnessed record ends the question: a gen
+  # element is `carriedElement`'s, and a gen container carries its own element's checks.
+  foreignBelow =
+    t:
+    prelude.any (d: isAttrs d && !(d ? _checkWitness) && canNest d) (
+      prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf t))
+    );
+  openChildRefusal =
+    group: loc: t:
+    "gen-merge: graph: option ${
+      if group == null then "at the `mkOptionType' door" else "`${showOption group}'"
+    }: the nested trees at and below `${
+      if loc == null then "<the type>" else showOption loc
+    }' are folded by the foreign merge of `${nameOf t}', so they are served as the option's value and are not nodes of this evaluation's graph. This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys. Read the trees through the option's value";
+  # The open path's evaluation accessor: the export `bridge`, never `exportBridge` (whose
+  # `rootRebuilds = false` a `//` would copy silently), stating the root answer `rr`, and handing
+  # every definition a `declAt` that refuses by the exception's text. An entry that never reads
+  # `declAt` never forces it.
+  openAccessor =
+    rr: root: loc: t:
+    bridge
+    // {
+      rootRebuilds = rr;
+      child =
+        site:
+        bridge.child (
+          site
+          // {
+            defs = map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs;
+          }
+          // (if root == null then { } else { __openRoot = root; })
+        );
+    };
+  openForeign =
+    rootRebuilds: root: door: loc: t:
+    let
+      refusal = nestingImportRefusal door loc t;
+      # the element as the container's closure reads it: gen's own check, and no module set for an
+      # element that may nest
+      genFace =
+        e:
+        e
+        // {
+          check =
+            if e ? verify then
+              (v: e.verify v == null)
+            else if e ? admits then
+              e.admits
+            else
+              e.check;
+          getSubModules = if canNest e then null else e.getSubModules;
+        };
+      nt = t.nestedTypes or { };
+      checkedThreaded = checkedFold {
+        inherit (t) check;
+        description = nameOf t;
+      };
+      declared = prelude.attrValues nt ++ (if t ? elemType then [ t.elemType ] else [ ]);
+      carriedElement =
+        e: fold:
+        let
+          rewritten = filter (
+            d: isAttrs d && d ? _checkWitness && d._checkWitness == e._checkWitness && rewritesCheck d
+          ) declared;
+        in
+        if e ? _checkWitness && rewritten != [ ] then checkedFold (head rewritten) fold else fold;
+      # The empty value nixpkgs' fold reads off the element it is handed, under root answer `rr`: the
+      # export's where the fix-up rebuilds, else the copy of `e` declared at the element's position
+      # (matched by witness as `carriedElement` matches, below any foreign record the marker passes
+      # through, bounded by the walks' fuel). The root is asked first, so a rebuilding root never searches.
+      openEmpty =
+        rr: e:
+        let
+          go =
+            fuel: ds:
+            prelude.concatMap (
+              d:
+              if !(isAttrs d) then
+                [ ]
+              else if d ? _checkWitness then
+                (if d._checkWitness == e._checkWitness then [ d ] else [ ])
+              else if fuel > 0 then
+                go (fuel - 1) (
+                  prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf d))
+                )
+              else
+                [ ]
+            ) ds;
+          ws = go importedTypeWalkFuel declared;
+        in
+        if !(e ? _checkWitness) || rr || length ws != 1 then
+          e.emptyValue
+        else
+          (head ws).emptyValue or e.emptyValue;
+      rebuilt =
+        rr: root:
+        rebuiltOver refusal t (
+          e:
+          genFace e
+          // {
+            emptyValue = openEmpty rr e;
+            merge = carriedElement e (
+              eloc: edefs:
+              # the tree the element states, as the engine's threaded fold hands it (`modules.nix` `threadedWith`)
+              (
+                if
+                  e ? nests
+                  && (e.mergeDefs.completed or null) != null
+                  && e.nests != (e.mergeDefs.completed.nests or null)
+                then
+                  (
+                    ev:
+                    e.mergeDefs.threaded (
+                      ev
+                      // {
+                        child =
+                          site: ev.child (if isAttrs site && site ? nests then site // { inherit (e) nests; } else site);
+                      }
+                    )
+                  )
+                    (openAccessor rr root loc t)
+                else
+                  e.mergeDefs.threaded (openAccessor rr root loc t)
+              )
+                eloc
+                edefs
+            );
+          }
+        );
+      fold = rr: root: checkedThreaded (importedFold (rebuilt rr root));
+      base = rebuilt (if rootRebuilds == null then true else rootRebuilds) root;
+      written = t.emptyValue or { };
+      check =
+        if t.check.isV2MergeCoherent or false || isV2 t then
+          t.check
+        else
+          witnessRecord t.check // { isV2MergeCoherent = true; };
+    in
+    if !(threadsAt door loc t) then
+      throw refusal
+    else if rootRebuilds != null then
+      base
+      // {
+        __openForeign = true;
+        getSubModules = t.getSubModules or null;
+        substSubModules = t.substSubModules;
+        merge = fold rootRebuilds root;
+        emptyValue = if rootRebuilds then base.emptyValue else written;
+      }
+    else
+      base
+      // {
+        __openForeign = true;
+        getSubModules = t.getSubModules or null;
+        substSubModules = t.substSubModules;
+        inherit check;
+        merge = fold true null;
+        emptyValue = written;
+        __openEmpty = {
+          reached = rebuildsRecord t;
+          rebuilt = importedEmpty base;
+        };
+        mergeDefs = {
+          __functor = _: fold false null;
+          threaded =
+            ev:
+            fold (ev.child ev) (if ev.containerNodes or false then ev.child { rootEntry = true; } else null);
+        };
+      };
   threadedForeign =
     door: loc0: t:
     threadedForeignWith (threadsAt door loc0 t) door loc0 t;
@@ -10189,6 +10429,7 @@ in
     reachesModuleSet
     mayFoldNested
     bridge
+    openChildRefusal
     emptyAccessor
     importedCarried
     importedOffered

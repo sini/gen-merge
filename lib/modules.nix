@@ -4538,6 +4538,7 @@ let
         || !(type ? check)
         || type ? verify && type ? __typeSelf
         || type ? __threadedForeign
+        || type ? __openForeign
       then
         type.mergeDefs
       else
@@ -5663,6 +5664,17 @@ let
         prefix = site.loc;
         inherit (site.nests) specialArgs check coreShortCircuit;
       }
+      // (
+        if site ? __openRoot then
+          {
+            root = site.__openRoot // {
+              nests = site.nests;
+              collected = map site.nests.entry site.defs ++ site.nests.modules;
+            };
+          }
+        else
+          { }
+      )
       // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
     );
   # The door's EMPTY VALUE: the tree over no definitions at no position, named by the placeholder,
@@ -5763,7 +5775,7 @@ let
           # `ownFold` judges it before the called one; a threaded foreign container's
           # already rides on the fold `interface.threadedForeign` built
           else if
-            !(type ? _checkWitness || type ? __threadedForeign)
+            !(type ? _checkWitness || type ? __threadedForeign || type ? __openForeign)
             && type ? check
             && !(type ? verify && type ? __typeSelf)
           then
@@ -5781,9 +5793,18 @@ let
         # accessor itself (`evAt`), which reads the root's type off the key walk's position records, so a position read
         # with a definition pays nothing for it
         whenEmpty =
+          # an open record (`interface.openForeign`, `homedAt`'s arm) states the rebuild's empty value beside the record
+          # written: the root is asked only of a record the fix-up reaches, as the arm below asks it of a gen record
+          if type ? __openEmpty then
+            (
+              if type.__openEmpty.reached && ev.child ev then
+                type.__openEmpty.rebuilt
+              else
+                interface.importedEmpty type
+            )
           # presence first (a nesting record, or one stating gen's word, which `keptEmpty`'s rebuild branch asks), so a
           # record no rebuild reaches pays no call; every foreign field is read by `interface` (C-1)
-          if !(type ? nests || type ? whenEmpty) || !(interface.rebuildsRecord type) then
+          else if !(type ? nests || type ? whenEmpty) || !(interface.rebuildsRecord type) then
             whenEmptyOf type
           # every accessor answers, by one read: an evaluation's (`evAt`) reads its root off the key walk, the bridge's
           # states it (`rootRebuilds`; the export's `false`). The record written is read by its own field: a record
@@ -5816,6 +5837,29 @@ let
     fold loc (
       if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
         threadedUnder ev loc t
+      # UNDER THE THREADED GATE AND THE OPEN FOLD, A NESTING FOLD FOLDS THE TREE ITS RECORD STATES (the exported
+      # fold, `interface.bridged`, folds the constructor's, as nixpkgs' mount calls it). A `//` copy stating a `nests`
+      # that is not the slot its fold was completed with (`mergeDefs.completed`) states a tree its fold never closed
+      # over, and the fold hands every site its constructor's. An accessor that evaluates the site it is handed (the bridge's, `emptyChild` its mark, as
+      # `interface.emptyAccessor` reads it) is handed the record's own, its empty child too; the graph's answers from
+      # the graph (`childTree` reads `member.nests`) and is never asked. The record, its fold and its completion are
+      # untouched, so every reader of the fold's provenance reads the record as written. Spelled inline here and at
+      # `interface.openForeign`'s element, so a fold of any other record pays no call for it.
+      else if
+        ev ? emptyChild
+        && t ? nests
+        && (t.mergeDefs.completed or null) != null
+        && t.nests != (t.mergeDefs.completed.nests or null)
+      then
+        threadedAs (
+          ev
+          // {
+            child =
+              site: ev.child (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+            emptyChild =
+              site: ev.emptyChild (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+          }
+        ) t
       else
         threadedAs ev t
     );
@@ -5844,7 +5888,7 @@ let
   # predicate, read by the walk (`keyWalk`) and the fold (`unionNodeAt`).
   keyedOverAt =
     loc: t:
-    !(t ? choose || t ? __threadedForeign)
+    !(t ? choose || t ? __threadedForeign || t ? __openForeign)
     && (
       ((t.mergeDefs.container or null) == "lazyAttrsOf" && t ? carries.element)
       || (
@@ -5878,7 +5922,6 @@ let
     in
     go;
   keyedOverMemberAt = throughNullOr keyedOverAt;
-  containerMemberAt = throughNullOr containerAt;
   # THE FOLD'S HALF OF THE CONTAINER NODE, at gen's `defineType` door (generalized,
   # ADR-0039). The walk mints a node under every over-approximating container
   # that adds a step (`keyWalk`); WHAT it minted at a position is the evaluation accessor's
@@ -6050,9 +6093,19 @@ let
             if group == "container" then
               (host.reader.getHostAt "positions").group
             else
+              # an open position's record states no `group` (`openRecord`), so its group is read off the groups by
+              # name, through the tree's one index (`groupsNamed`); a closed record and the absent-position default
+              # state it, so the default is never evaluated off the open path
               (host.result._nested.positions.${group}.${builtins.toJSON site.position} or { group.type = null; })
-              .group
+              .group or (head host.result._nested.groupsNamed.${group})
           )
+      else if site ? rootEntry then
+        (
+          if group == "container" then
+            (host.reader.getHostAt "positions").group
+          else
+            head host.result._nested.groupsNamed.${group}
+        ).root or null
       else
         host.reader.getNta "nested" group (builtins.toJSON site.position) knotAttr;
   };
@@ -6099,6 +6152,23 @@ let
   # a container member included, so the walk never keys such a container in place. These are reached
   # only where the walk and `containerAt` disagree about a type, which is a gen-merge defect, not a
   # declaration's.
+  # An open position's walk record (`keyWalk`'s open arm): its key and its refusal, and every other field a
+  # reader of a position record reads refuses by that text, catchably. It states no `group`, so `evAt` reads the
+  # group by name (an `or` catches a missing attribute, never a throw).
+  openRecord =
+    r:
+    {
+      inherit (r) key open;
+    }
+    // prelude.genAttrs [
+      "loc"
+      "member"
+      "defs"
+      "address"
+      "mode"
+      "emptyRun"
+      "type"
+    ] (_: throw r.open);
   stepContainerInvariantRefusal =
     group: under: t:
     "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${t.name or "<container>"}' of nested trees below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
@@ -6126,17 +6196,39 @@ let
   # elements itself, and every other container's fold reads what the walk minted at its position
   # (`readsMintedNode`, at the `defineType` door). `nullOr` at the position itself adds no step and is
   # looked through by both, never promoted.
-  containerAt =
-    loc: t:
-    isAttrs t
-    && !(interface.isNesting t)
-    && interface.canNest t
-    && (
-      if t ? choose then
-        any (containerMemberAt loc) (t.carries.alternatives or [ ])
-      else
-        !((t.mergeDefs.container or null) == "nullOr" && t ? carries.element) && t ? split
-    );
+  # `open`: whether a union member that is an OPEN record (`interface.openForeign`: a foreign container folding gen
+  # nested trees, whose children are refused as nodes) makes the union a container. The walk and the fold read it
+  # `true` below a position (`containerAt`): such a union is a container node, whose own walk records the open
+  # position, so every graph door refuses it. At an OPTION root W4 reads it `false` (`containerAtOption`): the root
+  # is walked as it was before the open path, so the option-root divergence stays where it was. The member walk is
+  # `throughNullOr`'s, written out per predicate so it allocates no more than that walk.
+  containerAtWith =
+    open:
+    let
+      memberAt =
+        loc: t0:
+        let
+          m = interface.homedAt "evalModuleTree" loc t0;
+        in
+        if isAttrs m && (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
+          memberAt loc m.carries.element
+        else
+          open && m ? __openForeign || at loc m;
+      at =
+        loc: t:
+        isAttrs t
+        && !(interface.isNesting t)
+        && interface.canNest t
+        && (
+          if t ? choose then
+            any (memberAt loc) (t.carries.alternatives or [ ])
+          else
+            !((t.mergeDefs.container or null) == "nullOr" && t ? carries.element) && t ? split
+        );
+    in
+    at;
+  containerAt = containerAtWith true;
+  containerAtOption = containerAtWith false;
 
   # The member a union's fold folds through: `choose`, repeated through nested unions; `null` where
   # no member takes every definition (the fold's refusal).
@@ -6213,147 +6305,175 @@ let
   # Only an EXACT container's elements have their definitions forced to key them, as that
   # container's own fold forces them; an over-approximated position's definitions are a thunk,
   # read when its seed is.
-  keyWalk =
-    under: group: t: pos: loc: defs:
-    if !(isAttrs t) || !(interface.canNest t) then
-      [ ]
-    else if interface.isNesting t then
-      [
-        {
-          key = pos;
-          type = t;
-          member = t;
-          inherit loc defs;
-        }
-      ]
-    else if under != null && pos == [ ] then
-      # AT THE WALK'S OWN ROOT (an option's position, or a container node's), UNDER A CONTAINER THAT
-      # ADDED NO STEP (`unique`, `coercedTo`): the position is the one read, and its container's fold is
-      # its element's over the same definitions, so keying the element forces nothing the read does
-      # not (ADR-0039). It is walked as the root is. Below a step it is a container
-      # node (the next arm).
-      keyWalk null group t pos loc defs
-    else if pos != [ ] && containerAt loc t then
-      # Below the walk's own root (`pos != [ ]`, which `under != null` implies past the arm above).
-      if under == null && keyedOverAt loc t then
-        # KEYED OVER-APPROXIMATELY: an attribute-keyed container at an exact container's element. Its
-        # candidate keys are its definitions' attribute names, with no definedness pass, and its
-        # elements are walked in the over-approximating regime (`under = "lazyAttrsOf"`), whose
-        # positions key without forcing their definitions, and whose container elements are nodes
-        # (none of them keys over-approximately, `keyedOverAt`). The key set is taken over the container's own
-        # domain, through its fold's door (`admitsAll` over `admits`): a position with a definition
-        # outside it is refused by name where it is read, before any key under it is read, so it has
-        # none.
-        if admitsAll t.admits defs then
+  # The walk is bound once per ROOT KIND, the one fact its inputs do not carry: an OPTION's position (`nestedGroups`'
+  # `positions`) or a CONTAINER NODE's (`containerNode`). Both are walked alike, except that a union at the walk's own root counts
+  # an open member as a container member only at a node (`containerAtRoot`), and an option root walks no chosen open
+  # member. The kind is fixed per walk, never an argument: the self-calls pass nothing more.
+  keyWalkWith =
+    root:
+    let
+      containerAtRoot = if root == "node" then containerAt else containerAtOption;
+      walk =
+        under: group: t: pos: loc: defs:
+        if !(isAttrs t) || !(interface.canNest t) then
+          [ ]
+        else if t ? __openForeign then
+          # AN OPEN POSITION: a foreign container folds the nested trees here (`interface.openForeign`), so the walk
+          # records ONE position and keys nothing below it; every read of its record refuses by name (`openRecord`)
+          [
+            {
+              key = pos;
+              open = interface.openChildRefusal group loc t;
+            }
+          ]
+        else if interface.isNesting t then
+          [
+            {
+              key = pos;
+              type = t;
+              member = t;
+              inherit loc defs;
+            }
+          ]
+        else if under != null && pos == [ ] then
+          # AT THE WALK'S OWN ROOT (an option's position, or a container node's), UNDER A CONTAINER THAT
+          # ADDED NO STEP (`unique`, `coercedTo`): the position is the one read, and its container's fold is
+          # its element's over the same definitions, so keying the element forces nothing the read does
+          # not (ADR-0039). It is walked as the root is. Below a step it is a container
+          # node (the next arm).
+          walk null group t pos loc defs
+        else if pos != [ ] && containerAt loc t then
+          # Below the walk's own root (`pos != [ ]`, which `under != null` implies past the arm above).
+          if under == null && keyedOverAt loc t then
+            # KEYED OVER-APPROXIMATELY: an attribute-keyed container at an exact container's element. Its
+            # candidate keys are its definitions' attribute names, with no definedness pass, and its
+            # elements are walked in the over-approximating regime (`under = "lazyAttrsOf"`), whose
+            # positions key without forcing their definitions, and whose container elements are nodes
+            # (none of them keys over-approximately, `keyedOverAt`). The key set is taken over the container's own
+            # domain, through its fold's door (`admitsAll` over `admits`): a position with a definition
+            # outside it is refused by name where it is read, before any key under it is read, so it has
+            # none.
+            if admitsAll t.admits defs then
+              let
+                # Each key's definitions, grouped once (as `mergeTree`'s `defsByKey`), in `defs`' order, so
+                # each key is answered by a lookup rather than a scan of `defs`.
+                defsByKey = builtins.zipAttrsWith (_: vs: vs) (
+                  map (
+                    d:
+                    mapAttrs (k: value: {
+                      inherit (d) file;
+                      inherit value;
+                      at = d.at ++ [ k ];
+                    }) d.value
+                  ) defs
+                );
+              in
+              concatMap (
+                k:
+                walk "lazyAttrsOf" group (interface.homedAt "evalModuleTree" (loc ++ [ k ]) t.carries.element) (
+                  pos ++ [ k ]
+                ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
+              ) (attrNames defsByKey)
+            else
+              [ ]
+          else
+            # KEYED WHERE READ: a container in the over-approximating regime (`under != null`), or any
+            # other container at an exact container's element (a union's `choose`, a foreign container's
+            # own merge, a list's indices, which are the positions its definedness pass leaves, another
+            # split container's own `split`, or an `attrsOf` over a container, whose element's keys are
+            # that element's data). Under an exact container it is a CONTAINER NODE,
+            # whose own walk runs only when the position is read, so no sibling's read forces or splits its
+            # definitions (`unionNodeAt`).
+            [
+              {
+                key = pos;
+                type = t;
+                member = t;
+                container = true;
+                inherit loc defs;
+              }
+            ]
+        else if under == null && t ? choose && containerAtRoot loc t then
+          # At the walk's own root (an option's position, or a node's) the position IS the one read, and
+          # a union holding a container member is keyed by the member its `choose` takes, as its fold is.
           let
-            # Each key's definitions, grouped once (as `mergeTree`'s `defsByKey`), in `defs`' order, so
-            # each key is answered by a lookup rather than a scan of `defs`.
-            defsByKey = builtins.zipAttrsWith (_: vs: vs) (
-              map (
-                d:
-                mapAttrs (k: value: {
-                  inherit (d) file;
-                  inherit value;
-                  at = d.at ++ [ k ];
-                }) d.value
-              ) defs
-            );
+            c = chosenAt loc defs t;
+          in
+          if c == null then
+            [ ]
+          # At an OPTION root a chosen open member is not walked: the root keys it as `unionKeys` keys an open member,
+          # with nothing, so the option-root divergence stays where it was (the README's "directly below the union")
+          else if root == "option" && c ? __openForeign then
+            [ ]
+          else
+            walk null group c pos loc defs
+        else if t ? choose then
+          map (
+            r:
+            r
+            // {
+              type = t;
+              member = memberChain t (drop (length pos) r.key) loc defs;
+            }
+          ) (unionKeys under group t pos loc defs t)
+        else if !(t ? split) then
+          [ ]
+        else if under != null then
+          (
+            if (t.mergeDefs.container or null) == "nullOr" && t ? carries.element then
+              walk under group (interface.homedAt "evalModuleTree" loc t.carries.element) pos loc (
+                filter (d: d.value != null) defs
+              )
+            else
+              throw (stepContainerInvariantRefusal group under t)
+          )
+        else
+          let
+            name = t.name or null;
+            # `interface.keysExactly`, read inline: every container the walk splits would pay a call
+            # (`ci/tests/nesting-keys.nix` `nesting-keys-keys-exactly-census` holds the two equal)
+            exact = t.keysExactly or (name == "attrsOf" || name == "listOf" || name == "nullOr");
           in
           concatMap (
-            k:
-            keyWalk "lazyAttrsOf" group (interface.homedAt "evalModuleTree" (loc ++ [ k ]) t.carries.element) (
-              pos ++ [ k ]
-            ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
-          ) (attrNames defsByKey)
-        else
-          [ ]
-      else
-        # KEYED WHERE READ: a container in the over-approximating regime (`under != null`), or any
-        # other container at an exact container's element (a union's `choose`, a foreign container's
-        # own merge, a list's indices, which are the positions its definedness pass leaves, another
-        # split container's own `split`, or an `attrsOf` over a container, whose element's keys are
-        # that element's data). Under an exact container it is a CONTAINER NODE,
-        # whose own walk runs only when the position is read, so no sibling's read forces or splits its
-        # definitions (`unionNodeAt`).
-        [
-          {
-            key = pos;
-            type = t;
-            member = t;
-            container = true;
-            inherit loc defs;
-          }
-        ]
-    else if under == null && t ? choose && containerAt loc t then
-      # At the walk's own root (an option's position, or a node's) the position IS the one read, and
-      # a union holding a container member is keyed by the member its `choose` takes, as its fold is.
-      let
-        c = chosenAt loc defs t;
-      in
-      if c == null then [ ] else keyWalk null group c pos loc defs
-    else if t ? choose then
-      map (
-        r:
-        r
-        // {
-          type = t;
-          member = memberChain t (drop (length pos) r.key) loc defs;
-        }
-      ) (unionKeys under group t pos loc defs t)
-    else if !(t ? split) then
-      [ ]
-    else if under != null then
-      (
-        if (t.mergeDefs.container or null) == "nullOr" && t ? carries.element then
-          keyWalk under group (interface.homedAt "evalModuleTree" loc t.carries.element) pos loc (
-            filter (d: d.value != null) defs
-          )
-        else
-          throw (stepContainerInvariantRefusal group under t)
-      )
-    else
-      let
-        name = t.name or null;
-        # `interface.keysExactly`, read inline: every container the walk splits would pay a call
-        # (`ci/tests/nesting-keys.nix` `nesting-keys-keys-exactly-census` holds the two equal)
-        exact = t.keysExactly or (name == "attrsOf" || name == "listOf" || name == "nullOr");
-      in
-      concatMap (
-        e:
-        keyWalk (if exact then null else name) group (interface.homedAt "evalModuleTree" e.loc e.type)
-          (pos ++ e.step)
-          e.loc
-          (
-            addressedDefs (
-              map (
-                # A threaded foreign split hands its foreign merge `{ file; value; }` alone, so a definition
-                # that merge built carries no address back (`foreignDeclAtRefusal`); every other split is
-                # gen's own and passes the carrier through. Below a foreign split the carrier is told apart
-                # by its `at`, since the foreign merge may write an attrset `file` of its own. Tested inline:
-                # a `let` binding costs every gen-native split a thunk.
-                if t ? __threadedForeign then
-                  d:
-                  if isAttrs d.file && d.file ? at then
-                    {
-                      inherit (d.file) file;
-                      inherit (d) value;
-                      at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
-                    }
-                  else
-                    {
-                      inherit (d) file value;
-                      at = throw (foreignDeclAtRefusal group e.loc t);
-                    }
-                else
-                  d: {
-                    inherit (d.file) file;
-                    inherit (d) value;
-                    at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
-                  }
-              ) e.defs
-            )
-          )
-      ) (t.split loc (map (d: d // { file = d; }) defs));
+            e:
+            walk (if exact then null else name) group (interface.homedAt "evalModuleTree" e.loc e.type)
+              (pos ++ e.step)
+              e.loc
+              (
+                addressedDefs (
+                  map (
+                    # A threaded foreign split hands its foreign merge `{ file; value; }` alone, so a definition
+                    # that merge built carries no address back (`foreignDeclAtRefusal`); every other split is
+                    # gen's own and passes the carrier through. Below a foreign split the carrier is told apart
+                    # by its `at`, since the foreign merge may write an attrset `file` of its own. Tested inline:
+                    # a `let` binding costs every gen-native split a thunk.
+                    if t ? __threadedForeign then
+                      d:
+                      if isAttrs d.file && d.file ? at then
+                        {
+                          inherit (d.file) file;
+                          inherit (d) value;
+                          at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
+                        }
+                      else
+                        {
+                          inherit (d) file value;
+                          at = throw (foreignDeclAtRefusal group e.loc t);
+                        }
+                    else
+                      d: {
+                        inherit (d.file) file;
+                        inherit (d) value;
+                        at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
+                      }
+                  ) e.defs
+                )
+              )
+          ) (t.split loc (map (d: d // { file = d; }) defs));
+    in
+    walk;
+  keyWalkOption = keyWalkWith "option";
+  keyWalkNode = keyWalkWith "node";
 
   # A UNION's keys (v10, S1 RULED (ii)): each member that may nest, in order, at the union's own
   # position, which a union's members add no step to. A nesting member contributes that position; a
@@ -6512,92 +6632,102 @@ let
           };
           definitions = map (d: { inherit (d) file value; }) freeform.defs;
         };
-      positionsOf =
-        j: g:
-        map
-          (
-            r:
-            if emptyRun >= interface.importedTypeWalkFuel && r.defs == [ ] then
-              throw (emptyRunRefusal r.loc)
-            else
-              # `nestedPosition`'s record, and what the child's own evaluation reads besides (the v10
-              # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
-              # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
-              # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
-              {
-                inherit (r)
-                  key
-                  loc
-                  member
-                  defs
-                  ;
-                group = g;
-                address = map (d: {
-                  attr = "definitions";
-                  def = j;
-                  inherit (d) at;
-                }) r.defs;
-                mode = if r ? container then "container" else positionMode g.hostMode r.type r.key;
-                emptyRun = if r.defs == [ ] then emptyRun + 1 else 0;
-              }
-          )
-          (
-            keyWalk null g.loc
-              (
-                if
-                  g.type ? carries
-                  && !(
-                    # presence first, so a gen root that crossed nothing pays no call
-                    g.type ? substructure.mount
-                    ||
-                      (
-                        g.type ? carries.element.substructure.mount
-                        || g.type ? carries.element.carries.element.substructure.mount
-                        || g.type ? carries.element.carries.element.carries.element
-                        || g.type ? carries.element && !(g.type ? carries.element.substructure)
-                        ||
-                          g.type ? carries.element.carries.element && !(g.type ? carries.element.carries.element.substructure)
-                      )
-                      && interface.reachesModuleSet g.type
-                  )
-                then
-                  g.type
-                else
-                  interface.homedRootAt "evalModuleTree" g.loc g g.type
-              )
-              [ ]
-              g.loc
-              (
-                prelude.imap0 (
-                  i: d:
-                  d
-                  // {
-                    at = [
-                      i
-                      "value"
-                    ];
-                  }
-                ) g.definitions
-              )
-          );
+      # Each group's position records, keyed as the walk keyed them; the walk is applied in place, once per group.
       positions = listToAttrs (
         prelude.imap0 (j: g: {
           inherit (g) name;
           value = listToAttrs (
-            map (p: {
-              name = builtins.toJSON p.key;
-              value = p;
-            }) (positionsOf j g)
+            map
+              (p: {
+                name = builtins.toJSON p.key;
+                value = p;
+              })
+              (
+                map
+                  (
+                    r:
+                    if r ? open then
+                      openRecord r
+                    else if emptyRun >= interface.importedTypeWalkFuel && r.defs == [ ] then
+                      throw (emptyRunRefusal r.loc)
+                    else
+                      # `nestedPosition`'s record, and what the child's own evaluation reads besides (the v10
+                      # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
+                      # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
+                      # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
+                      {
+                        inherit (r)
+                          key
+                          loc
+                          member
+                          defs
+                          ;
+                        group = g;
+                        address = map (d: {
+                          attr = "definitions";
+                          def = j;
+                          inherit (d) at;
+                        }) r.defs;
+                        mode = if r ? container then "container" else positionMode g.hostMode r.type r.key;
+                        emptyRun = if r.defs == [ ] then emptyRun + 1 else 0;
+                      }
+                  )
+                  (
+                    keyWalkOption null g.loc
+                      (
+                        if
+                          g.type ? carries
+                          && !(
+                            # presence first, so a gen root that crossed nothing pays no call
+                            g.type ? substructure.mount
+                            ||
+                              (
+                                g.type ? carries.element.substructure.mount
+                                || g.type ? carries.element.carries.element.substructure.mount
+                                || g.type ? carries.element.carries.element.carries.element
+                                || g.type ? carries.element && !(g.type ? carries.element.substructure)
+                                ||
+                                  g.type ? carries.element.carries.element && !(g.type ? carries.element.carries.element.substructure)
+                              )
+                              && interface.reachesModuleSet g.type
+                          )
+                        then
+                          g.type
+                        else
+                          interface.homedRootAt "evalModuleTree" g.loc g g.type
+                      )
+                      [ ]
+                      g.loc
+                      (
+                        prelude.imap0 (
+                          i: d:
+                          d
+                          // {
+                            at = [
+                              i
+                              "value"
+                            ];
+                          }
+                        ) g.definitions
+                      )
+                  )
+              )
           );
         }) groups
       );
     in
-    # Every field is a binding the walk already holds, so the record costs no thunk: the per-group
+    # Every field but `groupsNamed` is a binding the walk already holds, so the record costs one thunk, the
+    # tree's group index, and `positions` applies the key walk in place rather than through a bound function,
+    # which would cost another: the per-group
     # `definitions` (`nestedDefinitions`) and the `nta.nested` product are derived where they are
     # read, and `inputs`, the groups' own inputs, is read back by `seedDeclAts` alone
     # (`nestedDeclAts`).
     {
       inherit groups positions emptySelf;
+      # The groups by name, derived once per tree and forced only where a group is read by name (an open
+      # position's, `evAt`): one lookup per read, where a filter over the groups is one scan per open position,
+      # which grows with the option count. `groupBy` keeps list order, so its head is the filter's.
+      groupsNamed = builtins.groupBy (g: g.name) groups;
       inputs = args;
       # THE EVALUATION'S OWN TYPE'S EMPTY VALUE: one empty-seed position,
       # the `type` NTA's only child, whose member is the tree's own type, so its child is the tree
@@ -7442,7 +7572,21 @@ let
             || interface.isNesting (self.getHostAt "positions").member
             || (self.getHostAt "positions").mode == "container"
           then
-            mapAttrs (_: mapAttrs (_: q: q.address)) (self.get id knotAttr)._nested.positions
+            mapAttrs (
+              _: g:
+              # read by a primop, so a closed group pays no call per position for the test
+              # a group holding an open position is a CANDIDATE GROUP: its closed positions answer by key, and a
+              # read of any other key or an enumeration refuses by the open position's text
+              if builtins.catAttrs "open" (builtins.attrValues g) == [ ] then
+                mapAttrs (_: q: q.address) g
+              else
+                scope.mkCandidates {
+                  members = mapAttrs (_: q: q.address) (
+                    builtins.removeAttrs g (filter (k: g.${k} ? open) (attrNames g))
+                  );
+                  incomplete = head (builtins.catAttrs "open" (builtins.attrValues g));
+                }
+            ) (self.get id knotAttr)._nested.positions
           else
             { };
         # ITS MODULE GRAPH: every tree, the root and each nested one, mints the
@@ -7592,7 +7736,7 @@ let
       p = self.getHostAt "positions";
       # Its definitions off the host's position record, as a tree's (`childTree`, arm (B)).
       defs = map (d: { inherit (d) file value; }) p.defs;
-      records = keyWalk null p.loc p.member [ ] p.loc (
+      records = keyWalkNode null p.loc p.member [ ] p.loc (
         prelude.imap0 (
           i: d:
           d
@@ -7607,29 +7751,33 @@ let
       positions.container = listToAttrs (
         map (r: {
           name = builtins.toJSON r.key;
-          value = {
-            inherit (r)
-              key
-              loc
-              member
-              defs
-              ;
-            inherit (p) group;
-            address = map (d: {
-              attr = "definitions";
-              def = 0;
-              inherit (d) at;
-            }) r.defs;
-            mode =
-              if r ? container then
-                "container"
-              else
-                positionMode {
-                  carried = false;
-                  strict = false;
-                } r.type r.key;
-            emptyRun = if r.defs == [ ] then p.emptyRun + 1 else 0;
-          };
+          value =
+            if r ? open then
+              openRecord r
+            else
+              {
+                inherit (r)
+                  key
+                  loc
+                  member
+                  defs
+                  ;
+                inherit (p) group;
+                address = map (d: {
+                  attr = "definitions";
+                  def = 0;
+                  inherit (d) at;
+                }) r.defs;
+                mode =
+                  if r ? container then
+                    "container"
+                  else
+                    positionMode {
+                      carried = false;
+                      strict = false;
+                    } r.type r.key;
+                emptyRun = if r.defs == [ ] then p.emptyRun + 1 else 0;
+              };
         }) records
       );
       # the node's own accessor, published beside its value: a foreign chain's one fold, run at its
@@ -9763,7 +9911,7 @@ let
                   && f ? mergeDefs
                   && isAttrs f.mergeDefs
                   && !(f.mergeDefs ? unchecked)
-                  && !(f ? choose || f ? __threadedForeign)
+                  && !(f ? choose || f ? __threadedForeign || f ? __openForeign)
                   && f ? carries.element
                   && (f.mergeDefs.container or null == "attrsOf" || f.mergeDefs.container or null == "lazyAttrsOf")
                   && f.mergeDefs == (f.mergeDefs.completed.mergeDefs or null);
