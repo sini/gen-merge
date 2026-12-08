@@ -658,11 +658,16 @@
 
           if sel childfold-cost; then blk childfold-cost 6
           # ADR-0032: a refined element read through the shared-loc arm (`entriesRead`, `childFold`), as thunks per key
-          # pair between n = 100 and 300 pairs, at depth 1, 2 and 4: the host's child walks the forwarding chain to the
-          # position's declared check once per call, so its cost per pair is linear in the depth and constant in n. A walk
-          # re-run per element call, or one that grows with the sites, reds it. The bounds are the landed figures under the
-          # evaluator reading highest (Lix), in THUNKS; an optimization lowers them in the same change.
-          for bound in d1:977 d2:1233 d4:1745; do
+          # pair between n = 100 and 300 pairs, at depth 1, 2 and 4: each read walks the forwarding chain to the
+          # position's declared check once, so its cost per pair is linear in the depth and constant in n. The bounds are
+          # the landed figures in THUNKS, per evaluator family (Lix allocates more per pair on its own route), so a rise
+          # of one thunk per pair reds every column: a second walk per read lands 16 to 52 over them. An optimization
+          # lowers them in the same change.
+          case $evaluatorFamily in
+            Lix) bounds="d1:977 d2:1233 d4:1745" ;;
+            *) bounds="d1:919 d2:1175 d4:1687" ;;
+          esac
+          for bound in $bounds; do
             d=''${bound%%:*} max=''${bound#*:}
             thunksOf "childfold-cost-$d-100"
             [ "$val" = "200" ] || die "childfold-cost-$d-100" "expected value 200, got '$val'"
@@ -670,8 +675,8 @@
             thunksOf "childfold-cost-$d-300"
             [ "$val" = "600" ] || die "childfold-cost-$d-300" "expected value 600, got '$val'"
             per=$(((thunks - t100) / 200))
-            [ "$per" -le "$max" ] || die "childfold-cost-$d-300" "a refined element read through the shared-loc arm costs $per thunks per key pair at $d, over its bound $max; ADR-0032: a rise is authorized only after a minimality attempt, re-anchored in the landing commit"
-            echo "childfold-cost $d: $per thunks per key pair (bound $max)"
+            [ "$per" -le "$max" ] || die "childfold-cost-$d-300" "a refined element read through the shared-loc arm costs $per thunks per key pair at $d, over its bound $max ($evaluatorFamily); ADR-0032: a rise is authorized only after a minimality attempt, re-anchored in the landing commit"
+            echo "childfold-cost $d: $per thunks per key pair (bound $max, $evaluatorFamily)"
           done
           endblk; fi
 

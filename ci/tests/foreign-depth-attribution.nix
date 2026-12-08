@@ -58,6 +58,24 @@ in
         dc = l2;
       };
     };
+    # two entries at one key, read through the shared-loc arm: the passing twin keeps both
+    test-a-passing-refinement-keeps-two-entries-at-one-key = {
+      expr = f.shared true;
+      expected = {
+        sh1 = [
+          { k0 = e; }
+          { k0 = e; }
+        ];
+        sh2 = [
+          { k0 = [ e ]; }
+          { k0 = [ e ]; }
+        ];
+        sh4 = [
+          { k0 = [ [ [ e ] ] ]; }
+          { k0 = [ [ [ e ] ] ]; }
+        ];
+      };
+    };
     test-a-two-position-container-serves-its-unrefused-cells = {
       expr = {
         P1Tl = (pT "l").P1;

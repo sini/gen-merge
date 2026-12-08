@@ -1,7 +1,7 @@
 # The error-plane half of `tests/foreign-depth-attribution.nix`: a nixpkgs `addCheck` over a gen submodule, below a
 # chain of nixpkgs containers that each forward one role, refuses at any depth with the check's own reason naming the
-# definition's file; `functionTo`'s passing twin still refuses by exposure, as it did; and the two-position
-# container's refusals keep the depth-1 head rule's verdict and text.
+# definition's file, also where two entries share one key; `functionTo`'s passing twin still refuses by exposure, as
+# it did; and the two-position container's refusals keep the depth-1 head rule's verdict and text.
 #
 # ★ OPEN DEFECTS, NOT ACCEPTED SEMANTICS (parity-defect rule 1; no ADR-0025 or ADR-0034 exception): `P1F.l` and
 # `PQF.r` refuse at a position that owes no check (one witness names every position of the two-position container).
@@ -56,6 +56,10 @@ in
     test-functionTo-listOf-passing-refuses-by-exposure = unexposed T.fn "o\\.${body}\\.${entry}";
     test-functionTo-attrListOf-passing-refuses-by-exposure = unexposed T.fA "o\\.${body}\\.k";
     test-functionTo-below-a-gen-attrsOf-passing-refuses-by-exposure = unexposed T.UfN "o\\.j\\.${body}\\.${entry}";
+    # two entries at one key, read through the shared-loc arm (`childFold`): depth 1 is the control, a direct position
+    test-two-entries-at-one-key-depth-1-refuses = refused (f.shared false).sh1 "o\\.k0";
+    test-two-entries-at-one-key-depth-2-refuses = refused (f.shared false).sh2 "o\\.k0\\.${entry}";
+    test-two-entries-at-one-key-depth-4-refuses = refused (f.shared false).sh4 "o\\.k0\\.${entry}\\.${entry}\\.${entry}";
     # the two-position container: the depth-1 head rule's verdicts
     test-a-two-position-container-refuses-at-its-refined-position = refused (pF "r").P1 "o\\.r";
     test-a-two-position-container-refuses-at-its-refined-direct-position = refused (pF "l").PQ "o\\.l";

@@ -129,6 +129,30 @@ in
       d = [ { k = [ e ]; } ];
     };
   };
+  # two entries at ONE key below `attrListOf` (a loc they share), at depth 1, 2 and 4: each is read through the
+  # shared-loc arm, where the host's child folds it (`entriesRead`, `childFold`), not the element's own merge
+  shared =
+    c:
+    let
+      two = v: [
+        { k0 = v; }
+        { k0 = v; }
+      ];
+    in
+    {
+      sh1 = cell {
+        ty = np.attrListOf (ck c);
+        d = two e;
+      };
+      sh2 = cell {
+        ty = np.attrListOf (np.listOf (ck c));
+        d = two [ e ];
+      };
+      sh4 = cell {
+        ty = np.attrListOf (np.listOf (np.listOf (np.listOf (ck c))));
+        d = two [ [ [ e ] ] ];
+      };
+    };
   # the two-position container: `P1` at the option root, `P2` below `attrListOf`, `PQ` refining `l` beside a
   # `listOf S` at `r`; `pos` is the position the definition reaches
   pairs = c: pos: {
