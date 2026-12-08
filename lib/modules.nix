@@ -1307,6 +1307,26 @@ let
       interface.carriedAtDepth true r.declaredTypes (
         if !(r.single or false) && ms == [ ] then r.upTo.merged else sub.rebuild ms
       );
+  # A record's `element` (`interface.carriedAt`), a gen record's read off its `carries` with nothing bound on the way
+  roleElementOf =
+    t:
+    if t ? carries && !(t ? retainedRelation) then
+      t.carries.element or null
+    else
+      interface.carriedAt "element" t;
+  # the first met record down a carried `element` chain from `x` (itself first), or `null`: the declaration fold's role
+  # trigger (`mergeDeclaredTypes`), asked at every step over an unmet accumulator, so it binds nothing on its way down
+  firstMetRole =
+    fuel: x:
+    if x == null then
+      null
+    else if x ? __meetJoin then
+      x
+    else if fuel > 0 then
+      firstMetRole (fuel - 1) (roleElementOf x)
+    else
+      null;
+  typeWalkFuel = interface.importedTypeWalkFuel;
   # The list, in AUTHORED order; stops at the first refusing step. A one-element list is itself.
   #
   # ★ THE ACCUMULATOR'S DEBT IS THE FOLD'S, NOT THE RECORD'S. A met record
@@ -1367,6 +1387,38 @@ let
         # each declaration's one-value key (`closuresFirst`, as `metWith`'s one-value test reads it), read only by a met
         # step and shared by every step that reads it
         ks = map keyOf ts;
+        # an accumulator whose top is unmet and whose first met `element` down the carried chain (`firstMetRole`) is a
+        # record this fold built: one that is no declaration's own record at that depth (`rolesAt`, the declarations'
+        # roles there, their keys read once per fold) and holds nothing (a step over a held accumulator holds without the
+        # debt, ADR-0039 THE MEET). Its step owes the fold's debt, as a step over an accumulator met at its top does, so no
+        # later step owes the met role's whole check (ADR-0039 THE MEET: "never its accumulated carrier's check")
+        rolesAt =
+          ds:
+          let
+            es = map (d: if d == null then null else roleElementOf d) ds;
+          in
+          {
+            keys = map (e: if e == null then null else keyOf e) es;
+            el = rolesAt es;
+          };
+        declaredRoles = rolesAt ts;
+        roleBuilt =
+          fuel: roles: t:
+          let
+            x = roleElementOf t;
+          in
+          x != null
+          && (
+            if x ? __meetJoin then
+              !(x ? holds) && !(builtins.elem (keyOf x) roles.keys)
+            else
+              fuel > 0 && roleBuilt (fuel - 1) roles.el x
+          );
+        builtAtRole =
+          t:
+          !(t ? __meetJoin)
+          && firstMetRole typeWalkFuel (roleElementOf t) != null
+          && roleBuilt typeWalkFuel declaredRoles t;
         # a debt extended by the declaration at `j`, owed as `d` (its own-step form, ADR-0039 THE MEET: a declaration's
         # relativisation to its own parameters is the step's where it meets), one per value (`ks`, the declarations' keys),
         # in folding order; a later step owes them as they are (`rewrites.ds`, `interface.metWith.metWith`)
@@ -1502,7 +1554,7 @@ let
             # a met record is built by this step where it is neither operand (an operand that is one is a declaration)
             ctorOf = x: x ? __meetJoin && (!structured || keyOf x != k && keyOf x != pb);
           in
-          if !(ctorOf t) then
+          if !(ctorOf t) && !(builtAtRole t) then
             r
           else
             let
@@ -1520,13 +1572,27 @@ let
               # a role is a declaration's own where its record is one of the debt's at that role (`unapplicable`)
               declaredAt = node: x: builtins.elem (keyOf x) node.unapplicable;
               u = inline t;
-              e = interface.carriedAt "element" u;
               al = interface.carriedAt "alternatives" u;
-              re =
-                if e != null && e ? __meetJoin && !(declaredAt checkedTypes.bNames.el.node e) then
-                  interface.rebuiltOverAt "element" (inline e) u
+              # the first met `element` down the carried chain, unwound, and each role above it rebuilt over the one below
+              sealAt =
+                fuel: band: x:
+                let
+                  y = interface.carriedAt "element" x;
+                in
+                if y == null then
+                  null
+                else if y ? __meetJoin then
+                  (if declaredAt band.el.node y then null else interface.rebuiltOverAt "element" (inline y) x)
+                else if fuel > 0 then
+                  (
+                    let
+                      s = sealAt (fuel - 1) band.el y;
+                    in
+                    if s == null then null else interface.rebuiltOverAt "element" s x
+                  )
                 else
                   null;
+              re = sealAt interface.importedTypeWalkFuel checkedTypes.bNames u;
             in
             {
               merged = t;
@@ -1625,7 +1691,12 @@ let
             r
           else
             library.markShared (library.spelledRead r i acc.merged (library.elemsOf (i + 1)))
-        else if !(acc.merged ? __meetJoin) then
+        else if
+          !(acc.merged ? __meetJoin)
+          && (
+            firstMetRole typeWalkFuel (roleElementOf acc.merged) == null || !(library.builtAtRole acc.merged)
+          )
+        then
           declaredPair (builtins.elemAt ts i) acc.merged
         else
           # the step before built it, and neither of its operands carried `__meetJoin` (`later`: `declaredPair`'s record
