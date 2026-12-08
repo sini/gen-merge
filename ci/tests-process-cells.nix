@@ -315,6 +315,43 @@ let
         ]).config.o;
     in
     builtins.length (builtins.filter (k: o.${k} == [ ]) keys);
+  # n key pairs of nixpkgs' `attrListOf` over a passing `addCheck` on a gen submodule, at depth d (1, 2 or 4, the
+  # levels below it nixpkgs `listOf`s), each key defined twice: two entries at one loc, so every element is read
+  # through the shared-loc arm and folded by the host's child (`entriesRead`, `childFold`), where the check owed at
+  # its position is found by walking the chain. The runner reads the process's thunks at n = 100 and 300.
+  childFoldCost =
+    d: n:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      sub = m.types.submodule {
+        options.a = m.mkOption {
+          type = m.types.str;
+          default = "x";
+        };
+      };
+      wrap = k: el: if k == 0 then el else np.listOf (wrap (k - 1) el);
+      leaf = k: v: if k == 0 then v else [ (leaf (k - 1) v) ];
+      v = leaf (d - 1) { a = "y"; };
+      o =
+        (eval [
+          { options.o = m.mkOption { type = np.attrListOf (wrap (d - 1) (np.addCheck sub (_: true))); }; }
+          {
+            config.o = builtins.concatMap (
+              i:
+              let
+                e = {
+                  "k${toString i}" = v;
+                };
+              in
+              [
+                e
+                e
+              ]
+            ) (builtins.genList (i: i) n);
+          }
+        ]).config.o;
+    in
+    builtins.length (builtins.deepSeq o o);
   # n positioned children of an `attrsOf` submodule, each reading one site that re-evaluates its published
   # module set: its `moduleType` reused as an option type, `extendModules`, or
   # `moduleType.emptyValue`. On gen's engine, or on nixpkgs' (the reference arm), over one construction.
@@ -788,6 +825,14 @@ let
     # A discharged read of a declared option's key, read by the runner as thunks per key.
     empty-read-cost-100 = emptyReadCost 100;
     empty-read-cost-400 = emptyReadCost 400;
+    # A refined element read through the shared-loc arm, read by the runner as thunks per key pair at depth 1, 2
+    # and 4.
+    childfold-cost-d1-100 = childFoldCost 1 100;
+    childfold-cost-d1-300 = childFoldCost 1 300;
+    childfold-cost-d2-100 = childFoldCost 2 100;
+    childfold-cost-d2-300 = childFoldCost 2 300;
+    childfold-cost-d4-100 = childFoldCost 4 100;
+    childfold-cost-d4-300 = childFoldCost 4 300;
     # A re-evaluated published module set's cost, read by the runner as thunks per child on
     # gen's engine against nixpkgs'.
   }
