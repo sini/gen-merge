@@ -6749,6 +6749,41 @@ in
             msg = "^‘mkIf’ called with a non-Boolean condition$";
           };
         };
+        test-module-args-a-read-argument-is-refused-by-name = {
+          expr =
+            (gm.evalModuleTree { } [
+              {
+                options.x = gm.mkOption {
+                  type = t.int;
+                  default = 0;
+                };
+              }
+              { _module.args = gm.mkIf "yes" (gm.mkForce { foo = 1; }); }
+              ({ foo, ... }: { config.x = foo; })
+            ]).config.x;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^‘mkIf’ called with a non-Boolean condition$";
+          };
+        };
+        test-module-args-the-priority-fold-refuses-by-name = {
+          expr =
+            (gm.evalModuleTree { } [
+              {
+                options.x = gm.mkOption {
+                  type = t.int;
+                  default = 0;
+                };
+              }
+              { _module.args = gm.mkForce { bar = 2; }; }
+              { _module.args = gm.mkIf "yes" (gm.mkForce { foo = 1; }); }
+              ({ foo, ... }: { config.x = foo; })
+            ]).config.x;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^‘mkIf’ called with a non-Boolean condition$";
+          };
+        };
         test-the-path-twin-refuses-by-name = {
           expr = force (priority.dischargePropertiesAt (gm.mkIf "yes" 1));
           expectedError = {
