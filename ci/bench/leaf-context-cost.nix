@@ -16,7 +16,12 @@
 #   len          one `str` option defined N times by one string of 2^L characters carrying a context, on
 #                nixpkgs' engine (`np`, the exported `leafFold`) or gen-merge's (`gen`, `mergeLeaf`). Shapes
 #                `ctx` (every definition carries it) and `mix` (alternately with and without). The strings
-#                are built once, outside the fold, so every N pays them alike.
+#                are built once, outside the fold, so every N pays them alike. Site `key` is the same string at
+#                one key of a gen `types.attrs` option, so the fold is the per-key union (`unionAgreeing`).
+#   key          one gen `types.attrs` option, W keys each defined by N modules, the value forced: the per-key
+#                fold (`lib/modules.nix` `unionAgreeing`). Shapes `int`, `str` (context-free), `strCtx` and
+#                `strMix` as above. `libDir` names the engine's `lib/` (default this tree's), so the sweep reads
+#                the fold against its base on one fixture.
 #
 # RUN (per arm; the sweep, with its bounds, is `leaf-context-cost.sh`):
 #   nix-instantiate --eval --strict --json --argstr arm slot --argstr shape strMix --argstr w 200 --argstr n 3 ./ci/bench/leaf-context-cost.nix
@@ -28,6 +33,7 @@
   d ? "1",
   site ? "np",
   len ? "12",
+  libDir ? "",
 }:
 let
   fromLock =
@@ -51,7 +57,7 @@ let
   genTypes = import "${fromLock "gen-types"}" { inherit prelude; };
   genMemo = import "${fromLock "gen-memo"}" { inherit prelude; };
   genScope = import "${fromLock "gen-scope"}" { inherit prelude; };
-  gm = import ../../lib {
+  gm = import (if libDir == "" then ../../lib else /. + libDir) {
     inherit prelude;
     types = genTypes;
     memo = genMemo;
@@ -118,6 +124,25 @@ let
     in
     builtins.deepSeq v (builtins.length (builtins.attrNames v));
 
+  perKey =
+    let
+      keys = builtins.genList (i: "k${toString i}") W;
+      val =
+        {
+          int = _: 7;
+          str = _: "s";
+          strCtx = _: ctxS;
+          strMix = j: if odd j then builtins.unsafeDiscardStringContext ctxS else ctxS;
+        }
+        .${shape};
+      m = [
+        { options.x = gm.mkOption { type = gm.types.attrs; }; }
+      ]
+      ++ builtins.genList (j: { config.x = lib.genAttrs keys (_: val j); }) N;
+      x = (gm.evalModuleTree { } m).config.x;
+    in
+    builtins.deepSeq x (builtins.length (builtins.attrNames x));
+
   # 2^L characters by doubling, so the fixture holds no large list
   long =
     let
@@ -127,13 +152,19 @@ let
       strs = builtins.genList (
         i: if shape == "ctx" then withCtx else (if odd i then plain else withCtx)
       ) N;
-      m = [
-        { options.x = (if site == "np" then lib else gm).mkOption { type = gm.types.str; }; }
-      ]
-      ++ map (v: { config.x = v; }) strs;
+      m =
+        if site == "key" then
+          [ { options.x = gm.mkOption { type = gm.types.attrs; }; } ] ++ map (v: { config.x.k = v; }) strs
+        else
+          [
+            { options.x = (if site == "np" then lib else gm).mkOption { type = gm.types.str; }; }
+          ]
+          ++ map (v: { config.x = v; }) strs;
       x =
         if site == "np" then
           (lib.evalModules { modules = m; }).config.x
+        else if site == "key" then
+          (gm.evalModuleTree { } m).config.x.k
         else
           (gm.evalModuleTree { } m).config.x;
     in
@@ -150,5 +181,7 @@ else if arm == "twin" then
   freeform npTwin
 else if arm == "len" then
   long
+else if arm == "key" then
+  perKey
 else
   throw "unknown arm"
