@@ -2326,7 +2326,11 @@ the declaring module's anchor, the option path and the structural path the disch
 engine no reorder of keyed or path modules moves. Mounted through nixpkgs' `lib.evalModules`, the export
 bridge is handed only `{ file; value; }` per definition, with no module key, so there the anchor is the
 definition's index in nixpkgs' hand-over order and moves when the modules are reordered, keyed and path
-modules included. Such a type may also state `nests.locOf = loc: d: …`. It is
+modules included. Where that root holds ONE definition (every stock `listOf` or `attrListOf` item, an option
+defined once), the index tells no two such calls apart, so the anchor also carries the definition's declaration
+coordinate, `{ decl = … }`: the source positions of its value's attributes, or the path of a path value. Two
+different declarations are then two addresses; one declaration reached twice is one, and a function value, which
+has no position, gets no coordinate (ADR-0025 item 1). Such a type may also state `nests.locOf = loc: d: …`. It is
 opt-in, and read only together with `declAt` and only for a child over ONE seed: `loc` is the merge
 position and `d` that seed's `{ file; value; declAt; }`, and the list it returns is the child tree's
 `prefix`. So the child's option locs, the positions its messages name and its default `name` render

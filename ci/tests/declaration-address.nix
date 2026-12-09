@@ -269,6 +269,19 @@ let
         { b.inner = [ { tag = "b"; } ]; }
       ];
     }).config.b.inner;
+  bridgeReadTwo =
+    (nixpkgsLib.evalModules {
+      modules = [
+        {
+          options.b = nixpkgsLib.mkOption {
+            type = elemWith false [ ];
+            default = { };
+          };
+        }
+        { b.inner = [ { tag = "b"; } ]; }
+        { b.inner = [ { tag = "c"; } ]; }
+      ];
+    }).config.b.inner;
   # A type stating `nests.locOf` beside `declAt`: its tree's prefix renders the record the hook is
   # handed, so the tree's `name` shows whether the hook was read and what it received.
   LocOf =
@@ -785,14 +798,52 @@ in
         ];
       };
     };
-    # C4: a root a foreign engine mints through the export bridge states no anchor, so its addresses are the ones it
-    # always had and nixpkgs-mount keys do not move (whether to mark bridge roots is a separate question).
-    # RED: the anchor stamped in `interface.bridge.child` instead of `openAccessor.child`.
+    # C4: a root a foreign engine mints through the export bridge states no `{ open }` anchor: its address opens on its
+    # seed's `a:<i>`. A ONE-seed root's `a:1` tells no two calls apart, so it carries its seed's declaration coordinate
+    # next (`{ decl }`, `declAnchorOf`; ADR-0025 item 1), asserted as a relation: the coordinate's text is the
+    # declaring file's, which differs per evaluation under lazy trees.
+    # RED: the anchor stamped in `interface.bridge.child` instead of `openAccessor.child`; the coordinate dropped.
     test-a-bridge-root-is-not-anchored = {
-      expr = atOf bridgeRead;
+      expr = map (
+        e:
+        let
+          c = builtins.elemAt e.at 1;
+        in
+        {
+          inherit (e) tag;
+          head = builtins.head e.at;
+          coordinated = builtins.isAttrs c && builtins.attrNames c == [ "decl" ];
+          rest = builtins.tail (builtins.tail e.at);
+        }
+      ) (atOf bridgeRead);
       expected = [
         {
           tag = "b";
+          head = "a:1";
+          coordinated = true;
+          rest = [
+            "inner"
+            0
+          ];
+        }
+      ];
+    };
+    # A bridge root over TWO definitions already tells them apart by `a:<i>` (nixpkgs hands the later module's
+    # definition first), so it carries no coordinate: its addresses are the ones it always had.
+    # RED: the coordinate given to every bridge seed.
+    test-a-two-seed-bridge-root-keeps-its-addresses = {
+      expr = atOf bridgeReadTwo;
+      expected = [
+        {
+          tag = "b";
+          at = [
+            "a:2"
+            "inner"
+            0
+          ];
+        }
+        {
+          tag = "c";
           at = [
             "a:1"
             "inner"

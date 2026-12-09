@@ -511,8 +511,9 @@ process cells `one-eval-*` and `candidate-modules*` (`ci/tests-process.nix`).
 
 - **An open child's declaration addresses sit under its call's anchor `{ open = <loc>; }`** (README, the
   `nests.declAt` paragraph's last sentences; ADR-0012's exception, ADR-0034's rider). Stamped by `openAccessor.child`
-  and never by the export bridge (a root a foreign engine mints keeps its addresses,
-  `test-a-bridge-root-is-not-anchored`), carried on the child's knot, read once at the child's address-tree root
+  and never by the export bridge (a root a foreign engine mints opens on its seed's `a:<i>`, and only a one-seed
+  root adds its seed's declaration coordinate `{ decl }`, ADR-0025 item 1; `test-a-bridge-root-is-not-anchored`,
+  `test-a-two-seed-bridge-root-keeps-its-addresses`), carried on the child's knot, read once at the child's address-tree root
   (`seedDeclAts`' `addrsFor`): +0 per nested tree and +0 per non-open root (process row `declat-read-cost`), +1 thunk
   per open call on the site and +1 on its knot (`declat-path-cost` open, 943). Two enumerated limits (ADR-0025
   item 1, den-ag-design `den-hoag-ic2h2`): the anchor is the call's `loc`, so under a foreign `listOf` it is the
