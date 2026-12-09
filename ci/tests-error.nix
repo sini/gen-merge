@@ -4755,7 +4755,38 @@ in
         expr = builtins.deepSeq (genMergeWithScope { eval = x: x; }).evalModuleTree null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: declares a `scope' with no mkRoots, vertex, empty — the evaluator terms this engine drives the module-tree knot through$";
+          msg = "^gen-merge: declares a `scope' with no mkRoots, graph.node, mkKinds, mkKind, mintNtaId, decodeNta, graph.empty — the evaluator terms this engine drives the module-tree knot through$";
+        };
+      };
+      # A NESTED term is a path, named as gen-scope publishes it: the real evaluator with one graph
+      # constructor taken out of its namespace is refused for that path alone, not for `graph`.
+      test-a-scope-missing-a-nested-term-refuses-naming-its-path = {
+        expr =
+          builtins.deepSeq
+            (genMergeWithScope (genScope // { graph = removeAttrs genScope.graph [ "node" ]; })).evalModuleTree
+            null;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: declares a `scope' with no graph.node — the evaluator terms this engine drives the module-tree knot through$";
+        };
+      };
+      # A path through a value that is not a record is absent, every term under it named.
+      test-a-scope-whose-graph-is-no-record-refuses-naming-the-terms-under-it = {
+        expr = builtins.deepSeq (genMergeWithScope (genScope // { graph = 5; })).evalModuleTree null;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: declares a `scope' with no graph.node, graph.empty — the evaluator terms this engine drives the module-tree knot through$";
+        };
+      };
+      # The minting knot's terms are the door's too: without them the root evaluation aborted inside
+      # the knot (`attribute 'mkKinds' missing`), uncatchably.
+      test-a-scope-missing-a-minting-term-refuses-naming-it = {
+        expr =
+          builtins.deepSeq (genMergeWithScope (removeAttrs genScope [ "mkKinds" ])).evalModuleTree
+            null;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: declares a `scope' with no mkKinds — the evaluator terms this engine drives the module-tree knot through$";
         };
       };
       # The `null` arm is separate because it is the one a caller reaches by wiring a dependency

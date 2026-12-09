@@ -7365,8 +7365,8 @@ let
   knotId = "module-tree";
   knotAttr = "result";
   knotScope = scope.mkRoots {
-    parentGraph = scope.vertex knotId;
-    importGraph = scope.empty;
+    parentGraph = scope.graph.node knotId;
+    importGraph = scope.graph.empty;
     decls.${knotId} = { };
   };
   #
@@ -7387,8 +7387,8 @@ let
   # (the registry crossing the door); a root pays it once for every tree it holds.
   knotKindName = "module-tree";
   knotScopeMinting = scope.mkRoots {
-    parentGraph = scope.vertex knotId;
-    importGraph = scope.empty;
+    parentGraph = scope.graph.node knotId;
+    importGraph = scope.graph.empty;
     decls.${knotId} = { };
     kindById.${knotId} = knotKindName;
     kinds = scope.mkKinds [
