@@ -4903,9 +4903,12 @@ let
       # uncatchably (`attribute 'k' missing`). The refusal holds the cell above an abort or a silent
       # value (rule 3) until a construction serves nixpkgs' value without forcing a sibling's
       # definedness nixpkgs does not force.
-      # `c`'s FACTS (`nestFacts`) ride along as `fc`: each record's `canNest` is read off the FACTS its
-      # parent holds at the forward step's key, reused only uncut, else walked afresh (`factsOf`), so a
-      # chain's suffix is walked once per chain rather than once per level
+      # `c`'s FACTS (`nestFacts`) ride along as `fc`, `null` where no walk has been taken yet: each
+      # level's `canNest` is read off the FACTS its parent holds at the forward step's key, reused only
+      # uncut, else walked afresh, so a chain's suffix is walked once per chain rather than once per
+      # level. The two readings (a child's FACTS by key; a level's FACTS, reused or walked afresh) are
+      # written where they are read rather than bound per call, and a step that holds no FACTS passes
+      # none down (`null`), so a chain no level keys builds none.
       levelOf =
         c: fc:
         let
@@ -4914,61 +4917,73 @@ let
             let
               st = forwardStep e;
               n = (e.functor or { }).name or null;
-              fs = factsAt fe st;
             in
             if fuel == 0 || st == null || e ? substructure then
               null
             else if !sameValue.foreignForwarding.${n}.level then
-              go (fuel - 1) st.element fs
+              (
+                if fe == null then
+                  go (fuel - 1) st.element null
+                else
+                  go (fuel - 1) st.element (if st ? row then fe.at.${st.row.forward} or null else null)
+              )
             else if n == "listOf" then
               (
-                let
-                  fn = factsOf fs st.element;
-                in
-                if isAttrs st.element && !(st.element ? substructure) && fn.v then
-                  {
-                    node = st.element;
-                    facts = fn;
-                    step = e;
-                    # the `coercedType` of each `coercedTo` above the step at this level (`levels`)
-                    list = [ ];
-                    # the level `lv` over the definitions `ds` the step folds and the fold's result
-                    # `r`: the level carrying the split's readers (`es`) and the result as a view
-                    # keyed by their segments, or the eager walk (`lv = null`) where a definition is
-                    # not a list, one is a `coercedType`'s, or the result is not a list
-                    at =
-                      oloc: lv: loc: ds: r:
-                      let
-                        es = (constructors.listOf lv.node).split loc ds;
-                      in
-                      if all (d: isList d.value && all (x: !(x.check d.value)) lv.list) ds && isList r then
-                        {
-                          lv = lv // {
-                            inherit es;
-                            # each entry once, in rank order: the level's positions
-                            once = es;
-                          };
-                          r = builtins.listToAttrs (
-                            prelude.imap0 (i: x: {
-                              name = prelude.last x.loc;
-                              value = if i < length r then elemAt r i else null;
-                            }) es
-                          );
-                        }
-                      else
-                        {
-                          lv = null;
-                          inherit r;
-                        };
-                  }
+                if isAttrs st.element && !(st.element ? substructure) then
+                  (
+                    let
+                      fn =
+                        if fe != null && st ? row && fe.at ? ${st.row.forward} && !fe.at.${st.row.forward}.cut then
+                          fe.at.${st.row.forward}
+                        else
+                          nestFacts importedTypeWalkFuel st.element;
+                    in
+                    if fn.v then
+                      {
+                        node = st.element;
+                        facts = fn;
+                        step = e;
+                        # the `coercedType` of each `coercedTo` above the step at this level (`levels`)
+                        list = [ ];
+                        # the level `lv` over the definitions `ds` the step folds and the fold's result
+                        # `r`: the level carrying the split's readers (`es`) and the result as a view
+                        # keyed by their segments, or the eager walk (`lv = null`) where a definition is
+                        # not a list, one is a `coercedType`'s, or the result is not a list
+                        at =
+                          oloc: lv: loc: ds: r:
+                          let
+                            es = (constructors.listOf lv.node).split loc ds;
+                          in
+                          if all (d: isList d.value && all (x: !(x.check d.value)) lv.list) ds && isList r then
+                            {
+                              lv = lv // {
+                                inherit es;
+                                # each entry once, in rank order: the level's positions
+                                once = es;
+                              };
+                              r = builtins.listToAttrs (
+                                prelude.imap0 (i: x: {
+                                  name = prelude.last x.loc;
+                                  value = if i < length r then elemAt r i else null;
+                                }) es
+                              );
+                            }
+                          else
+                            {
+                              lv = null;
+                              inherit r;
+                            };
+                      }
+                    else
+                      null
+                  )
                 else
                   null
               )
             else if n == "attrsWith" then
               (
                 let
-                  el = below (fuel - 1) st.element fs;
-                  fn = factsOf fs st.element;
+                  el = below (fuel - 1) st.element;
                 in
                 if el != null then
                   (
@@ -4980,12 +4995,24 @@ let
                     else
                       null
                   )
-                else if isAttrs st.element && !(st.element ? substructure) && fn.v then
-                  {
-                    node = st.element;
-                    facts = fn;
-                    step = e;
-                  }
+                else if isAttrs st.element && !(st.element ? substructure) then
+                  (
+                    let
+                      fn =
+                        if fe != null && st ? row && fe.at ? ${st.row.forward} && !fe.at.${st.row.forward}.cut then
+                          fe.at.${st.row.forward}
+                        else
+                          nestFacts importedTypeWalkFuel st.element;
+                    in
+                    if fn.v then
+                      {
+                        node = st.element;
+                        facts = fn;
+                        step = e;
+                      }
+                    else
+                      null
+                  )
                 else
                   null
               )
@@ -4993,9 +5020,10 @@ let
               null;
           # below the step: step-free wrappers down to the gen element, whose capture site the
           # wrappers' merges return unchanged at the step's key (not `nullOr`, whose merge returns
-          # `null` in place of the site where every definition is `null`)
+          # `null` in place of the site where every definition is `null`). It reads `canNest` itself: its
+          # one reading is the gen element at the chain's bottom, below the foreign suffix FACTS share
           below =
-            fuel: e: fe:
+            fuel: e:
             let
               st = forwardStep e;
               n = (e.functor or { }).name or null;
@@ -5003,9 +5031,9 @@ let
             if fuel == 0 || !(isAttrs e) then
               null
             else if e ? substructure then
-              (if (factsOf fe e).v then e else null)
+              (if canNest e then e else null)
             else if st != null && (n == "unique" || n == "coercedTo") then
-              below (fuel - 1) st.element (factsAt fe st)
+              below (fuel - 1) st.element
             else
               null;
         in
@@ -5018,26 +5046,11 @@ let
       # cut: exhaustion answers `true`). `at` is stated only where `declaredWrapped` reads `nestedTypes`
       # (no `carries`, not evaluating its own roles, a non-empty `nestedTypes`): there the walk's child
       # at a key is the record a forward step reads at that key. Elsewhere it is empty, and a reader asks
-      # afresh, never by position.
+      # afresh, never by position. A record the walk decides by presence (not an attrset, nesting, or
+      # stating `canNest`) is not descended by it, so it holds no `at` and no binding: forcing any record
+      # runs only those presence tests, and an undecided one's answer is read when `v` or `cut` is.
       nestFacts =
         fuel: t:
-        let
-          keyed =
-            !(t ? carries) && !(evaluatesOwnRoles t) && isAttrs (t.nestedTypes or null) && t.nestedTypes != { };
-          at =
-            if keyed then
-              builtins.mapAttrs (
-                _: w: if isList w then map (nestFacts (fuel - 1)) w else nestFacts (fuel - 1) w
-              ) t.nestedTypes
-            else
-              { };
-          kids =
-            if keyed then
-              prelude.concatMap (w: if isList w then w else [ w ]) (builtins.attrValues at)
-            else
-              map (nestFacts (fuel - 1)) (declaredWrapped t);
-          first = prelude.findFirst (k: k.v) null kids;
-        in
         if !(isAttrs t) then
           {
             v = false;
@@ -5048,38 +5061,37 @@ let
           {
             v = true;
             cut = false;
-            inherit at;
+            at = { };
           }
         else if t ? canNest then
           {
             v = t.canNest;
             cut = false;
-            inherit at;
-          }
-        else if kids == [ ] then
-          {
-            v = false;
-            cut = false;
-            inherit at;
-          }
-        else if fuel <= 0 then
-          {
-            v = true;
-            cut = true;
-            inherit at;
+            at = { };
           }
         else
+          let
+            keyed =
+              !(t ? carries) && !(evaluatesOwnRoles t) && isAttrs (t.nestedTypes or null) && t.nestedTypes != { };
+            at =
+              if keyed then
+                builtins.mapAttrs (
+                  _: w: if isList w then map (nestFacts (fuel - 1)) w else nestFacts (fuel - 1) w
+                ) t.nestedTypes
+              else
+                { };
+            kids =
+              if keyed then
+                prelude.concatMap (w: if isList w then w else [ w ]) (builtins.attrValues at)
+              else
+                map (nestFacts (fuel - 1)) (declaredWrapped t);
+            first = prelude.findFirst (k: k.v) null kids;
+          in
           {
-            v = first != null;
-            cut = first != null && first.cut;
+            v = kids != [ ] && (fuel <= 0 || first != null);
+            cut = kids != [ ] && (fuel <= 0 || first != null && first.cut);
             inherit at;
           };
-      # the FACTS a parent's FACTS `fe` hold for its forward step `st`'s element: by the stock row's
-      # `forward` key, absent (`null`) where the step is not read through `nestedTypes`
-      factsAt =
-        fe: st: if fe != null && st != null && st ? row then fe.at.${st.row.forward} or null else null;
-      # `e`'s FACTS at `canNest`'s own fuel: the threaded ones where they did not exhaust, else afresh
-      factsOf = fe: e: if fe != null && !fe.cut then fe else nestFacts importedTypeWalkFuel e;
       # a record's levels, decided once per record: a `node` level carries the level of the record
       # its step states (`next`), so no key re-walks it; a level carries its `step`, the record
       # whose split it is. A key whose value nixpkgs forces only where it is read, a strict
@@ -5222,8 +5234,9 @@ let
           )
         else
           lv;
-      # FACTS built afresh at every entry: a chain's walk is shared within this call, never across calls
-      lvT = levels true t (nestFacts importedTypeWalkFuel t);
+      # no FACTS at the entry: the first level's reading walks its element afresh and the levels below
+      # share that walk; a chain's walk is shared within this call, never across calls
+      lvT = levels true t null;
       # ── THE OPTION'S OWN STRICT STEP OVER A STOCK LAZY STEP (arm OV) ─
       # A strict step at the option's own level whose element is a stock container gen re-homes,
       # directly over the gen element (`lazyAttrsOf e`), is keyed as gen keys `attrsOf (lazyAttrsOf
