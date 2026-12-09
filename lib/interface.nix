@@ -7427,7 +7427,7 @@ let
                   if (meets != false || mayOwe o) && completeExport != elemAt rewrites.exports i then
                     [
                       (
-                        if rewrites ? held then
+                        if rewrites ? holds then
                           # a held record's debt, owed in the form this step owes the record: relativised by the record's
                           # own stock where this join widens its tree (`rel`)
                           let
@@ -7672,10 +7672,10 @@ let
                       # step's form (`rel`; lib/modules.nix `mergeDeclaredTypes`), by its check and its `verify` alone, never a
                       # join's check (ADR-0039 THE MEET). A `verify` is stated only where one is owed (`ctorOf`), so a debt
                       # owing none takes no `verified` route
-                      debt =
+                      owes =
                         let
                           ds =
-                            if rewrites != null && rewrites ? held then
+                            if rewrites != null && rewrites ? holds then
                               # what that step owed (`once`, the earlier debt first unless that step's join was its record),
                               # then the declarations its join carried, which it did not owe
                               (if rewrites.ds != [ ] && completeExport != head rewrites.exports then [ ] else rewrites.ds)
@@ -7708,11 +7708,11 @@ let
                     # read the record
                     metWith.metWith {
                       answers = [ h ];
-                      ds = [ debt ];
+                      ds = [ owes ];
                       exports = [ (closuresFirst [ h ] h) ];
                       own = declared;
-                      held = true;
-                    } false r ([ debt ] ++ declared);
+                      holds = true;
+                    } false r ([ owes ] ++ declared);
                 merge =
                   if met.merge ? v2 then
                     met.merge
@@ -7758,7 +7758,10 @@ let
             # it, stands where its debt is owed, so the debt is a check route, never a member
             hids = metIdentity m (metWith.anything.freeformLeaf (
               if
-                rewrites != null && rewrites ? held && rewrites.ds != [ ] && completeExport != head rewrites.exports
+                rewrites != null
+                && rewrites ? holds
+                && rewrites.ds != [ ]
+                && completeExport != head rewrites.exports
               then
                 [ (head (rel [ (head answers) ])) ] ++ builtins.tail once
               else
