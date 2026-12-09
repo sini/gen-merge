@@ -5245,7 +5245,13 @@ let
               let
                 t = least v.content;
               in
-              if t < defaultPriority && v.condition then t else defaultPriority
+              # a non-Boolean condition is refused as `dischargeIn` refuses it (nixpkgs' text), never a type error
+              if !(t < defaultPriority) || v.condition == false then
+                defaultPriority
+              else if v.condition == true then
+                t
+              else
+                throw "‘mkIf’ called with a non-Boolean condition"
             )
           else if v._type == "merge" then
             foldl' (
@@ -5304,7 +5310,12 @@ let
                       let
                         t = least v.content;
                       in
-                      if t < defaultPriority && v.condition then t else defaultPriority
+                      if !(t < defaultPriority) || v.condition == false then
+                        defaultPriority
+                      else if v.condition == true then
+                        t
+                      else
+                        throw "‘mkIf’ called with a non-Boolean condition"
                     )
                   else if v._type == "merge" then
                     foldl' (
@@ -5369,7 +5380,14 @@ let
                 if xs == [ ] then
                   [ ]
                 else if top < defaultPriority then
-                  (if v.condition then xs else [ ])
+                  (
+                    if v.condition == true then
+                      xs
+                    else if v.condition == false then
+                      [ ]
+                    else
+                      throw "‘mkIf’ called with a non-Boolean condition"
+                  )
                 else
                   map (priority.mkIf v.condition) xs
               )
