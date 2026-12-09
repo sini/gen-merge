@@ -8137,6 +8137,18 @@ in
             msg = "^gen-merge: `evalModuleTree' at option `h': the option type `fwd' declares a gen nesting type as an element [(]its `nestedTypes[.]elemType'[)], ${rule}";
           };
         };
+        # A record stating `carries` and no `substructure`: the walk reads its carried element (gen's), the
+        # forward step reads its `nestedTypes.elemType` (`int`), so no level forms there, and the chain is
+        # refused by name as it was before `levelOf` read FACTS: FACTS are threaded only by `nestedTypes` key,
+        # where `declaredWrapped` reads `nestedTypes`, never by position.
+        # ★ OPEN DEFECT (parity-defect rule 1): nixpkgs serves { a = 1; }; this pins the refusal, not a verdict that it is right.
+        test-a-carried-element-the-forward-step-does-not-read-is-refused-by-name = {
+          expr = opt (np.uniq ((np.lazyAttrsOf np.int) // { carries.element = sub; })) { a = 1; };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: `evalModuleTree' at option `h': the option type `unique' declares a gen nesting type as an element [(]its `nestedTypes[.]elemType'[)], ${rule}";
+          };
+        };
         # A fan-out container hands the marker to every position it rebuilds, so a SIBLING
         # of the threaded element that substitutes a module set would get the marker in place of the
         # set nixpkgs leaves it. It is judged on the ORIGINAL record (its own `substSubModules` over

@@ -1375,6 +1375,49 @@ in
       }) { x = 2; };
     };
 
+  # A foreign wrapper over a stated-step chain whose elements may nest, d levels deep (`uniq (lazyAttrsOf^d S)`,
+  # `coercedTo str f (attrsOf^d (listOf S))`): every level is a node level (`levelOf`, each record's `canNest`
+  # read off the walk its parent's FACTS hold), so a sibling key nobody reads is never forced, as in nixpkgs.
+  # Every `expected` is nixpkgs' evalModules over the same types and definitions.
+  flake.tests.nesting-threaded-foreign-chain-unread-sibling =
+    let
+      npSub = np.submodule { options.x = nixpkgsLib.mkOption { type = np.int; }; };
+      pow =
+        k: f: x:
+        if k == 0 then x else f (pow (k - 1) f x);
+      wrap = v: { a = v; };
+      u1 = d: S: np.uniq (pow d np.lazyAttrsOf S);
+      u2 = d: S: np.coercedTo np.str (_: { }) (pow d np.attrsOf (np.listOf S));
+      def = d: leaf: {
+        a = pow (d - 1) wrap leaf;
+        b = pow (d - 1) wrap (throw "an unread sibling was forced");
+      };
+      cell = mk: d: leaf: {
+        expr =
+          (cfg [
+            {
+              options.h = gm.mkOption { type = mk d sub; };
+              config.h = def d leaf;
+            }
+          ]).h.a;
+        expected =
+          (nixpkgsLib.evalModules {
+            modules = [
+              {
+                options.h = nixpkgsLib.mkOption { type = mk d npSub; };
+                config.h = def d leaf;
+              }
+            ];
+          }).config.h.a;
+      };
+    in
+    {
+      test-uniq-over-lazyAttrsOf-depth-2 = cell u1 2 { x = 7; };
+      test-uniq-over-lazyAttrsOf-depth-4 = cell u1 4 { x = 7; };
+      test-coercedTo-over-attrsOf-listOf-depth-2 = cell u2 2 [ { x = 7; } ];
+      test-coercedTo-over-attrsOf-listOf-depth-4 = cell u2 4 [ { x = 7; } ];
+    };
+
   # A FOREIGN container (one `homedAt` threads rather than re-homes:
   # `uniq`, `unique`, `coercedTo`, `attrsWith` with a placeholder) at an EXACT container's element is
   # keyed where it is READ, so no sibling's read runs its merge. Every `expected` is nixpkgs'
