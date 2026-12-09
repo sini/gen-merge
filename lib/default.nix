@@ -80,10 +80,12 @@ let
   # establishing what the next one reads, returning the REASON rather than throwing it, so the
   # message is a value a cell can assert instead of text `tryEval` discards.
   #
-  # The terms are the names this library actually uses and no others — `eval`, `mkRoots`,
-  # `vertex`, `empty`. A door quantifying over gen-scope's whole surface would refuse a conformant
-  # partner for a name nothing here demands; a door naming fewer would let one through to abort
-  # inside the knot, which is the state it exists to end.
+  # The terms are the names this library actually uses and no others: `mkRoots`, `mkKinds` and
+  # `mkKind` build the knots' scope records, `graph.node` and `graph.empty` their two graphs, `eval`
+  # drives them, and `mintNtaId` / `decodeNta` mint and read the nested trees' identifiers. A door
+  # quantifying over gen-scope's whole surface would refuse a conformant partner for a name nothing
+  # here demands; a door naming fewer would let one through to abort inside the knot, which is the
+  # state it exists to end.
   scopeDefect =
     s:
     if s == null then
@@ -92,22 +94,36 @@ let
       "declares a `scope' that is a ${builtins.typeOf s} rather than the gen-scope library record"
     else
       let
-        # `empty` is a graph VALUE; the other three are applied. Both lists are ordered so the
-        # message is stable across evaluations rather than in whatever order the record was built.
-        applied = [
-          "mkRoots"
-          "eval"
-          "vertex"
-        ];
-        missing = builtins.filter (n: !(s ? ${n})) (applied ++ [ "empty" ]);
-        # `mkRoots` and `eval` are gen-scope DOORS (functors), which
-        # `builtins.isFunction` reads as `false`; the prelude's reader is the functor-aware one.
-        unapplicable = builtins.filter (n: !prelude.isFunction s.${n}) applied;
+        # Each term is written as the literal attribute path it names, beside its spelling in the
+        # message (as gen-scope publishes it), so presence is Nix's own path test (`s ? graph.node`),
+        # which reads a path through a non-record as absent. The graph constructors live under the
+        # namespace `graph`, which is not a term itself. `graph.empty` is a graph VALUE; the others
+        # are applied. Both lists name the terms in one order, so the message is stable.
+        missing =
+          (if s ? mkRoots then [ ] else [ "mkRoots" ])
+          ++ (if s ? eval then [ ] else [ "eval" ])
+          ++ (if s ? graph.node then [ ] else [ "graph.node" ])
+          ++ (if s ? mkKinds then [ ] else [ "mkKinds" ])
+          ++ (if s ? mkKind then [ ] else [ "mkKind" ])
+          ++ (if s ? mintNtaId then [ ] else [ "mintNtaId" ])
+          ++ (if s ? decodeNta then [ ] else [ "decodeNta" ])
+          ++ (if s ? graph.empty then [ ] else [ "graph.empty" ]);
+        # The gen-scope DOORS are functors, which `builtins.isFunction` reads as `false`; the
+        # prelude's reader is the functor-aware one.
+        unapplicable =
+          (if prelude.isFunction s.mkRoots then [ ] else [ "mkRoots" ])
+          ++ (if prelude.isFunction s.eval then [ ] else [ "eval" ])
+          ++ (if prelude.isFunction s.graph.node then [ ] else [ "graph.node" ])
+          ++ (if prelude.isFunction s.mkKinds then [ ] else [ "mkKinds" ])
+          ++ (if prelude.isFunction s.mkKind then [ ] else [ "mkKind" ])
+          ++ (if prelude.isFunction s.mintNtaId then [ ] else [ "mintNtaId" ])
+          ++ (if prelude.isFunction s.decodeNta then [ ] else [ "decodeNta" ]);
+        terms = builtins.concatStringsSep ", ";
       in
       if missing != [ ] then
-        "declares a `scope' with no ${builtins.concatStringsSep ", " missing} — the evaluator terms this engine drives the module-tree knot through"
+        "declares a `scope' with no ${terms missing} — the evaluator terms this engine drives the module-tree knot through"
       else if unapplicable != [ ] then
-        "declares a `scope' whose ${builtins.concatStringsSep ", " unapplicable} cannot be applied"
+        "declares a `scope' whose ${terms unapplicable} cannot be applied"
       else
         null;
 
