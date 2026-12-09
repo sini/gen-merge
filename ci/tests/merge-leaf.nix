@@ -22,7 +22,10 @@
 # The per-key arms also run every order of N = 2, 3 and 4 distinct definitions (`*-every-order`, each
 # cell's law computed from its own definitions), and the option declared in 2, 3 and 4 modules
 # (`*-declared-N`). `gen-defineType-checkonly-key` is the second door; `gen-raw-key` is the raw form,
-# whose attrset is a leaf (the open non-string residue).
+# whose attrset is a leaf (the open non-string residue). `*-payload-*` is a payload-dependent functor: a
+# descriptor stating a functor payload and its `binOp` and no fold, which takes the constructor's default
+# per-key fold, declared at N = 2, 3 and 4 distinct payloads under a reconciling, a constant and an
+# equal-only relation, through gen's door and through nixpkgs' (the stock twin).
 #
 # RED, measured on all three evaluators: a fold serving one definition unchanged moves exactly the
 # readings where the union differs from the kept definition's context, and nothing else: on the leaf
@@ -138,6 +141,46 @@ let
     in
     if r.success then read r.value else "REFUSED";
   run = runN 1;
+  # `runTs ts`: the option declared once per type in `ts`, in that module order
+  runTs =
+    ts: eng: w: vs:
+    let
+      mo = if eng == "np" then lib.mkOption else genMerge.mkOption;
+      m = map (t: { options.x = mo { type = t; }; }) ts ++ map (v: { config.x = w.put v; }) vs;
+      cfg =
+        if eng == "np" then
+          (lib.evalModules { modules = m; }).config
+        else
+          (genMerge.evalModuleTree { } m).config;
+      r = tryEval (deepSeq cfg.x (w.get cfg.x));
+    in
+    if r.success then read r.value else "REFUSED";
+
+  # A PAYLOAD-DEPENDENT FUNCTOR: a descriptor stating a functor `payload` and its merge relation
+  # (`binOp`) and no fold, through a door `mk` (gen's `mkOptionType`, or nixpkgs' for the stock twin).
+  # It takes the constructor's default fold, which folds attrsets per key (gen: `unionAgreeing`), and
+  # two declarations merge on the payload by `binOp`. `op` is the relation: one that reconciles any two
+  # payloads, one that reconciles only equal ones, and a constant one, answering away from its operands.
+  payT =
+    mk: op: p:
+    mk {
+      name = "pay";
+      check = isAttrs;
+      functor = nt.defaultFunctor "pay" // {
+        type = payT mk op;
+        payload = p;
+        binOp = op;
+      };
+    };
+  payOps = {
+    reconcile = x: y: { v = x.v ++ y.v; };
+    nonreconcile = x: y: if x == y then x else null;
+    constant = _: _: { v = [ 0 ]; };
+  };
+  # one declaration per definition count N, each at a distinct payload
+  payDecls =
+    mk: op: n:
+    lib.genList (i: payT mk op { v = [ i ]; }) n;
 
   # the law's rows: the union; nixpkgs' head-only collapse; a concatenating fold; the per-key `==` collapse
   # that keeps the last definition's context; and a fold refusing every second definition
@@ -216,6 +259,8 @@ let
     np-attrs-key = "perKey";
     np-unspecified-key = "perKey";
     np-attrs-key-nonstring = "perKey";
+    gen-payload-key = "union";
+    np-payload-key = "perKey";
   };
   # the option declared in N = 2, 3 and 4 modules, each stating the same type
   declArms = [
@@ -415,6 +460,17 @@ let
       w = key;
       law = perKey;
     };
+    # a payload-dependent functor through gen's door, and its stock twin through nixpkgs'
+    gen-payload-key = {
+      t = payT genMerge.mkOptionType payOps.reconcile { v = [ 0 ]; };
+      w = key;
+      law = union;
+    };
+    np-payload-key = {
+      t = payT lib.mkOptionType payOps.reconcile { v = [ 0 ]; };
+      w = key;
+      law = perKey;
+    };
     np-unspecified-key = {
       t = nt.unspecified;
       w = key;
@@ -475,6 +531,46 @@ in
               expected = lib.genAttrs [ "np" "gen" ] (_: lib.mapAttrs (c: _: arm.law.${c}) declCells);
             }
           ) declArms
+        )
+        [
+          2
+          3
+          4
+        ]
+    )
+    # the payload-dependent functor declared at N = 2, 3 and 4 distinct payloads, per relation, through
+    # gen's door and through nixpkgs' (the stock twin): a reconciling and a constant relation merge the
+    # declarations, and the merged type folds as one declaration does; a relation that reconciles only
+    # equal payloads refuses the declarations on both doors and both engines
+    // lib.listToAttrs (
+      lib.concatMap
+        (
+          n:
+          lib.concatMap (
+            opName:
+            map
+              (
+                side:
+                let
+                  door = if side == "gen" then genMerge.mkOptionType else lib.mkOptionType;
+                  law =
+                    if opName == "nonreconcile" then
+                      lib.mapAttrs (_: _: "REFUSED") declCells
+                    else
+                      lib.mapAttrs (c: _: (if side == "gen" then union else perKey).${c}) declCells;
+                in
+                lib.nameValuePair "test-${side}-payload-${opName}-declared-${toString n}" {
+                  expr = lib.genAttrs [ "np" "gen" ] (
+                    eng: lib.mapAttrs (_: runTs (payDecls door payOps.${opName} n) eng key) declCells
+                  );
+                  expected = lib.genAttrs [ "np" "gen" ] (_: law);
+                }
+              )
+              [
+                "gen"
+                "np"
+              ]
+          ) (lib.attrNames payOps)
         )
         [
           2
