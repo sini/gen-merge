@@ -13,7 +13,15 @@
 #   depth             per depth level (D = 1 -> 8, N = 2, W = 100): the slot's step is at or under the twin's
 #   string length     the leaf fold's gc.totalBytes per added definition (N = 2 -> 6) on a string carrying a
 #                     context, at 2^12 and 2^18 characters, on both engines: it does not grow with the length
-#                     by more than LBOUND
+#                     by more than LBOUND; the same for the per-key fold (`key`)
+#   per key           the attrs per-key fold (`unionAgreeing`) against its base, W = 200 keys, N = 2..5 definitions:
+#                     on the context-free shapes (`int`, `str`) it reads at most 0 thunks and 0 bytes over the base at every
+#                     N; on the context shapes (`strCtx`, `strMix`) the increment over the base is priced, and its
+#                     step per added definition is the same at every N (one more slot in the union, nothing else)
+#
+# The base is this tree's `lib/` with the agreeing-key string arm cut from `unionAgreeing` (the fold before the
+# union), or the `lib/` LEAF_BASE_LIB names. A cut that does not match exactly once refuses; a context shape
+# reading no thunk over the base reads INVALID, since then the cut removed nothing.
 #
 # Bytes are values + envs + sets + list bytes, which counts no string data; gc.totalBytes counts the string
 # copies the union could make, so the string-length row reads it. A union folded one concatenation per
@@ -37,6 +45,34 @@ echo "leaf-context-cost: serial options: ${SERIAL_EVAL[*]:-(none)}"
 STATS_DIR=$(mktemp -d)
 trap 'rm -rf "$STATS_DIR"' EXIT
 LBOUND=16384
+
+if [ -n "${LEAF_BASE_LIB:-}" ]; then
+  BASE_LIB=$LEAF_BASE_LIB
+else
+  BASE_LIB="$STATS_DIR/base/lib"
+  mkdir -p "$STATS_DIR/base" && cp -r lib "$BASE_LIB" && chmod -R u+w "$BASE_LIB" || {
+    echo "leaf-context-cost: CONTROL FAILED: could not copy lib/ for the base" >&2
+    exit 2
+  }
+  python3 - "$BASE_LIB/modules.nix" <<'PY' || {
+import re, sys
+
+p = sys.argv[1]
+s = open(p).read()
+arm = re.compile(
+    r"\n( *)else if\n *builtins\.isString v && length slots\.\$\{k\} > 1 && builtins\.any builtins\.hasContext"
+    r" slots\.\$\{k\}\n.*?\n( *)\) merged;",
+    re.S,
+)
+s, n = arm.subn(lambda m: "\n" + m.group(1) + "else\n" + m.group(1) + "  v\n" + m.group(2) + ") merged;", s)
+if n != 1:
+    sys.exit("the agreeing-key string arm matched %d times, want 1" % n)
+open(p, "w").write(s)
+PY
+    echo "leaf-context-cost: CONTROL FAILED: the base cut did not match unionAgreeing's string arm exactly once" >&2
+    exit 2
+  }
+fi
 
 fail=0
 note() {
@@ -128,7 +164,7 @@ fi
 
 echo
 echo "== the leaf fold's gc.totalBytes per added definition (N = 2 -> 6), by string length, bound $LBOUND =="
-for site in np gen; do
+for site in np gen key; do
   for shape in ctx mix; do
     per=()
     for len in 12 18; do
@@ -149,6 +185,42 @@ for site in np gen; do
 done
 
 echo
+echo "== the attrs per-key fold (unionAgreeing) over its base, W = 200 keys, N = 2..5 =="
+for shape in int str strCtx strMix; do
+  dts=() dbs=()
+  for n in 2 3 4 5; do
+    run "key-head-$shape-$n" 200 arm key shape "$shape" w 200 n "$n"
+    h=$row
+    run "key-base-$shape-$n" 200 arm key shape "$shape" w 200 n "$n" libDir "$BASE_LIB"
+    b=$row
+    if [ -n "$h" ] && [ -n "$b" ]; then
+      dts+=($(($(field "$h" 1) - $(field "$b" 1))))
+      dbs+=($(($(field "$h" 2) - $(field "$b" 2))))
+      printf '  %-7s N=%d  head %8d t %10d B   base %8d t %10d B   over base %6d t %8d B\n' "$shape" "$n" \
+        "$(field "$h" 1)" "$(field "$h" 2)" "$(field "$b" 1)" "$(field "$b" 2)" "${dts[-1]}" "${dbs[-1]}"
+    fi
+  done
+  [ "${#dts[@]}" -eq 4 ] || continue
+  case $shape in
+  int | str)
+    for i in 0 1 2 3; do
+      [ "${dts[i]}" -le 0 ] && [ "${dbs[i]}" -le 0 ] || over="$over key-$shape-N$((i + 2)):+${dts[i]}t/+${dbs[i]}B"
+    done
+    ;;
+  *)
+    [ "${dts[0]}" -gt 0 ] || note "INVALID: key-$shape reads no thunk over the base, so the base cut removed nothing"
+    st=$((dts[1] - dts[0])) sb=$((dbs[1] - dbs[0]))
+    printf '  %-7s over base at N=2: %d t %d B; per added definition: %d t %d B (W = 200 keys)\n' "$shape" \
+      "${dts[0]}" "${dbs[0]}" "$st" "$sb"
+    for i in 1 2; do
+      [ $((dts[i + 1] - dts[i])) -eq "$st" ] && [ $((dbs[i + 1] - dbs[i])) -eq "$sb" ] ||
+        over="$over key-$shape:step-N$((i + 2))->$((i + 3))($((dts[i + 1] - dts[i]))t/$((dbs[i + 1] - dbs[i]))B,want ${st}t/${sb}B)"
+    done
+    ;;
+  esac
+done
+
+echo
 if [ "$fail" -ne 0 ]; then
   echo "INVALID ($fail readings did not hold)"
   exit 1
@@ -156,5 +228,5 @@ elif [ -n "$over" ]; then
   echo "OVER BOUND:$over"
   exit 6
 else
-  echo "WITHIN BOUND: the slot is at or under nixpkgs' twin on every shape, W and depth row, and the leaf fold's union does not grow with the string's length"
+  echo "WITHIN BOUND: the slot is at or under nixpkgs' twin on every shape, W and depth row, the leaf and per-key folds' union does not grow with the string's length, and the per-key fold reads 0 over its base on the context-free shapes and a flat step on the context shapes"
 fi
