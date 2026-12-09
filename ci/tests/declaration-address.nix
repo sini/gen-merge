@@ -255,6 +255,20 @@ let
     h = [ { inner = [ { tag = "y"; } ]; } ];
   };
   anchored = loc: rest: [ { open = loc; } ] ++ rest;
+  # A root a FOREIGN engine mints: nixpkgs' `lib.evalModules` mounting the unflagged element directly, so the
+  # export bridge's child is a root evaluation (`interface.bridge`) reached without `openAccessor`.
+  bridgeRead =
+    (nixpkgsLib.evalModules {
+      modules = [
+        {
+          options.b = nixpkgsLib.mkOption {
+            type = elemWith false [ ];
+            default = { };
+          };
+        }
+        { b.inner = [ { tag = "b"; } ]; }
+      ];
+    }).config.b.inner;
   # A type stating `nests.locOf` beside `declAt`: its tree's prefix renders the record the hook is
   # handed, so the tree's `name` shows whether the hook was read and what it received.
   LocOf =
@@ -770,6 +784,22 @@ in
           }
         ];
       };
+    };
+    # C4: a root a foreign engine mints through the export bridge states no anchor, so its addresses are the ones it
+    # always had and nixpkgs-mount keys do not move (whether to mark bridge roots is a separate question).
+    # RED: the anchor stamped in `interface.bridge.child` instead of `openAccessor.child`.
+    test-a-bridge-root-is-not-anchored = {
+      expr = atOf bridgeRead;
+      expected = [
+        {
+          tag = "b";
+          at = [
+            "a:1"
+            "inner"
+            0
+          ];
+        }
+      ];
     };
     # C2: the open child's element and the enclosing evaluation's element spelled the same way in the root grammar
     # (module 1's anonymous import, `inner`, 0) are two declarations, so two addresses. Same evaluation: `e` and `f`
