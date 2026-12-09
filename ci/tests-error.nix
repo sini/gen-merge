@@ -15124,7 +15124,7 @@ in
     # the root, `adHocFold`'s. Both doors, the admitted definition. Red, every cell, with the door's check stating
     # `isV2MergeCoherent = true` whatever its copy declared: each is then served. `defineType` over the same copies
     # returns the stock record closed under its rebuilds, its own check stating the coherence a module-set copy declared
-    # (`rebuildClosed.declaredTop`). Red, its union cell, with that door routed to `rebuildClosed` alone: it is then
+    # (`rebuildClosed.top`). Red, its union cell, with that door routed to `rebuildClosed` alone: it is then
     # served.
     flake.testsError.door-container-verify-copy =
       let

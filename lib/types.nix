@@ -3032,7 +3032,7 @@ in
   # its own rebuilds (`interface.rebuildClosed`): its `substSubModules` and `typeMerge` answer with its checks
   # carried, so a nixpkgs evaluation that rebuilds it keeps them; a constant constructor's own record comes
   # back as itself. A record stating no relation is stock-owned: where it states `verify` over a module set, the
-  # returned record's own check states the coherence it declared (`interface.rebuildClosed.declaredTop`), so a stock
+  # returned record's own check states the coherence it declared (`interface.rebuildClosed.top`), so a stock
   # union reading it refuses where it refuses the record raw.
   # A `//` copy of a completed record departing only where its carrier still reads it as that completion is
   # returned as it is (`interface.carriedCopy`); its `verify` presence test is restated here so
@@ -3041,7 +3041,7 @@ in
   defineType =
     t:
     if !(t ? typeMergeRel && t ? _checkWitness) && t ? _type && interface.isOptionType t then
-      (if t ? typeMergeRel then interface.rebuildClosed else interface.rebuildClosed.declaredTop) t
+      (if t ? typeMergeRel then interface.rebuildClosed else interface.rebuildClosed.top) t
     # a descriptor not yet completed stating the foreign protocol's `check` beside gen's words is imported, as the
     # import door imports a `check` (as `admits`, its fold checked), and completed under this door's relation:
     # the export derives `check` from gen's words alone, so completing it as stated dropped it. A
