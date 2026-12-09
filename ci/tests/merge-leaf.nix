@@ -3,8 +3,11 @@
 # context, as Nix's own concatenation does (ADR-0034's quotient rule). The decision stays `==`'s. The fold
 # is one at two sites, `lib/modules.nix` `mergeLeaf` (gen's engine) and `lib/interface.nix` `leafFold`
 # (what the export publishes to nixpkgs' engine), and every gen leaf that folds by it carries the union.
+# The `==` collapse at an agreeing shared attrset key, `lib/modules.nix` `unionAgreeing`, carries it for a
+# string at the key (ADR-0034's quotient rule): `attrs`, a check-only `mkOptionType` over attrsets,
+# `unspecified`, and an option stating no type in gen's engine. nixpkgs' `//` keeps one definer's.
 #
-# ★ THE GRID IS THE MOVE'S CENSUS. Every gen leaf arm and its nixpkgs twin, eight cells, both engines
+# ★ THE GRID IS THE MOVE'S CENSUS. Every gen leaf arm and its nixpkgs twin, nine cells, both engines
 # (`np` = nixpkgs' `lib.evalModules`, `gen` = `genMerge.evalModuleTree`). A reading is the served string's
 # context-entry count, prefixed `TEXT:` where the served text is not the definitions' (a concatenating
 # fold), or REFUSED. Cells list definitions in module order.
@@ -13,13 +16,18 @@
 # decision: nixpkgs' `mergeEqualOption` keeps the head's context, a value that silently drops a dependency
 # edge, so parity's silent-value exception and the quotient rule together decide gen's value. Unmoved:
 # the concatenating folds (gen `unspecified`, a check-only `mkOptionType`, nixpkgs `lines`), which already
-# carry every context, and the per-key `==` collapse of `attrs` and of a check-only attrset fold, which
-# keeps one definition's context as nixpkgs' `attrs` does (an open defect, not this fold).
+# carry every context, and a NON-STRING at an agreeing shared key (`*-nonstring`), which keeps one
+# definition's context as nixpkgs' `attrs` does (an open defect: a union there needs a walk of the value).
 #
-# RED, measured on all three evaluators: the fold that serves the head unchanged (gen-merge before the
-# union) moves 88 readings, the 11 union rows × `ctxThenPlain`, `twoContexts`, `threeOneCtx`,
-# `threeContexts` × both engines (0→1, 1→2, 1→3), and nothing else. `ctxAlone`, `plainThenCtx`,
-# `plainAlone` and `bothPlain` are controls: they read alike on both folds.
+# The per-key arms also run every order of N = 2, 3 and 4 distinct definitions (`*-every-order`, each
+# cell's law computed from its own definitions), and the option declared in 2, 3 and 4 modules
+# (`*-declared-N`). `gen-defineType-checkonly-key` is the second door; `gen-raw-key` is the raw form,
+# whose attrset is a leaf (the open non-string residue).
+#
+# RED, measured on all three evaluators: a fold serving one definition unchanged moves exactly the
+# readings where the union differs from the kept definition's context, and nothing else: on the leaf
+# arms the fold before the leaf union, on the per-key arms the fold before the per-key union (the
+# sibling cell included). Cells whose definitions carry no context beyond the kept one are controls.
 {
   genMerge,
   nixpkgsLib,
@@ -83,6 +91,13 @@ let
       plain
       plain
     ];
+    # a definition count of 4, the module-first definer carrying no context
+    fourMixed = [
+      plain
+      a
+      aWithB
+      aWithC
+    ];
   };
   gt = genMerge.types;
   nt = lib.types;
@@ -95,17 +110,25 @@ let
     put = s: { k = s; };
     get = v: v.k;
   };
+  # the string one attrset deeper, so the shared key's value is not a string
+  keyNested = {
+    put = s: { k.s = s; };
+    get = v: v.k.s;
+  };
   read =
     v:
     if isString v then
       (if v == plain then "" else "TEXT:") + toString (length (attrNames (getContext v)))
     else
       "shape:" + builtins.typeOf v;
-  run =
-    eng: arm: vs:
+  # `runN n`: the option declared in `n` modules, each stating the arm's type
+  runN =
+    n: eng: arm: vs:
     let
       mo = if eng == "np" then lib.mkOption else genMerge.mkOption;
-      m = [ { options.x = mo { type = arm.t; }; } ] ++ map (v: { config.x = arm.w.put v; }) vs;
+      m =
+        lib.genList (_: { options.x = mo (if arm ? t then { type = arm.t; } else { }); }) n
+        ++ map (v: { config.x = arm.w.put v; }) vs;
       cfg =
         if eng == "np" then
           (lib.evalModules { modules = m; }).config
@@ -114,6 +137,7 @@ let
       r = tryEval (deepSeq cfg.x (arm.w.get cfg.x));
     in
     if r.success then read r.value else "REFUSED";
+  run = runN 1;
 
   # the law's rows: the union; nixpkgs' head-only collapse; a concatenating fold; the per-key `==` collapse
   # that keeps the last definition's context; and a fold refusing every second definition
@@ -126,17 +150,83 @@ let
     threeOneCtx = "1";
     threeContexts = "3";
     bothPlain = "0";
+    fourMixed = "3";
   };
   headOnly = union // {
     ctxThenPlain = "0";
     twoContexts = "1";
     threeOneCtx = "0";
     threeContexts = "1";
+    fourMixed = "1";
   };
   concatenated = lib.mapAttrs (n: v: if length cells.${n} > 1 then "TEXT:" + v else v) union;
   perKey = headOnly // {
     ctxThenPlain = "1";
     plainThenCtx = "0";
+    fourMixed = "0";
+  };
+  # every order of N = 2, 3 and 4 distinct definitions drawn from `pool` (one plain, three contexts),
+  # each cell's law computed from its own definitions: the union of their contexts, the module-first
+  # definer's (`perKey`), the module-last definer's (`headOnly`)
+  pool = [
+    plain
+    a
+    aWithB
+    aWithC
+  ];
+  ctxN = s: length (attrNames (getContext s));
+  orders =
+    n: xs:
+    if n == 0 then
+      [ [ ] ]
+    else
+      lib.concatMap (
+        i: map (r: [ (builtins.elemAt xs i) ] ++ r) (orders (n - 1) (lib.take i xs ++ lib.drop (i + 1) xs))
+      ) (lib.range 0 (length xs - 1));
+  permCells = lib.listToAttrs (
+    lib.concatMap
+      (
+        n:
+        map (
+          ix:
+          lib.nameValuePair "n${toString n}-${lib.concatMapStrings toString ix}" (
+            map (builtins.elemAt pool) ix
+          )
+        ) (orders n (lib.range 0 3))
+      )
+      [
+        2
+        3
+        4
+      ]
+  );
+  permLaw = {
+    union = vs: toString (length (lib.unique (lib.concatMap (v: attrNames (getContext v)) vs)));
+    perKey = vs: toString (ctxN (builtins.head vs));
+    headOnly = vs: toString (ctxN (lib.last vs));
+  };
+  permArms = {
+    gen-attrs-key = "union";
+    gen-mkOptionType-checkonly-key = "union";
+    gen-unspecified-key = "union";
+    gen-defineType-checkonly-key = "union";
+    untyped-key = "union";
+    gen-attrs-key-nonstring = "perKey";
+    gen-raw-key = "headOnly";
+    np-attrs-key = "perKey";
+    np-unspecified-key = "perKey";
+    np-attrs-key-nonstring = "perKey";
+  };
+  # the option declared in N = 2, 3 and 4 modules, each stating the same type
+  declArms = [
+    "gen-attrs-key"
+    "gen-mkOptionType-checkonly-key"
+    "gen-unspecified-key"
+    "gen-defineType-checkonly-key"
+    "np-attrs-key"
+  ];
+  declCells = {
+    inherit (cells) twoContexts fourMixed;
   };
   refusedAfterOne = lib.mapAttrs (n: v: if length cells.${n} > 1 then "REFUSED" else v) union;
 
@@ -212,7 +302,7 @@ let
     gen-attrs-key = {
       t = gt.attrs;
       w = key;
-      law = perKey;
+      law = union;
     };
     gen-mkOptionType-checkonly-key = {
       t = genMerge.mkOptionType {
@@ -220,7 +310,42 @@ let
         check = isAttrs;
       };
       w = key;
+      law = union;
+    };
+    gen-unspecified-key = {
+      t = gt.unspecified;
+      w = key;
+      law = union;
+    };
+    # an option stating no type: gen's engine folds it by `mergeUntyped`; nixpkgs' engine gives it
+    # its own `unspecified`, so that column is nixpkgs' twin
+    untyped-key = {
+      w = key;
+      law = union;
+      lawNp = perKey;
+    };
+    # a NON-STRING at the shared key keeps one definer's context (the open residue; the union is
+    # string-only)
+    gen-attrs-key-nonstring = {
+      t = gt.attrs;
+      w = keyNested;
       law = perKey;
+    };
+    # the second door: a foreign check-only record completed through `defineType`
+    gen-defineType-checkonly-key = {
+      t = gt.defineType {
+        name = "chkD";
+        check = isAttrs;
+      };
+      w = key;
+      law = union;
+    };
+    # the raw form: the attrset is the leaf, so the collapse is `mergeLeaf`'s over a non-string (the
+    # open residue), not the per-key fold
+    gen-raw-key = {
+      t = gt.raw;
+      w = key;
+      law = headOnly;
     };
     np-raw = {
       t = nt.raw;
@@ -290,6 +415,16 @@ let
       w = key;
       law = perKey;
     };
+    np-unspecified-key = {
+      t = nt.unspecified;
+      w = key;
+      law = perKey;
+    };
+    np-attrs-key-nonstring = {
+      t = nt.attrs;
+      w = keyNested;
+      law = perKey;
+    };
     np-mkOptionType-checkonly-key = {
       t = lib.mkOptionType {
         name = "chkA";
@@ -301,14 +436,81 @@ let
   };
 in
 {
-  flake.tests.merge-leaf = lib.mapAttrs' (
-    an: arm:
-    lib.nameValuePair "test-${an}-string-context" {
-      expr = lib.genAttrs [ "np" "gen" ] (eng: lib.mapAttrs (_: run eng arm) cells);
-      expected = {
-        np = arm.law;
-        gen = arm.law;
+  flake.tests.merge-leaf =
+    lib.mapAttrs' (
+      an: arm:
+      lib.nameValuePair "test-${an}-string-context" {
+        expr = lib.genAttrs [ "np" "gen" ] (eng: lib.mapAttrs (_: run eng arm) cells);
+        expected = {
+          np = arm.lawNp or arm.law;
+          gen = arm.law;
+        };
+      }
+    ) arms
+    // lib.mapAttrs' (
+      an: lawName:
+      let
+        arm = arms.${an};
+        lawNp = if an == "untyped-key" then "perKey" else lawName;
+      in
+      lib.nameValuePair "test-${an}-every-order" {
+        expr = lib.genAttrs [ "np" "gen" ] (eng: lib.mapAttrs (_: run eng arm) permCells);
+        expected = {
+          np = lib.mapAttrs (_: permLaw.${lawNp}) permCells;
+          gen = lib.mapAttrs (_: permLaw.${lawName}) permCells;
+        };
+      }
+    ) permArms
+    // lib.listToAttrs (
+      lib.concatMap
+        (
+          n:
+          map (
+            an:
+            let
+              arm = arms.${an};
+            in
+            lib.nameValuePair "test-${an}-declared-${toString n}" {
+              expr = lib.genAttrs [ "np" "gen" ] (eng: lib.mapAttrs (_: runN n eng arm) declCells);
+              expected = lib.genAttrs [ "np" "gen" ] (_: lib.mapAttrs (c: _: arm.law.${c}) declCells);
+            }
+          ) declArms
+        )
+        [
+          2
+          3
+          4
+        ]
+    )
+    // {
+      # reading the shared key serves the union and forces no sibling key
+      test-attrs-key-union-sibling-unforced = {
+        expr = lib.genAttrs [ "np" "gen" ] (
+          eng:
+          let
+            mo = if eng == "np" then lib.mkOption else genMerge.mkOption;
+            m = [
+              { options.x = mo { type = gt.attrs; }; }
+              {
+                config.x = {
+                  k = a;
+                  j = throw "sibling forced";
+                };
+              }
+              { config.x.k = aWithB; }
+            ];
+            cfg =
+              if eng == "np" then
+                (lib.evalModules { modules = m; }).config
+              else
+                (genMerge.evalModuleTree { } m).config;
+          in
+          read cfg.x.k
+        );
+        expected = {
+          np = "2";
+          gen = "2";
+        };
       };
-    }
-  ) arms;
+    };
 }
