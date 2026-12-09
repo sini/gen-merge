@@ -5657,26 +5657,43 @@ let
   nestedTreeAt =
     m: site:
     # the bridge's child carries how many of its modules are the site's definitions on its own knot, read only
-    # where its `_module.args` record is: a field of the request would be paid by every evaluation
-    evalModuleTreeWith (knotRootPositioned // { seeds = length site.defs; }) m.carried m.inherited (
-      {
-        modules = site.nests.modules ++ map site.nests.entry site.defs;
-        prefix = site.loc;
-        inherit (site.nests) specialArgs check coreShortCircuit;
-      }
-      // (
-        if site ? __openRoot then
-          {
-            root = site.__openRoot // {
-              nests = site.nests;
-              collected = map site.nests.entry site.defs ++ site.nests.modules;
-            };
-          }
-        else
-          { }
+    # where its `_module.args` record is: a field of the request would be paid by every evaluation. An open call's
+    # child carries its root's anchor there too (`openAccessor`'s `open`), read by its address tree's root
+    # (`addrsFor`); one record either way, so a bridge root pays no second `//`
+    evalModuleTreeWith
+      (
+        knotRootPositioned
+        // (
+          if site ? open then
+            {
+              seeds = length site.defs;
+              inherit (site) open;
+            }
+          else
+            { seeds = length site.defs; }
+        )
       )
-      // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
-    );
+      m.carried
+      m.inherited
+      (
+        {
+          modules = site.nests.modules ++ map site.nests.entry site.defs;
+          prefix = site.loc;
+          inherit (site.nests) specialArgs check coreShortCircuit;
+        }
+        // (
+          if site ? __openRoot then
+            {
+              root = site.__openRoot // {
+                nests = site.nests;
+                collected = map site.nests.entry site.defs ++ site.nests.modules;
+              };
+            }
+          else
+            { }
+        )
+        // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
+      );
   # The door's EMPTY VALUE: the tree over no definitions at no position, named by the placeholder,
   # as nixpkgs' `emptyValue` is `base.config`.
   emptyTreeAt =
@@ -7817,8 +7834,18 @@ let
       # nothing else reads them, so every other evaluation pays for none of it.
       #
       # An anchor is gen-merge's local spelling of a module's identity (`moduleKeyOf`), chained so that it
-      # is injective over the whole evaluation, every child tree included, never only within one tree:
-      # - a ROOT's top-level or keyed module is its own spelling (`[ "a:<i>" ]`, `[ "k<key>" ]`);
+      # is injective over the ROOT EVALUATION that mints it, every child tree included:
+      # - a ROOT's top-level or keyed module is its own spelling (`[ "a:<i>" ]`, `[ "k<key>" ]`). An OPEN
+      #   child (a nested tree a foreign merge folds; ADR-0012's documented exception, `openAccessor`) is a
+      #   root evaluation of its own, not a node of the enclosing graph, and its spellings sit under
+      #   `{ open = <loc>; }`, the call's position (`addrsFor`), so none is spelled like an address of the
+      #   evaluation that encloses it. That position is the only datum an open call has, having no declaring
+      #   position, so the root moves where it moves (below a foreign `listOf`, `[definition N-entry M]` moves
+      #   with module order). Two calls of one foreign merge at one position share that root: the graph
+      #   identifies a child per key and the merge folds per call, and nothing can number the calls (the root
+      #   gap); they would be told apart only by a foreign merge that hands each call a declaring position, and
+      #   nixpkgs' own engine serves them one address too (ADR-0025 item 1). Each call's addresses are
+      #   injective within it;
       # - a CHILD's seed module is its host's address for that seed, so the address chains from the
       #   root through every nesting; its OWN modules (the nesting type's, which every child of that type
       #   shares) and its keyed imports sit under the child's own address, `{ module = <i | key>; }`
@@ -7926,6 +7953,14 @@ let
       # The entry of `id`, the node placed by `p` (`null` for the root) whose seeds' addresses are
       # `seeds`: its group addresses (a container node's one group is its seeds), and one entry per
       # child, at the coordinates the child's identifier is minted from (`mintNtaId`). Both lazy.
+      # An OPEN root (the evaluation of an open call, `nestedTreeAt`) is a root of its own, spelled in the root
+      # grammar, so its whole address is prefixed ONCE, here at its root entry, with its call's anchor
+      # `{ open = <loc>; }` (`openAccessor`): two roots never share an address, and every address minted below
+      # chains from the root's. The anchor names the call's position, the only datum an open call has (it has no
+      # declaring position, ADR-0012's exception), so it moves where that position moves, as a list entry's
+      # `[definition N-entry M]` does. Budget: +0 per nested tree (the test is `p != null` first) and +0 per
+      # non-open root (`_nested`, read here anyway, states `open` only on an open root); an open root binds its
+      # anchors once.
       addrsFor = ra: self: id: p: seeds: {
         groups =
           if p != null && p.mode == "container" then
@@ -7934,7 +7969,15 @@ let
             let
               r = self.get id knotAttr;
             in
-            nestedDeclAts r._nested.inputs (declAnchorOf r p seeds);
+            nestedDeclAts r._nested.inputs (
+              if p != null || !(r._nested ? open) then
+                declAnchorOf r p seeds
+              else
+                let
+                  anchorOf = declAnchorOf r p seeds;
+                in
+                mi: r._nested.open ++ anchorOf mi
+            );
         children = mapAttrs (
           group:
           mapAttrs (
@@ -10689,6 +10732,9 @@ let
                       coalesceUnmatched true (length topDefs) realized.unmatched;
                 };
               }
+              # an open root's anchor (`nestedTreeAt`), for its address tree's root (`addrsFor`); an empty `//`
+              # allocates nothing, so every other tree pays nothing for it
+              // (if knot ? open then { inherit (knot) open; } else { })
             else
               null;
         }

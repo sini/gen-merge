@@ -150,6 +150,111 @@ let
     default = [ ];
   };
   hostT = t.submodule { options.xs = listOpt; };
+  # AN OPEN ROOT'S ADDRESSES (ADR-0012's exception; ADR-0034's rider). An identity override of nixpkgs' container over
+  # the unflagged element is an open root: the foreign merge folds each child, so the call states no address, and the
+  # child is a ROOT evaluation of its own whose flagged elements are served child-local addresses, prefixed once with
+  # the call's anchor `{ open = <loc>; }`.
+  ids =
+    a:
+    a
+    // {
+      merge = loc: defs: a.merge loc defs;
+      substSubModules = m: ids (a.substSubModules m);
+    };
+  # a foreign merge that folds each definition in its own call, at one position
+  split =
+    a:
+    a
+    // {
+      merge = loc: defs: map (d: a.merge loc [ d ]) defs;
+      substSubModules = m: split (a.substSubModules m);
+    };
+  atOf = map (e: {
+    inherit (e) tag;
+    at = builtins.head e.seen;
+  });
+  openOpts = {
+    options.h = gm.mkOption {
+      type = ids (np.attrsOf (elemWith false [ ]));
+      default = { };
+    };
+    options.s = gm.mkOption {
+      type = np.attrsOf (elemWith false [ ]);
+      default = { };
+    };
+    options.inner = gm.mkOption {
+      type = t.listOf E;
+      default = [ ];
+    };
+  };
+  # The open child's element `i`, the stock child's `s`, and the enclosing evaluation's `e` and `f`, declared by an
+  # anonymous import of module 1: the open root's own top-level modules are spelled in the root grammar too.
+  openRead =
+    (gm.evalModuleTree { } [
+      (
+        openOpts
+        // {
+          config.h.k.inner = [ { tag = "i"; } ];
+          config.s.k.inner = [ { tag = "s"; } ];
+        }
+      )
+      {
+        imports = [
+          {
+            inner = [
+              { tag = "e"; }
+              { tag = "f"; }
+            ];
+          }
+        ];
+      }
+    ]).config;
+  openReadAgain =
+    (gm.evalModuleTree { } [
+      (openOpts // { config.h.k.inner = [ { tag = "i"; } ]; })
+    ]).config;
+  # An open child inside an open child: both trees state two own modules, so each one's seed is its `a:2`.
+  outerOpen = elemWith false [
+    {
+      options.h2 = gm.mkOption {
+        type = ids (np.attrsOf (elemWith false [ { } ]));
+        default = { };
+      };
+    }
+  ];
+  nestedOpenRead =
+    (gm.evalModuleTree { } [
+      {
+        options.h = gm.mkOption {
+          type = ids (np.attrsOf outerOpen);
+          default = { };
+        };
+        config.h.k.inner = [ { tag = "o"; } ];
+        config.h.k.h2.m.inner = [ { tag = "n"; } ];
+      }
+    ]).config.h.k;
+  # One open child per entry of an open `listOf`: its root is its call's position, `[definition N-entry M]`.
+  listOpenRead =
+    mods:
+    map (e: atOf e.inner)
+      (gm.evalModuleTree { } (
+        [
+          {
+            options.h = gm.mkOption {
+              type = ids (np.listOf (elemWith false [ ]));
+              default = [ ];
+            };
+          }
+        ]
+        ++ mods
+      )).config.h;
+  listX = {
+    h = [ { inner = [ { tag = "x"; } ]; } ];
+  };
+  listY = {
+    h = [ { inner = [ { tag = "y"; } ]; } ];
+  };
+  anchored = loc: rest: [ { open = loc; } ] ++ rest;
   # A type stating `nests.locOf` beside `declAt`: its tree's prefix renders the record the hook is
   # handed, so the tree's `name` shows whether the hook was read and what it received.
   LocOf =
@@ -634,6 +739,202 @@ in
         pick = 3;
         marks = [ null ];
       };
+    };
+    # C1: an open child's own element is served the child-local address under its root's anchor, `{ open = <loc>; }`,
+    # once at its head; the stock child (nixpkgs' `attrsOf` with no override, the export bridge) keeps the chained
+    # address it always had. RED: the anchor unstamped (`openAccessor.child`).
+    test-an-open-childs-element-is-addressed-under-its-root = {
+      expr = {
+        open = atOf openRead.h.k.inner;
+        stock = atOf openRead.s.k.inner;
+      };
+      expected = {
+        open = [
+          {
+            tag = "i";
+            at = anchored [ "h" "k" ] [ "a:1" "imports" 0 "inner" 0 ];
+          }
+        ];
+        stock = [
+          {
+            tag = "s";
+            at = [
+              "a:0"
+              "s"
+              "k"
+              "imports"
+              0
+              "inner"
+              0
+            ];
+          }
+        ];
+      };
+    };
+    # C2: the open child's element and the enclosing evaluation's element spelled the same way in the root grammar
+    # (module 1's anonymous import, `inner`, 0) are two declarations, so two addresses. Same evaluation: `e` and `f`
+    # distinct; across two evaluations, one declaration's address is one. RED: the anchor unstamped.
+    test-an-open-childs-element-is-not-an-enclosing-element = {
+      expr = {
+        openIsEnclosing =
+          (builtins.head (atOf openRead.h.k.inner)).at == (builtins.head (atOf openRead.inner)).at;
+        enclosing = atOf openRead.inner;
+        twoEvaluationsAgree = atOf openRead.h.k.inner == atOf openReadAgain.h.k.inner;
+      };
+      expected = {
+        openIsEnclosing = false;
+        enclosing = [
+          {
+            tag = "e";
+            at = [
+              "a:1"
+              "imports"
+              0
+              "inner"
+              0
+            ];
+          }
+          {
+            tag = "f";
+            at = [
+              "a:1"
+              "imports"
+              0
+              "inner"
+              1
+            ];
+          }
+        ];
+        twoEvaluationsAgree = true;
+      };
+    };
+    # C6: an open child inside an open child is a root of its own, anchored at its own, longer position.
+    # RED: the anchor unstamped (both read `[ "a:2" "imports" 0 "inner" 0 ]`).
+    test-a-nested-open-child-is-anchored-at-its-own-position = {
+      expr = {
+        outer = atOf nestedOpenRead.inner;
+        nested = atOf nestedOpenRead.h2.m.inner;
+      };
+      expected = {
+        outer = [
+          {
+            tag = "o";
+            at = anchored [ "h" "k" ] [ "a:2" "imports" 0 "inner" 0 ];
+          }
+        ];
+        nested = [
+          {
+            tag = "n";
+            at = anchored [ "h" "k" "h2" "m" ] [ "a:2" "imports" 0 "inner" 0 ];
+          }
+        ];
+      };
+    };
+    # F4: sibling open calls, two keys of one open `attrsOf`, are two roots. RED: the anchor unstamped (both read
+    # `[ "a:1" "imports" 0 "inner" 0 ]`).
+    test-sibling-open-calls-are-two-roots = {
+      expr = builtins.mapAttrs (_: e: atOf e.inner) (
+        (gm.evalModuleTree { } [
+          (
+            openOpts
+            // {
+              config.h.k1.inner = [ { tag = "x"; } ];
+              config.h.k2.inner = [ { tag = "y"; } ];
+            }
+          )
+        ]).config.h
+      );
+      expected = {
+        k1 = [
+          {
+            tag = "x";
+            at = anchored [ "h" "k1" ] [ "a:1" "imports" 0 "inner" 0 ];
+          }
+        ];
+        k2 = [
+          {
+            tag = "y";
+            at = anchored [ "h" "k2" ] [ "a:1" "imports" 0 "inner" 0 ];
+          }
+        ];
+      };
+    };
+    # F4's stated limit (ADR-0025 item 1): an open call has no declaring position (ADR-0012's exception), so its root
+    # is its call's `loc`, and below an open `listOf` that is the merge position `[definition N-entry M]`: two entries
+    # are two roots, and an entry's root moves when the modules defining the list are reordered. RED: the anchor
+    # unstamped (the two entries share one address).
+    test-an-open-list-entrys-root-is-its-merge-position = {
+      expr = {
+        xy = listOpenRead [
+          listX
+          listY
+        ];
+        yx = listOpenRead [
+          listY
+          listX
+        ];
+      };
+      expected = {
+        xy = [
+          [
+            {
+              tag = "y";
+              at = anchored [ "h" "[definition 1-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+            }
+          ]
+          [
+            {
+              tag = "x";
+              at = anchored [ "h" "[definition 2-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+            }
+          ]
+        ];
+        yx = [
+          [
+            {
+              tag = "x";
+              at = anchored [ "h" "[definition 1-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+            }
+          ]
+          [
+            {
+              tag = "y";
+              at = anchored [ "h" "[definition 2-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+            }
+          ]
+        ];
+      };
+    };
+    # C7, THE ROOT GAP (ADR-0012's exception; ADR-0025 item 1): a foreign merge that folds each definition in its own
+    # call hands both calls the same `loc`, and nothing in a pure evaluation numbers the calls, so the two calls'
+    # distinct declarations `p` and `q` share one address, the one nixpkgs' own engine serves them. A stated residual,
+    # pinned: it would be told apart only by a foreign merge that handed each call a declaring position. RED: the
+    # anchor unstamped (`[ "a:1" … ]` for both).
+    test-two-calls-at-one-open-position-share-its-root = {
+      expr =
+        map (v: atOf v.k.inner)
+          (gm.evalModuleTree { } [
+            {
+              options.h = gm.mkOption {
+                type = split (np.attrsOf (elemWith false [ ]));
+                default = [ ];
+              };
+            }
+            { h.k.inner = [ { tag = "p"; } ]; }
+            { h.k.inner = [ { tag = "q"; } ]; }
+          ]).config.h;
+      expected =
+        map
+          (tag: [
+            {
+              inherit tag;
+              at = anchored [ "h" "k" ] [ "a:1" "imports" 0 "inner" 0 ];
+            }
+          ])
+          [
+            "q"
+            "p"
+          ];
     };
     # A container node's elements (`lazyAttrsOf`) take their addresses through the
     # container's own seeds, the discharged `mkIf` included.
