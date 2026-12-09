@@ -310,13 +310,14 @@ let
   # unit knows how to get from the first to the second, and that everything above states itself in
   # the first alone.
   #
-  # ★ COMPLETION IS IDEMPOTENT. A record this crossing already completed, and that is still the record
-  # it completed (its completion stamp holds), is returned as it is: re-completing it would re-derive
-  # its protocol from the gen datum alone, and lose what only its constructor states (its
-  # `interface.embeddings` row: `defineType (attrsOf int)` would publish `attrsOf`, not `attrsWith`).
-  # The presence test comes first, so a record not yet completed (every
-  # constructor's, every per-instance descriptor's) pays one attribute test; and the stamp, a cell-wise
-  # comparison of the whole record, is asked only of a record publishing a row's functor name
+  # ★ COMPLETION IS IDEMPOTENT. A record this crossing already completed, and that departs from the
+  # record it completed only at fields the import door does not read (its completion stamp holds over that
+  # door's domain), is returned as it is: re-completing it would re-derive its protocol from the gen datum
+  # alone, and lose what only its constructor states (its `interface.embeddings` row: `defineType
+  # (attrsOf int)` would publish `attrsOf`, not `attrsWith`). The presence test comes first, so a
+  # record not yet completed (every constructor's, every per-instance descriptor's) pays one attribute
+  # test; and the stamp, a cell-wise comparison over that domain, is asked only of a record publishing
+  # a row's functor name
   # (`interface.completedUnderRow`), since a record completed under no row loses nothing by being
   # re-completed: asked of every completed record, it cost the hub bench's `aspects` row +1,299
   # thunks per instance (gen-aspects re-completes `//` copies of its submodules).

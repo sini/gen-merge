@@ -634,6 +634,64 @@ let
       ];
     in
     builtins.deepSeq r.config r.config;
+  # A REGISTRY KNOT: each host's `settings` is declared once per door in `doors` (the i-th over `attrsOf` of a
+  # submodule declaring `p<i>-<host>` per host of the registry being built), and the registry's element type reads
+  # the kind's merged `settings` type before its module, as a schema registry reads its kind's declarations. The
+  # read: igloo's `settings`, served when every door's idempotence question forces only what a door reads.
+  registryKnot =
+    doors:
+    let
+      t = m.types;
+      peers = i: hosts: {
+        imports = map (h: {
+          options."p${toString i}-${h.name}" = m.mkOption {
+            type = t.str;
+            default = h.addr;
+          };
+        }) (builtins.attrValues hosts);
+      };
+      kindModule = {
+        imports = builtins.genList (i: {
+          options.settings = m.mkOption (
+            {
+              type = (builtins.elemAt doors i) (t.attrsOf (t.submodule (peers (i + 1) registry.config.hosts)));
+            }
+            // (if i == 0 then { default = { }; } else { })
+          );
+        }) (builtins.length doors);
+        options.addr = m.mkOption { type = t.str; };
+      };
+      kind = eval [ kindModule ];
+      registry = eval [
+        {
+          options.hosts = m.mkOption {
+            type = t.attrsOf (
+              t.submodule (
+                { name, ... }:
+                builtins.seq kind.options.settings.type {
+                  imports = [ kindModule ];
+                  options.name = m.mkOption {
+                    type = t.str;
+                    default = name;
+                  };
+                }
+              )
+            );
+          };
+          config.hosts.igloo = {
+            addr = "10.0.1.1";
+            settings.k = { };
+          };
+          config.hosts.iceberg.addr = "10.0.1.2";
+        }
+      ];
+    in
+    registry.config.hosts.igloo.settings;
+  knotDoors = {
+    raw = s: s;
+    defineType = m.types.defineType;
+    mkOptionType = m.mkOptionType;
+  };
   cells = {
     # The engine's own option names are read without evaluating a submodule (0),
     # where the same names read off a freeform submodule's `getSubOptions` evaluate it (the control).
@@ -1199,6 +1257,34 @@ let
         ])
         (d.check "s")
       ];
+    # THE PUBLISHED `defineType` OVER A REGISTRY KNOT. Its idempotence question (`interface.completedUnderRow`)
+    # forces only the import door's domain, so a row completion whose submodule's module set reads the registry is
+    # served as its raw form is. RED with the whole-record stamp asked: the infinite-recursion channel on Nix and
+    # Determinate. The raw form is the control.
+    define-type-knot-raw = registryKnot [ knotDoors.raw ];
+    define-type-knot = registryKnot [ knotDoors.defineType ];
+    define-type-knot-import = registryKnot [ (s: m.mkOptionType (m.types.defineType s)) ];
+    # N = 2, 3 and 4 declarations, every order of the raw form and both doors: each equals the raw form at its N
+    define-type-knot-orders =
+      let
+        names = builtins.attrNames knotDoors;
+        seqs =
+          n: if n == 0 then [ [ ] ] else builtins.concatMap (s: map (x: s ++ [ x ]) names) (seqs (n - 1));
+        rawAt = n: registryKnot (builtins.genList (_: knotDoors.raw) n);
+      in
+      builtins.concatMap
+        (
+          n:
+          builtins.filter (s: registryKnot (map (d: knotDoors.${d}) s) != rawAt n) (seqs n)
+          ++ (
+            if builtins.length (builtins.attrNames (rawAt n).k) == 2 * n then [ ] else [ [ "raw-control" ] ]
+          )
+        )
+        [
+          2
+          3
+          4
+        ];
   };
 in
 cells.${arm}
