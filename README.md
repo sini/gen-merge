@@ -3205,7 +3205,9 @@ same modules.
   the key (`{ a = 1; }` in the first file, `{ a = 2; }` in the second ⇒ `{ a = 1; }`: its
   definitions list runs in reverse file order and `//` is last-wins over that list), and for
   functions aborts uncatchably or unwraps a `{ value = …; }` result. Every other arm of the default is nixpkgs' value, with "equal"
-  meaning the evaluator's `==` on each definer's own value, and a shared key's values are forced
+  meaning the evaluator's `==` on each definer's own value, except that a string at an agreeing
+  shared key carries the union of its definers' contexts where nixpkgs' `//` keeps one definer's
+  (the same text and decision; see the `raw` entry), and a shared key's values are forced
   where nixpkgs forces none, at the read of that key. The attrset refusal fires where its key is
   read and names that key's path (`heddle.a`), with the values the files set there; the key set and
   every other key read as nixpkgs' do, so a key whose definitions read a sibling of the same option
@@ -3518,8 +3520,10 @@ same modules.
   value is not a string keeps the head's context: a construction compared whole, two fixed-output
   derivations of one `outPath` (the head's `drvPath` is kept), and a plain attrset under `raw`. A union
   there needs a walk of the value, and a walk overflows uncatchably on a pointer-shared cyclic value that
-  `==` short-circuits. The per-key `==` collapse of `attrs` and of a check-only `mkOptionType`'s attrset
-  fold likewise keeps one definition's context, as nixpkgs' `attrs` does.
+  `==` short-circuits. The per-key `==` collapse of `attrs`, of a check-only `mkOptionType`'s attrset
+  fold, of `unspecified` and of an untyped option (`unionAgreeing`) carries the same union for a string
+  at an agreeing shared key, on both engines; a non-string there keeps one definition's context, as
+  nixpkgs' `attrs` does.
 
 - **A leaf `freeformType` folds the undeclared plane as one leaf value, so key-level properties
   are returned as data, not discharged.** A type with no fold of its own (a gen leaf, a bare

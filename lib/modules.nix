@@ -6593,8 +6593,8 @@ let
         first = head vals;
       in
       # `==` ignores string context, so an equal-string collapse keeps the UNION of the definitions'
-      # contexts, as concatenation does (ADR-0034's quotient rule); `interface.nix` `leafFold` states
-      # the same arm. One concatenation per collapse, and the head is copied only when the union adds
+      # contexts, as concatenation does (ADR-0034's quotient rule); `interface.nix` `leafFold`, and
+      # `unionAgreeing` at an agreeing shared key, state the same arm. One concatenation per collapse, and the head is copied only when the union adds
       # to its context, so the cost does not grow with the string's length.
       if all (v: v == first) vals then
         (
@@ -6705,13 +6705,30 @@ let
   # caller's text for key `k`, whose definers' values are `vs`. The price of the placement: with every
   # value forced, about one thunk and two calls per key over a fold that decides every shared key
   # before returning the set; a read of the key set or of one sibling pays no other key's `==`.
+  # An agreeing shared key is an `==` collapse, so a string there keeps the UNION of its definers'
+  # contexts (ADR-0034's quotient rule), spelled as `mergeLeaf` spells it: the text and the decision
+  # are `==`'s, and `v` is copied only when the union adds to its context. `isString v` alone guards
+  # it: agreeing slots all `==` `v`, and a string `==` only a string. A non-string keeps `v`'s context.
   unionAgreeing =
     refusal: defs:
     let
       merged = foldl' (res: d: res // d.value) { } defs;
       slots = builtins.zipAttrsWith (_: vs: vs) (map (d: d.value) defs);
     in
-    builtins.mapAttrs (k: v: if slotsDiffer slots.${k} then throw (refusal k slots.${k}) else v) merged;
+    builtins.mapAttrs (
+      k: v:
+      if slotsDiffer slots.${k} then
+        throw (refusal k slots.${k})
+      else if
+        builtins.isString v && length slots.${k} > 1 && builtins.any builtins.hasContext slots.${k}
+      then
+        let
+          union = builtins.concatStringsSep "" (map (builtins.substring 0 0) slots.${k});
+        in
+        if builtins.getContext union == builtins.getContext v then v else v + union
+      else
+        v
+    ) merged;
 
   # The CONSTRUCTOR'S default: the fold a `mkOptionType` descriptor stating no fold receives, as
   # nixpkgs' `mkOptionType` takes `merge ? mergeDefaultOption` (lib/interface.nix `importDescriptor`
