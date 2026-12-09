@@ -58,6 +58,51 @@ let
       }
     );
   E = elemWith true [ ];
+  # The open root the P1 twins read: nixpkgs' `attrsOf` over a `//` copy of gen's `submodule` whose entry records
+  # `mark d`, the container's merge overridden to itself (an open root), deep-forced.
+  openMarks =
+    flag: mark:
+    let
+      selvage = t.submodule {
+        options.pick = gm.mkOption {
+          type = t.int;
+          default = 0;
+        };
+        options.marks = gm.mkOption {
+          type = t.listOf t.anything;
+          default = [ ];
+        };
+      };
+      copy = t.defineType (
+        selvage
+        // {
+          nests =
+            selvage.nests
+            // {
+              entry = d: {
+                imports = [ (selvage.nests.entry { inherit (d) file value; }) ];
+                config.marks = [ (mark d) ];
+              };
+            }
+            // (if flag then { declAt = true; } else { });
+        }
+      );
+      ids =
+        a:
+        a
+        // {
+          merge = loc: defs: a.merge loc defs;
+          substSubModules = m: ids (a.substSubModules m);
+        };
+      v =
+        (gm.evalModuleTree { } [
+          {
+            options.hem = gm.mkOption { type = ids (np.attrsOf copy); };
+            config.hem.gimp.pick = 3;
+          }
+        ]).config.hem;
+    in
+    builtins.deepSeq v v;
   hostOf = type: { options.xs = gm.mkOption { inherit type; }; };
   ev = type: mods: (gm.evalModuleTree { } ([ (hostOf type) ] ++ mods)).config;
   evList = elem: ev (t.listOf elem);
@@ -560,53 +605,34 @@ in
         ];
       };
     };
-    # P1 on the open path: below an open root (nixpkgs' `attrsOf` with its merge overridden to itself, so the
-    # foreign merge folds the child), an unflagged type is handed `{ file; value; }` as on the stock path, so an
-    # entry probing for the address reads its absence. A flagged one's `declAt` refuses by name
-    # (`ci/tests-error.nix`, `nesting-threaded`).
-    test-unflagged-type-below-an-open-root-is-handed-no-address = {
-      expr =
-        let
-          ids =
-            a:
-            a
-            // {
-              merge = loc: defs: a.merge loc defs;
-              substSubModules = m: ids (a.substSubModules m);
-            };
-          marks = gm.mkOption {
-            type = t.listOf t.anything;
-            default = [ ];
-          };
-          s0 = t.submodule {
-            options.has = marks;
-            options.handed = marks;
-            options.seen = marks;
-          };
-          unflagged = t.defineType (
-            s0
-            // {
-              nests = s0.nests // {
-                entry = d: {
-                  imports = [ (s0.nests.entry { inherit (d) file value; }) ];
-                  config.has = [ (d ? declAt) ];
-                  config.handed = [ (builtins.attrNames d) ];
-                  config.seen = [ (d.declAt or null) ];
-                };
-              };
-            }
-          );
-        in
-        (ev (ids (np.attrsOf unflagged)) [ { config.xs.k = { }; } ]).xs;
-      expected.k = {
-        has = [ false ];
-        handed = [
+    # P1 on the open path: below an open root (nixpkgs' `attrsOf` over a `//` copy of gen's `submodule`, its merge
+    # overridden to itself, so the foreign merge folds the child), an unflagged type is handed `{ file; value; }` as on
+    # the stock path: its entry reads the record's key set, no `declAt` in it, and an absent address. A flagged one's
+    # `declAt` refuses by name (`ci/tests-error.nix`, `nesting-threaded`).
+    test-open-root-unflagged-type-is-handed-file-and-value = {
+      expr = openMarks false builtins.attrNames;
+      expected.gimp = {
+        pick = 3;
+        marks = [
           [
             "file"
             "value"
           ]
         ];
-        seen = [ null ];
+      };
+    };
+    test-open-root-unflagged-type-holds-no-declat = {
+      expr = openMarks false (d: d ? declAt);
+      expected.gimp = {
+        pick = 3;
+        marks = [ false ];
+      };
+    };
+    test-open-root-unflagged-type-reads-its-absent-address-as-null = {
+      expr = openMarks false (d: d.declAt or null);
+      expected.gimp = {
+        pick = 3;
+        marks = [ null ];
       };
     };
     # A container node's elements (`lazyAttrsOf`) take their addresses through the
