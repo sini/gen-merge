@@ -2035,6 +2035,69 @@ in
         };
       };
 
+    # A FOREIGN option root (a nixpkgs submodule copy, never through gen's door) whose `substSubModules`
+    # is a chain of 33 `__functor` steps ending in a rebuild that adds `y = 7`: past gen-prelude's
+    # 32-step fuel the root's walk has no verdict, and it is mounted as nixpkgs mounts it, not refused
+    # (ADR-0033). Both engines.
+    test-a-foreign-root-mounts-a-rebuild-chain-past-the-walks-fuel =
+      let
+        np = nixpkgsLib.types;
+        mark =
+          m:
+          np.submoduleWith {
+            modules = m ++ [
+              {
+                options.y = nixpkgsLib.mkOption {
+                  type = np.int;
+                  default = 7;
+                };
+              }
+            ];
+          };
+        chain = k: if k == 0 then mark else { __functor = _: chain (k - 1); };
+        root = np.submodule { options.x = nixpkgsLib.mkOption { type = np.int; }; } // {
+          substSubModules = chain 33;
+        };
+        read =
+          eng:
+          let
+            mods = mkOption: [
+              {
+                options.o = mkOption {
+                  type = root;
+                  default = { };
+                };
+                config.o.x = 2;
+              }
+            ];
+            c =
+              if eng == "np" then
+                (nixpkgsLib.evalModules { modules = mods nixpkgsLib.mkOption; }).config
+              else
+                (genMerge.evalModuleTree { } (mods genMerge.mkOption)).config;
+          in
+          {
+            inherit (c.o) x;
+            y = c.o.y or "absent";
+          };
+      in
+      {
+        expr = {
+          gen = read "gen";
+          np = read "np";
+        };
+        expected = {
+          gen = {
+            x = 2;
+            y = 7;
+          };
+          np = {
+            x = 2;
+            y = 7;
+          };
+        };
+      };
+
     # ── THE TREE-AS-A-TYPE IS AN OPTION TYPE ──────────────
     # `(evalModuleTree …).type` is built at the crossing site (`defineType`), under nixpkgs' name for
     # a type whose definitions are modules, `submodule`, so it answers the whole protocol a foreign
