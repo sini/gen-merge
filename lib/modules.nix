@@ -5603,7 +5603,8 @@ let
     # the bridge's child carries how many of its modules are the site's definitions on its own knot, read only
     # where its `_module.args` record is: a field of the request would be paid by every evaluation. An open call's
     # child carries its root's anchor there too (`openAccessor`'s `open`), read by its address tree's root
-    # (`addrsFor`); one record either way, so a bridge root pays no second `//`
+    # (`addrsFor`); one record either way, so a bridge root pays no second `//`. A non-open root carries the site
+    # record itself (`inherit`, no thunk), whose one seed's declaration coordinate `declAnchorOf` reads
     evalModuleTreeWith
       (
         knotRootPositioned
@@ -5614,7 +5615,10 @@ let
               inherit (site) open;
             }
           else
-            { seeds = length site.defs; }
+            {
+              seeds = length site.defs;
+              inherit site;
+            }
         )
       )
       m.carried
@@ -7805,7 +7809,10 @@ let
       # carries no module key, so each seed is a top-level module of that root, anchored `a:<i>` by its
       # index in nixpkgs' hand-over order: there no keyed or path declaring module's address survives,
       # and a seed's address moves when the modules are reordered (ADR-0025 item 1, the
-      # interoperability limit; pinned by gen-aspects `ci/tests/foreign-include-order.nix`).
+      # interoperability limit; pinned by gen-aspects `ci/tests/foreign-include-order.nix`). A root over ONE seed
+      # (`_nested.site`, `nestedTreeAt`) has `a:<i>` constant, so its seed's anchor is followed by the seed's
+      # declaration coordinate, `{ decl = <positions or path>; }`, read off the value, never off the walk; a seed with
+      # none (a function) keeps `[ "a:<i>" ]`.
       declAnchorOf =
         r: p: seeds:
         let
@@ -7825,7 +7832,40 @@ let
           top =
             i: k:
             if tree == null then
-              [ k ]
+              (
+                # a one-seed bridge root's seed: the source positions of its value's attributes, or the path itself
+                if r._nested ? site && i >= r._own.nOwn && length r._nested.site.defs == 1 then
+                  let
+                    v = (head r._nested.site.defs).value;
+                    ps =
+                      if builtins.isAttrs v then
+                        builtins.filter (x: x != null) (
+                          map (
+                            n:
+                            let
+                              q = builtins.unsafeGetAttrPos n v;
+                            in
+                            if q == null then null else "${toString q.line}:${toString q.column}:${q.file}"
+                          ) (builtins.attrNames v)
+                        )
+                      else
+                        [ ];
+                  in
+                  if builtins.isPath v then
+                    [
+                      k
+                      { decl = toString v; }
+                    ]
+                  else if ps == [ ] then
+                    [ k ]
+                  else
+                    [
+                      k
+                      { decl = ps; }
+                    ]
+                else
+                  [ k ]
+              )
             else if i >= nOwn then
               builtins.elemAt seeds (i - nOwn)
             else
@@ -10679,6 +10719,8 @@ let
               # an open root's anchor (`nestedTreeAt`), for its address tree's root (`addrsFor`); an empty `//`
               # allocates nothing, so every other tree pays nothing for it
               // (if knot ? open then { inherit (knot) open; } else { })
+              # a non-open bridge root's site record, for its seed's declaration coordinate (`declAnchorOf`)
+              // (if knot ? site then { inherit (knot) site; } else { })
             else
               null;
         }
