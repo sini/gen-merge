@@ -19,9 +19,10 @@
 #                     N; on the context shapes (`strCtx`, `strMix`) the increment over the base is priced, and its
 #                     step per added definition is the same at every N (one more slot in the union, nothing else)
 #
-# The base is this tree's `lib/` with the agreeing-key string arm cut from `unionAgreeing` (the fold before the
-# union), or the `lib/` LEAF_BASE_LIB names. A cut that does not match exactly once refuses; a context shape
-# reading no thunk over the base reads INVALID, since then the cut removed nothing.
+# The base is this tree's `lib/` with `unionAgreeing`'s map put back to the fold before the union (the map over
+# `merged`, each key decided on its selected slots), or the `lib/` LEAF_BASE_LIB names. A cut that does not match
+# exactly once refuses; a context shape reading no thunk over the base reads INVALID, since then the cut removed
+# nothing.
 #
 # Bytes are values + envs + sets + list bytes, which counts no string data; gc.totalBytes counts the string
 # copies the union could make, so the string-length row reads it. A union folded one concatenation per
@@ -59,17 +60,14 @@ import re, sys
 
 p = sys.argv[1]
 s = open(p).read()
-arm = re.compile(
-    r"\n( *)else if\n *builtins\.isString v && length slots\.\$\{k\} > 1 && builtins\.any builtins\.hasContext"
-    r" slots\.\$\{k\}\n.*?\n( *)\) merged;",
-    re.S,
-)
-s, n = arm.subn(lambda m: "\n" + m.group(1) + "else\n" + m.group(1) + "  v\n" + m.group(2) + ") merged;", s)
+arm = re.compile(r"\n( *)builtins\.mapAttrs \(\n *k: s:\n.*?\n *\) slots;\n", re.S)
+base = "builtins.mapAttrs (k: v: if slotsDiffer slots.${k} then throw (refusal k slots.${k}) else v) merged;"
+s, n = arm.subn(lambda m: "\n" + m.group(1) + base + "\n", s)
 if n != 1:
-    sys.exit("the agreeing-key string arm matched %d times, want 1" % n)
+    sys.exit("unionAgreeing's map over the slots matched %d times, want 1" % n)
 open(p, "w").write(s)
 PY
-    echo "leaf-context-cost: CONTROL FAILED: the base cut did not match unionAgreeing's string arm exactly once" >&2
+    echo "leaf-context-cost: CONTROL FAILED: the base cut did not match unionAgreeing's map exactly once" >&2
     exit 2
   }
 fi

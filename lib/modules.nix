@@ -6709,6 +6709,10 @@ let
   # contexts (ADR-0034's quotient rule), spelled as `mergeLeaf` spells it: the text and the decision
   # are `==`'s, and `v` is copied only when the union adds to its context. `isString v` alone guards
   # it: agreeing slots all `==` `v`, and a string `==` only a string. A non-string keeps `v`'s context.
+  # The map runs over the slots, so a key's slot list is the callback's own argument and `v` is
+  # selected from `merged` at the key: one selection per key, the one the fold before the union made
+  # for the slot list, so a context-free key costs what it did there (`ci/bench/leaf-context-cost.sh`,
+  # per key). `__hasContext` is the primop by its base-environment name, a read that allocates nothing.
   unionAgreeing =
     refusal: defs:
     let
@@ -6716,19 +6720,18 @@ let
       slots = builtins.zipAttrsWith (_: vs: vs) (map (d: d.value) defs);
     in
     builtins.mapAttrs (
-      k: v:
-      if slotsDiffer slots.${k} then
-        throw (refusal k slots.${k})
-      else if
-        builtins.isString v && length slots.${k} > 1 && builtins.any builtins.hasContext slots.${k}
-      then
+      k: s:
+      if slotsDiffer s then
+        throw (refusal k s)
+      else if builtins.isString merged.${k} && builtins.any __hasContext s && length s > 1 then
         let
-          union = builtins.concatStringsSep "" (map (builtins.substring 0 0) slots.${k});
+          v = merged.${k};
+          union = builtins.concatStringsSep "" (map (builtins.substring 0 0) s);
         in
         if builtins.getContext union == builtins.getContext v then v else v + union
       else
-        v
-    ) merged;
+        merged.${k}
+    ) slots;
 
   # The CONSTRUCTOR'S default: the fold a `mkOptionType` descriptor stating no fold receives, as
   # nixpkgs' `mkOptionType` takes `merge ? mergeDefaultOption` (lib/interface.nix `importDescriptor`
