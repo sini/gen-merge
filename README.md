@@ -1093,6 +1093,10 @@ is barred at this interface; so a functor returning itself aborts, as it does in
 (`ci/tests-error.nix`, `copy-rebuild`;
 `nixpkgs-protocol.test-a-door-copy-takes-an-applicable-rebuild-and-never-calls-one-without-a-module-set`,
 `nixpkgs-protocol.test-a-door-copy-applies-a-chain-past-the-walks-fuel-and-never-runs-a-functor-without-a-module-set`).
+The same test judges a foreign option root's rebuild where no gen nesting element is declared: one that
+cannot be applied is refused by name (`rootRebuildRefusal`) where nixpkgs aborts, and a chain past the
+fuel is mounted as nixpkgs mounts it (`ci/tests-error.nix`, `nesting-threaded`;
+`nixpkgs-protocol.test-a-foreign-root-mounts-a-rebuild-chain-past-the-walks-fuel`).
 
 The derivation keeps its base's `name` by default, the value vocabulary its messages speak. Its
 identity is `__derivation.id`, which every gen relation reads through `interface.keyOf` and which

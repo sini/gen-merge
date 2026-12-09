@@ -391,7 +391,10 @@ element (`homedRootAt`); below a union or a gen root
 it is not. Every foreign option root stating a module set, a nesting element or none, is mounted so,
 judged before any read of the record's roles (a copy's `nestedTypes` is never forced); the record's
 own `check` rides on the rebuild (`carriedCheck`), and a rebuild that is no option type is refused by
-name (`rootRebuildRefusal`). Its own `check` rides on the threaded fold and a
+name (`rootRebuildRefusal`), a functor rebuild judged by gen-prelude's `applicability` (refused on a
+`false` verdict; a chain past its 32-step fuel is applied as given, so one ending in a non-function
+aborts as in nixpkgs). A root that also declares a nesting element, whose rebuild is a functor returning
+no function, still aborts in `rebuiltOver`'s one-level gate, as nixpkgs aborts (an open defect). Its own `check` rides on the threaded fold and a
 refined element is carried (`checkedFold`), a check that reads the tree included, since the tree's
 `check` is its module-value domain. One that forwards without declaring evaluates its tree standalone (the import refusal's
 price). So does a gen nesting type inside a recognised nixpkgs submodule's `freeformType`
