@@ -8993,6 +8993,53 @@ in
             msg = "^gen-merge: graph: option `h': the nested trees at and below `h[.]k' are folded by the foreign merge of `attrsOf', so they are served as the option's value and are not nodes of this evaluation's graph[.] This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys[.] Read the trees through the option's value$";
           };
         };
+        # The P1 twins' open root (`ci/tests/declaration-address.nix`, `openMarks`) over a copy that states
+        # `nests.declAt`: its entry's `declAt` read refuses by the one-graph exception's name.
+        test-open-root-flagged-type-refuses-its-address-by-name = {
+          expr =
+            let
+              selvage = t.submodule {
+                options.pick = gm.mkOption {
+                  type = t.int;
+                  default = 0;
+                };
+                options.marks = gm.mkOption {
+                  type = t.listOf t.anything;
+                  default = [ ];
+                };
+              };
+              copy = t.defineType (
+                selvage
+                // {
+                  nests = selvage.nests // {
+                    entry = d: {
+                      imports = [ (selvage.nests.entry { inherit (d) file value; }) ];
+                      config.marks = [ d.declAt ];
+                    };
+                    declAt = true;
+                  };
+                }
+              );
+              ids =
+                a:
+                a
+                // {
+                  merge = loc: defs: a.merge loc defs;
+                  substSubModules = m: ids (a.substSubModules m);
+                };
+            in
+            force
+              (gm.evalModuleTree { } [
+                {
+                  options.hem = gm.mkOption { type = ids (np.attrsOf copy); };
+                  config.hem.gimp.pick = 3;
+                }
+              ]).config.hem;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: graph: option `hem': the nested trees at and below `hem[.]gimp' are folded by the foreign merge of `attrsOf', so they are served as the option's value and are not nodes of this evaluation's graph[.] This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys[.] Read the trees through the option's value$";
+          };
+        };
         # The stamp is tested per site, on the record the site's entry consumes: a flagged type below an open root
         # that is itself inside an UNFLAGGED open child still refuses its addresses by name, at its own root. A
         # test read once off the outer root would serve it empty. The unflagged child's value cell is
