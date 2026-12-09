@@ -377,6 +377,37 @@ let
           [ { new = 3; } ]
       )
     )).config.new;
+  # A held chain under nixpkgs' own `evalModules`: n - 1 nixpkgs `nullOr`s over distinct checked ints, then gen's
+  # `nullOr` over an author leaf stating a relation gen did not construct, so every step from the third holds
+  # (`metWith`'s held record), one definition. The runner reads the process's function calls at n = 6 … 9.
+  heldChainCost =
+    n:
+    let
+      nl = import "${nixpkgsSrc}/lib";
+      np = nl.types;
+      leaf = m.mkOptionType (
+        nl.mkOptionType {
+          name = "int";
+          check = x: builtins.isInt x && x != 11;
+          merge = nl.mergeEqualOption;
+          functor = np.defaultFunctor "int";
+        }
+        // {
+          typeMergeRel =
+            o: if (o.name or null) == "int" then { merged = m.types.int; } else { refused = "not an int"; };
+        }
+      );
+    in
+    (nl.evalModules {
+      modules =
+        builtins.genList (i: {
+          options.x = nl.mkOption { type = np.nullOr (np.addCheck np.int (x: x != 100 + i)); };
+        }) (n - 1)
+        ++ [
+          { options.x = nl.mkOption { type = m.types.nullOr leaf; }; }
+          { x = 3; }
+        ];
+    }).config.x;
   metCost =
     mode: n:
     let
@@ -778,6 +809,11 @@ let
     # depth 1 and 30.
     spine-cost-1 = spineCost 1;
     spine-cost-30 = spineCost 30;
+    # A held chain's value-time check, read by the runner as function calls at n = 6 … 9.
+    held-chain-cost-6 = heldChainCost 6;
+    held-chain-cost-7 = heldChainCost 7;
+    held-chain-cost-8 = heldChainCost 8;
+    held-chain-cost-9 = heldChainCost 9;
     # A module graph read over n anonymous modules, every node's `disabled` forced,
     # read by the runner as thunks per module: with no removal the key set is bound once per read, so
     # a node costs what it did before removal existed; with one, the marking is one walk.

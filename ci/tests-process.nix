@@ -106,7 +106,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost reuse-cost"
+            prefix-keyed identity-walk met-cost spine-cost held-chain-cost staged-cost closure-walk empty-read-cost graph-cost reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -585,6 +585,21 @@
           echo "spine-cost: $per thunks from depth 1 to 30 (bound 4321)"
           endblk; fi
 
+          if sel held-chain-cost; then blk held-chain-cost 4
+          # ADR-0032: a held chain's value-time check walks each earlier declaration once. A held step owes the record it
+          # holds by its debt, the declarations it folded, never by the record's own check, which conjoins its join's: owed
+          # whole, each later step would re-enter every earlier join once more, and the one check of the value would cost
+          # calls quadratic in the declarations. Read as function calls at n = 6 … 9, whose second differences are 0.
+          for k in 6 7 8 9; do
+            callsOf "held-chain-cost-$k"
+            [ "$val" = "3" ] || die "held-chain-cost-$k" "expected value 3, got '$val'"
+            eval "hc$k=$calls"
+          done
+          hcd1=$((hc8 - 2 * hc7 + hc6)) hcd2=$((hc9 - 2 * hc8 + hc7))
+          [ "$hcd1" -eq 0 ] && [ "$hcd2" -eq 0 ] || die held-chain-cost-9 "a held chain's calls at n = 6 … 9 are $hc6 $hc7 $hc8 $hc9, second differences $hcd1 $hcd2: a held step re-walks an earlier join"
+          echo "held-chain-cost: calls $hc6 $hc7 $hc8 $hc9 at n = 6 … 9, second differences 0"
+          endblk; fi
+
           if sel staged-cost; then blk staged-cost 2
           # ADR-0032: the staged declaration passes' cost, as the thunks a rename's alias adds over
           # the same option defined directly. The passes are tried once at a constant depth and an earlier pass is
@@ -700,12 +715,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "94" ] || die runner "expected 94 evaluations, ran $ran"
-            echo "tests-process: 94 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "98" ] || die runner "expected 98 evaluations, ran $ran"
+            echo "tests-process: 98 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 94 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 98 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

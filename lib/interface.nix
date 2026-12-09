@@ -7424,7 +7424,22 @@ let
                   let
                     o = elemAt rewrites.ds i;
                   in
-                  if (meets != false || mayOwe o) && completeExport != elemAt rewrites.exports i then [ o ] else [ ]
+                  if (meets != false || mayOwe o) && completeExport != elemAt rewrites.exports i then
+                    [
+                      (
+                        if rewrites ? held then
+                          # a held record's debt, owed in the form this step owes the record: relativised by the record's
+                          # own stock where this join widens its tree (`rel`)
+                          let
+                            f = head (rel [ (head answers) ]);
+                          in
+                          if f ? __stockCheck then o // { inherit (f) __stockCheck; } else o
+                        else
+                          o
+                      )
+                    ]
+                  else
+                    [ ]
                 ) (length rewrites.ds)
               )
               ++ rel (
@@ -7653,10 +7668,51 @@ let
                           in
                           if isAttrs p then [ p ] else [ ]
                       );
+                      # this record's debt: every declaration its own step folded, the carried ones included, each in that
+                      # step's form (`rel`; lib/modules.nix `mergeDeclaredTypes`), by its check and its `verify` alone, never a
+                      # join's check (ADR-0039 THE MEET). A `verify` is stated only where one is owed (`ctorOf`), so a debt
+                      # owing none takes no `verified` route
+                      debt =
+                        let
+                          ds =
+                            if rewrites != null && rewrites ? held then
+                              # what that step owed (`once`, the earlier debt first unless that step's join was its record),
+                              # then the declarations its join carried, which it did not owe
+                              (if rewrites.ds != [ ] && completeExport != head rewrites.exports then [ ] else rewrites.ds)
+                              ++ once
+                              ++ rel (
+                                filter (o: !((meets != false || mayOwe o) && completeExport != closuresFirst [ o ] o)) rewrites.own
+                              )
+                            else if rewrites != null && rewrites ? ds then
+                              rewrites.ds ++ rel (rewrites.own or [ ])
+                            else
+                              rel os;
+                          cs = map metWith.anything.completeType ds;
+                          ls = builtins.filter (l: l != null) (map metWith.anything.lint ds);
+                        in
+                        {
+                          check = v: builtins.all (c: c v) cs;
+                        }
+                        // (
+                          if ls == [ ] then
+                            { }
+                          else
+                            {
+                              verify = v: builtins.foldl' (e: l: if e != null then e else l v) null ls;
+                            }
+                        );
                     in
+                    # this record is held (`answers`) and owed by its debt alone (`ds`), never by its own check, which
+                    # conjoins its join's: a step re-entering that join through this record would walk every earlier join
+                    # once per later step. Keyed as this record (`exports`), so the step's one-value test reads it as it
+                    # read the record
                     metWith.metWith {
                       answers = [ h ];
-                    } false r ([ h ] ++ declared);
+                      ds = [ debt ];
+                      exports = [ (closuresFirst [ h ] h) ];
+                      own = declared;
+                      held = true;
+                    } false r ([ debt ] ++ declared);
                 merge =
                   if met.merge ? v2 then
                     met.merge
@@ -7698,7 +7754,16 @@ let
                     };
                   }
               );
-            hids = metIdentity m (metWith.anything.freeformLeaf once) { holds = true; } h;
+            # minted over the operands main's step minted over: on a held step the held record, in the form the step owes
+            # it, stands where its debt is owed, so the debt is a check route, never a member
+            hids = metIdentity m (metWith.anything.freeformLeaf (
+              if
+                rewrites != null && rewrites ? held && rewrites.ds != [ ] && completeExport != head rewrites.exports
+              then
+                [ (head (rel [ (head answers) ])) ] ++ builtins.tail once
+              else
+                once
+            )) { holds = true; } h;
           in
           if kept == [ ] then met else h
         else
