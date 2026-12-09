@@ -3683,7 +3683,7 @@ in
         };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: the option type `boxOf' states its element in its top-level spelling, and its `nestedTypes' holds `elemType' as something that is not that element; a crossing publishes the element under that key, so one of the two would be lost\. Rename the `nestedTypes' key, or state the element there$";
+          msg = "^gen-merge: the option type `boxOf' states its element in its top-level spelling, and its `nestedTypes' holds `elemType' as something that is not that element; a crossing publishes the element under that key, so one of the two would be lost. Rename the `nestedTypes' key, or state the element there$";
         };
       };
       # ★★★ THE OTHER HALF OF THE PARTITION, AND IT IS A HAZARD THE RETENTION ITSELF CREATED. A
@@ -6723,6 +6723,37 @@ in
           expectedError = {
             type = "ThrownError";
             msg = "^SIBLING-FORCED$";
+          };
+        };
+      };
+    # An `mkIf` whose condition is not a Boolean is refused with nixpkgs' `dischargeProperties` text, on the value
+    # path and on its path-carrying twin; the tryEval and value cells are ./tests/mkif-condition.nix.
+    flake.testsError.mkifCondition =
+      let
+        priority = import ../lib/priority.nix { inherit prelude; };
+      in
+      {
+        test-a-non-boolean-condition-is-refused-by-name = {
+          expr =
+            (gm.evalModuleTree { } [
+              {
+                options.x = gm.mkOption {
+                  type = t.int;
+                  default = 0;
+                };
+              }
+              { config.x = gm.mkIf "yes" 1; }
+            ]).config.x;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^‘mkIf’ called with a non-Boolean condition$";
+          };
+        };
+        test-the-path-twin-refuses-by-name = {
+          expr = force (priority.dischargePropertiesAt (gm.mkIf "yes" 1));
+          expectedError = {
+            type = "ThrownError";
+            msg = "^‘mkIf’ called with a non-Boolean condition$";
           };
         };
       };

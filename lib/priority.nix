@@ -115,7 +115,20 @@ let
     else if v._type == "merge" then
       concatMap (dischargeIn file) v.contents
     else if v._type == "if" then
-      (if v.condition then dischargeIn file v.content else [ ])
+      (
+        if v.condition == true then
+          dischargeIn file v.content
+        else if v.condition == false then
+          [ ]
+        # nixpkgs `dischargeProperties`' refusal, verbatim, under the frame its `mergeDefinitions` puts around
+        # each definition: a bare `if` on a non-Boolean is a type error, which `tryEval` cannot catch.
+        else if file == null then
+          throw "‘mkIf’ called with a non-Boolean condition"
+        else
+          builtins.addErrorContext "while evaluating definitions from `${toString file}':" (
+            throw "‘mkIf’ called with a non-Boolean condition"
+          )
+      )
     else if v._type == "override" then
       # Stamp the override priority but keep `content` LAZY — do NOT recurse into it. nixpkgs
       # `dischargeProperties` never descends into an mkOverride's content (its override case is the
@@ -193,7 +206,14 @@ let
             ) v.contents
           )
         else if v._type == "if" then
-          (if v.condition then go (path ++ [ "content" ]) v.content else [ ])
+          (
+            if v.condition == true then
+              go (path ++ [ "content" ]) v.content
+            else if v.condition == false then
+              [ ]
+            else
+              throw "‘mkIf’ called with a non-Boolean condition"
+          )
         else if v._type == "override" then
           [
             {
