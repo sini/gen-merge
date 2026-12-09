@@ -1482,7 +1482,10 @@ Two rules that look like details and are not:
   completion stay as written; the engine's threaded gate and the open fold hand a bridge accessor the
   record's own `nests`, so the open path evaluates the tree the record states, and a `declAt` read on an
   open child whose type states `nests.declAt` refuses by name. A type that does not state it is handed
-  `{ file; value; }` there as on every other path. The exported fold, as nixpkgs' mount of the record calls it, folds the
+  `{ file; value; }` there as on every other path. A nested tree the open child's own evaluation keys (a
+  flagged element under a gen `listOf` inside it) is handed an address local to that child, under
+  `{ open = <loc>; }`, the call's position, so it is never spelled like an address of the enclosing
+  evaluation. The exported fold, as nixpkgs' mount of the record calls it, folds the
   constructor's tree. `raw` has no fold of its own (the engine's leaf fold folds it, and
   closes over no domain), so a foldless record stating `admits` and no `verify` is read the same way;
   on a foldless import (`mkOptionType gt.raw`, whose `admits` is its `check`'s view) the conjunction
@@ -2312,6 +2315,13 @@ the declared position rather than the merge one (under `listOf`, `[definition n-
 module order). A child over several seeds (one key defined by two modules) keeps the merge position.
 `prefix` is a rendering only: the knot's node identity reads the child's `id`, never its `prefix`, so no
 node moves (`ci/tests/declaration-address.nix`, `test-locOf-names-a-single-seed-tree-and-not-a-multi-seed-one`).
+A declaration address is injective within the root evaluation that hands it. The open children of a
+foreign container's merge are the one stated exception to gen's one graph: their values are served, and
+every graph read of them refuses by name, because the merge folds a nested tree once per call while the
+graph identifies a child once per key. Each open child is a root of its own, and the addresses minted
+inside it sit under `{ open = <loc>; }`, the call's position: the only position an open call has, so it
+moves where that position moves (under a foreign `listOf`, with module order). Two calls of one merge at
+one position share that root, as nixpkgs' own engine gives them one address.
 
 **A once-declared nesting type's own modules are read before its definitions, as nixpkgs reads them.**
 nixpkgs hands each module of a type it locates (`getSubModules` non-null, so never through `either` or

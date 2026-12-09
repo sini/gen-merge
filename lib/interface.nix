@@ -4834,6 +4834,10 @@ let
                 map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs
               else
                 site.defs;
+            # THE OPEN ROOT'S ANCHOR, on every call, flagged or not: the child is a root of its own, so its addresses
+            # are minted under the call's position (`seedDeclAts`' `addrsFor`); it replaces any anchor the site
+            # inherited from an enclosing open root
+            open = [ { open = site.loc; } ];
           }
           // (if root == null then { } else { __openRoot = root; })
         );

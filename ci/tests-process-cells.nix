@@ -377,6 +377,59 @@ let
       read = map (k: cfg.${k}.k.x) names;
     in
     builtins.deepSeq read (builtins.length read);
+  # Every element's `declAt` READ, on evaluations that mount no open child: one root of n flagged elements, each
+  # holding one flagged inner element (`roots = false`: 2n nested trees), or n roots of one such element each
+  # (`roots = true`: n minting roots). The runner reads thunks and calls at n = 100 and 400, so the first is the
+  # address tree's charge per nested tree and the second per minting root.
+  declatReadCost =
+    roots: n:
+    let
+      t = m.types;
+      sub = t.submodule {
+        options.seen = m.mkOption {
+          type = t.listOf t.anything;
+          default = [ ];
+        };
+        options.inner = m.mkOption {
+          type = t.listOf elem;
+          default = [ ];
+        };
+      };
+      elem = t.defineType (
+        sub
+        // {
+          nests = sub.nests // {
+            entry = d: {
+              imports = [ (sub.nests.entry { inherit (d) file value; }) ];
+              config.seen = [ d.declAt ];
+            };
+            declAt = true;
+          };
+        }
+      );
+      decl = {
+        options.xs = m.mkOption {
+          type = t.listOf elem;
+          default = [ ];
+        };
+      };
+      held = {
+        inner = [ { } ];
+      };
+      read =
+        xs:
+        map
+          (e: [
+            e.seen
+            (map (i: i.seen) e.inner)
+          ])
+          (m.evalModuleTree { } [
+            decl
+            { inherit xs; }
+          ]).config.xs;
+      vs = if roots then builtins.genList (_: read [ held ]) n else read (builtins.genList (_: held) n);
+    in
+    builtins.deepSeq vs (builtins.length vs);
   # n positioned children of an `attrsOf` submodule, each reading one site that re-evaluates its published
   # module set: its `moduleType` reused as an option type, `extendModules`, or
   # `moduleType.emptyValue`. On gen's engine, or on nixpkgs' (the reference arm), over one construction.
@@ -851,6 +904,10 @@ let
     declat-path-stock-400 = declatPathCost false 400;
     declat-path-open-100 = declatPathCost true 100;
     declat-path-open-400 = declatPathCost true 400;
+    declat-read-trees-100 = declatReadCost false 100;
+    declat-read-trees-400 = declatReadCost false 400;
+    declat-read-roots-100 = declatReadCost true 100;
+    declat-read-roots-400 = declatReadCost true 400;
     # A discharged read of a declared option's key, read by the runner as thunks per key.
     empty-read-cost-100 = emptyReadCost 100;
     empty-read-cost-400 = emptyReadCost 400;

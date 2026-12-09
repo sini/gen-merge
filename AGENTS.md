@@ -501,6 +501,15 @@ process cells `one-eval-*` and `candidate-modules*` (`ci/tests-process.nix`).
   den-ag-design `specs/2026-11-19-gen-merge-raw-structure-copy-interop-note.md`; cells:
   `ci/tests/raw-structure-copy-interop.nix`.
 
+- **An open child's declaration addresses sit under its call's anchor `{ open = <loc>; }`** (README, the
+  `nests.declAt` paragraph's last sentences; ADR-0012's exception, ADR-0034's rider). Stamped by `openAccessor.child`,
+  carried on the child's knot, read once at the child's address-tree root (`seedDeclAts`' `addrsFor`): +0 per nested
+  tree and +0 per non-open root (process row `declat-read-cost`), +1 thunk per open call on the site and +1 on its
+  knot (`declat-path-cost` open, 943). Two enumerated limits (ADR-0025 item 1, den-ag-design `den-hoag-ic2h2`): the
+  anchor is the call's `loc`, so under a foreign `listOf` it is the merge position and moves with module order
+  (`test-an-open-list-entrys-root-is-its-merge-position`); two calls of one foreign merge at one position share one
+  root (`test-two-calls-at-one-open-position-share-its-root`), as nixpkgs' engine serves them one address.
+
 ## Theory
 
 `README.md` states its claims as one flat **Theoretical foundations** list (no Implements /

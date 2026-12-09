@@ -106,7 +106,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost declat-path-cost reuse-cost"
+            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost declat-path-cost declat-read-cost reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -678,8 +678,9 @@
           # A `//` copy stating its own `nests`, per option between n = 100 and 400, read EXACTLY in thunks and calls.
           # The stock path pays nothing for the copy: the record, its fold and its completion are as written. Its
           # 1035 is the open-children topic's own (main reads 1034; the +1 is held pending its admission). Below an
-          # open root, the threaded gate hands the fold the record's tree: 941 / 753, the admitted price.
-          for bound in stock:1035:892 open:941:753; do
+          # open root, the threaded gate hands the fold the record's tree: 941 / 753, the admitted price, and each open
+          # call stamps its root's anchor on its site and its child's knot, one thunk each and no call: 943 / 753.
+          for bound in stock:1035:892 open:943:753; do
             cell=''${bound%%:*} rest=''${bound#*:}
             maxT=''${rest%%:*} maxC=''${rest#*:}
             thunksOf "declat-path-$cell-100"
@@ -695,6 +696,31 @@
             [ "$perT" = "$maxT" ] && [ "$perC" = "$maxC" ] ||
               die "declat-path-$cell-400" "a copy stating its own nests costs $perT thunks / $perC calls per option ($cell), not $maxT / $maxC"
             echo "declat-path-cost $cell: $perT thunks / $perC calls per option (exact $maxT / $maxC)"
+          done
+          endblk; fi
+
+          if sel declat-read-cost; then blk declat-read-cost 4
+          # The declaration-address tree where `declAt` IS read and no open child is mounted, read EXACTLY in thunks and
+          # calls: per unit of one element holding one (`trees`: one root, two nested trees per unit) and per minting
+          # root (`roots`: n roots of one such element). An open root's anchor is read at its own root entry, after
+          # `p != null`, off a field only an open root's `_nested` states, so neither moves with it: +0 per nested tree
+          # and +0 per root that is not open. A reader binding the anchor in every tree's `declAnchorOf` reds both.
+          for bound in trees:1634:1374 roots:2260:1849; do
+            cell=''${bound%%:*} rest=''${bound#*:}
+            maxT=''${rest%%:*} maxC=''${rest#*:}
+            thunksOf "declat-read-$cell-100"
+            [ "$val" = "100" ] || die "declat-read-$cell-100" "expected value 100, got '$val'"
+            t100=$thunks
+            c100=$(tr -d ' \n' < "$TMPDIR/stats" | grep -o '"nrFunctionCalls":[0-9]*' | cut -d: -f2 || true)
+            [ -n "$c100" ] || die "declat-read-$cell-100" "the evaluator wrote no nrFunctionCalls: cannot measure"
+            thunksOf "declat-read-$cell-400"
+            [ "$val" = "400" ] || die "declat-read-$cell-400" "expected value 400, got '$val'"
+            c400=$(tr -d ' \n' < "$TMPDIR/stats" | grep -o '"nrFunctionCalls":[0-9]*' | cut -d: -f2 || true)
+            [ -n "$c400" ] || die "declat-read-$cell-400" "the evaluator wrote no nrFunctionCalls: cannot measure"
+            perT=$(((thunks - t100) / 300)) perC=$(((c400 - c100) / 300))
+            [ "$perT" = "$maxT" ] && [ "$perC" = "$maxC" ] ||
+              die "declat-read-$cell-400" "a declAt read costs $perT thunks / $perC calls per unit ($cell), not $maxT / $maxC"
+            echo "declat-read-cost $cell: $perT thunks / $perC calls per unit (exact $maxT / $maxC)"
           done
           endblk; fi
 
@@ -727,12 +753,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "98" ] || die runner "expected 98 evaluations, ran $ran"
-            echo "tests-process: 98 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "102" ] || die runner "expected 102 evaluations, ran $ran"
+            echo "tests-process: 102 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 98 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 102 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
