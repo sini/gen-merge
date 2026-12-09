@@ -7,9 +7,10 @@
 # position in its importer (design §1 item 2, OQ5). A child's own modules sit under the child's
 # address, so two declarations never share one (gate K2). A type that does not declare the flag is
 # handed `{ file; value; }` exactly as before (gate P1, ADR-0039: no nixpkgs-visible change).
-{ genMerge, ... }:
+{ genMerge, nixpkgsLib, ... }:
 let
   gm = genMerge;
+  np = nixpkgsLib.types;
   t = gm.types;
   # An element type whose `entry` records what it was handed: the attribute names of the seed record
   # (`handed`) and its `declAt` (`seen`). `own` is extra modules of the type itself.
@@ -557,6 +558,55 @@ in
             ]
           ]
         ];
+      };
+    };
+    # P1 on the open path: below an open root (nixpkgs' `attrsOf` with its merge overridden to itself, so the
+    # foreign merge folds the child), an unflagged type is handed `{ file; value; }` as on the stock path, so an
+    # entry probing for the address reads its absence. A flagged one's `declAt` refuses by name
+    # (`ci/tests-error.nix`, `nesting-threaded`).
+    test-unflagged-type-below-an-open-root-is-handed-no-address = {
+      expr =
+        let
+          ids =
+            a:
+            a
+            // {
+              merge = loc: defs: a.merge loc defs;
+              substSubModules = m: ids (a.substSubModules m);
+            };
+          marks = gm.mkOption {
+            type = t.listOf t.anything;
+            default = [ ];
+          };
+          s0 = t.submodule {
+            options.has = marks;
+            options.handed = marks;
+            options.seen = marks;
+          };
+          unflagged = t.defineType (
+            s0
+            // {
+              nests = s0.nests // {
+                entry = d: {
+                  imports = [ (s0.nests.entry { inherit (d) file value; }) ];
+                  config.has = [ (d ? declAt) ];
+                  config.handed = [ (builtins.attrNames d) ];
+                  config.seen = [ (d.declAt or null) ];
+                };
+              };
+            }
+          );
+        in
+        (ev (ids (np.attrsOf unflagged)) [ { config.xs.k = { }; } ]).xs;
+      expected.k = {
+        has = [ false ];
+        handed = [
+          [
+            "file"
+            "value"
+          ]
+        ];
+        seen = [ null ];
       };
     };
     # A container node's elements (`lazyAttrsOf`) take their addresses through the

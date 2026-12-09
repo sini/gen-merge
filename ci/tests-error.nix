@@ -9122,6 +9122,52 @@ in
             msg = "^gen-merge: graph: option `h': the nested trees at and below `h[.]k' are folded by the foreign merge of `attrsOf', so they are served as the option's value and are not nodes of this evaluation's graph[.] This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys[.] Read the trees through the option's value$";
           };
         };
+        # The stamp is tested per site, on the record the site's entry consumes: a flagged type below an open root
+        # that is itself inside an UNFLAGGED open child still refuses its addresses by name, at its own root. A
+        # test read once off the outer root would serve it empty. The unflagged child's value cell is
+        # `ci/tests/declaration-address.nix`.
+        test-a-flagged-type-inside-an-unflagged-open-child-refuses-its-addresses-by-name = {
+          expr =
+            let
+              ids =
+                a:
+                a
+                // {
+                  merge = loc: defs: a.merge loc defs;
+                  substSubModules = m: ids (a.substSubModules m);
+                };
+              s0 = t.submodule {
+                options.x = gm.mkOption { type = t.int; };
+                options.seen = gm.mkOption {
+                  type = t.listOf t.anything;
+                  default = [ ];
+                };
+              };
+              recording = t.defineType (
+                s0
+                // {
+                  nests = s0.nests // {
+                    entry = d: {
+                      imports = [ (s0.nests.entry { inherit (d) file value; }) ];
+                      config.seen = [ (d.declAt or null) ];
+                    };
+                    declAt = true;
+                  };
+                }
+              );
+              outer = t.submodule {
+                options.inner = gm.mkOption {
+                  type = ids (np.attrsOf recording);
+                  default = { };
+                };
+              };
+            in
+            opt (ids (np.attrsOf outer)) { k.inner.j.x = 1; };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-merge: graph: option `h[.]k[.]inner': the nested trees at and below `h[.]k[.]inner[.]j' are folded by the foreign merge of `attrsOf', so they are served as the option's value and are not nodes of this evaluation's graph[.] This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys[.] Read the trees through the option's value$";
+          };
+        };
         # The same copy on the stock path (nixpkgs' `attrsOf`, not overridden): the record is as written, so a
         # definition no module can be built from is refused by the fold's own text, as for the constructor's record.
         test-a-non-module-definition-into-a-stock-copy-is-refused-by-the-folds-own-text = {

@@ -1484,8 +1484,9 @@ Two rules that look like details and are not:
   one departs from its completion. A `//` copy of a completed nesting record (a `submodule`) that
   rewrites its `nests` likewise states a tree its fold never closed over. The record, its fold and its
   completion stay as written; the engine's threaded gate and the open fold hand a bridge accessor the
-  record's own `nests`, so the open path evaluates the tree the record states and a `declAt` read on an
-  open child refuses by name. The exported fold, as nixpkgs' mount of the record calls it, folds the
+  record's own `nests`, so the open path evaluates the tree the record states, and a `declAt` read on an
+  open child whose type states `nests.declAt` refuses by name. A type that does not state it is handed
+  `{ file; value; }` there as on every other path. The exported fold, as nixpkgs' mount of the record calls it, folds the
   constructor's tree. `raw` has no fold of its own (the engine's leaf fold folds it, and
   closes over no domain), so a foldless record stating `admits` and no `verify` is read the same way;
   on a foldless import (`mkOptionType gt.raw`, whose `admits` is its `check`'s view) the conjunction

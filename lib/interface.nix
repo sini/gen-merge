@@ -5020,8 +5020,8 @@ let
     }' are folded by the foreign merge of `${nameOf t}', so they are served as the option's value and are not nodes of this evaluation's graph. This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys. Read the trees through the option's value";
   # The open path's evaluation accessor: the export `bridge`, never `exportBridge` (whose
   # `rootRebuilds = false` a `//` would copy silently), stating the root answer `rr`, and handing
-  # every definition a `declAt` that refuses by the exception's text. An entry that never reads
-  # `declAt` never forces it.
+  # every definition of a site whose record states `nests.declAt` a `declAt` that refuses by the
+  # exception's text. An entry that never reads `declAt` never forces it.
   openAccessor =
     rr: root: loc: t:
     bridge
@@ -5032,7 +5032,13 @@ let
         bridge.child (
           site
           // {
-            defs = map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs;
+            # stamped only where the site's own record states the address, per call: an inner site
+            # states its own `nests`, and an unflagged type is handed `{ file; value; }` (P1)
+            defs =
+              if site.nests.declAt or false then
+                map (d: d // { declAt = throw (openChildRefusal loc site.loc t); }) site.defs
+              else
+                site.defs;
           }
           // (if root == null then { } else { __openRoot = root; })
         );
