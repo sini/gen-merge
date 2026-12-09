@@ -106,7 +106,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost childfold-cost graph-cost
+            prefix-keyed identity-walk met-cost spine-cost foreign-share-cost staged-cost closure-walk empty-read-cost childfold-cost graph-cost
             reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -586,6 +586,25 @@
           echo "spine-cost: $per thunks from depth 1 to 30 (bound 4321)"
           endblk; fi
 
+          if sel foreign-share-cost; then blk foreign-share-cost 4
+          # ADR-0032: the thunks one option adds over a nixpkgs container chain eight levels deep, U1 (lazy levels) and
+          # U2 (strict levels over a list level). Each level reads `canNest` off the FACTS its parent level holds, so the
+          # foreign suffix is walked once per chain; a walk afresh at each level costs 120 (U1) and 186 (U2) more. No
+          # value or verdict sees that sharing, so this count is its oracle. The bounds are the landed figures, equal under
+          # all three evaluators, in THUNKS; an optimization lowers them in the same change.
+          for bound in U1:5727 U2:5777; do
+            shape=''${bound%%:*} max=''${bound#*:}
+            thunksOf "foreign-share-cost-$shape-1"
+            [ "$val" = "7" ] || die "foreign-share-cost-$shape-1" "expected value 7, got '$val'"
+            t1=$thunks
+            thunksOf "foreign-share-cost-$shape-2"
+            [ "$val" = "14" ] || die "foreign-share-cost-$shape-2" "expected value 14, got '$val'"
+            per=$((thunks - t1))
+            [ "$per" -le "$max" ] || die "foreign-share-cost-$shape-2" "an option over a foreign chain of depth 8 ($shape) costs $per thunks, over its bound $max: is each level still reading its parent's FACTS?"
+            echo "foreign-share-cost $shape: $per thunks per option at depth 8 (bound $max)"
+          done
+          endblk; fi
+
           if sel staged-cost; then blk staged-cost 2
           # ADR-0032: the staged declaration passes' cost, as the thunks a rename's alias adds over
           # the same option defined directly. The passes are tried once at a constant depth and an earlier pass is
@@ -725,12 +744,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "100" ] || die runner "expected 100 evaluations, ran $ran"
-            echo "tests-process: 100 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "104" ] || die runner "expected 104 evaluations, ran $ran"
+            echo "tests-process: 104 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 100 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 104 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

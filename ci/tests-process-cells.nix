@@ -274,6 +274,48 @@ let
       nest = k: if k == 0 then sub else m.types.listOf (nest (k - 1));
     in
     builtins.length (nest d).getSubModules;
+  # n options of a nixpkgs container chain eight levels deep over a gen submodule, each defined at full depth and read
+  # whole: U1 is `uniq (lazyAttrsOf^8 sub)` (lazy levels), U2 is `coercedTo str (attrsOf^8 (listOf sub))` (strict levels
+  # over a list level). Each level's `canNest` is read off the FACTS its parent level holds, so the foreign suffix is
+  # walked once per chain; a walk per level costs quadratically in the depth. The runner reads the thunks one option adds.
+  foreignShareCost =
+    shape: n:
+    let
+      nl = import "${nixpkgsSrc}/lib";
+      np = nl.types;
+      sub = m.types.submodule {
+        options.x = m.mkOption {
+          type = m.types.int;
+          default = 1;
+        };
+      };
+      pow =
+        k: f: x:
+        if k == 0 then x else f (pow (k - 1) f x);
+      wrap = v: { a = v; };
+      type =
+        if shape == "U1" then
+          np.uniq (pow 8 np.lazyAttrsOf sub)
+        else
+          np.coercedTo np.str (s: { }) (pow 8 np.attrsOf (np.listOf sub));
+      def = if shape == "U1" then pow 8 wrap { x = 7; } else pow 8 wrap [ { x = 7; } ];
+      leaf =
+        v:
+        if shape == "U1" then
+          (pow 8 (f: w: f w.a) (w: w) v).x
+        else
+          (builtins.head (pow 8 (f: w: f w.a) (w: w) v)).x;
+      names = builtins.genList (i: "o${toString i}") n;
+      cfg =
+        (eval [
+          {
+            options = builtins.listToAttrs (map (k: nl.nameValuePair k (m.mkOption { inherit type; })) names);
+          }
+          { config = builtins.listToAttrs (map (k: nl.nameValuePair k def) names); }
+        ]).config;
+      vs = map (k: cfg.${k}) names;
+    in
+    builtins.deepSeq vs (builtins.foldl' (s: v: s + leaf v) 0 vs);
   graphCost =
     removal: n:
     let
@@ -815,6 +857,11 @@ let
     # depth 1 and 30.
     spine-cost-1 = spineCost 1;
     spine-cost-30 = spineCost 30;
+    # The FACTS sharing down a foreign chain, read by the runner as the thunks one option adds at depth 8.
+    foreign-share-cost-U1-1 = foreignShareCost "U1" 1;
+    foreign-share-cost-U1-2 = foreignShareCost "U1" 2;
+    foreign-share-cost-U2-1 = foreignShareCost "U2" 1;
+    foreign-share-cost-U2-2 = foreignShareCost "U2" 2;
     # A module graph read over n anonymous modules, every node's `disabled` forced,
     # read by the runner as thunks per module: with no removal the key set is bound once per read, so
     # a node costs what it did before removal existed; with one, the marking is one walk.
