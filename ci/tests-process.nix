@@ -105,7 +105,7 @@
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
-            own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
+            own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive define-type-knot key-walk-wide
             prefix-keyed identity-walk met-cost spine-cost staged-cost closure-walk empty-read-cost graph-cost reuse-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -483,6 +483,21 @@
           [ "$val" = '[ true false ]' ] || die cyclic-guarded-control "expected [ true false ], got '$val'"
           endblk; fi
 
+          if sel define-type-knot; then blk define-type-knot 4
+          # The published `defineType` over a registry knot is served as its raw form is, under the import door
+          # too, and at N = 2, 3, 4 declarations in every order of the raw form and both doors. RED with the
+          # whole-record stamp asked by its idempotence question: the infinite-recursion channel on Nix and Determinate.
+          knotVal='{ k = { p1-iceberg = "10.0.1.2"; p1-igloo = "10.0.1.1"; }; }'
+          for arm in define-type-knot-raw define-type-knot define-type-knot-import; do
+            evalArm "$arm"
+            [ "$rc" -eq 0 ] || die "$arm" "expected exit 0, got $rc: $(grep -m1 'error:' "$TMPDIR/err" || true)"
+            [ "$val" = "$knotVal" ] || die "$arm" "expected $knotVal, got '$val'"
+          done
+          evalArm define-type-knot-orders
+          [ "$rc" -eq 0 ] || die define-type-knot-orders "expected exit 0, got $rc: $(grep -m1 'error:' "$TMPDIR/err" || true)"
+          [ "$val" = '[ ]' ] || die define-type-knot-orders "expected no order departing from the raw form, got '$val'"
+          endblk; fi
+
           # setBytesOf <arm>: as callsOf, leaving the process's own sets.bytes in `bytes`.
           setBytesOf() {
             export NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$TMPDIR/stats"
@@ -700,12 +715,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "94" ] || die runner "expected 94 evaluations, ran $ran"
-            echo "tests-process: 94 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "98" ] || die runner "expected 98 evaluations, ran $ran"
+            echo "tests-process: 98 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 94 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 98 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

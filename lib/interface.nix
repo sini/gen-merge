@@ -698,14 +698,16 @@ let
       value = null;
     }) (builtins.attrValues embeddings)
   );
-  # Whether `t` is a record this boundary completed under a row and still the record it completed
-  # (its completion stamp holds), so re-completing it would lose the row (`types.nix` `defineType`).
-  # The stamp, a cell-wise comparison of the whole record, is asked last.
+  # Whether `t` is a record this boundary completed under a row and departs from the record it completed
+  # only at fields the import door does not read (`departsOnlyOutside importReads`), so re-completing it
+  # would lose the row (`types.nix` `defineType`). The stamp is asked last, and only of that domain: the
+  # whole record's cells include the name-carried and own-evaluation ones, which no door reads and which
+  # inside a registry knot evaluate the knot.
   completedUnderRow =
     t:
     rowFunctorNames ? ${(t.functor or { }).name or ""}
     && builtins.isFunction (t.__typeSelf or null)
-    && stampOk t;
+    && departsOnlyOutside importReads t;
   # Whether `other` is keyed under the name row `e` embeds in: the one place a relation asks it.
   keyedUnderEmbedding = e: other: e != null && (keyOf other) == e.name;
   # The leaf row `t`'s mint reaches, read only off the record its constructor (or this boundary)
@@ -8899,23 +8901,32 @@ let
   # asks the stamp.
   keepStamp =
     t:
-    # a record completed under a row and still the record it completed is the door's to return as it is
-    # (`types.nix` `defineType`); the row pre-filter keeps the stamp unasked on every other record. The
-    # stamp slot is tested for presence only: forcing it forces the record's mint (the export decides
-    # it against `copyMint`), which gen-aspects' per-instance `//` copies never pay for otherwise
-    if !(isAttrs t && t ? __typeSelf) || completedUnderRow t then
+    # every stamped record carrying a mint is re-tied or keeps its stale stamp here, a row's completion
+    # included: this door forces nothing, so its question waits for the first read of `__typeSelf`. The
+    # stamp and mint slots are tested for presence only: forcing the mint forces the record's components
+    # (the export decides it against `copyMint`), which gen-aspects' per-instance `//` copies never pay for
+    # otherwise, and which inside a registry knot evaluates the knot
+    if !(isAttrs t && t ? __typeSelf) then
+      t
+    # DELIBERATE RESIDUE: unminted `deferredModule` keeps the whole stamp, as `typeEq` decides it by `==`
+    else if
+      !(t ? __mint)
+      && rowFunctorNames ? ${(t.functor or { }).name or ""}
+      && builtins.isFunction t.__typeSelf
+      && stampOk t
+    then
       t
     else
       let
-        # a record completed under a row is returned as it is, so every field it publishes survives the
-        # door, and the door reads there what the import door reads
+        # a record completed under a row comes back from `types.nix` `defineType` as its re-tie, so every
+        # field it publishes survives the door, and the door reads there what the import door reads
         stale =
           builtins.isFunction t.__typeSelf
           && !(departsOnlyOutside (
             if rowFunctorNames ? ${(t.functor or { }).name or ""} then importReads else completionReads
           ) t);
-        # a copy the door keeps as its completion is re-tied here, so a row's completion still returns it
-        # as it is (`completedUnderRow`) and keeps the row
+        # a copy the door keeps as its completion is re-tied here, so the re-tie of a row's completion is
+        # returned as it is by `types.nix` `defineType` (`completedUnderRow`) and keeps the row
         s = t // {
           __typeSelf = if stale then t.__typeSelf else (_: s);
           ${if types ? typeWitness then "__witness" else null} = types.typeWitness;
