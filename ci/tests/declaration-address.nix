@@ -862,39 +862,46 @@ in
     };
     # F4: sibling open calls, two keys of one open `attrsOf`, are two roots. RED: the anchor unstamped (both read
     # `[ "a:1" "imports" 0 "inner" 0 ]`).
-    test-sibling-open-calls-are-two-roots = {
-      expr = builtins.mapAttrs (_: e: atOf e.inner) (
-        (gm.evalModuleTree { } [
-          (
-            openOpts
-            // {
-              config.h.k1.inner = [ { tag = "x"; } ];
-              config.h.k2.inner = [ { tag = "y"; } ];
+    test-sibling-open-calls-are-two-roots =
+      let
+        served = builtins.mapAttrs (_: e: atOf e.inner) (
+          (gm.evalModuleTree { } [
+            (
+              openOpts
+              // {
+                config.h.k1.inner = [ { tag = "x"; } ];
+                config.h.k2.inner = [ { tag = "y"; } ];
+              }
+            )
+          ]).config.h
+        );
+      in
+      {
+        expr = served // {
+          separated = (builtins.head served.k1).at != (builtins.head served.k2).at;
+        };
+        expected = {
+          separated = true;
+          k1 = [
+            {
+              tag = "x";
+              at = anchored [ "h" "k1" ] [ "a:1" "imports" 0 "inner" 0 ];
             }
-          )
-        ]).config.h
-      );
-      expected = {
-        k1 = [
-          {
-            tag = "x";
-            at = anchored [ "h" "k1" ] [ "a:1" "imports" 0 "inner" 0 ];
-          }
-        ];
-        k2 = [
-          {
-            tag = "y";
-            at = anchored [ "h" "k2" ] [ "a:1" "imports" 0 "inner" 0 ];
-          }
-        ];
+          ];
+          k2 = [
+            {
+              tag = "y";
+              at = anchored [ "h" "k2" ] [ "a:1" "imports" 0 "inner" 0 ];
+            }
+          ];
+        };
       };
-    };
     # F4's stated limit (ADR-0025 item 1): an open call has no declaring position (ADR-0012's exception), so its root
     # is its call's `loc`, and below an open `listOf` that is the merge position `[definition N-entry M]`: two entries
     # are two roots, and an entry's root moves when the modules defining the list are reordered. RED: the anchor
     # unstamped (the two entries share one address).
-    test-an-open-list-entrys-root-is-its-merge-position = {
-      expr = {
+    test-an-open-list-entrys-root-is-its-merge-position =
+      let
         xy = listOpenRead [
           listX
           listY
@@ -903,69 +910,87 @@ in
           listY
           listX
         ];
+        atTag = l: t: (builtins.head (builtins.filter (e: e.tag == t) (builtins.concatLists l))).at;
+      in
+      {
+        expr = {
+          inherit xy yx;
+          # two entries, two roots, in each order
+          separated = atTag xy "x" != atTag xy "y" && atTag yx "x" != atTag yx "y";
+          # the same declaration's root moves with the reorder
+          moves = atTag xy "x" != atTag yx "x" && atTag xy "y" != atTag yx "y";
+        };
+        expected = {
+          separated = true;
+          moves = true;
+          xy = [
+            [
+              {
+                tag = "y";
+                at = anchored [ "h" "[definition 1-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+              }
+            ]
+            [
+              {
+                tag = "x";
+                at = anchored [ "h" "[definition 2-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+              }
+            ]
+          ];
+          yx = [
+            [
+              {
+                tag = "x";
+                at = anchored [ "h" "[definition 1-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+              }
+            ]
+            [
+              {
+                tag = "y";
+                at = anchored [ "h" "[definition 2-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
+              }
+            ]
+          ];
+        };
       };
-      expected = {
-        xy = [
-          [
-            {
-              tag = "y";
-              at = anchored [ "h" "[definition 1-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
-            }
-          ]
-          [
-            {
-              tag = "x";
-              at = anchored [ "h" "[definition 2-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
-            }
-          ]
-        ];
-        yx = [
-          [
-            {
-              tag = "x";
-              at = anchored [ "h" "[definition 1-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
-            }
-          ]
-          [
-            {
-              tag = "y";
-              at = anchored [ "h" "[definition 2-entry 1]" ] [ "a:1" "imports" 0 "inner" 0 ];
-            }
-          ]
-        ];
-      };
-    };
     # C7, THE ROOT GAP (ADR-0012's exception; ADR-0025 item 1): a foreign merge that folds each definition in its own
     # call hands both calls the same `loc`, and nothing in a pure evaluation numbers the calls, so the two calls'
     # distinct declarations `p` and `q` share one address, the one nixpkgs' own engine serves them. A stated residual,
     # pinned: it would be told apart only by a foreign merge that handed each call a declaring position. RED: the
     # anchor unstamped (`[ "a:1" … ]` for both).
-    test-two-calls-at-one-open-position-share-its-root = {
-      expr =
-        map (v: atOf v.k.inner)
-          (gm.evalModuleTree { } [
-            {
-              options.h = gm.mkOption {
-                type = split (np.attrsOf (elemWith false [ ]));
-                default = [ ];
-              };
-            }
-            { h.k.inner = [ { tag = "p"; } ]; }
-            { h.k.inner = [ { tag = "q"; } ]; }
-          ]).config.h;
-      expected =
-        map
-          (tag: [
-            {
-              inherit tag;
-              at = anchored [ "h" "k" ] [ "a:1" "imports" 0 "inner" 0 ];
-            }
-          ])
-          [
-            "q"
-            "p"
+    test-two-calls-at-one-open-position-share-its-root =
+      let
+        served =
+          map (v: atOf v.k.inner)
+            (gm.evalModuleTree { } [
+              {
+                options.h = gm.mkOption {
+                  type = split (np.attrsOf (elemWith false [ ]));
+                  default = [ ];
+                };
+              }
+              { h.k.inner = [ { tag = "p"; } ]; }
+              { h.k.inner = [ { tag = "q"; } ]; }
+            ]).config.h;
+        atOfCall = i: (builtins.head (builtins.elemAt served i)).at;
+      in
+      {
+        expr = {
+          # both distinct payloads are still served, one per call: the shared address coalesces nothing
+          payloads = map (l: map (e: e.tag) l) served;
+          # and the two calls' address is one, explicitly
+          sharedAddress = atOfCall 0 == atOfCall 1;
+          address = atOfCall 0;
+        };
+        expected = {
+          payloads = [
+            [ "q" ]
+            [ "p" ]
           ];
-    };
+          sharedAddress = true;
+          address = anchored [ "h" "k" ] [ "a:1" "imports" 0 "inner" 0 ];
+        };
+      };
     # A container node's elements (`lazyAttrsOf`) take their addresses through the
     # container's own seeds, the discharged `mkIf` included.
     test-container-node-elements-are-addressed = {
