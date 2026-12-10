@@ -589,10 +589,10 @@
           if sel foreign-share-cost; then blk foreign-share-cost 4
           # ADR-0032: the thunks one option adds over a nixpkgs container chain eight levels deep, U1 (lazy levels) and
           # U2 (strict levels over a list level). Each level reads `canNest` off the FACTS its parent level holds, so the
-          # foreign suffix is walked once per chain; a walk afresh at each level costs 120 (U1) and 186 (U2) more. No
+          # foreign suffix is walked once per chain; a walk afresh at each level costs 122 (U1) and 188 (U2) more. No
           # value or verdict sees that sharing, so this count is its oracle. The bounds are the landed figures, equal under
           # all three evaluators, in THUNKS; an optimization lowers them in the same change.
-          for bound in U1:5727 U2:5777; do
+          for bound in U1:5725 U2:5775; do
             shape=''${bound%%:*} max=''${bound#*:}
             thunksOf "foreign-share-cost-$shape-1"
             [ "$val" = "7" ] || die "foreign-share-cost-$shape-1" "expected value 7, got '$val'"

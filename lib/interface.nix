@@ -4786,6 +4786,62 @@ let
     door: loc0: t:
     threadedForeignWith (threadsAt door loc0 t) door loc0 t;
   threadedForeignWith =
+    let
+      # `canNest`'s walk at `t` with `fuel` left, held as a value so a reader descending the same chain
+      # shares it: `v` is the walk's answer, in its order and with its short-circuit; `cut` is whether it
+      # took its exhaustion branch; `at` holds each child's walk by its `nestedTypes` key. A walk that never
+      # exhausts forces the same records and answers the same at any larger fuel, so an uncut `v` is
+      # `canNest`'s answer wherever the child is asked afresh, and a cut one is not (a `false` is never
+      # cut: exhaustion answers `true`). `at` is stated only where `declaredWrapped` reads `nestedTypes`
+      # (no `carries`, not evaluating its own roles, a non-empty `nestedTypes`): there the walk's child
+      # at a key is the record a forward step reads at that key. Elsewhere it is empty, and a reader asks
+      # afresh, never by position. A record the walk decides by presence (not an attrset, nesting, or
+      # stating `canNest`) is not descended by it, so it holds no `at` and no binding: forcing any record
+      # runs only those presence tests, and an undecided one's answer is read when `v` or `cut` is.
+      nestFacts =
+        fuel: t:
+        if !(isAttrs t) then
+          {
+            v = false;
+            cut = false;
+            at = { };
+          }
+        else if isNesting t || t ? __threadedForeign then
+          {
+            v = true;
+            cut = false;
+            at = { };
+          }
+        else if t ? canNest then
+          {
+            v = t.canNest;
+            cut = false;
+            at = { };
+          }
+        else
+          let
+            keyed =
+              !(t ? carries) && !(evaluatesOwnRoles t) && isAttrs (t.nestedTypes or null) && t.nestedTypes != { };
+            at =
+              if keyed then
+                builtins.mapAttrs (
+                  _: w: if isList w then map (nestFacts (fuel - 1)) w else nestFacts (fuel - 1) w
+                ) t.nestedTypes
+              else
+                { };
+            kids =
+              if keyed then
+                prelude.concatMap (w: if isList w then w else [ w ]) (builtins.attrValues at)
+              else
+                map (nestFacts (fuel - 1)) (declaredWrapped t);
+            first = prelude.findFirst (k: k.v) null kids;
+          in
+          {
+            v = kids != [ ] && (fuel <= 0 || first != null);
+            cut = kids != [ ] && (fuel <= 0 || first != null && first.cut);
+            inherit at;
+          };
+    in
     threads: door: loc0: t:
     let
       refusal = nestingImportRefusal door loc0 t;
@@ -5038,60 +5094,6 @@ let
               null;
         in
         go importedTypeWalkFuel c fc;
-      # `canNest`'s walk at `t` with `fuel` left, held as a value so a reader descending the same chain
-      # shares it: `v` is the walk's answer, in its order and with its short-circuit; `cut` is whether it
-      # took its exhaustion branch; `at` holds each child's walk by its `nestedTypes` key. A walk that never
-      # exhausts forces the same records and answers the same at any larger fuel, so an uncut `v` is
-      # `canNest`'s answer wherever the child is asked afresh, and a cut one is not (a `false` is never
-      # cut: exhaustion answers `true`). `at` is stated only where `declaredWrapped` reads `nestedTypes`
-      # (no `carries`, not evaluating its own roles, a non-empty `nestedTypes`): there the walk's child
-      # at a key is the record a forward step reads at that key. Elsewhere it is empty, and a reader asks
-      # afresh, never by position. A record the walk decides by presence (not an attrset, nesting, or
-      # stating `canNest`) is not descended by it, so it holds no `at` and no binding: forcing any record
-      # runs only those presence tests, and an undecided one's answer is read when `v` or `cut` is.
-      nestFacts =
-        fuel: t:
-        if !(isAttrs t) then
-          {
-            v = false;
-            cut = false;
-            at = { };
-          }
-        else if isNesting t || t ? __threadedForeign then
-          {
-            v = true;
-            cut = false;
-            at = { };
-          }
-        else if t ? canNest then
-          {
-            v = t.canNest;
-            cut = false;
-            at = { };
-          }
-        else
-          let
-            keyed =
-              !(t ? carries) && !(evaluatesOwnRoles t) && isAttrs (t.nestedTypes or null) && t.nestedTypes != { };
-            at =
-              if keyed then
-                builtins.mapAttrs (
-                  _: w: if isList w then map (nestFacts (fuel - 1)) w else nestFacts (fuel - 1) w
-                ) t.nestedTypes
-              else
-                { };
-            kids =
-              if keyed then
-                prelude.concatMap (w: if isList w then w else [ w ]) (builtins.attrValues at)
-              else
-                map (nestFacts (fuel - 1)) (declaredWrapped t);
-            first = prelude.findFirst (k: k.v) null kids;
-          in
-          {
-            v = kids != [ ] && (fuel <= 0 || first != null);
-            cut = kids != [ ] && (fuel <= 0 || first != null && first.cut);
-            inherit at;
-          };
       # a record's levels, decided once per record: a `node` level carries the level of the record
       # its step states (`next`), so no key re-walks it; a level carries its `step`, the record
       # whose split it is. A key whose value nixpkgs forces only where it is read, a strict
