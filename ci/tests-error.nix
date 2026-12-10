@@ -15153,7 +15153,10 @@ in
     # that copy declared (`rebuildClosed.root`), so its refusal is the raw copy's, by name: in
     # nixpkgs' `lib.evalModules` nixpkgs' own coherence guard, at the root and inside a union; in gen's engine at
     # the root, `adHocFold`'s. Both doors, the admitted definition. Red, every cell, with the door's check stating
-    # `isV2MergeCoherent = true` whatever its copy declared: each is then served.
+    # `isV2MergeCoherent = true` whatever its copy declared: each is then served. `defineType` over the same copies
+    # returns the stock record closed under its rebuilds, its own check stating the coherence a module-set copy declared
+    # (`rebuildClosed.top`). Red, its union cell, with that door routed to `rebuildClosed` alone: it is then
+    # served.
     flake.testsError.door-container-verify-copy =
       let
         gs = t.submodule {
@@ -15228,6 +15231,10 @@ in
       // cells {
         name = "types-mkOptionType";
         f = t.mkOptionType;
+      }
+      // cells {
+        name = "defineType";
+        f = t.defineType;
       };
 
     # A stock container of a gen submodule, copied `// { check; verify }`, is stock-owned: `deriveType` over it states the

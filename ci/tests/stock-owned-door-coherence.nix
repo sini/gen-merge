@@ -55,6 +55,8 @@ let
       check = v: t.check v && !(hasN 3 v);
       verify = v: if hasN 2 v then "stock-owned-door-coherence: verify rejects 2" else null;
     };
+  # a check-only copy: it states no `verify`
+  checkOnly = t: t // { check = v: t.check v && !(hasN 3 v); };
   derive = t: gm.deriveType { } "stock-owned-door-coherence" t;
   sub = k: { a = k; };
   full = k: {
@@ -102,6 +104,28 @@ let
     };
     ten = {
       c = np.attrsOf gs;
+      w = k: { n = sub k; };
+      s = k: { n = full k; };
+    };
+    # stock containers of a stock submodule, and the stock submodule itself: stock-owned
+    tns = {
+      c = np.attrsOf ns;
+      w = k: { n = sub k; };
+      s = k: { n = full k; };
+    };
+    bns = {
+      c = ns;
+      w = sub;
+      s = full;
+    };
+    # a stock host of `deriveType`'s return of a stock copy, and a gen container stating no check witness
+    h3 = {
+      c = np.attrsOf (derive (copy (np.attrsOf gs)));
+      w = k: { m.n = sub k; };
+      s = k: { m.n = full k; };
+    };
+    gnw = {
+      c = removeAttrs (gt.attrsOf gs) [ "_checkWitness" ];
       w = k: { n = sub k; };
       s = k: { n = full k; };
     };
@@ -182,9 +206,9 @@ let
     2
     3
   ];
-  # base/route/position/engine/k
-  grid =
-    bs: rs: ps: es: ks:
+  # base/route/position/engine/k, each base copied by `cp`
+  gridBy =
+    cp: bs: rs: ps: es: ks:
     listToAttrs (
       concatMap (
         b:
@@ -201,7 +225,7 @@ let
                 in
                 {
                   name = "${b}/${r}/${p}/${e}/a${toString k}";
-                  value = read e (positions.${p} (routes.${r} (copy B.c))) (B.w k) (B.s k);
+                  value = read e (positions.${p} (routes.${r} (cp B.c))) (B.w k) (B.s k);
                 }
               ) ks
             ) es
@@ -209,6 +233,7 @@ let
         ) rs
       ) bs
     );
+  grid = gridBy copy;
   # D/host/route/engine/k
   g3b =
     ds: hs: rs: es: ks:
@@ -565,12 +590,39 @@ in
         "ns1c/nullOr/raw/nixpkgs/a2" = "R";
       };
     };
-    # OPEN: `defineType` over the stock copies. Over the stock `attrsOf`, inside a union, nixpkgs' `lib.evalModules` serves
-    # where the copy raw is refused (`defineType`'s first arm); an open parity defect under ADR-0039's parity-defect rule,
-    # pinned as it reads.
-    test-open-define-type-over-a-stock-copy = {
-      expr = grid [ "seg" "ten" ] [ "defineType" ] [ "root" "npU" ] bothEngines ns3;
+    # `defineType` over a stock copy stating `verify` returns the record closed under its rebuilds, its own check stating
+    # the coherence the copy declared: inside a union nixpkgs' `lib.evalModules` refuses it where it refuses the copy raw.
+    # At the root nixpkgs reads the record's rebuild, which keeps gen's carriage, so the door is stricter there than raw
+    # and never serves where raw refuses; in gen's engine every route reads as raw does.
+    # Red: with `defineType` routing a stock record to `rebuildClosed` alone, each base's `defineType/npU/nixpkgs/a1`
+    # serves.
+    test-define-type-over-a-stock-copy = {
+      expr = grid [ "seg" "ten" "tns" "bns" ] [ "raw" "defineType" ] [ "root" "npU" ] bothEngines ns3;
       expected = {
+        "bns/defineType/npU/gen/a1" = "S";
+        "bns/defineType/npU/gen/a2" = "R";
+        "bns/defineType/npU/gen/a3" = "R";
+        "bns/defineType/npU/nixpkgs/a1" = "R";
+        "bns/defineType/npU/nixpkgs/a2" = "R";
+        "bns/defineType/npU/nixpkgs/a3" = "R";
+        "bns/defineType/root/gen/a1" = "S";
+        "bns/defineType/root/gen/a2" = "R";
+        "bns/defineType/root/gen/a3" = "R";
+        "bns/defineType/root/nixpkgs/a1" = "S";
+        "bns/defineType/root/nixpkgs/a2" = "R";
+        "bns/defineType/root/nixpkgs/a3" = "R";
+        "bns/raw/npU/gen/a1" = "S";
+        "bns/raw/npU/gen/a2" = "R";
+        "bns/raw/npU/gen/a3" = "R";
+        "bns/raw/npU/nixpkgs/a1" = "R";
+        "bns/raw/npU/nixpkgs/a2" = "R";
+        "bns/raw/npU/nixpkgs/a3" = "R";
+        "bns/raw/root/gen/a1" = "S";
+        "bns/raw/root/gen/a2" = "R";
+        "bns/raw/root/gen/a3" = "R";
+        "bns/raw/root/nixpkgs/a1" = "S";
+        "bns/raw/root/nixpkgs/a2" = "S";
+        "bns/raw/root/nixpkgs/a3" = "S";
         "seg/defineType/npU/gen/a1" = "R";
         "seg/defineType/npU/gen/a2" = "R";
         "seg/defineType/npU/gen/a3" = "R";
@@ -583,10 +635,22 @@ in
         "seg/defineType/root/nixpkgs/a1" = "R";
         "seg/defineType/root/nixpkgs/a2" = "R";
         "seg/defineType/root/nixpkgs/a3" = "R";
+        "seg/raw/npU/gen/a1" = "R";
+        "seg/raw/npU/gen/a2" = "R";
+        "seg/raw/npU/gen/a3" = "R";
+        "seg/raw/npU/nixpkgs/a1" = "R";
+        "seg/raw/npU/nixpkgs/a2" = "R";
+        "seg/raw/npU/nixpkgs/a3" = "R";
+        "seg/raw/root/gen/a1" = "R";
+        "seg/raw/root/gen/a2" = "R";
+        "seg/raw/root/gen/a3" = "R";
+        "seg/raw/root/nixpkgs/a1" = "R";
+        "seg/raw/root/nixpkgs/a2" = "R";
+        "seg/raw/root/nixpkgs/a3" = "R";
         "ten/defineType/npU/gen/a1" = "S";
         "ten/defineType/npU/gen/a2" = "R";
         "ten/defineType/npU/gen/a3" = "R";
-        "ten/defineType/npU/nixpkgs/a1" = "S";
+        "ten/defineType/npU/nixpkgs/a1" = "R";
         "ten/defineType/npU/nixpkgs/a2" = "R";
         "ten/defineType/npU/nixpkgs/a3" = "R";
         "ten/defineType/root/gen/a1" = "S";
@@ -595,6 +659,115 @@ in
         "ten/defineType/root/nixpkgs/a1" = "S";
         "ten/defineType/root/nixpkgs/a2" = "R";
         "ten/defineType/root/nixpkgs/a3" = "R";
+        "ten/raw/npU/gen/a1" = "S";
+        "ten/raw/npU/gen/a2" = "R";
+        "ten/raw/npU/gen/a3" = "R";
+        "ten/raw/npU/nixpkgs/a1" = "R";
+        "ten/raw/npU/nixpkgs/a2" = "R";
+        "ten/raw/npU/nixpkgs/a3" = "R";
+        "ten/raw/root/gen/a1" = "S";
+        "ten/raw/root/gen/a2" = "R";
+        "ten/raw/root/gen/a3" = "R";
+        "ten/raw/root/nixpkgs/a1" = "S";
+        "ten/raw/root/nixpkgs/a2" = "S";
+        "ten/raw/root/nixpkgs/a3" = "S";
+        "tns/defineType/npU/gen/a1" = "S";
+        "tns/defineType/npU/gen/a2" = "R";
+        "tns/defineType/npU/gen/a3" = "R";
+        "tns/defineType/npU/nixpkgs/a1" = "R";
+        "tns/defineType/npU/nixpkgs/a2" = "R";
+        "tns/defineType/npU/nixpkgs/a3" = "R";
+        "tns/defineType/root/gen/a1" = "S";
+        "tns/defineType/root/gen/a2" = "R";
+        "tns/defineType/root/gen/a3" = "R";
+        "tns/defineType/root/nixpkgs/a1" = "S";
+        "tns/defineType/root/nixpkgs/a2" = "R";
+        "tns/defineType/root/nixpkgs/a3" = "R";
+        "tns/raw/npU/gen/a1" = "S";
+        "tns/raw/npU/gen/a2" = "R";
+        "tns/raw/npU/gen/a3" = "R";
+        "tns/raw/npU/nixpkgs/a1" = "R";
+        "tns/raw/npU/nixpkgs/a2" = "R";
+        "tns/raw/npU/nixpkgs/a3" = "R";
+        "tns/raw/root/gen/a1" = "S";
+        "tns/raw/root/gen/a2" = "R";
+        "tns/raw/root/gen/a3" = "R";
+        "tns/raw/root/nixpkgs/a1" = "S";
+        "tns/raw/root/nixpkgs/a2" = "S";
+        "tns/raw/root/nixpkgs/a3" = "S";
+      };
+    };
+    # OPEN: `defineType` over a check-only copy (no `verify`) of a stock container of a gen submodule: inside a union
+    # nixpkgs' `lib.evalModules` serves where the copy raw is refused. Its return keeps gen's constant coherence: gen's
+    # engine hands such a copy to the stock union's own merge, which reads that mark, so stating the declared mark here
+    # would refuse gen-engine rows the copy raw serves. An open parity defect under ADR-0039's parity-defect rule, pinned
+    # as it reads.
+    test-open-define-type-over-a-check-only-copy = {
+      expr = gridBy checkOnly [ "ten" ] [ "raw" "defineType" ] [ "root" "npU" ] bothEngines ns3;
+      expected = {
+        "ten/defineType/npU/gen/a1" = "S";
+        "ten/defineType/npU/gen/a2" = "S";
+        "ten/defineType/npU/gen/a3" = "R";
+        "ten/defineType/npU/nixpkgs/a1" = "S";
+        "ten/defineType/npU/nixpkgs/a2" = "S";
+        "ten/defineType/npU/nixpkgs/a3" = "R";
+        "ten/defineType/root/gen/a1" = "S";
+        "ten/defineType/root/gen/a2" = "S";
+        "ten/defineType/root/gen/a3" = "R";
+        "ten/defineType/root/nixpkgs/a1" = "S";
+        "ten/defineType/root/nixpkgs/a2" = "S";
+        "ten/defineType/root/nixpkgs/a3" = "R";
+        "ten/raw/npU/gen/a1" = "S";
+        "ten/raw/npU/gen/a2" = "S";
+        "ten/raw/npU/gen/a3" = "R";
+        "ten/raw/npU/nixpkgs/a1" = "R";
+        "ten/raw/npU/nixpkgs/a2" = "R";
+        "ten/raw/npU/nixpkgs/a3" = "R";
+        "ten/raw/root/gen/a1" = "S";
+        "ten/raw/root/gen/a2" = "S";
+        "ten/raw/root/gen/a3" = "R";
+        "ten/raw/root/nixpkgs/a1" = "S";
+        "ten/raw/root/nixpkgs/a2" = "S";
+        "ten/raw/root/nixpkgs/a3" = "S";
+      };
+    };
+    # `mkOptionType` over a check-only copy of a stock host of `deriveType`'s return of a stock copy: the door returns the
+    # host closed under its rebuilds (the derivation below states its declared incoherence), and every route reads as the
+    # host raw. Pinned as it reads.
+    test-mk-option-type-over-a-check-only-host-of-a-derivation = {
+      expr = gridBy checkOnly [ "h3" ] [ "raw" "mkOptionType" ] [ "npU" ] bothEngines ns3;
+      expected = {
+        "h3/mkOptionType/npU/gen/a1" = "S";
+        "h3/mkOptionType/npU/gen/a2" = "R";
+        "h3/mkOptionType/npU/gen/a3" = "R";
+        "h3/mkOptionType/npU/nixpkgs/a1" = "R";
+        "h3/mkOptionType/npU/nixpkgs/a2" = "R";
+        "h3/mkOptionType/npU/nixpkgs/a3" = "R";
+        "h3/raw/npU/gen/a1" = "S";
+        "h3/raw/npU/gen/a2" = "R";
+        "h3/raw/npU/gen/a3" = "R";
+        "h3/raw/npU/nixpkgs/a1" = "R";
+        "h3/raw/npU/nixpkgs/a2" = "R";
+        "h3/raw/npU/nixpkgs/a3" = "R";
+      };
+    };
+    # `defineType` over a copy of a gen container stating gen's relation and no check witness: gen-owned, so `defineType`
+    # returns it closed under its rebuilds with its mark as it was. Pinned as it reads.
+    test-define-type-over-a-gen-owned-copy-stating-no-witness = {
+      expr = grid [ "gnw" ] [ "raw" "defineType" ] [ "npU" ] bothEngines ns3;
+      expected = {
+        "gnw/defineType/npU/gen/a1" = "S";
+        "gnw/defineType/npU/gen/a2" = "R";
+        "gnw/defineType/npU/gen/a3" = "R";
+        "gnw/defineType/npU/nixpkgs/a1" = "S";
+        "gnw/defineType/npU/nixpkgs/a2" = "R";
+        "gnw/defineType/npU/nixpkgs/a3" = "R";
+        "gnw/raw/npU/gen/a1" = "S";
+        "gnw/raw/npU/gen/a2" = "R";
+        "gnw/raw/npU/gen/a3" = "R";
+        "gnw/raw/npU/nixpkgs/a1" = "S";
+        "gnw/raw/npU/nixpkgs/a2" = "S";
+        "gnw/raw/npU/nixpkgs/a3" = "R";
       };
     };
     # OPEN: a door over a copy of a gen container with no module set serves the admitted definition in nixpkgs'
