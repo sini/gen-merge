@@ -4422,16 +4422,16 @@ let
     # a module-set record on its merged value and never on a projection), and, where its rebuild carries no `verify` of
     # its own (`owed`), that rebuild and the relation beside it closed (`rebuilt`). Every other record is
     # returned unchanged. Members of `rebuildClosed`, so the library's load pays nothing for them.
-    door = rebuildClosed.doorBy rebuildClosed.verifiedMerge.projection;
+    door = rebuildClosed.via rebuildClosed.verifiedMerge.projection;
     # `door` over a STOCK-OWNED record `d` (one stating no gen relation): the projection states the coherence `d`
     # declared, read as nixpkgs reads it. Gen-owned records keep `door` and its mark as they were; that mark is held,
     # not certified, and the cells it serves stay open parity defects under ADR-0039's parity-defect rule. The explicit
-    # `false` is NOT carried through a second gen door: a `doorDeclared` return states gen's relation, so `deriveType`,
+    # `false` is NOT carried through a second gen door: this door's return states gen's relation, so `deriveType`,
     # `defineType` or a verify copy (`carriedCopy`) over it publishes the constant mark again, an open parity defect
     # under the same rule
-    doorDeclared =
+    declared =
       d:
-      rebuildClosed.doorBy (
+      rebuildClosed.via (
         own: vf: base:
         rebuildClosed.verifiedMerge.projection own vf base
         // {
@@ -4439,19 +4439,19 @@ let
         }
       );
     # a record holding, below it, a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes an
-    # explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `doorDeclared` is the only writer of an explicit
+    # explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `declared` is the only writer of an explicit
     # `false` on a stamped return (`root`'s declared mark sits on unstamped records only). Both walks are folds over
-    # the declared tree, and a published import's return carries its own verdicts (`carryBelow`), so a chain with an
+    # the declared tree, and a published import's return carries its own verdicts (`keep`), so a chain with an
     # import at every level folds each level once rather than once per import above it. Past the walk's fuel the
     # carried verdict is the unbounded fold's: it reads what lies below the carrier, where a fresh walk would have
     # stopped at its exhaustion answer, and it walks to the end of each carrier's segment to read it
-    declaredBelow =
+    below =
       t:
-      prelude.any rebuildClosed.belowAt (declaredWrapped t)
-      && !(prelude.any rebuildClosed.belowOwed (declaredWrapped t));
+      prelude.any rebuildClosed.at (declaredWrapped t)
+      && !(prelude.any rebuildClosed.owed (declaredWrapped t));
     # `copyAt`'s walk (same fuel, order and short-circuit), stopping at a carrier whose verdict was taken over the slot
-    # it still declares (`wrapsOver`) and reading that verdict's `key`
-    belowWalk =
+    # it still declares (`wraps`) and reading that verdict's `key`
+    walk =
       key: owed:
       let
         go =
@@ -4462,7 +4462,7 @@ let
             ||
               fuel > 0
               && (
-                if t ? __declaredBelow && rebuildClosed.wrapsOver t == t.__declaredBelow.over then
+                if t ? __declaredBelow && rebuildClosed.wraps t == t.__declaredBelow.over then
                   t.__declaredBelow.${key}
                 else
                   prelude.any (go (fuel - 1)) (if t._type or null == "option" then [ t.type ] else declaredWrapped t)
@@ -4470,12 +4470,12 @@ let
           );
       in
       go importedTypeWalkFuel;
-    belowAt = rebuildClosed.belowWalk "at" (
+    at = rebuildClosed.walk "at" (
       x: replacesVerify x || x ? __typeSelf && x ? verify && !(x.check.isV2MergeCoherent or true)
     );
-    belowOwed = rebuildClosed.belowWalk "owed" replacesVerify;
+    owed = rebuildClosed.walk "owed" replacesVerify;
     # the one slot `declaredWrapped` reads on `t`, read as it reads it, so comparing it forces nothing the walk does not
-    wrapsOver =
+    wraps =
       t:
       if t ? carries then
         t.carries
@@ -4486,7 +4486,7 @@ let
     # a no-`verify` stock import's return (`mkOptionType`'s three arms below the `verify` arm), with its own verdicts
     # as one lazy `__declaredBelow` field: a later walk reaching it reads them instead of descending. A `//` copy
     # that replaces the slot no longer matches `over`, and its walk descends as before
-    carryBelow =
+    keep =
       r:
       if !(isAttrs r) then
         r
@@ -4494,13 +4494,13 @@ let
         r
         // {
           __declaredBelow = {
-            over = rebuildClosed.wrapsOver r;
-            at = prelude.any rebuildClosed.belowAt (declaredWrapped r);
-            owed = prelude.any rebuildClosed.belowOwed (declaredWrapped r);
+            over = rebuildClosed.wraps r;
+            at = prelude.any rebuildClosed.at (declaredWrapped r);
+            owed = prelude.any rebuildClosed.owed (declaredWrapped r);
           };
         };
-    doorBy =
-      mk: r:
+    via =
+      g: r:
       if
         !(
           isAttrs r
@@ -4526,7 +4526,7 @@ let
           recarried = (r.merge or { }) ? __verifiedMerge;
           owed = rebuildClosed.stale r || recarried;
           own = r.check.__verifyProjection or r.check;
-          projection = mk own r.verify base;
+          projection = g own r.verify base;
           result =
             r
             // {

@@ -588,8 +588,8 @@
 
           if sel import-chain-cost; then blk import-chain-cost 6
           # ADR-0032: a stock option type stating no `verify`, imported through the published `mkOptionType` at
-          # every level of a chain, as thunks per level between n = 8 and 16. Each import's `declaredBelow` reads the
-          # verdicts the import below it carries (`rebuildClosed.carryBelow`), so its two walks add a constant per
+          # every level of a chain, as thunks per level between n = 8 and 16. Each import's `below` reads the
+          # verdicts the import below it carries (`rebuildClosed.keep`), so its two walks add a constant per
           # level; walked afresh at every import they read +61 / +147 / +153 thunks per level here on deep / union /
           # hit, and grow with the depth. The rest of the deep and union figures is not flat: the published import's
           # own re-home still re-walks the foreign suffix per level. The bounds are the landed figures, in THUNKS: they
