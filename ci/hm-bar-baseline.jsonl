@@ -1597,6 +1597,7 @@
 {"key":{"kind":"doc","set":"hm","name":"programs.ghostty.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.ghostty.enableBashIntegration","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.ghostty.enableFishIntegration","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.ghostty.enableNushellIntegration","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.ghostty.enableZshIntegration","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.ghostty.installBatSyntax","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.ghostty.installVimSyntax","n":0},"verdict":"PASS"}
@@ -2777,6 +2778,9 @@
 {"key":{"kind":"doc","set":"hm","name":"programs.opkssh.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.opkssh.package","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.opkssh.settings","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.ov.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.ov.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.ov.settings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.oyui.config","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.oyui.configFile","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.oyui.enable","n":0},"verdict":"PASS"}
@@ -5733,9 +5737,9 @@
 {"key":{"kind":"doc","set":"nixos","name":"home-manager.useUserPackages","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"nixos","name":"home-manager.users","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"nixos","name":"home-manager.verbose","n":0},"verdict":"PASS"}
-{"key":{"kind":"docs-walk","set":"darwin"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":109165,"bytes":33092567,"ms":170},"ref":{"thunks":106116,"bytes":32960777,"ms":147}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":110000,"bytes":30968384,"ms":193},"ref":{"thunks":106951,"bytes":30822706,"ms":185}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":110000,"bytes":32183216,"ms":213},"ref":{"thunks":106951,"bytes":31979384,"ms":189}}}}
-{"key":{"kind":"docs-walk","set":"hm"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":3235482,"bytes":157537631,"ms":1337},"ref":{"thunks":1942338,"bytes":104881310,"ms":805}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":3235163,"bytes":213053368,"ms":1434},"ref":{"thunks":1943350,"bytes":130605255,"ms":865}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":3236091,"bytes":215270816,"ms":1629},"ref":{"thunks":1943350,"bytes":132284712,"ms":977}}}}
-{"key":{"kind":"docs-walk","set":"nixos"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":109400,"bytes":33103247,"ms":171},"ref":{"thunks":106294,"bytes":32968033,"ms":144}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":110235,"bytes":30983912,"ms":196},"ref":{"thunks":107129,"bytes":30832186,"ms":174}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":110235,"bytes":32199192,"ms":210},"ref":{"thunks":107129,"bytes":31989280,"ms":200}}}}
+{"key":{"kind":"docs-walk","set":"darwin"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":109330,"bytes":33131345,"ms":229},"ref":{"thunks":106281,"bytes":32999555,"ms":207}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":110165,"bytes":31007018,"ms":196},"ref":{"thunks":107116,"bytes":30861340,"ms":183}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":110165,"bytes":32223040,"ms":204},"ref":{"thunks":107116,"bytes":32019208,"ms":183}}}}
+{"key":{"kind":"docs-walk","set":"hm"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":3237597,"bytes":157659706,"ms":1421},"ref":{"thunks":1943613,"bytes":104965777,"ms":866}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":3237278,"bytes":213215699,"ms":1180},"ref":{"thunks":1944625,"bytes":130706826,"ms":713}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":3238206,"bytes":215434880,"ms":1291},"ref":{"thunks":1944625,"bytes":132387984,"ms":766}}}}
+{"key":{"kind":"docs-walk","set":"nixos"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":109565,"bytes":33142025,"ms":231},"ref":{"thunks":106459,"bytes":33006811,"ms":212}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":110400,"bytes":31022546,"ms":197},"ref":{"thunks":107294,"bytes":30870820,"ms":170}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":110400,"bytes":32239016,"ms":204},"ref":{"thunks":107294,"bytes":32029104,"ms":187}}}}
 {"key":{"kind":"test","name":"abaddon-example-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"abook-no-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"abook-with-settings"},"verdict":"PASS"}
@@ -5832,7 +5836,7 @@
 {"key":{"kind":"test","name":"asciinema-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ashell-basic-toml"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ashell-empty-settings"},"verdict":"PASS"}
-{"key":{"kind":"test","name":"ashell-systemd-service"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"ashell-systemd-service"},"verdict":"PASS-CLASS","refusal":{"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":"error: getExe: Package \"ashell-0.5.0\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Lix, like Nix) 2.96.0":"error: getExe: Package \"ashell-0.5.0\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Nix) 2.36.0":"error: getExe: Package \"ashell-0.5.0\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\"."}}
 {"key":{"kind":"test","name":"ashell-unsupported-version"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"astroid-controls"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"astroid-disabled"},"verdict":"PASS"}
@@ -6002,6 +6006,8 @@
 {"key":{"kind":"test","name":"codex-mutable-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"codex-mutable-transition"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"codex-plugins"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"codex-plugins-cleanup"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"codex-plugins-cleanup-xdg"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"codex-profiles"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"codex-profiles-legacy-old-version"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"codex-profiles-legacy-warning"},"verdict":"PASS"}
@@ -6075,6 +6081,7 @@
 {"key":{"kind":"test","name":"difftastic-legacy-diff-tool-mode"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"difftastic-with-git-both"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"difftastic-with-git-difftool"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"difftastic-with-git-difftool-and-delta"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"difftastic-with-git-external-diff"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"difftastic-with-git-integration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"dircolors-settings"},"verdict":"PASS"}
@@ -6132,6 +6139,7 @@
 {"key":{"kind":"test","name":"eza-ion"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"eza-nushell"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"eza-theme"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"eza-theme-file"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"eza-zsh"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"fabric-ai-example-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"fastfetch-basic-configuration"},"verdict":"PASS"}
@@ -6205,7 +6213,7 @@
 {"key":{"kind":"test","name":"flameshot-empty-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"flameshot-example-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"flameshot-service"},"verdict":"PASS"}
-{"key":{"kind":"test","name":"floorp-final-package"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"floorp-final-package"},"verdict":"PASS-CLASS","refusal":{"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":"error: 'floorp-bin' has been removed due to limited maintainer capacity to keep up with updates, as well as no committer being listed as maintainer.","nix-instantiate (Lix, like Nix) 2.96.0":"error: 'floorp-bin' has been removed due to limited maintainer capacity to keep up with updates, as well as no committer being listed as maintainer.","nix-instantiate (Nix) 2.36.0":"error: 'floorp-bin' has been removed due to limited maintainer capacity to keep up with updates, as well as no committer being listed as maintainer."}}
 {"key":{"kind":"test","name":"floorp-global-extensions-assertions"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"floorp-null-package"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"floorp-policies"},"verdict":"PASS"}
@@ -6315,6 +6323,7 @@
 {"key":{"kind":"test","name":"ghostty-empty-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ghostty-example-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ghostty-example-theme"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"ghostty-nushell-integration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ghostty-systemd-service"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"git-cliff-example-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"git-credential-integrations"},"verdict":"PASS"}
@@ -6339,6 +6348,7 @@
 {"key":{"kind":"test","name":"git-with-most-options"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"git-with-msmtp"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"git-with-signing-key-id"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"git-with-ssh-package-signer"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"git-without-signing"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"git-without-signing-key-id"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"git-without-signing-key-id-current"},"verdict":"PASS"}
@@ -6830,7 +6840,7 @@
 {"key":{"kind":"test","name":"neovim-extra-lua-default"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-extra-lua-empty-plugin"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-extra-lua-init"},"verdict":"PASS"}
-{"key":{"kind":"test","name":"neovim-fennel-plugin-config"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"neovim-fennel-plugin-config"},"verdict":"PASS-CLASS","refusal":{"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":"error: getExe: Package \"luajit2.1-fennel-1.6.1-1\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Lix, like Nix) 2.96.0":"error: getExe: Package \"luajit2.1-fennel-1.6.1-1\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Nix) 2.36.0":"error: getExe: Package \"luajit2.1-fennel-1.6.1-1\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\"."}}
 {"key":{"kind":"test","name":"neovim-no-init-lua"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-plugin-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-plugin-type-warning"},"verdict":"PASS"}
@@ -6995,6 +7005,10 @@
 {"key":{"kind":"test","name":"openstackclient-mixed-options"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"opkssh-basic-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"osmscout-server"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"ov-configuration"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"ov-disabled-module"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"ov-empty-settings"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"ov-null-package"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"oyui-empty-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"oyui-example-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"oyui-jujutsu-integration"},"verdict":"PASS"}
@@ -7673,4 +7687,4 @@
 {"key":{"kind":"test","name":"zsh-xdg-disabled"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"zsh-zprof"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"zshrc-contents-priorities"},"verdict":"PASS"}
-{"key":{"kind":"tests"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":1549139237,"bytes":71776383330,"ms":585664,"set":{"processes":39,"sha":"cb954021e10febff119cb0daffb6476019e8c789160306dfeb1af953326deb6c"}},"ref":{"thunks":470420524,"bytes":23413382808,"ms":181464,"set":{"processes":39,"sha":"cb954021e10febff119cb0daffb6476019e8c789160306dfeb1af953326deb6c"}}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":1547729071,"bytes":109648174465,"ms":657104,"set":{"processes":39,"sha":"cb954021e10febff119cb0daffb6476019e8c789160306dfeb1af953326deb6c"}},"ref":{"thunks":470459781,"bytes":35034263847,"ms":177749,"set":{"processes":39,"sha":"cb954021e10febff119cb0daffb6476019e8c789160306dfeb1af953326deb6c"}}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":1548377099,"bytes":109826674496,"ms":634027,"set":{"processes":39,"sha":"cb954021e10febff119cb0daffb6476019e8c789160306dfeb1af953326deb6c"}},"ref":{"thunks":470459781,"bytes":35134091704,"ms":155341,"set":{"processes":39,"sha":"cb954021e10febff119cb0daffb6476019e8c789160306dfeb1af953326deb6c"}}}}}
+{"key":{"kind":"tests"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":1439035328,"bytes":66446722764,"ms":1049247,"set":{"processes":36,"sha":"e09b9c62e4f2980627ad43b87e4776924de797417c12554c29e21fedff80ae6a"}},"ref":{"thunks":435992316,"bytes":21583092178,"ms":310138,"set":{"processes":36,"sha":"e09b9c62e4f2980627ad43b87e4776924de797417c12554c29e21fedff80ae6a"}}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":1437727189,"bytes":101678920608,"ms":867250,"set":{"processes":36,"sha":"e09b9c62e4f2980627ad43b87e4776924de797417c12554c29e21fedff80ae6a"}},"ref":{"thunks":436028292,"bytes":32394290342,"ms":235739,"set":{"processes":36,"sha":"e09b9c62e4f2980627ad43b87e4776924de797417c12554c29e21fedff80ae6a"}}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":1438328305,"bytes":101844374608,"ms":937200,"set":{"processes":36,"sha":"e09b9c62e4f2980627ad43b87e4776924de797417c12554c29e21fedff80ae6a"}},"ref":{"thunks":436028292,"bytes":32486669160,"ms":251064,"set":{"processes":36,"sha":"e09b9c62e4f2980627ad43b87e4776924de797417c12554c29e21fedff80ae6a"}}}}}
