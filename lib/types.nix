@@ -566,10 +566,7 @@ let
             interface.rebuildClosed.imported base (
               # a stock-owned base states its own coherence through the door; a gen-owned one takes `door` unchanged
               (
-                if base ? typeMergeRel then
-                  interface.rebuildClosed.door
-                else
-                  interface.rebuildClosed.doorDeclared base
+                if base ? typeMergeRel then interface.rebuildClosed.door else interface.rebuildClosed.declared base
               )
                 (
                   # a gen record whose check a caller rewrote since its completion is closed over it before it is derived from
@@ -3160,19 +3157,18 @@ in
       else
         interface.rebuildClosed.imported t (
           interface.rebuildClosed.root t (
-            (if t ? typeMergeRel then interface.rebuildClosed.door else interface.rebuildClosed.doorDeclared t)
-              (
-                mkOptionType (
-                  if
-                    t ? typeMergeRel
-                    && (t ? _checkWitness && t ? check && t.check != t._checkWitness)
-                    && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
-                  then
-                    (s: interface.rebuildClosed.own s s) (interface.rebuildClosed.stated t)
-                  else
-                    t
-                )
+            (if t ? typeMergeRel then interface.rebuildClosed.door else interface.rebuildClosed.declared t) (
+              mkOptionType (
+                if
+                  t ? typeMergeRel
+                  && (t ? _checkWitness && t ? check && t.check != t._checkWitness)
+                  && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
+                then
+                  (s: interface.rebuildClosed.own s s) (interface.rebuildClosed.stated t)
+                else
+                  t
               )
+            )
           )
         )
     # a gen record whose check a caller rewrote since its completion is closed over it first, as `defineType` closes one
@@ -3212,14 +3208,14 @@ in
     else if t ? typeMergeRel || !(t ? _type) || !(interface.isOptionType t) then
       mkOptionType t
     # a stock host over an incoherent door or derive return (and no owed copy) is homed by each engine as raw is
-    else if interface.rebuildClosed.declaredBelow t then
-      interface.rebuildClosed.carryBelow (interface.rebuildClosed t)
+    else if interface.rebuildClosed.below t then
+      interface.rebuildClosed.keep (interface.rebuildClosed t)
     else if interface.isOptionType t && !(t ? substructure) then
-      interface.rebuildClosed.carryBelow (
+      interface.rebuildClosed.keep (
         interface.sameValue.dropped t (interface.rebuildClosed.imported t (mkOptionType t))
       )
     else
-      interface.rebuildClosed.carryBelow (interface.rebuildClosed.imported t (mkOptionType t));
+      interface.rebuildClosed.keep (interface.rebuildClosed.imported t (mkOptionType t));
   # ── A POST-FOLD RESHAPE, BY CONSTRUCTION ─────────────────────────────────────────────────────────────
   # `postFold g element` folds `element` at its own loc, adding no step, and its value is `g` over that
   # folded value: `g ∘ fold`, never `fold ∘ map h`. `g` is handed the folded value and never the

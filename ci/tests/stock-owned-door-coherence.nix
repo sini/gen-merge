@@ -376,9 +376,9 @@ in
       };
     };
     # A door over a stock host of a derivation reads as the host raw in gen's engine, whichever owner the derivation's base
-    # has and on either side of the union. Red: with gen-owned records routed to `doorDeclared` too (both ownership sites
-    # in `types.nix`), a gen container's derivation states its declared incoherence and the six `ns1c` union rows at a1
-    # refuse in gen's engine.
+    # has and on either side of the union. Red: with gen-owned records routed to `rebuildClosed.declared` as well (both
+    # sites in `types.nix`), a gen container's derivation states its declared incoherence and the six `ns1c` union rows
+    # at a1 refuse in gen's engine.
     test-door-over-a-stock-host-in-gen = {
       expr = g3b [
         "ns1c"

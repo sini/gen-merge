@@ -1,5 +1,5 @@
 # A stock option type stating no `verify`, imported through the published `mkOptionType`, returns with its own
-# `declaredBelow` verdicts carried (`rebuildClosed.carryBelow`), so a walk from an import above reads them rather than
+# `below` verdicts carried (`rebuildClosed.keep`), so a walk from an import above reads them rather than
 # re-walking the tree below. These cells pin what the carrier must not change: a `//` copy that replaces the carried
 # slot is walked again, the key forces no slot the walk does not read, and past the walk's fuel the answer is the
 # unbounded fold's on both directions (an incoherent return below: refused, as raw is; an owed copy below: served, as
