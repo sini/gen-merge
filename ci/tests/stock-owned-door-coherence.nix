@@ -129,6 +129,12 @@ let
       w = k: { n = sub k; };
       s = k: { n = full k; };
     };
+    # a v2 gen container (`nullOr` of a gen submodule) stating gen's relation and no check witness
+    gnn = {
+      c = removeAttrs (gt.nullOr gs) [ "_checkWitness" ];
+      w = sub;
+      s = full;
+    };
     # a caller's copy over `deriveType`'s return of a stock base: it states gen's relation by inheritance
     p2 = {
       c = derive (copy (np.attrsOf gs));
@@ -768,6 +774,26 @@ in
         "gnw/raw/npU/nixpkgs/a1" = "S";
         "gnw/raw/npU/nixpkgs/a2" = "S";
         "gnw/raw/npU/nixpkgs/a3" = "R";
+      };
+    };
+    # `defineType` over a copy of a v2 gen container stating gen's relation and no check witness: gen-owned, so its mark
+    # is kept as it was, and nixpkgs' union serves a1. Red: with the router sending a gen-owned record to
+    # `rebuildClosed.top`, its v2 copy's mark turns false and nixpkgs' union refuses a1 at npU and npL.
+    test-define-type-over-a-gen-owned-v2-copy-stating-no-witness = {
+      expr = grid [ "gnn" ] [ "defineType" ] [ "npU" "npL" ] bothEngines ns3;
+      expected = {
+        "gnn/defineType/npL/gen/a1" = "S";
+        "gnn/defineType/npL/gen/a2" = "R";
+        "gnn/defineType/npL/gen/a3" = "R";
+        "gnn/defineType/npL/nixpkgs/a1" = "S";
+        "gnn/defineType/npL/nixpkgs/a2" = "R";
+        "gnn/defineType/npL/nixpkgs/a3" = "R";
+        "gnn/defineType/npU/gen/a1" = "S";
+        "gnn/defineType/npU/gen/a2" = "R";
+        "gnn/defineType/npU/gen/a3" = "R";
+        "gnn/defineType/npU/nixpkgs/a1" = "S";
+        "gnn/defineType/npU/nixpkgs/a2" = "R";
+        "gnn/defineType/npU/nixpkgs/a3" = "R";
       };
     };
     # OPEN: a door over a copy of a gen container with no module set serves the admitted definition in nixpkgs'
