@@ -232,8 +232,8 @@ first line of each).
   redeclaration's relation only the partner's functor, so the functor carries it. gen-aspects'
   guard-record marker spells the same key with another meaning (a homonym, rule H).
 - `__declaredBelow` — writer `rebuildClosed.keep` (`lib/interface.nix`, on the return of `mkOptionType` over a stock option type stating no `verify`), reader `rebuildClosed.walk` (`lib/interface.nix`):
-  `{ over; at; owed; }`, the return's own `below` verdicts and the slot they were taken over
-  (`wraps`). A walk reaching the return reads them instead of descending, so an import at every
+  `{ over; at; owed; }`, the return's own `rebuildClosed.below` verdicts and the slot they were taken over
+  (`rebuildClosed.wraps`). A walk reaching the return reads them instead of descending, so an import at every
   level of a chain folds each level once. It appears in the return's `attrNames`; a `//` copy that
   replaces the slot is re-walked.
 

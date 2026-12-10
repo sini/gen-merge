@@ -277,7 +277,7 @@ let
   # A chain of `n` levels with a stock option type stating no `verify` imported through the published `mkOptionType`
   # at EVERY level: `deep`, `attrsOf` nested; `union`, `either (import (attrsOf <below>)) int` nested; `hit`, M3's
   # witness host (`deriveType`'s return over a stock copy) at the bottom, read in nixpkgs' `lib.evalModules`, where
-  # every import fires M3. Each import's `below` reads the verdicts its child import carries, so the walks
+  # every import fires M3. Each import's `rebuildClosed.below` reads the verdicts its child import carries, so the walks
   # add a constant per level (`tests-process.nix` holds the bound). `deep` and `union` read 1; `hit` reads 0 (refused).
   importChainCost =
     shape: n:
