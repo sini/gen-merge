@@ -4949,7 +4949,7 @@ let
       # afresh, never by position. A record the walk decides by presence (not an attrset, nesting, or
       # stating `canNest`) is not descended by it, so it holds no `at` and no binding: forcing any record
       # runs only those presence tests, and an undecided one's answer is read when `v` or `cut` is.
-      nestFacts =
+      walk =
         fuel: t:
         if !(isAttrs t) then
           {
@@ -4976,20 +4976,20 @@ let
             at =
               if keyed then
                 builtins.mapAttrs (
-                  _: w: if isList w then map (nestFacts (fuel - 1)) w else nestFacts (fuel - 1) w
+                  _: w: if isList w then map (walk (fuel - 1)) w else walk (fuel - 1) w
                 ) t.nestedTypes
               else
                 { };
-            kids =
+            ws =
               if keyed then
                 prelude.concatMap (w: if isList w then w else [ w ]) (builtins.attrValues at)
               else
-                map (nestFacts (fuel - 1)) (declaredWrapped t);
-            first = prelude.findFirst (k: k.v) null kids;
+                map (walk (fuel - 1)) (declaredWrapped t);
+            first = prelude.findFirst (k: k.v) null ws;
           in
           {
-            v = kids != [ ] && (fuel <= 0 || first != null);
-            cut = kids != [ ] && (fuel <= 0 || first != null && first.cut);
+            v = ws != [ ] && (fuel <= 0 || first != null);
+            cut = ws != [ ] && (fuel <= 0 || first != null && first.cut);
             inherit at;
           };
     in
@@ -5110,17 +5110,17 @@ let
       # uncatchably (`attribute 'k' missing`). The refusal holds the cell above an abort or a silent
       # value (rule 3) until a construction serves nixpkgs' value without forcing a sibling's
       # definedness nixpkgs does not force.
-      # `c`'s FACTS (`nestFacts`) ride along as `fc`, `null` where no walk has been taken yet: each
+      # `c`'s FACTS (`walk`) ride along as `w`, `null` where no walk has been taken yet: each
       # level's `canNest` is read off the FACTS its parent holds at the forward step's key, reused only
       # uncut, else walked afresh, so a chain's suffix is walked once per chain rather than once per
       # level. The two readings (a child's FACTS by key; a level's FACTS, reused or walked afresh) are
       # written where they are read rather than bound per call, and a step that holds no FACTS passes
       # none down (`null`), so a chain no level keys builds none.
       levelOf =
-        c: fc:
+        c: w:
         let
           go =
-            fuel: e: fe:
+            fuel: e: w:
             let
               st = forwardStep e;
               n = (e.functor or { }).name or null;
@@ -5129,10 +5129,10 @@ let
               null
             else if !sameValue.foreignForwarding.${n}.level then
               (
-                if fe == null then
+                if w == null then
                   go (fuel - 1) st.element null
                 else
-                  go (fuel - 1) st.element (if st ? row then fe.at.${st.row.forward} or null else null)
+                  go (fuel - 1) st.element (if st ? row then w.at.${st.row.forward} or null else null)
               )
             else if n == "listOf" then
               (
@@ -5140,15 +5140,15 @@ let
                   (
                     let
                       fn =
-                        if fe != null && st ? row && fe.at ? ${st.row.forward} && !fe.at.${st.row.forward}.cut then
-                          fe.at.${st.row.forward}
+                        if w != null && st ? row && w.at ? ${st.row.forward} && !w.at.${st.row.forward}.cut then
+                          w.at.${st.row.forward}
                         else
-                          nestFacts importedTypeWalkFuel st.element;
+                          walk importedTypeWalkFuel st.element;
                     in
                     if fn.v then
                       {
                         node = st.element;
-                        facts = fn;
+                        walk = fn;
                         step = e;
                         # the `coercedType` of each `coercedTo` above the step at this level (`levels`)
                         list = [ ];
@@ -5206,15 +5206,15 @@ let
                   (
                     let
                       fn =
-                        if fe != null && st ? row && fe.at ? ${st.row.forward} && !fe.at.${st.row.forward}.cut then
-                          fe.at.${st.row.forward}
+                        if w != null && st ? row && w.at ? ${st.row.forward} && !w.at.${st.row.forward}.cut then
+                          w.at.${st.row.forward}
                         else
-                          nestFacts importedTypeWalkFuel st.element;
+                          walk importedTypeWalkFuel st.element;
                     in
                     if fn.v then
                       {
                         node = st.element;
-                        facts = fn;
+                        walk = fn;
                         step = e;
                       }
                     else
@@ -5244,16 +5244,16 @@ let
             else
               null;
         in
-        go importedTypeWalkFuel c fc;
+        go importedTypeWalkFuel c w;
       # a record's levels, decided once per record: a `node` level carries the level of the record
       # its step states (`next`), so no key re-walks it; a level carries its `step`, the record
       # whose split it is. A key whose value nixpkgs forces only where it is read, a strict
       # step's key as much as a lazy one's, is a node: keying below it needs its value, and only
       # its own group may force that.
       levels =
-        clean: c: fc:
+        clean: c: w:
         let
-          lv = levelOf c fc;
+          lv = levelOf c w;
         in
         if lv != null && lv ? node then
           (
@@ -5329,7 +5329,7 @@ let
                     n == "functionTo" && !(isAttrs x.merge)
                 );
               ok = clean && all seen via;
-              next = levels ok lv.node lv.facts;
+              next = levels ok lv.node lv.walk;
               # every record below the list's step, down to the gen element
               rest = map (x: x.e) (
                 builtins.genericClosure {
