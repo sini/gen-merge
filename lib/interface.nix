@@ -2396,14 +2396,14 @@ let
                   )
                     r
                 then
-                  # ★ AN INCOHERENT v2 MEMBER OF A RE-HOMED NIXPKGS `either` IS REFUSED AS NIXPKGS' `either` REFUSES
-                  # IT (ADR-0039 rule (2), narrow application): pinned nixpkgs
-                  # coherence holds at the stock-host merge.v2 boundary with a gen member participating. The member
-                  # is judged by `adHocChecked`, gen's own rule, so one stating a module set keeps that rule's
-                  # exemption: gen folds such a record and no stock-owned merge.v2 refusal path exists for it, which
-                  # is what the exception requires. Those members (a module set, or a container over one, gen's or
-                  # nixpkgs') are HELD served as they are today, not because ADR-0039 b1
-                  # licenses them.
+                  # ★ A DEFINITION AN INCOHERENT v2 MEMBER'S CHECK ADMITS, AT A RE-HOMED NIXPKGS `either`, IS REFUSED
+                  # AS NIXPKGS' `either` REFUSES IT (ADR-0039 rule (2), narrow application): pinned nixpkgs coherence
+                  # holds at the stock-host merge.v2 boundary with a gen member participating. One the member's check
+                  # rejects and another member takes is served where nixpkgs refuses it, an open divergence. The member
+                  # is judged by `adHocChecked`, gen's own rule, so one stating a module set keeps that rule's exemption:
+                  # gen folds such a record and no stock-owned merge.v2 refusal path exists for it, which is what the
+                  # exception requires. Those members (a module set, or a container over one, gen's or nixpkgs') are
+                  # HELD served as they are today, not because ADR-0039 b1 licenses them.
                   let
                     coh =
                       x:

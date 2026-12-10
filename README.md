@@ -1699,9 +1699,9 @@ swaps it for a `merge` the record also states; a union asks it when choosing a m
 **A nixpkgs v2 type is merged by its own `merge.v2`**, as `mergeDefinitions` merges it: its
 `headError` decides, not the record's `check`, and an answer that is not exactly
 `{ headError, value, valueMeta }` aborts as it does there. An ad-hoc `type // { check = …; }` on a v2
-type is **refused by name**, as nixpkgs refuses it; state the check with `addCheck`. That holds over
-a gen `either`, and over a stock `either` or `oneOf` holding a gen nesting element that is re-homed as
-gen's own union: an `either` of a submodule states no module set. Declared twice or more, the
+type is **refused by name**, as nixpkgs refuses it; state the check with `addCheck`. Over a gen `either`, and over a
+stock `either` or `oneOf` holding a gen nesting element re-homed as gen's own union, that holds for a definition the override's
+check admits (an `either` of a submodule states no module set); one its check rejects and another member takes is served where nixpkgs refuses it, an open divergence. Declared twice or more, the
 override is met as the redeclaration meet meets any two types, so its check is enforced on the met
 type. Imported through a door, the override is judged at each join nixpkgs asks the door for: a join
 that is the override again (its functor rebuilds it) is refused by name, declared once beside another
