@@ -4439,13 +4439,13 @@ let
         }
       );
     # a record holding, below it, a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes
-    # an explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `declared` is the only writer of an
-    # explicit `false` on a stamped return (`root`'s and `top`'s declared marks sit on unstamped records only).
-    # Both walks are folds over the declared tree, and a published import's return carries its own verdicts
-    # (`keep`), so a chain with an import at every level folds each level once rather than once per import above
-    # it. Past the walk's fuel the carried verdict is the unbounded fold's: it reads what lies below the carrier, where
-    # a fresh walk would have stopped at its exhaustion answer, and it walks to the end of each carrier's segment to
-    # read it
+    # an explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `rebuildClosed.declared` is the only writer of
+    # an explicit `false` on a stamped return (`root`'s and `top`'s declared marks sit on unstamped records only). Both
+    # walks are folds over the declared tree, and a published import's return carries its own verdicts
+    # (`rebuildClosed.keep`), so a chain with an import at every level folds each level once rather than once per import
+    # above it. Past the walk's fuel the carried verdict is the unbounded fold's: it reads what lies below the carrier,
+    # where a fresh walk would have stopped at its exhaustion answer, and it walks to the end of each carrier's segment
+    # to read it
     below =
       t:
       prelude.any rebuildClosed.at (declaredWrapped t)
