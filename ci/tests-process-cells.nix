@@ -57,6 +57,32 @@ let
     default = "on";
   };
   eval = modules: m.evalModuleTree { } modules;
+  # `nullOr^chainK int` holding `defs`, read as whether it serves: `false` is a catchable refusal.
+  nullorRefuseGen =
+    defs:
+    let
+      nest = n: if n == 0 then m.types.int else m.types.nullOr (nest (n - 1));
+      v =
+        (eval (
+          [ { options.s = m.mkOption { type = nest (builtins.fromJSON chainK); }; } ]
+          ++ map (d: { s = d; }) defs
+        )).config.s;
+    in
+    (builtins.tryEval (builtins.deepSeq v v)).success;
+  nullorRefuseNixpkgs =
+    defs:
+    let
+      np = import "${nixpkgsSrc}/lib";
+      nest = n: if n == 0 then np.types.int else np.types.nullOr (nest (n - 1));
+      v =
+        (np.evalModules {
+          modules = [
+            { options.s = np.mkOption { type = nest (builtins.fromJSON chainK); }; }
+          ]
+          ++ map (d: { config.s = d; }) defs;
+        }).config.s;
+    in
+    (builtins.tryEval (builtins.deepSeq v v)).success;
   # k options p1 … pk at the root or under `q` (a group with no definitions), p_i's default reading p_(i-1)
   # under d held frames; each hop is a direct selection, so the chain holds only the engine's frames per hop
   valueChain =
@@ -1332,32 +1358,22 @@ let
           value = 5;
         }
       ]).mergedValue;
-    # FINITE PARITY EVIDENCE: `nullOr^k int` holding the string "s" is REFUSED CATCHABLY (`tryEval` reads false) on
-    # gen and on nixpkgs at the same k. The refusal forces the leaf's `loc` at full depth, so a select chained
-    # per link aborts there on Determinate (max-call-depth) where nixpkgs still refuses.
-    nullor-chain-refuse-gen =
-      let
-        nest = n: if n == 0 then m.types.int else m.types.nullOr (nest (n - 1));
-        v =
-          (eval [
-            { options.s = m.mkOption { type = nest (builtins.fromJSON chainK); }; }
-            { s = "s"; }
-          ]).config.s;
-      in
-      (builtins.tryEval (builtins.deepSeq v v)).success;
-    nullor-chain-refuse-nixpkgs =
-      let
-        np = import "${nixpkgsSrc}/lib";
-        nest = n: if n == 0 then np.types.int else np.types.nullOr (nest (n - 1));
-        v =
-          (np.evalModules {
-            modules = [
-              { options.s = np.mkOption { type = nest (builtins.fromJSON chainK); }; }
-              { config.s = "s"; }
-            ];
-          }).config.s;
-      in
-      (builtins.tryEval (builtins.deepSeq v v)).success;
+    # FINITE PARITY EVIDENCE: `nullOr^k int` holding the string "s", and holding the conflicting definitions 5, 5, 6,
+    # is REFUSED CATCHABLY (`tryEval` reads false) on gen and on nixpkgs at the same k. The refusal forces the leaf's
+    # `loc` at full depth, so a select chained per link aborts there on Determinate (max-call-depth) where nixpkgs
+    # still refuses.
+    nullor-chain-refuse-gen = nullorRefuseGen [ "s" ];
+    nullor-chain-refuse-nixpkgs = nullorRefuseNixpkgs [ "s" ];
+    nullor-chain-conflict-gen = nullorRefuseGen [
+      5
+      5
+      6
+    ];
+    nullor-chain-conflict-nixpkgs = nullorRefuseNixpkgs [
+      5
+      5
+      6
+    ];
     catch-group =
       let
         np = import "${nixpkgsSrc}/lib";

@@ -327,7 +327,7 @@
           grep -q 'infinite recursion encountered' "$TMPDIR/err" || die undeclared-gen-diverges "death is not the infinite-recursion channel"
           endblk; fi
 
-          if sel nullor-chain; then blk nullor-chain 6
+          if sel nullor-chain; then blk nullor-chain 8
           # FINITE PARITY EVIDENCE: `nullOr^4000 int` holding 5 serves 5 on gen and on nixpkgs, through the
           # module fold and through the called fold, one common k on every evaluator family: a length nixpkgs
           # serves and a chain holding more frames per link than nixpkgs' cannot. The serve ceilings are
@@ -343,14 +343,17 @@
               chainFails="$chainFails; $arm: expected value 5 at k = $chainK, got '$val'"
             fi
           done
-          # FINITE PARITY EVIDENCE: the same chain holding "s" is refused CATCHABLY (`tryEval` reads false) on gen and
-          # on nixpkgs, one common k inside nixpkgs' catchable-refusal ceiling on every family. A chain charging an
-          # extra frame per link under the refusal aborts here instead (exit non-zero, max-call-depth).
-          for cell in nullor-chain-refuse-gen:4000 nullor-chain-refuse-nixpkgs:4000; do
+          # FINITE PARITY EVIDENCE: the same chain holding "s", and holding the conflict 5, 5, 6, is refused CATCHABLY
+          # (`tryEval` reads false) on gen and on nixpkgs, one common k inside nixpkgs' catchable-refusal ceiling on
+          # every family. A chain charging an extra frame per link under the refusal aborts here instead (exit
+          # non-zero, max-call-depth).
+          refuseCells="nullor-chain-refuse-gen:4000 nullor-chain-refuse-nixpkgs:4000
+            nullor-chain-conflict-gen:4000 nullor-chain-conflict-nixpkgs:4000"
+          for cell in $refuseCells; do
             arm=''${cell%%:*} chainK=''${cell#*:}
             evalArm "$arm"
             if [ "$rc" -ne 0 ]; then
-              chainFails="$chainFails; $arm: expected exit 0 (nullOr^$chainK int refusing \"s\" catchably), got $rc: $(grep -m1 -E 'error' "$TMPDIR/err" || true)"
+              chainFails="$chainFails; $arm: expected exit 0 (nullOr^$chainK int refusing catchably), got $rc: $(grep -m1 -E 'error' "$TMPDIR/err" || true)"
             elif [ "$val" != false ]; then
               chainFails="$chainFails; $arm: expected value false at k = $chainK, got '$val'"
             fi
@@ -812,12 +815,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "128" ] || die runner "expected 128 evaluations, ran $ran"
-            echo "tests-process: 128 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "130" ] || die runner "expected 130 evaluations, ran $ran"
+            echo "tests-process: 130 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 128 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 130 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
