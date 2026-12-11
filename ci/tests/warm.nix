@@ -1423,7 +1423,7 @@ in
     #
     # ★ AND THE REDUCTION IS NOT SOFTENED. On the ecosystem's own `hasId` membership test, both
     # values below ARE instances; a warm re-compose that moves one is no longer refused. What they
-    # are not is instances THIS option tree minted, which is the domain `identityMapOf`'s own bound
+    # are not is instances THIS option tree minted, which is the domain `priorIdentities`'s own bound
     # names — and a cell is what keeps the difference legible instead of silent.
     test-identity-outside-the-declaration-stratum-is-not-a-minted-identity =
       let
@@ -1978,7 +1978,7 @@ in
     # branch and passes on a warm splice that answers `[ ]`. The report is asserted against the COLD
     # eval's, not a literal alone, so the two planes are held to one answer; `.config` byte-identity
     # is the fence that the report moved nothing else.
-    # The warm identity walk (`identityMapOf`) passes this leaf on both configs: `inst` is a minted
+    # The warm identity walk (`priorIdentities`) passes this leaf on both configs: `inst` is a minted
     # instance in the BASE, so the prior map is non-empty and the NEXT walk is forced too (gen-memo's
     # `movedIdentities` reads the next map only under a prior key). At `nest` the walk meets the
     # tree type and reads it as it reads a `submodule`.

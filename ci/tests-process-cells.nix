@@ -291,6 +291,81 @@ let
       warm = (eval base).warmDecision.next { editedModules = [ edit ]; } (base ++ [ edit ]);
     in
     builtins.deepSeq warm.config "${warm.warmDecision.mode}-${toString (builtins.length (builtins.attrNames warm.config.hosts))}";
+  # The warm identity walk over a `listOf` registry of n minted instances, one warm evaluation from
+  # its prior: the list limb of `identityWalk`.
+  identityWalkList =
+    n:
+    let
+      inst.options = {
+        id_hash = m.mkOption { type = m.types.str; };
+        addr = m.mkOption { type = m.types.str; };
+      };
+      base = [
+        {
+          options.hosts = m.mkOption { type = m.types.listOf (m.types.submodule inst); };
+          options.nodeId = m.mkOption {
+            type = m.types.str;
+            default = "";
+          };
+        }
+        {
+          config.hosts = builtins.genList (i: {
+            id_hash = "id${toString i}";
+            addr = "a${toString i}";
+          }) n;
+        }
+      ];
+      edit.config.nodeId = "node-1";
+      warm = (eval base).warmDecision.next { editedModules = [ edit ]; } (base ++ [ edit ]);
+    in
+    builtins.deepSeq warm.config "${warm.warmDecision.mode}-${toString (builtins.length warm.config.hosts)}";
+  # A chain of k warm evaluations over a registry of 400 minted instances, each started from the one
+  # before it, each edit appending to a list option disjoint from the registry.
+  identityChain =
+    k:
+    let
+      inst.options = {
+        id_hash = m.mkOption { type = m.types.str; };
+        addr = m.mkOption { type = m.types.str; };
+      };
+      base = [
+        {
+          options.hosts = m.mkOption { type = m.types.attrsOf (m.types.submodule inst); };
+          options.notes = m.mkOption {
+            type = m.types.listOf m.types.str;
+            default = [ ];
+          };
+        }
+        {
+          config.hosts = builtins.listToAttrs (
+            builtins.genList (i: {
+              name = "h${toString i}";
+              value = {
+                id_hash = "id${toString i}";
+                addr = "a${toString i}";
+              };
+            }) 400
+          );
+        }
+      ];
+      edit = i: { config.notes = [ "e${toString i}" ]; };
+      step =
+        acc: i:
+        let
+          e = acc.last.warmDecision.next { editedModules = [ (edit i) ]; } (
+            base ++ builtins.genList (j: edit (j + 1)) i
+          );
+        in
+        builtins.deepSeq e.config {
+          last = e;
+          modes = acc.modes ++ [ e.warmDecision.mode ];
+        };
+      chain = builtins.foldl' step {
+        last = eval base;
+        modes = [ ];
+      } (builtins.genList (i: i + 1) k);
+    in
+    "${builtins.concatStringsSep "," chain.modes}-${toString (builtins.length chain.last.config.notes)}";
   keyWalkWide =
     n:
     let
@@ -1006,6 +1081,14 @@ let
     identity-walk-100 = identityWalk 100;
     identity-walk-400 = identityWalk 400;
     identity-walk-1600 = identityWalk 1600;
+    # The list limb of the same walk, read by the runner as set bytes per instance.
+    identity-walk-list-100 = identityWalkList 100;
+    identity-walk-list-200 = identityWalkList 200;
+    identity-walk-list-400 = identityWalkList 400;
+    identity-walk-list-800 = identityWalkList 800;
+    # A warm chain's cost, read by the runner as thunks per step.
+    identity-chain-cost-1 = identityChain 1;
+    identity-chain-cost-4 = identityChain 4;
     # A met record's cost, read by the runner as thunks per option.
     met-cost-val-100 = metCost "val" 100;
     met-cost-val-200 = metCost "val" 200;

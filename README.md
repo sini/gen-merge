@@ -807,7 +807,7 @@ incidental).
 **A moved minted identity is refused, not re-composed.** A warm `.config` read throws
 `gen-memo.identitiesHeld: minted identity moved … at '<coordinate>'` when the edit moved an instance's
 `id_hash` (the option-set closure; cold emits the same moved identity, so there is no correct
-fallback). The walk that finds instances (`identityMapOf`) decides membership from the DECLARATION: an
+fallback). The walk that finds instances (`priorIdentities`) decides membership from the DECLARATION: an
 instance is a position whose declaration declares an `id_hash` option, and only that `id_hash` is
 forced, so an undefined or throwing leaf nobody reads stays unread warm, as cold. **A minted instance
 must sit at a position whose declared type carries identity; an identity in an untyped slot is not
