@@ -2572,6 +2572,8 @@ let
     if t ? carries && t ? nests then
       {
         judged = false;
+        # no `nests.instance`: the engine's own `_module` declaration, built on this engine's instance, is
+        # the leaf's last declaration (nixpkgs' `internalModule`), so this engine's `lib` serves it
         options = declarationsOf {
           prefix = loc;
           inherit (t.nests) specialArgs;
@@ -5728,6 +5730,7 @@ let
         inherit (site.nests) specialArgs check coreShortCircuit;
       }
       // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
+      // (if site.nests ? instance then builtins.intersectAttrs { instance = null; } site.nests else { })
     );
   # The door's EMPTY VALUE: the tree over no definitions at no position, named by the placeholder,
   # as nixpkgs' `emptyValue` is `base.config`.
@@ -5740,6 +5743,7 @@ let
         inherit (site.nests.empty) prefix specialArgs check;
       }
       // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
+      // (if site.nests ? instance then builtins.intersectAttrs { instance = null; } site.nests else { })
     );
 
   # ── THE ENGINE'S THREADED TWIN ───────────────────────────────────────────
@@ -7171,7 +7175,9 @@ let
       prefix ? [ ],
       optionsView ? null,
       root ? null,
-    }:
+      # the type's instance `lib`, as at `evalModuleTreeWith`, read by presence
+      instance ? null,
+    }@req:
     # Closedness is decided first (see THE DECLARATION GUARD), once. On a closed set `callD` returns
     # every module unchanged, so the closed branch folds with `moduleClosure (m: m)` and binds none of
     # `declArgs`, `inadmissible` and `callD`; it publishes `flat` and `validated` as well, for the
@@ -7227,7 +7233,21 @@ let
         declArgs =
           (
             if positioned then
-              if !(engine ? lib) then
+              if req ? instance then
+                {
+                  lib = instance;
+                  _class = class;
+                  _prefix = prefix;
+                  config = inadmissible "config" "read `config'";
+                  options =
+                    if optionsView == null || optionsView.options == null then
+                      inadmissible "options" "read `options'"
+                    else
+                      optionsView.options;
+                  inherit prefix specialArgs;
+                  name = inadmissible "config" "read the module argument `name'";
+                }
+              else if !(engine ? lib) then
                 {
                   _class = class;
                   _prefix = prefix;
@@ -7254,6 +7274,19 @@ let
                   inherit prefix specialArgs;
                   name = inadmissible "config" "read the module argument `name'";
                 }
+            else if req ? instance then
+              {
+                lib = instance;
+                _class = class;
+                _prefix = prefix;
+                config = inadmissible "config" "read `config'";
+                options =
+                  if optionsView == null || optionsView.options == null then
+                    inadmissible "options" "read `options'"
+                  else
+                    optionsView.options;
+                inherit prefix specialArgs;
+              }
             else if !(engine ? lib) then
               {
                 _class = class;
@@ -7316,9 +7349,14 @@ let
                     # Unserved here; the guard cannot tell absent from `_module.args`-only without forcing config.
                     throw
                       "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not among the arguments this evaluation serves while declaring options (its `specialArgs'${
-                        if engine ? lib then ", and the `lib' this engine was instantiated with" else ""
+                        if req ? instance then
+                          ", and the `lib' of the instance its type was built with"
+                        else if engine ? lib then
+                          ", and the `lib' this engine was instantiated with"
+                        else
+                          ""
                       })${
-                        if name == "lib" && !(engine ? lib) then
+                        if name == "lib" && !(req ? instance) && !(engine ? lib) then
                           "; this engine was instantiated without a `lib', so it serves none"
                         else
                           ""
@@ -7913,6 +7951,12 @@ let
         ra: self: id: p:
         seedsFrom ra self (scope.decodeNta id).host p;
     };
+  # A child stating `nests.instance` is served it (ADR-0039, the nested evaluation), except the child of an
+  # evaluation's own `_module` leaf, the group `nestedGroups` names `["_module"]` (a literal, so no load
+  # thunk): the engine's own `_module` declaration, built on this engine's instance, is that option's last
+  # declaration (nixpkgs' `internalModule` follows every module), and the last declaration's instance serves.
+  # The key is copied by `intersectAttrs`, which shares the attribute's value: `inherit (n) instance` is a
+  # selection thunk per child.
   childTree =
     ra: self: id:
     let
@@ -7960,6 +8004,12 @@ let
           inherit (n.empty) prefix specialArgs check;
         }
         // (if (n.class or null) == null then { } else { inherit (n) class; })
+        // (
+          if n ? instance && p.group.name or null != "[\"_module\"]" then
+            builtins.intersectAttrs { instance = null; } n
+          else
+            { }
+        )
       ) self (self.get id knotAttr)
     # A nesting type that declares `nests.declAt` receives each seed's declaration address
     # (`seedDeclAts`), in its own call; every other child is built exactly as before, with no `declAt`
@@ -8006,6 +8056,12 @@ let
               inherit (n) specialArgs check coreShortCircuit;
             }
             // (if (n.class or null) == null then { } else { inherit (n) class; })
+            // (
+              if n ? instance && p.group.name or null != "[\"_module\"]" then
+                builtins.intersectAttrs { instance = null; } n
+              else
+                { }
+            )
           )
         else
           let
@@ -8035,6 +8091,12 @@ let
                 inherit (n) specialArgs check coreShortCircuit;
               }
               // (if (n.class or null) == null then { } else { inherit (n) class; })
+              // (
+                if n ? instance && p.group.name or null != "[\"_module\"]" then
+                  builtins.intersectAttrs { instance = null; } n
+                else
+                  { }
+              )
             )
       )
         self
@@ -8153,7 +8215,13 @@ let
       # nixpkgs' `class`: a nominal type for modules. Non-null, a collected module stating another
       # `_class` is refused (`flat`); every module reads it as its `_class` argument either way.
       class ? null,
-    }:
+      # The `lib` of the instance whose nesting type this tree is (`nests.instance`, lib/types.nix
+      # `submodule`), served to its modules in place of this engine's, as nixpkgs' `submoduleWith`
+      # evaluates through its own instance (ADR-0039, the instantiation parameter). Internal: never an
+      # `evalModuleTreeOptions` key. Read by PRESENCE (`request ? instance`), never by value, so a null
+      # instance's throwing `lib` is forced only by a module that reads it; absent, this engine's.
+      instance ? null,
+    }@request:
     let
       modList = if isList modules then modules else [ modules ];
 
@@ -8215,14 +8283,27 @@ let
                 else
                   declarationStratumWith knot.positioned spineRedeclare class
               )
-                {
-                  inherit
-                    specialArgs
-                    prefix
-                    root
-                    ;
-                  modules = modList;
-                };
+                (
+                  if request ? instance then
+                    {
+                      inherit
+                        specialArgs
+                        prefix
+                        root
+                        instance
+                        ;
+                      modules = modList;
+                    }
+                  else
+                    {
+                      inherit
+                        specialArgs
+                        prefix
+                        root
+                        ;
+                      modules = modList;
+                    }
+                );
           in
           if s ? flat then
             builtins.seq (spine s.options) s
@@ -8237,12 +8318,20 @@ let
                   else
                     declarationStratumWith knot.positioned spineRedeclare class
                 )
-                ({
+                (
                   # no `root`: the passes decide admission only, and a refusal naming a module's file is
                   # raised first by the spine's own collection (`s`)
-                  inherit specialArgs prefix;
-                  modules = modList;
-                })
+                  if request ? instance then
+                    {
+                      inherit specialArgs prefix instance;
+                      modules = modList;
+                    }
+                  else
+                    {
+                      inherit specialArgs prefix;
+                      modules = modList;
+                    }
+                )
                 s
             );
 
@@ -8341,24 +8430,37 @@ let
           # field: `entry` is one definition read as `defsAsModules false` reads it (every definition
           # is a module, as the reference `(evalModules …).type` reads it), `empty` is the arguments
           # of the fold over no definitions, `calledMode` is the pair a called site's child runs in,
-          nests = {
-            modules = moduleSet;
-            inherit
-              specialArgs
-              check
-              coreShortCircuit
-              class
-              ;
-            entry = d: head (defsAsModules false [ d ]);
-            empty = {
-              prefix = [ ];
-              inherit specialArgs check;
+          # THE SERVED INSTANCE: the request's (`instance`), else this engine's, stated as the record's
+          # `nests.instance` and forwarded into every evaluation the record makes (`over`, the union, `declares`,
+          # `freeformType`), so a type served inside a child of another engine's evaluation keeps evaluating
+          # through it. Spelled at each site, not let-bound: a binding is a thunk per evaluation's type.
+          nests =
+            (
+              if request ? instance then
+                { inherit instance; }
+              else if engine ? lib then
+                { instance = lib; }
+              else
+                { }
+            )
+            // {
+              modules = moduleSet;
+              inherit
+                specialArgs
+                check
+                coreShortCircuit
+                class
+                ;
+              entry = d: head (defsAsModules false [ d ]);
+              empty = {
+                prefix = [ ];
+                inherit specialArgs check;
+              };
+              calledMode = {
+                carried = false;
+                inherited = false;
+              };
             };
-            calledMode = {
-              carried = false;
-              inherited = false;
-            };
-          };
           # The fold over no definitions, CALLED, refuses (item 1): an undefined tree is the child
           # with an empty seed, which the threaded fold reads (`threadedAs`).
           # THE FOLD OVER NO DEFINITIONS OF AN EVALUATION'S OWN TYPE IS A CHILD OF THAT EVALUATION:
@@ -8377,15 +8479,25 @@ let
         let
           over =
             ms:
-            (evalModuleTreeUnchecked {
-              modules = ms;
-              inherit
-                specialArgs
-                check
-                coreShortCircuit
-                class
-                ;
-            }).type;
+            (evalModuleTreeUnchecked (
+              {
+                modules = ms;
+                inherit
+                  specialArgs
+                  check
+                  coreShortCircuit
+                  class
+                  ;
+              }
+              // (
+                if request ? instance then
+                  { inherit instance; }
+                else if engine ? lib then
+                  { instance = lib; }
+                else
+                  { }
+              )
+            )).type;
           freeform = resolvedFreeform (
             map topFreeformEntry (filter hasTopFreeform r._flat)
             ++ concatMap moduleFreeformEntries (map pushedEntry r._flat)
@@ -8458,12 +8570,29 @@ let
                   { refused = "two `submodule' declarations stating the same specialArgs"; }
                 else
                   {
+                    # the later declaration's instance, where the partner states one too (lib/types.nix
+                    # `mkSubmodule`'s union); a partner stating none keeps this engine's
                     merged =
-                      (evalModuleTreeUnchecked {
-                        modules = pm ++ moduleSet;
-                        specialArgs = specialArgs // partnerArgs;
-                        inherit check coreShortCircuit;
-                      }).type;
+                      (evalModuleTreeUnchecked (
+                        {
+                          modules = pm ++ moduleSet;
+                          specialArgs = specialArgs // partnerArgs;
+                          inherit check coreShortCircuit;
+                        }
+                        // (
+                          if (other.nests or { }) ? instance then
+                            (
+                              if request ? instance then
+                                { inherit instance; }
+                              else if engine ? lib then
+                                { instance = lib; }
+                              else
+                                { }
+                            )
+                          else
+                            { }
+                        )
+                      )).type;
                   }
               );
           };
@@ -8471,27 +8600,47 @@ let
             modules = moduleSet;
             declares =
               prefix:
-              (evalModuleTreeClosed {
-                modules = moduleSet ++ [ noCheckForDocsModule ];
-                inherit
-                  prefix
-                  specialArgs
-                  check
-                  class
-                  ;
-              }).options;
+              (evalModuleTreeClosed (
+                {
+                  modules = moduleSet ++ [ noCheckForDocsModule ];
+                  inherit
+                    prefix
+                    specialArgs
+                    check
+                    class
+                    ;
+                }
+                // (
+                  if request ? instance then
+                    { inherit instance; }
+                  else if engine ? lib then
+                    { instance = lib; }
+                  else
+                    { }
+                )
+              )).options;
             # the documentation evaluation's freeform type, through its refusal: nixpkgs' `description` and
             # `getSubOptions` read `docsEval._module.freeformType`. The nested door: reading `_module` needs no
             # positions
             freeformType =
-              (evalModuleTreeNestedClosed {
-                modules = moduleSet ++ [ noCheckForDocsModule ];
-                inherit
-                  specialArgs
-                  check
-                  class
-                  ;
-              })._module.freeformType;
+              (evalModuleTreeNestedClosed (
+                {
+                  modules = moduleSet ++ [ noCheckForDocsModule ];
+                  inherit
+                    specialArgs
+                    check
+                    class
+                    ;
+                }
+                // (
+                  if request ? instance then
+                    { inherit instance; }
+                  else if engine ? lib then
+                    { instance = lib; }
+                  else
+                    { }
+                )
+              ))._module.freeformType;
             rebuild = over;
           };
         };
@@ -8508,7 +8657,26 @@ let
               # applied to, so a module reading `name` takes `callM`'s elided application. Where a
               # module declares `options._module`, `moduleArgs` holds it, after any `apply`.
               if knot.positioned then
-                if !(engine ? lib) then
+                if request ? instance then
+                  {
+                    lib = instance;
+                    _class = class;
+                    _prefix = prefix;
+                    options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
+                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                        result.options
+                    );
+                    # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
+                    # parity); the returned `result.config` stays `_module`-free.
+                    config = result.moduleConfig;
+                    inherit prefix specialArgs;
+                    name =
+                      if allOptions ? _module then
+                        moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
+                      else
+                        positionNameOf prefix moduleArgs pushed;
+                  }
+                else if !(engine ? lib) then
                   {
                     _class = class;
                     _prefix = prefix;
@@ -8545,6 +8713,18 @@ let
                       else
                         positionNameOf prefix moduleArgs pushed;
                   }
+              else if request ? instance then
+                {
+                  lib = instance;
+                  _class = class;
+                  _prefix = prefix;
+                  options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
+                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                      result.options
+                  );
+                  config = result.moduleConfig;
+                  inherit prefix specialArgs;
+                }
               else if !(engine ? lib) then
                 {
                   _class = class;
@@ -10437,6 +10617,7 @@ let
                         inherit check coreShortCircuit;
                       }
                       // (if class == null then { } else { inherit class; })
+                      // (if request ? instance then { inherit instance; } else { })
                     );
                   # nixpkgs' `moduleType`: this evaluation's module set as a type, whose fold over no
                   # definitions is a child of this evaluation (`typeOver`)
@@ -10854,6 +11035,10 @@ let
       );
 in
 {
+  # The instance a `submodule` built on this engine states in its `nests` (lib/types.nix `submodule`), one
+  # of two literals chosen once per engine and never per construction: the key is present iff the engine
+  # was given a `lib`, and its value is never forced here.
+  instanceKey = if engine ? lib then { instance = lib; } else { };
   inherit
     evalModuleTree
     # The engine behind the door (a root evaluation), and the nested evaluation a nesting type's

@@ -8,6 +8,7 @@
 {
   genMerge,
   genMergeWithLib,
+  genTypes,
   nixpkgsLib,
   ...
 }:
@@ -367,6 +368,369 @@ let
       declOnly sa [ readers.D ]
     else
       (doors sa { }).${c.door} (extra ++ asList readers.${c.reader});
+
+  # ── A NESTED EVALUATION IS SERVED ITS TYPE'S INSTANCE (ADR-0039, the instantiation parameter) ──────────
+  # A gen `submodule` built over one instance and evaluated inside another instance's evaluation serves its
+  # modules its OWN instance's `lib`, as nixpkgs' `submoduleWith` evaluates through its own `evalModules`;
+  # redeclared, the last declaration's in module order serves every declaration's modules. Each cell reads one
+  # shape on both engines: `gen` is gen-merge built over each marked instance, `twin` is that instance's own
+  # nixpkgs module system. A discriminating cell also pins its literal (`*-anchor`), so a collapsed instance
+  # (every marker one value) cannot pass as agreement. `R` is a refusal (`tryEval`).
+  nested =
+    let
+      inst = m: N.extend (_: _: { marker = m; });
+      I = {
+        A = inst "A";
+        B = inst "B";
+        C = inst "C";
+        N = N;
+      };
+      engines = {
+        gen = builtins.mapAttrs (_: l: genMergeWithLib l) I;
+        twin = I;
+      };
+      read =
+        v:
+        let
+          r = builtins.tryEval (builtins.deepSeq v v);
+        in
+        if r.success then r.value else "R";
+      hostEval =
+        E: mods:
+        if E ? evalModuleTree then E.evalModuleTree { } mods else E.evalModules { modules = mods; };
+      leaf = x: { lib, ... }: {
+        options."from${x}" = lib.mkOption {
+          type = lib.types.str;
+          default = tag lib;
+        };
+      };
+      decl = Es: x: { lib, ... }: {
+        options.h = lib.mkOption { type = Es.${x}.types.submodule (leaf x); };
+      };
+      # one option `h` declared once per instance in `order`, under host `host`: config and docs
+      witness =
+        Es: host: order:
+        let
+          ev = hostEval Es.${host} (map (decl Es) order ++ [ { config.h = { }; } ]);
+          sub = ev.options.h.type.getSubOptions [ "h" ];
+          names = map (x: "from${x}") order;
+        in
+        {
+          config = read (
+            builtins.listToAttrs (
+              map (n: {
+                name = n;
+                value = ev.config.h.${n};
+              }) names
+            )
+          );
+          docs = read (
+            builtins.listToAttrs (
+              map (n: {
+                name = n;
+                value = sub.${n}.default;
+              }) names
+            )
+          );
+        };
+      # depth 2: an outer X submodule whose module declares an inner Y submodule
+      depth2 =
+        Es: x: y:
+        let
+          ev = hostEval Es.A [
+            (
+              { lib, ... }:
+              {
+                options.h = lib.mkOption {
+                  type = Es.${x}.types.submodule (
+                    { lib, ... }:
+                    {
+                      options.outer = lib.mkOption {
+                        type = lib.types.str;
+                        default = tag lib;
+                      };
+                      options.inner = lib.mkOption {
+                        type = Es.${y}.types.submodule (leaf y);
+                        default = { };
+                      };
+                    }
+                  );
+                };
+              }
+            )
+            { config.h = { }; }
+          ];
+        in
+        read {
+          outer = ev.config.h.outer;
+          inner = ev.config.h.inner."from${y}";
+        };
+      # one option `h` of type `t` under host A
+      one =
+        Es: t:
+        read
+          (hostEval Es.A [
+            ({ lib, ... }: { options.h = lib.mkOption { type = t; }; })
+            { config.h = { }; }
+          ]).config.h;
+      # routes inside a B submodule's own modules: `extendModules` (iii), `moduleType` (b), its docs off the
+      # served record (`dsv`), and the record's rebuild over its own module set (`recarry`, nixpkgs'
+      # `substSubModules`)
+      fromKeys =
+        s:
+        builtins.concatStringsSep "," (
+          builtins.filter (n: builtins.substring 0 4 n == "from") (builtins.attrNames s)
+        );
+      routes =
+        Es:
+        let
+          stock = !(Es.A ? evalModuleTree);
+          ev = hostEval Es.A [
+            (
+              { lib, ... }:
+              {
+                options.h = lib.mkOption {
+                  type = Es.B.types.submodule (
+                    {
+                      lib,
+                      extendModules,
+                      moduleType,
+                      ...
+                    }:
+                    {
+                      options.fromB = lib.mkOption {
+                        type = lib.types.str;
+                        default = tag lib;
+                      };
+                      options.ext = lib.mkOption {
+                        type = lib.types.str;
+                        default = (extendModules { modules = [ (leaf "E") ]; }).config.fromE;
+                      };
+                      options.mt = lib.mkOption {
+                        type = moduleType;
+                        default = { };
+                      };
+                      options.rc = lib.mkOption {
+                        type =
+                          if stock then
+                            moduleType.substSubModules moduleType.getSubModules
+                          else
+                            moduleType.recarry { moduleSet = moduleType.carries.moduleSet; };
+                        default = { };
+                      };
+                    }
+                  );
+                };
+              }
+            )
+            { config.h = { }; }
+          ];
+        in
+        read {
+          inherit (ev.config.h) fromB ext;
+          mt = ev.config.h.mt.fromB;
+          rc = ev.config.h.rc.fromB;
+        };
+      # `moduleType` declared once or twice (the union of the record with itself doubles its module set, so no
+      # declaration states a default and each read names the `lib` a declaring module saw by the key it declares)
+      moduleTypeUnion =
+        Es: twice:
+        let
+          ev = hostEval Es.A [
+            (
+              { lib, ... }:
+              {
+                options.h = lib.mkOption {
+                  type = Es.B.types.submodule (
+                    [
+                      (
+                        {
+                          lib,
+                          moduleType,
+                          options,
+                          ...
+                        }:
+                        {
+                          options."from${tag lib}" = lib.mkOption { type = lib.types.str; };
+                          config."from${tag lib}" = "v";
+                          options.mt = lib.mkOption { type = moduleType; };
+                          config.mt = { };
+                          options.dsv = lib.mkOption { type = lib.types.str; };
+                          config.dsv = fromKeys (options.mt.type.getSubOptions [ "x" ]);
+                        }
+                      )
+                    ]
+                    ++ (
+                      if twice then
+                        [ ({ lib, moduleType, ... }: { options.mt = lib.mkOption { type = moduleType; }; }) ]
+                      else
+                        [ ]
+                    )
+                  );
+                };
+              }
+            )
+            { config.h = { }; }
+          ];
+          sub = ev.options.h.type.getSubOptions [ "h" ];
+        in
+        read {
+          config = fromKeys ev.config.h.mt;
+          docsServed = ev.config.h.dsv;
+          docsHost = fromKeys (
+            sub.mt.type.getSubOptions [
+              "h"
+              "mt"
+            ]
+          );
+        };
+      # a declaration resolving only in a staged pass (it reads `options`), its key named by the `lib` it saw
+      staged =
+        Es:
+        one Es (
+          Es.B.types.submodule [
+            ({ lib, ... }: {
+              options.a = lib.mkOption {
+                type = lib.types.str;
+                default = "a";
+              };
+            })
+            (
+              { lib, options, ... }:
+              {
+                options."k${tag lib}" = lib.mkOption {
+                  type = options.a.type;
+                  default = tag lib;
+                };
+              }
+            )
+          ]
+        );
+      # an evaluation's own `_module` leaf typed with a B submodule: nixpkgs serves the HOST's `lib` there,
+      # its own `_module` declaration (built on the host instance) being the option's last
+      moduleLeaf =
+        Es:
+        read
+          (hostEval Es.A [
+            {
+              options._module = Es.A.mkOption {
+                type = Es.B.types.submodule (
+                  { lib, ... }:
+                  {
+                    options.who = lib.mkOption {
+                      type = lib.types.str;
+                      default = tag lib;
+                    };
+                  }
+                );
+              };
+            }
+            (
+              { config, ... }:
+              {
+                options.out = Es.A.mkOption {
+                  type = Es.A.types.raw;
+                  default = config._module.who;
+                };
+              }
+            )
+          ]).config.out;
+      # a redeclaration stating the SAME specialArgs key on both declarations, which nixpkgs refuses and gen
+      # serves: outside the ruled population, so it keeps the host's `lib` (its value before this read)
+      sameArgs =
+        Es: order:
+        let
+          saLeaf = x: { lib, kw, ... }: {
+            options."from${x}" = lib.mkOption {
+              type = lib.types.str;
+              default = tag lib + "/" + kw;
+            };
+          };
+          ev = hostEval Es.C (
+            map (x: { lib, ... }: {
+              options.h = lib.mkOption { type = (Es.${x}.types.submodule (saLeaf x)).withArgs { kw = "same"; }; };
+            }) order
+            ++ [ { config.h = { }; } ]
+          );
+        in
+        read (
+          builtins.listToAttrs (
+            map (x: {
+              name = "from${x}";
+              value = ev.config.h."from${x}";
+            }) order
+          )
+        );
+      gen = engines.gen;
+      twin = engines.twin;
+      Gnull = genMergeWithLib null;
+      GB = gen.B;
+      orders2 = [
+        [
+          "A"
+          "B"
+        ]
+        [
+          "B"
+          "A"
+        ]
+      ];
+      orders3 = [
+        [
+          "A"
+          "B"
+          "C"
+        ]
+        [
+          "A"
+          "C"
+          "B"
+        ]
+        [
+          "B"
+          "A"
+          "C"
+        ]
+        [
+          "B"
+          "C"
+          "A"
+        ]
+        [
+          "C"
+          "A"
+          "B"
+        ]
+        [
+          "C"
+          "B"
+          "A"
+        ]
+      ];
+      oname = o: builtins.concatStringsSep "" o;
+    in
+    {
+      inherit
+        gen
+        twin
+        witness
+        depth2
+        one
+        routes
+        moduleTypeUnion
+        staged
+        moduleLeaf
+        sameArgs
+        Gnull
+        GB
+        orders2
+        orders3
+        oname
+        leaf
+        read
+        hostEval
+        ;
+    };
 in
 {
   flake.tests.lib-instantiation = {
@@ -455,4 +819,309 @@ in
       }
     ]) residual
   );
+  flake.tests.lib-instantiation-nested =
+    let
+      inherit (nested)
+        gen
+        twin
+        witness
+        depth2
+        one
+        routes
+        moduleTypeUnion
+        staged
+        moduleLeaf
+        sameArgs
+        Gnull
+        GB
+        orders2
+        orders3
+        oname
+        leaf
+        read
+        hostEval
+        ;
+      both = f: {
+        expr = f gen;
+        expected = f twin;
+      };
+      byOrder =
+        host: orders:
+        builtins.listToAttrs (
+          map (o: {
+            name = "test-redeclared-host-${host}-order-${oname o}-is-the-twins";
+            value = both (Es: witness Es host o);
+          }) orders
+        );
+    in
+    {
+      # one foreign declaration, under host A and under an independent host C (C1, C1c)
+      test-a-foreign-submodule-reads-its-type-instance = both (Es: witness Es "A" [ "B" ]);
+      test-a-foreign-submodule-under-an-independent-host-reads-its-type-instance = both (
+        Es: witness Es "C" [ "B" ]
+      );
+      # the same instance on both sides moves nothing (C12)
+      test-an-unmixed-submodule-reads-its-one-instance = both (Es: witness Es "A" [ "A" ]);
+      test-an-unmarked-unmixed-submodule-reads-its-one-instance = both (Es: witness Es "N" [ "N" ]);
+      # under containers (C4) and in the value stratum (C5)
+      test-a-foreign-submodule-under-containers-reads-its-type-instance = both (Es: {
+        attrsOf =
+          read
+            (hostEval Es.A [
+              ({ lib, ... }: {
+                options.h = lib.mkOption { type = Es.B.types.attrsOf (Es.B.types.submodule (leaf "B")); };
+              })
+              { config.h.k = { }; }
+            ]).config.h;
+        listOf =
+          read
+            (hostEval Es.A [
+              ({ lib, ... }: {
+                options.h = lib.mkOption { type = Es.B.types.listOf (Es.B.types.submodule (leaf "B")); };
+              })
+              { config.h = [ { } ]; }
+            ]).config.h;
+        nullOr = one Es (Es.B.types.nullOr (Es.B.types.submodule (leaf "B")));
+      });
+      test-a-foreign-submodule-reads-its-type-instance-in-the-value-stratum = both (
+        Es:
+        one Es (
+          Es.B.types.submodule [
+            { options.weft = Es.B.mkOption { type = Es.B.types.str; }; }
+            ({ lib, ... }: { config.weft = tag lib; })
+          ]
+        )
+      );
+      # depth 2 (C6, C6b)
+      test-a-nested-submodule-at-depth-two-reads-each-type-instance = both (Es: depth2 Es "B" "C");
+      test-a-nested-submodule-at-depth-two-over-one-instance = both (Es: depth2 Es "B" "B");
+      # an evaluation's own `.type`, built on B and served under A (C7)
+      test-an-evaluation-type-reads-its-building-instance = both (
+        Es:
+        one Es (
+          if Es.B ? evalModuleTree then
+            (Es.B.evalModuleTree { } [ (leaf "B") ]).type
+          else
+            (Es.B.evalModules { modules = [ (leaf "B") ]; }).type
+        )
+      );
+      # a submodule's own `lib` argument outranks its type's instance (C9)
+      test-a-submodule-own-lib-argument-outranks-its-type-instance = both (
+        Es:
+        one Es (
+          if Es.B ? evalModuleTree then
+            (Es.B.types.submodule (leaf "B")).withArgs { lib = twin.C; }
+          else
+            Es.B.types.submoduleWith {
+              modules = [ (leaf "B") ];
+              specialArgs.lib = Es.C;
+            }
+        )
+      );
+      # routes inside the child: `extendModules`, `moduleType`, `recarry` (C13, C14, C14b's rebuild)
+      test-a-foreign-submodule-routes-keep-its-type-instance = both routes;
+      # `moduleType` once and redeclared (its union), config and docs, the docs read off the served record too
+      test-a-module-type-reads-its-type-instance-in-config-and-docs = both (Es: moduleTypeUnion Es false);
+      test-a-redeclared-module-type-reads-its-type-instance-in-config-and-docs = both (
+        Es: moduleTypeUnion Es true
+      );
+      # a declaration resolving only in a staged pass (C16)
+      test-a-staged-declaration-reads-its-type-instance = both staged;
+      # an evaluation's own `_module` leaf serves the host's `lib` (C15): its own `_module` declaration is last
+      test-a-module-leaf-reads-the-host-instance = both moduleLeaf;
+      # anchors: the literal each discriminating reading takes, so one collapsed instance cannot agree
+      test-the-nested-instance-anchors = {
+        expr = {
+          single = witness gen "A" [ "B" ];
+          independent =
+            (witness gen "C" [
+              "A"
+              "B"
+            ]).config;
+          depth2 = depth2 gen "B" "C";
+          routes = routes gen;
+          union = moduleTypeUnion gen true;
+          staged = staged gen;
+          moduleLeaf = moduleLeaf gen;
+        };
+        expected = {
+          single = {
+            config.fromB = "B";
+            docs.fromB = "B";
+          };
+          independent = {
+            fromA = "B";
+            fromB = "B";
+          };
+          depth2 = {
+            outer = "B";
+            inner = "C";
+          };
+          routes = {
+            fromB = "B";
+            ext = "B";
+            mt = "B";
+            rc = "B";
+          };
+          union = {
+            config = "fromB";
+            docsServed = "fromB";
+            docsHost = "fromB";
+          };
+          staged = {
+            a = "a";
+            kB = "B";
+          };
+          moduleLeaf = "A";
+        };
+      };
+
+      # ── gen-only cells: no nixpkgs twin, so each pins its value ──
+      # an engine built with no `lib` serves a lib-given type's instance (C2); a no-lib type keeps the host's (C3)
+      test-a-no-lib-host-serves-a-lib-given-type-instance = {
+        expr =
+          read
+            (hostEval genMerge [
+              { options.h = genMerge.mkOption { type = GB.types.submodule (leaf "B"); }; }
+              { config.h = { }; }
+            ]).config.h;
+        expected.fromB = "B";
+      };
+      test-a-no-lib-type-keeps-the-host-instance = {
+        expr = one gen (
+          genMerge.types.submodule (
+            { lib, ... }: {
+              options.fromB = lib.mkOption {
+                type = lib.types.str;
+                default = tag lib;
+              };
+            }
+          )
+        );
+        expected.fromB = "A";
+      };
+      # type equality does not move: two instances' `submodule` over one module set are one type (C17)
+      test-two-instances-submodule-over-one-module-set-are-one-type = {
+        expr =
+          let
+            # one module value: two lambdas written apart are two module sets
+            m = leaf "B";
+          in
+          [
+            (genTypes.typeEq (gen.A.types.submodule m) (GB.types.submodule m))
+            (genTypes.typeEq (GB.types.submodule m) (gen.A.types.submodule m))
+          ];
+        expected = [
+          true
+          true
+        ];
+      };
+      # gen's own constructors with no nixpkgs twin keep the host's `lib` (F1, Artemis 01M9KMWYWE): the read
+      # reaches the ordinary `submodule` producer only
+      test-gen-only-constructors-keep-the-host-instance = {
+        expr = {
+          submodule = one gen (GB.types.submodule (leaf "B"));
+          refusing = one gen (GB.refusingSubmodule null [ "config" ] (leaf "B"));
+          partial = (one gen (GB.partialSubmodule (leaf "B"))).fromB.content;
+        };
+        expected = {
+          submodule.fromB = "B";
+          refusing.fromB = "A";
+          partial = "A";
+        };
+      };
+      # a redeclaration stating the same specialArgs key, which nixpkgs refuses, keeps the host's `lib` (P1)
+      test-a-redeclaration-stating-one-specialargs-key-twice-keeps-the-host-instance = {
+        expr = [
+          (sameArgs gen [
+            "A"
+            "B"
+          ])
+          (sameArgs gen [
+            "B"
+            "A"
+          ])
+        ];
+        expected = [
+          {
+            fromA = "C/same";
+            fromB = "C/same";
+          }
+          {
+            fromA = "C/same";
+            fromB = "C/same";
+          }
+        ];
+      };
+      # a null instance's type: a module reading no `lib` is served, a caller's `lib` is served, and a `lib`
+      # read with neither is refused (by name: `tests-error-nested-instance.nix`), as nixpkgs refuses a null
+      # instance (C19, ADR-0039's null-instance refusal)
+      test-a-null-instance-type-is-lazy-in-its-lib = {
+        expr = {
+          # a function module, so the evaluation builds its argument set: a reader forcing the instance would refuse here
+          quiet = one gen (
+            Gnull.types.submodule (
+              { ... }: {
+                options.q = Gnull.mkOption {
+                  type = Gnull.types.str;
+                  default = "served";
+                };
+              }
+            )
+          );
+          override = one gen ((Gnull.types.submodule (leaf "B")).withArgs { lib = twin.C; });
+          reads = one gen (Gnull.types.submodule (leaf "B"));
+        };
+        expected = {
+          quiet.q = "served";
+          override.fromB = "C";
+          reads = "R";
+        };
+      };
+      # a stock host `submodule` whose module reads `lib` keeps nixpkgs' own `lib` on both gen engines (C18,
+      # rule (2) guards: nixpkgs' module system evaluates it, and only a lifted host could move them)
+      test-a-stock-host-submodule-keeps-its-own-lib = {
+        expr =
+          let
+            libHost = N.types.submodule (
+              { lib, ... }:
+              {
+                options.who = N.mkOption {
+                  type = N.types.str;
+                  default = lib.__marker or "NIXPKGS-LIB";
+                };
+              }
+            );
+            plainHost = N.types.submodule {
+              options.who = N.mkOption {
+                type = N.types.str;
+                default = "PLAIN";
+              };
+            };
+            on =
+              E: t:
+              (E.evalModuleTree { } [
+                { options.h = E.mkOption { type = t; }; }
+                { config.h = { }; }
+              ]).config.h.who;
+          in
+          [
+            (on genMerge libHost)
+            (on (genMergeWithLib (N.extend (_: _: { __marker = "GEN-ENGINE-LIB"; }))) libHost)
+            (on genMerge plainHost)
+          ];
+        expected = [
+          "NIXPKGS-LIB"
+          "NIXPKGS-LIB"
+          "PLAIN"
+        ];
+      };
+      # the instance is no door key (C11)
+      test-the-instance-is-no-evaluation-option = {
+        expr = (builtins.tryEval (gen.A.evalModuleTree { instance = twin.B; } [ ])).success;
+        expected = false;
+      };
+    }
+    // byOrder "A" (orders2 ++ orders3)
+    // byOrder "C" orders2;
 }
