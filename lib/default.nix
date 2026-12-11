@@ -82,7 +82,8 @@ let
   #
   # The terms are the names this library actually uses and no others: `mkRoots`, `mkKinds` and
   # `mkKind` build the knots' scope records, `graph.node` and `graph.empty` their two graphs, `eval`
-  # drives them, and `mintNtaId` / `decodeNta` mint and read the nested trees' identifiers. A door
+  # drives them, `mintNtaId` / `decodeNta` mint and read the nested trees' identifiers, and
+  # `mkCandidates` builds the record a nested group holding an open position is read as. A door
   # quantifying over gen-scope's whole surface would refuse a conformant partner for a name nothing
   # here demands; a door naming fewer would let one through to abort inside the knot, which is the
   # state it exists to end.
@@ -107,6 +108,7 @@ let
           ++ (if s ? mkKind then [ ] else [ "mkKind" ])
           ++ (if s ? mintNtaId then [ ] else [ "mintNtaId" ])
           ++ (if s ? decodeNta then [ ] else [ "decodeNta" ])
+          ++ (if s ? mkCandidates then [ ] else [ "mkCandidates" ])
           ++ (if s ? graph.empty then [ ] else [ "graph.empty" ]);
         # The gen-scope DOORS are functors, which `builtins.isFunction` reads as `false`; the
         # prelude's reader is the functor-aware one.
@@ -117,7 +119,8 @@ let
           ++ (if prelude.isFunction s.mkKinds then [ ] else [ "mkKinds" ])
           ++ (if prelude.isFunction s.mkKind then [ ] else [ "mkKind" ])
           ++ (if prelude.isFunction s.mintNtaId then [ ] else [ "mintNtaId" ])
-          ++ (if prelude.isFunction s.decodeNta then [ ] else [ "decodeNta" ]);
+          ++ (if prelude.isFunction s.decodeNta then [ ] else [ "decodeNta" ])
+          ++ (if prelude.isFunction s.mkCandidates then [ ] else [ "mkCandidates" ]);
         terms = builtins.concatStringsSep ", ";
       in
       if missing != [ ] then

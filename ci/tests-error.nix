@@ -4755,7 +4755,7 @@ in
         expr = builtins.deepSeq (genMergeWithScope { eval = x: x; }).evalModuleTree null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: declares a `scope' with no mkRoots, graph.node, mkKinds, mkKind, mintNtaId, decodeNta, graph.empty — the evaluator terms this engine drives the module-tree knot through$";
+          msg = "^gen-merge: declares a `scope' with no mkRoots, graph.node, mkKinds, mkKind, mintNtaId, decodeNta, mkCandidates, graph.empty — the evaluator terms this engine drives the module-tree knot through$";
         };
       };
       # A NESTED term is a path, named as gen-scope publishes it: the real evaluator with one graph
@@ -4787,6 +4787,18 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "^gen-merge: declares a `scope' with no mkKinds — the evaluator terms this engine drives the module-tree knot through$";
+        };
+      };
+      # `mkCandidates` is demanded only where a nested group holds an open position, so an evaluation
+      # with none never reaches it: without the door's term, a partner lacking it is admitted here and
+      # aborts later inside the knot, at the first open group. The door names it alone.
+      test-a-scope-missing-the-candidate-term-refuses-naming-it = {
+        expr =
+          builtins.deepSeq (genMergeWithScope (removeAttrs genScope [ "mkCandidates" ])).evalModuleTree
+            null;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: declares a `scope' with no mkCandidates — the evaluator terms this engine drives the module-tree knot through$";
         };
       };
       # The `null` arm is separate because it is the one a caller reaches by wiring a dependency
