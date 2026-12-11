@@ -830,7 +830,8 @@ in
   # empty value. Pinned by `ci/tests/partial-submodule.nix`.
   # Built here rather than bound in lib/types.nix and inherited, and as a lambda: each of those, and an
   # argument that is an attribute-set literal, is one more thunk on every process that loads this library.
-  partialSubmodule = mods: strategies.mkSubmodule true "partialSubmodule" [ ] null { } mods;
+  partialSubmodule =
+    mods: strategies.mkSubmodule true "partialSubmodule" [ ] null { instanceKey = { }; } { } mods;
   # `submodule` that REFUSES the base module arguments `keys` from a caller: a caller
   # supplying one through `withArgs`, or through a redeclaration the relation unions in, is refused by
   # name on the key's presence. A refusal contract the type states for arguments its own evaluation
@@ -891,7 +892,7 @@ in
               value = null;
             }) keys
           )
-        )) stated { } mods;
+        )) stated { instanceKey = { }; } { } mods;
 
   # The priority subset (spec §1 / §7) — one override rule + two combinators.
   inherit (priority)

@@ -1088,8 +1088,18 @@ let
   # it; the relation's union states its own: the join `gen-merge.submodule-join` over its two operands, each a
   # member by its mark, in module order. `recarry` passes `null`, since a module set a caller
   # carries in is no longer that library's construction, and the list's seal returns.
+  #
+  # `inst`: where the instance this type's nested tree is served comes from, an attribute set whose
+  # `instanceKey` is `{ }` or `{ instance = <lib>; }`: `core`, whose entry is chosen once per engine
+  # (lib/modules.nix), and passed as itself so that no construction pays an argument thunk for it. Only the
+  # published `submodule` passes `core`, so a nested evaluation serves the `lib` of the type's own instance
+  # (ADR-0039, the nested evaluation); `partialSubmodule` and `refusingSubmodule`, gen's own constructs with no
+  # nixpkgs twin, pass `{ instanceKey = { }; }` and keep the evaluating engine's, the ruling's bound. Every
+  # rebuild keeps it. The union keeps this closure's, the LATER declaration's, where the earlier one states an
+  # instance too and the two share no specialArgs key; a pair nixpkgs refuses for a shared key keeps the
+  # evaluating engine's, outside the ruled population.
   mkSubmodule =
-    partial: ctor: refusedKeys: stated: args: modOrMods:
+    partial: ctor: refusedKeys: stated: inst: args: modOrMods:
     let
       mods = if isList modOrMods then modOrMods else [ modOrMods ];
       # A submodule reads its definitions as nixpkgs `types.submodule` does: `mergeDefs` hands them
@@ -1104,7 +1114,7 @@ let
       # (`entry` is one definition read as `defsAsModules true` reads it), `whenEmpty` (`empty`), and the
       # `{ carried; inherited; }` pair the CALLED form evaluates in (`calledMode`): the public
       # `evalModuleTree`'s, `{ carried = true; inherited = false; }`.
-      nests = {
+      nests = inst.instanceKey // {
         modules = mods;
         specialArgs = args;
         check = null;
@@ -1182,7 +1192,7 @@ let
               withArgs =
                 a:
                 if refusedKeys == [ ] || all (k: !(a ? ${k})) refusedKeys then
-                  mkSubmodule partial ctor refusedKeys stated (args // a) mods
+                  mkSubmodule partial ctor refusedKeys stated inst (args // a) mods
                 else
                   throw (refusedArgsRefusal "`withArgs'" (refusedArgsHit refusedKeys a));
               inherit admits nests;
@@ -1207,7 +1217,7 @@ let
               carries.moduleSet = mods;
               recarry =
                 c:
-                mkSubmodule partial ctor refusedKeys null args (
+                mkSubmodule partial ctor refusedKeys null inst args (
                   if isAttrs c && c ? moduleSet then
                     c.moduleSet
                   else
@@ -1319,18 +1329,28 @@ let
                       # Pinned by `nulled-module-set.test-order-*`; a rebuild over stated sets replaces this list.
                       else if refusedKeys == [ ] && !(other ? refusedArgs) then
                         {
-                          merged = mkSubmodule partial ctor refusedKeys {
-                            # the union is gen-merge's construction over its two operands, in the order their module sets
-                            # concatenate, each a member by its mark and sealed where its own identity is (`lib/interface.nix` `metIdentity`'s shape); inline, since let-bound in `mkSubmodule` it
-                            # allocates for every submodule
-                            ctor = "gen-merge.submodule-join";
-                            members = [
-                              (mkSubmodule partial ctor refusedKeys stated args mods)
-                              other
-                            ];
-                            args = tags: { operands = tags; };
-                            sealed = [ ];
-                          } (args // partnerArgs) (mods ++ partnerMods);
+                          merged =
+                            mkSubmodule partial ctor refusedKeys
+                              {
+                                # the union is gen-merge's construction over its two operands, in the order their module sets
+                                # concatenate, each a member by its mark and sealed where its own identity is (`lib/interface.nix` `metIdentity`'s shape); inline, since let-bound in `mkSubmodule` it
+                                # allocates for every submodule
+                                ctor = "gen-merge.submodule-join";
+                                members = [
+                                  (mkSubmodule partial ctor refusedKeys stated inst args mods)
+                                  other
+                                ];
+                                args = tags: { operands = tags; };
+                                sealed = [ ];
+                              }
+                              (
+                                if (other.nests or { }) ? instance && builtins.intersectAttrs args partnerArgs == { } then
+                                  inst
+                                else
+                                  { instanceKey = { }; }
+                              )
+                              (args // partnerArgs)
+                              (mods ++ partnerMods);
                         }
                       else
                         {
@@ -1340,12 +1360,12 @@ let
                             # allocates for every submodule
                             ctor = "gen-merge.submodule-join";
                             members = [
-                              (mkSubmodule partial ctor refusedKeys stated args mods)
+                              (mkSubmodule partial ctor refusedKeys stated inst args mods)
                               other
                             ];
                             args = tags: { operands = tags; };
                             sealed = [ ];
-                          } (args // partnerArgs) (mods ++ partnerMods);
+                          } { instanceKey = { }; } (args // partnerArgs) (mods ++ partnerMods);
                         }
                   );
               };
@@ -1381,7 +1401,7 @@ let
                 # Decided once per type, not per rebuild: an argument computed per call is a thunk per call.
                 rebuild =
                   if stated == null then
-                    m: mkSubmodule partial ctor refusedKeys null args m
+                    m: mkSubmodule partial ctor refusedKeys null inst args m
                   else
                     m:
                     mkSubmodule partial ctor refusedKeys (
@@ -1402,7 +1422,7 @@ let
                           }
                         ];
                       }
-                    ) args m;
+                    ) inst args m;
               };
               # A definition outside `admits` is refused here, naming the option and the file, before the
               # module reader would refuse it without either (`refusingOutside`).
@@ -1438,7 +1458,7 @@ let
               withArgs =
                 a:
                 if refusedKeys == [ ] || all (k: !(a ? ${k})) refusedKeys then
-                  mkSubmodule partial ctor refusedKeys stated (args // a) mods
+                  mkSubmodule partial ctor refusedKeys stated inst (args // a) mods
                 else
                   throw (refusedArgsRefusal "`withArgs'" (refusedArgsHit refusedKeys a));
               inherit admits nests;
@@ -1463,7 +1483,7 @@ let
               carries.moduleSet = mods;
               recarry =
                 c:
-                mkSubmodule partial ctor refusedKeys null args (
+                mkSubmodule partial ctor refusedKeys null inst args (
                   if isAttrs c && c ? moduleSet then
                     c.moduleSet
                   else
@@ -1575,18 +1595,28 @@ let
                       # Pinned by `nulled-module-set.test-order-*`; a rebuild over stated sets replaces this list.
                       else if refusedKeys == [ ] && !(other ? refusedArgs) then
                         {
-                          merged = mkSubmodule partial ctor refusedKeys {
-                            # the union is gen-merge's construction over its two operands, in the order their module sets
-                            # concatenate, each a member by its mark and sealed where its own identity is (`lib/interface.nix` `metIdentity`'s shape); inline, since let-bound in `mkSubmodule` it
-                            # allocates for every submodule
-                            ctor = "gen-merge.submodule-join";
-                            members = [
-                              (mkSubmodule partial ctor refusedKeys stated args mods)
-                              other
-                            ];
-                            args = tags: { operands = tags; };
-                            sealed = [ ];
-                          } (args // partnerArgs) (mods ++ partnerMods);
+                          merged =
+                            mkSubmodule partial ctor refusedKeys
+                              {
+                                # the union is gen-merge's construction over its two operands, in the order their module sets
+                                # concatenate, each a member by its mark and sealed where its own identity is (`lib/interface.nix` `metIdentity`'s shape); inline, since let-bound in `mkSubmodule` it
+                                # allocates for every submodule
+                                ctor = "gen-merge.submodule-join";
+                                members = [
+                                  (mkSubmodule partial ctor refusedKeys stated inst args mods)
+                                  other
+                                ];
+                                args = tags: { operands = tags; };
+                                sealed = [ ];
+                              }
+                              (
+                                if (other.nests or { }) ? instance && builtins.intersectAttrs args partnerArgs == { } then
+                                  inst
+                                else
+                                  { instanceKey = { }; }
+                              )
+                              (args // partnerArgs)
+                              (mods ++ partnerMods);
                         }
                       else
                         {
@@ -1596,12 +1626,12 @@ let
                             # allocates for every submodule
                             ctor = "gen-merge.submodule-join";
                             members = [
-                              (mkSubmodule partial ctor refusedKeys stated args mods)
+                              (mkSubmodule partial ctor refusedKeys stated inst args mods)
                               other
                             ];
                             args = tags: { operands = tags; };
                             sealed = [ ];
-                          } (args // partnerArgs) (mods ++ partnerMods);
+                          } { instanceKey = { }; } (args // partnerArgs) (mods ++ partnerMods);
                         }
                   );
               };
@@ -1637,7 +1667,7 @@ let
                 # Decided once per type, not per rebuild: an argument computed per call is a thunk per call.
                 rebuild =
                   if stated == null then
-                    m: mkSubmodule partial ctor refusedKeys null args m
+                    m: mkSubmodule partial ctor refusedKeys null inst args m
                   else
                     m:
                     mkSubmodule partial ctor refusedKeys (
@@ -1658,7 +1688,7 @@ let
                           }
                         ];
                       }
-                    ) args m;
+                    ) inst args m;
               };
               # A definition outside `admits` is refused here, naming the option and the file, before the
               # module reader would refuse it without either (`refusingOutside`).
@@ -1684,8 +1714,8 @@ let
     );
 
   # The published constructor — signature UNCHANGED, and args-less by construction. A caller adds
-  # base module args to the TYPE it returns, never to this.
-  submodule = mkSubmodule false "submodule" [ ] null { };
+  # base module args to the TYPE it returns, never to this. It states this engine's instance (`core`).
+  submodule = mkSubmodule false "submodule" [ ] null core { };
 
   # listOf — concat all list defs in order (byte-mode drops the order pass; spec §7), each element
   # merged through the element type (a submodule element becomes an instance; a leaf is verified).

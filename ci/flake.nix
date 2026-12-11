@@ -253,6 +253,8 @@
         ./tests-error-door-earlier-key.nix
         # A foreign `addCheck` over a gen submodule below chains of nixpkgs containers, and a two-position container.
         ./tests-error-foreign-depth-attribution.nix
+        # A null instance's type evaluated inside another instance's evaluation: its `lib` read refused by name.
+        ./tests-error-nested-instance.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.
