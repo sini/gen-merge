@@ -327,12 +327,12 @@
           grep -q 'infinite recursion encountered' "$TMPDIR/err" || die undeclared-gen-diverges "death is not the infinite-recursion channel"
           endblk; fi
 
-          if sel nullor-chain; then blk nullor-chain 2
-          # FINITE PARITY EVIDENCE: `nullOr^2000 int` holding 5 serves 5 on gen and on nixpkgs,
-          # one common k on every evaluator family: a floor on gen's frames per hop, bounded about 500 links below
-          # gen's serve ceiling on each family. EVIDENCE ONLY, never gated here: the standalone serve ceilings read
-          # at gen-merge 2f10ff9a2 (gen 2497, Determinate 2495; nixpkgs 4997, Determinate 4994).
-          chains="nullor-chain-gen:2000 nullor-chain-nixpkgs:2000"
+          if sel nullor-chain; then blk nullor-chain 4
+          # FINITE PARITY EVIDENCE: `nullOr^4000 int` holding 5 serves 5 on gen and on nixpkgs, through the
+          # module fold and through the called fold, one common k on every evaluator family: a length nixpkgs
+          # serves and a chain holding more frames per link than nixpkgs' cannot. The serve ceilings are
+          # evidence only, never gated here.
+          chains="nullor-chain-gen:4000 nullor-chain-nixpkgs:4000 nullor-chain-called-gen:4000 nullor-chain-called-nixpkgs:4000"
           chainFails=""
           for cell in $chains; do
             arm=''${cell%%:*} chainK=''${cell#*:}
@@ -800,12 +800,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "124" ] || die runner "expected 124 evaluations, ran $ran"
-            echo "tests-process: 124 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "126" ] || die runner "expected 126 evaluations, ran $ran"
+            echo "tests-process: 126 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 124 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 126 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

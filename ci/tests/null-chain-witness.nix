@@ -65,9 +65,118 @@ let
     value = null;
   };
   everyLeaf = v: builtins.mapAttrs (_: _: v) leaves;
+  # The long chain: one common length on every evaluator family, served by nixpkgs on each, so a cell reads gen
+  # beside nixpkgs at a length a chain of extra frames per link cannot reach.
+  long = 4000;
+  # The leaf three ways on each side: the vocabulary's `int`, and one descriptor through each door that builds a
+  # type from it (`mkOptionType` at the top level and in `types`), beside nixpkgs' own `mkOptionType` of it.
+  descriptor = {
+    name = "int'";
+    check = builtins.isInt;
+    merge = nixpkgsLib.options.mergeEqualOption;
+  };
+  genLeaves = {
+    int = t.int;
+    mkOptionType = gm.mkOptionType descriptor;
+    typesMkOptionType = t.mkOptionType descriptor;
+  };
+  npLeaves = {
+    int = np.int;
+    mkOptionType = nixpkgsLib.mkOptionType descriptor;
+    typesMkOptionType = np.mkOptionType descriptor;
+  };
+  # every leaf, gen beside nixpkgs, `nullOr^long` over it holding `defs`
+  longPair =
+    defs:
+    builtins.mapAttrs (n: _: {
+      gen = gen (nest long t.nullOr genLeaves.${n}) defs;
+      nixpkgs = ref (nest long np.nullOr npLeaves.${n}) defs;
+    }) genLeaves;
+  everyLeafPair =
+    v:
+    builtins.mapAttrs (_: _: {
+      gen = v;
+      nixpkgs = v;
+    }) genLeaves;
 in
 {
   flake.tests.null-chain-witness = {
+    # FINITE PARITY EVIDENCE: `nullOr^4000` over each leaf holding 5 serves 5 on both engines.
+    test-finite-parity-evidence-long-chain-serves-5 = {
+      expr = longPair [ 5 ];
+      expected = everyLeafPair (served 5);
+    };
+    # FINITE PARITY EVIDENCE: the leaf's own check refuses `"s"` at the end of the long chain, catchably, on both.
+    test-finite-parity-evidence-long-chain-refuses-a-string = {
+      expr = longPair [ "s" ];
+      expected = everyLeafPair refused;
+    };
+    # FINITE PARITY EVIDENCE: two, three and four equal definitions serve their value on both engines.
+    test-finite-parity-evidence-long-chain-equal-definitions = {
+      expr = map longPair [
+        [
+          5
+          5
+        ]
+        [
+          5
+          5
+          5
+        ]
+        [
+          5
+          5
+          5
+          5
+        ]
+      ];
+      expected = builtins.genList (_: everyLeafPair (served 5)) 3;
+    };
+    # FINITE PARITY EVIDENCE: definitions that disagree are refused in every order, on both engines.
+    test-finite-parity-evidence-long-chain-refuses-unequal-definitions = {
+      expr = map longPair [
+        [
+          5
+          5
+          6
+        ]
+        [
+          5
+          6
+          5
+        ]
+        [
+          6
+          5
+          5
+        ]
+      ];
+      expected = builtins.genList (_: everyLeafPair refused) 3;
+    };
+    # FINITE PARITY EVIDENCE: null beside a value is refused in either order; all null serves null.
+    test-finite-parity-evidence-long-chain-null-beside-a-value = {
+      expr = map longPair [
+        [
+          null
+          5
+        ]
+        [
+          5
+          null
+        ]
+      ];
+      expected = builtins.genList (_: everyLeafPair refused) 2;
+    };
+    test-finite-parity-evidence-long-chain-all-null = {
+      expr = map longPair [
+        [ null ]
+        [
+          null
+          null
+        ]
+      ];
+      expected = builtins.genList (_: everyLeafPair (served null)) 2;
+    };
     # FINITE PARITY EVIDENCE (P-33-null): `nullOr^33 int` holding null serves null on both engines.
     test-finite-parity-evidence-nullOr33-int-null = {
       expr = {

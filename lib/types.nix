@@ -991,6 +991,12 @@ let
   # selects it, between two lambdas when the type is built, as `threaded` selects its fold,
   # so a container over any other element pays nothing for it. The threaded twin homes every element.
   homedFoldElement = e: mergeDefs e.loc (interface.homedAt "evalModuleTree" e.loc e.type) e.defs;
+  # The step-free containers (`nullOr`, `either`, `postFold`) apply their element's fold to all of its
+  # arguments in their own call, never through an adapter over the split record: a function whose
+  # body is only the next call holds one more evaluator call frame at every level of a nested chain.
+  # This is `homedFoldElement` in that form; `foldElement`'s is `mergeDefs`, and `threadElement`'s is
+  # `mergeDefsThreaded ev`, since a step-free element's position is its container's.
+  homedFold = loc: type: mergeDefs loc (interface.homedAt "evalModuleTree" loc type);
   # The same element through the engine's THREADED twin: the evaluation's
   # accessor `ev` goes with it, its position extended by the element's `step`, so the tree a nesting
   # element reads is the one at that position. It is the called fold's call with `ev` added.
@@ -2395,8 +2401,8 @@ let
             concatStringsSep ", " (map (d: toString (d.file or "<def>")) defs)
           })"
         else
-          foldE e;
-      called = foldWith (if interface.owesThroughForeign element then homedFoldElement else foldElement);
+          foldE e.loc e.type e.defs;
+      called = foldWith (if interface.owesThroughForeign element then homedFold else mergeDefs);
     in
     defineType (
       identified "nullOr" [ element ] head [ ] {
@@ -2452,7 +2458,7 @@ let
         mergeDefs = {
           __functor = _: called;
           container = "nullOr";
-          threaded = ev: foldWith (threadElement ev);
+          threaded = ev: foldWith (mergeDefsThreaded ev);
           headJudge =
             loc: defs:
             let
@@ -2555,7 +2561,7 @@ let
         if e.type == null then
           throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
         else
-          foldE e;
+          foldE e.loc e.type e.defs;
       # Why neither member takes the definitions, member by member: the head judgement this union
       # publishes when it refuses, and the text its own fold throws. A member publishing a head
       # judgement that refuses answers with the judgement's own text, so the refusal descends
@@ -2583,10 +2589,7 @@ let
         in
         "${member a}; ${member b}";
       called = foldWith (
-        if interface.owesThroughForeign a || interface.owesThroughForeign b then
-          homedFoldElement
-        else
-          foldElement
+        if interface.owesThroughForeign a || interface.owesThroughForeign b then homedFold else mergeDefs
       );
     in
     defineType (
@@ -2680,7 +2683,7 @@ let
         # position asks it as nixpkgs' `either` asks a member for its `headError`.
         mergeDefs = {
           __functor = _: called;
-          threaded = ev: foldWith (threadElement ev);
+          threaded = ev: foldWith (mergeDefsThreaded ev);
           headJudge = loc: defs: if choose loc defs != null then null else refusal loc defs;
         };
       }
@@ -3242,11 +3245,7 @@ in
           ];
           called =
             loc: defs:
-            g (
-              (if interface.owesThroughForeign element then homedFoldElement else foldElement) (
-                head (split loc defs)
-              )
-            );
+            g ((if interface.owesThroughForeign element then homedFold else mergeDefs) loc element defs);
           # decided per component by the leaf vocabulary's one comparison (gen-types `typeEq`, ADR-0034): the
           # element by its identity, `g` by its sealed subject, so one `g` binding over one element merges,
           # wherever the partner was rebuilt (a foreign engine recovers it from the functor), and any other
@@ -3322,7 +3321,7 @@ in
                   container = "postFold";
                   threaded =
                     ev: loc: defs:
-                    g (threadElement ev (head (split loc defs)));
+                    g (mergeDefsThreaded ev loc element defs);
                   headJudge = loc: defs: interface.importedHeadJudge element loc defs;
                 };
               }
