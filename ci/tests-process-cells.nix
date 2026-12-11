@@ -1239,8 +1239,8 @@ let
     value-chain-group = valueChain true 100 (builtins.fromJSON chainK);
     value-chain-group-unheld = valueChain true 0 (builtins.fromJSON chainK);
     # FINITE PARITY EVIDENCE: `nullOr^k int` holding 5, served, on gen and on nixpkgs at the
-    # runner's one common k (`chainK`), bounded with margin below gen's serve ceiling. The ceilings themselves
-    # (gen about half of nixpkgs') are evidence, never a cell.
+    # runner's one common k (`chainK`), a length nixpkgs serves on every family. The ceilings themselves are
+    # evidence, never a cell.
     nullor-chain-gen =
       let
         nest = n: if n == 0 then m.types.int else m.types.nullOr (nest (n - 1));
@@ -1260,6 +1260,29 @@ let
           { config.s = 5; }
         ];
       }).config.s;
+    # The same chain through the CALLED fold (the published `mergeDefs`), the arm `evalModuleTree` takes only
+    # for a short chain, beside nixpkgs' `mergeDefinitions`.
+    nullor-chain-called-gen =
+      let
+        nest = n: if n == 0 then m.types.int else m.types.nullOr (nest (n - 1));
+      in
+      m.mergeDefs [ "s" ] (nest (builtins.fromJSON chainK)) [
+        {
+          file = "f";
+          value = 5;
+        }
+      ];
+    nullor-chain-called-nixpkgs =
+      let
+        np = import "${nixpkgsSrc}/lib";
+        nest = n: if n == 0 then np.types.int else np.types.nullOr (nest (n - 1));
+      in
+      (np.modules.mergeDefinitions [ "s" ] (nest (builtins.fromJSON chainK)) [
+        {
+          file = "f";
+          value = 5;
+        }
+      ]).mergedValue;
     catch-group =
       let
         np = import "${nixpkgsSrc}/lib";

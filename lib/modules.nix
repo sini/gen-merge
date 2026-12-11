@@ -4719,10 +4719,78 @@ let
   # enclosing fold resolved) takes the passes, which drop the field unless this level's sort states one, so it never
   # reaches a fold that reads its records. The records the fast path hands on whole are the engine's own; a caller's,
   # which may carry any field, are projected where they enter (`mergeDefsPublished`).
+  #
+  # Each arm folds and judges in this binding's own body, the judgement written out in both. Every
+  # container's element fold reaches this spine, so a judgement made in a function of its own would hold
+  # one more evaluator call frame at every level a nested fold descends, and a chain of step-free
+  # containers would meet the evaluator's call-depth limit well short of the length nixpkgs serves. The
+  # two copies are one text with `mergeDefsPartial`'s and `mergeDefsRichWith`'s `checked`.
   mergeDefsWith =
     coreShortCircuit: loc: type: rawDefs:
     if !coreShortCircuit && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs then
-      foldJudged loc type rawDefs rawDefs
+      let
+        sorted = rawDefs;
+        typeDefs = rawDefs;
+        fold = ownFold type;
+        result =
+          if sorted == [ ] then
+            emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
+          else if fold != null then
+            fold loc typeDefs
+          # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
+          # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
+          # `null`, so null is judged with the rest.
+          else if type ? verify || interface.typeDefect type == null then
+            mergeLeaf loc sorted
+          else
+            throw (elementTypeRefusal loc type);
+      in
+      if type != null && type ? verify then
+        (
+          let
+            e = type.verify result;
+          in
+          if e == null then
+            result
+          else
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
+        )
+      # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
+      # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
+      # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
+      # the import has named it, `readsMintedNode`), and not a check
+      # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
+      # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
+      # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
+      # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
+      # `admits` is read once.
+      # The two slots are bound as formals and compared with the record's operand on the left, as one
+      # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
+      else if
+        type != null
+        && type ? admits
+        && !(
+          type ? _checkWitness
+          && (
+            type.check != type._checkWitness
+            || type ? split
+            || type ? choose
+            ||
+              (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
+              &&
+                (
+                  { admits, mergeDefs, ... }:
+                  ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
+                    mergeDefs
+                )
+                  type
+          )
+        )
+        && !(all (d: type.admits d.value) typeDefs)
+      then
+        refusingOutside (interface.nameOf type) type.admits null loc typeDefs
+      else
+        result
     else
       let
         coreDef = head rawDefs;
@@ -4751,8 +4819,68 @@ let
           else
             { inherit (w) file value; }
         ) sorted;
+        fold = ownFold type;
+        result =
+          if sorted == [ ] then
+            emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
+          else if fold != null then
+            fold loc typeDefs
+          # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
+          # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
+          # `null`, so null is judged with the rest.
+          else if type ? verify || interface.typeDefect type == null then
+            mergeLeaf loc sorted
+          else
+            throw (elementTypeRefusal loc type);
       in
-      if soleCore then coreDef.value.values else foldJudged loc type sorted typeDefs;
+      if soleCore then
+        coreDef.value.values
+      else if type != null && type ? verify then
+        (
+          let
+            e = type.verify result;
+          in
+          if e == null then
+            result
+          else
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
+        )
+      # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
+      # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
+      # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
+      # the import has named it, `readsMintedNode`), and not a check
+      # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
+      # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
+      # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
+      # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
+      # `admits` is read once.
+      # The two slots are bound as formals and compared with the record's operand on the left, as one
+      # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
+      else if
+        type != null
+        && type ? admits
+        && !(
+          type ? _checkWitness
+          && (
+            type.check != type._checkWitness
+            || type ? split
+            || type ? choose
+            ||
+              (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
+              &&
+                (
+                  { admits, mergeDefs, ... }:
+                  ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
+                    mergeDefs
+                )
+                  type
+          )
+        )
+        && !(all (d: type.admits d.value) typeDefs)
+      then
+        refusingOutside (interface.nameOf type) type.admits null loc typeDefs
+      else
+        result;
 
   # The definitions a position's fold reads, after the three passes in `mergeDefsWith`'s order: what the
   # whole-value judgement (`lib/types.nix` `verifyValue`) judges, so a marker is discharged before it is
@@ -4770,70 +4898,6 @@ let
         if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners
       );
 
-  # The fold and judgement every definition list reaches, after the passes or without them.
-  foldJudged =
-    loc: type: sorted: typeDefs:
-    let
-      fold = ownFold type;
-      result =
-        if sorted == [ ] then
-          emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
-        else if fold != null then
-          fold loc typeDefs
-        # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
-        # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
-        # `null`, so null is judged with the rest.
-        else if type ? verify || interface.typeDefect type == null then
-          mergeLeaf loc sorted
-        else
-          throw (elementTypeRefusal loc type);
-    in
-    if type != null && type ? verify then
-      (
-        let
-          e = type.verify result;
-        in
-        if e == null then
-          result
-        else
-          throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
-      )
-    # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
-    # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
-    # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
-    # the import has named it, `readsMintedNode`), and not a check
-    # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
-    # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
-    # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
-    # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
-    # `admits` is read once.
-    # The two slots are bound as formals and compared with the record's operand on the left, as one
-    # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
-    else if
-      type != null
-      && type ? admits
-      && !(
-        type ? _checkWitness
-        && (
-          type.check != type._checkWitness
-          || type ? split
-          || type ? choose
-          ||
-            (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
-            &&
-              (
-                { admits, mergeDefs, ... }:
-                ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
-                  mergeDefs
-              )
-                type
-        )
-      )
-      && !(all (d: type.admits d.value) typeDefs)
-    then
-      refusingOutside (interface.nameOf type) type.admits null loc typeDefs
-    else
-      result;
   # mergeDefsRichWith coreShortCircuit loc type rawDefs :: the RICH sibling — `{ value; prov }`, the
   # value plus the merge's PROVENANCE record (A2 spec §1). Used by the realizer path (`mergeOptionWith`)
   # for DECLARED options only. `value` is computed by the SAME discharge/priority/verify spine as
