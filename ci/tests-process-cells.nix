@@ -672,7 +672,7 @@ let
           v = t.int;
           show = v: v.name;
         };
-        # an element's fold (`foldJudged`)
+        # an element's fold (`mergeDefsWith`)
         attrsOf-attrs = {
           ty = t.attrsOf t.attrs;
           v.k.a = 1;

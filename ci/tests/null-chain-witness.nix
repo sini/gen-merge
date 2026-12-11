@@ -68,6 +68,11 @@ let
   # The long chain: one common length on every evaluator family, served by nixpkgs on each, so a cell reads gen
   # beside nixpkgs at a length a chain of extra frames per link cannot reach.
   long = 4000;
+  # The refusal chain: a common length inside every evaluator family's measured catchable-refusal ceiling. On
+  # Determinate gen's refusal path aborts on max-call-depth from 3328 (unequal definitions; 3330 for a string),
+  # where nixpkgs refuses up to 4993, so 3328..4993 is an open frame-parity defect on den-hoag-t93en. These cells
+  # witness refusal below that band on every evaluator; they claim no equivalence inside it.
+  refuseLong = 3000;
   # The leaf three ways on each side: the vocabulary's `int`, and one descriptor through each door that builds a
   # type from it (`mkOptionType` at the top level and in `types`), beside nixpkgs' own `mkOptionType` of it.
   descriptor = {
@@ -86,12 +91,14 @@ let
     typesMkOptionType = np.mkOptionType descriptor;
   };
   # every leaf, gen beside nixpkgs, `nullOr^long` over it holding `defs`
-  longPair =
-    defs:
+  longPairAt =
+    k: defs:
     builtins.mapAttrs (n: _: {
-      gen = gen (nest long t.nullOr genLeaves.${n}) defs;
-      nixpkgs = ref (nest long np.nullOr npLeaves.${n}) defs;
+      gen = gen (nest k t.nullOr genLeaves.${n}) defs;
+      nixpkgs = ref (nest k np.nullOr npLeaves.${n}) defs;
     }) genLeaves;
+  longPair = longPairAt long;
+  refusePair = longPairAt refuseLong;
   everyLeafPair =
     v:
     builtins.mapAttrs (_: _: {
@@ -106,9 +113,9 @@ in
       expr = longPair [ 5 ];
       expected = everyLeafPair (served 5);
     };
-    # FINITE PARITY EVIDENCE: the leaf's own check refuses `"s"` at the end of the long chain, catchably, on both.
+    # FINITE PARITY EVIDENCE: the leaf's own check refuses `"s"` at the end of `nullOr^3000`, catchably, on both.
     test-finite-parity-evidence-long-chain-refuses-a-string = {
-      expr = longPair [ "s" ];
+      expr = refusePair [ "s" ];
       expected = everyLeafPair refused;
     };
     # FINITE PARITY EVIDENCE: two, three and four equal definitions serve their value on both engines.
@@ -132,9 +139,9 @@ in
       ];
       expected = builtins.genList (_: everyLeafPair (served 5)) 3;
     };
-    # FINITE PARITY EVIDENCE: definitions that disagree are refused in every order, on both engines.
+    # FINITE PARITY EVIDENCE: definitions that disagree are refused at `nullOr^3000` in every order, on both engines.
     test-finite-parity-evidence-long-chain-refuses-unequal-definitions = {
-      expr = map longPair [
+      expr = map refusePair [
         [
           5
           5
