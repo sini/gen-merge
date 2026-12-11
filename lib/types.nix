@@ -2401,7 +2401,9 @@ let
             concatStringsSep ", " (map (d: toString (d.file or "<def>")) defs)
           })"
         else
-          foldE e.loc e.type e.defs;
+          # `loc`, not `e.loc`: the position adds no step, so the two are one value, and a select per link would
+          # chain k selections under the leaf's refusal, each a max-call-depth frame on Determinate.
+          foldE loc e.type e.defs;
       called = foldWith (if interface.owesThroughForeign element then homedFold else mergeDefs);
     in
     defineType (

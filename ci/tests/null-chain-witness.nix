@@ -69,9 +69,9 @@ let
   # beside nixpkgs at a length a chain of extra frames per link cannot reach.
   long = 4000;
   # The refusal chain: a common length inside every evaluator family's measured catchable-refusal ceiling. On
-  # Determinate gen's refusal path aborts on max-call-depth from 3328 (unequal definitions; 3330 for a string),
-  # where nixpkgs refuses up to 4993, so 3328..4993 is an open frame-parity defect on den-hoag-t93en. These cells
-  # witness refusal below that band on every evaluator; they claim no equivalence inside it.
+  # Determinate gen refuses a string catchably up to 4989 links where nixpkgs does up to 4993, and the process plane
+  # (`tests-process.nix`, block `nullor-chain`) pins a catchable refusal at 4000 beside nixpkgs on every family.
+  # These cells witness refusal below that on every evaluator; they claim no equivalence above it.
   refuseLong = 3000;
   # The leaf three ways on each side: the vocabulary's `int`, and one descriptor through each door that builds a
   # type from it (`mkOptionType` at the top level and in `types`), beside nixpkgs' own `mkOptionType` of it.
