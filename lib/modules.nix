@@ -56,6 +56,11 @@
   lib ? null,
 }@engine:
 let
+  # The key set a child's request copies `nests.instance` through (`intersectAttrs`, which shares the value):
+  # bound once per engine, because an attribute-set literal passed as an argument is a thunk per call.
+  instanceSlot = {
+    instance = null;
+  };
   inherit (prelude)
     isAttrs
     isList
@@ -5792,7 +5797,7 @@ let
             inherit (site.nests) specialArgs check coreShortCircuit;
           }
           // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
-          // (if site.nests ? instance then builtins.intersectAttrs { instance = null; } site.nests else { })
+          // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
         );
     in
     nestedTreeAt;
@@ -5807,7 +5812,7 @@ let
         inherit (site.nests.empty) prefix specialArgs check;
       }
       // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
-      // (if site.nests ? instance then builtins.intersectAttrs { instance = null; } site.nests else { })
+      // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
     );
 
   # ── THE ENGINE'S THREADED TWIN ───────────────────────────────────────────
@@ -8057,8 +8062,8 @@ let
   # evaluation's own `_module` leaf, the group `nestedGroups` names `["_module"]` (a literal, so no load
   # thunk): the engine's own `_module` declaration, built on this engine's instance, is that option's last
   # declaration (nixpkgs' `internalModule` follows every module), and the last declaration's instance serves.
-  # The key is copied by `intersectAttrs`, which shares the attribute's value: `inherit (n) instance` is a
-  # selection thunk per child.
+  # The key is copied by `intersectAttrs` over `instanceSlot`, which shares the attribute's value: `inherit (n)
+  # instance` is a selection thunk per child.
   childTree =
     let
       # The knots an evaluation is driven on, chosen where `evalModuleTreeWith` is bound, so a call
@@ -8134,7 +8139,7 @@ let
             // (if (n.class or null) == null then { } else { inherit (n) class; })
             // (
               if n ? instance && p.group.name or null != "[\"_module\"]" then
-                builtins.intersectAttrs { instance = null; } n
+                builtins.intersectAttrs instanceSlot n
               else
                 { }
             )
@@ -8186,7 +8191,7 @@ let
                 // (if (n.class or null) == null then { } else { inherit (n) class; })
                 // (
                   if n ? instance && p.group.name or null != "[\"_module\"]" then
-                    builtins.intersectAttrs { instance = null; } n
+                    builtins.intersectAttrs instanceSlot n
                   else
                     { }
                 )
@@ -8221,7 +8226,7 @@ let
                   // (if (n.class or null) == null then { } else { inherit (n) class; })
                   // (
                     if n ? instance && p.group.name or null != "[\"_module\"]" then
-                      builtins.intersectAttrs { instance = null; } n
+                      builtins.intersectAttrs instanceSlot n
                     else
                       { }
                   )
