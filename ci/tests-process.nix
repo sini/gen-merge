@@ -827,6 +827,18 @@
           endblk; fi
 
           if sel door-cost; then blk door-cost 13
+          # One option redeclared n times through the `mkOptionType` door, each declaration a distinct value (ADR-0039 THE
+          # MEET). Every declared check is asked as main asks it: n + 1 times for n distinct declarations (one is asked twice,
+          # main's own pre-existing count), and a record declared at several positions once per distinct record, plus one.
+          # A step dropping a debt form reads n, one duplicating the debt 2n.
+          for cell in door-owed-count-4:5 door-owed-count-8:9 door-owed-count-16:17 door-owed-share-1122:3 door-owed-share-121212:3 door-owed-share-1231234:5 door-owed-share-21111:3; do
+            arm=''${cell%%:*} want=''${cell#*:}
+            evalArm "$arm"
+            [ "$rc" -eq 0 ] || die "$arm" "expected exit 0, got $rc"
+            [ "$val" = "2" ] || die "$arm" "expected value 2, got '$val'"
+            n=$(traced)
+            [ "$n" = "$want" ] || die "$arm" "expected the declared checks to run $want times, the spy counted $n"
+          done
           # ADR-0032 over ADR-0039 THE MEET: one option redeclared n times through the `mkOptionType` door, each declaration a
           # distinct value, so the fold's debt grows one form per declaration. Every later step owes every form, and decides
           # what it owes from facts the debt carries beside each form (its one-value key, whether it owes a `verify`), never
@@ -848,17 +860,6 @@
             [ "$rThunks" -le 0 ] || die "door-redeclared-$sh-64" "thunks over n = 16, 32, 64 have second difference $rThunks, not linear: a step re-walks the debt"
             [ "$rBytes" -le "$maxBytes" ] || die "door-redeclared-$sh-64" "bytes over n = 16, 32, 64 have second difference $rBytes, over its bound $maxBytes"
             echo "door-cost $sh: second differences calls $rCalls, thunks $rThunks, bytes $rBytes (bound $maxBytes); calls per declaration $(((c64 - c32) / 32))"
-          done
-          # Every declared check is asked as main asks it: n + 1 times for n distinct declarations (one is asked twice,
-          # main's own pre-existing count), and a record declared at several positions once per distinct record, plus one.
-          # A step dropping a debt form reads n, one duplicating the debt 2n.
-          for cell in door-owed-count-4:5 door-owed-count-8:9 door-owed-count-16:17 door-owed-share-1122:3 door-owed-share-121212:3 door-owed-share-1231234:5 door-owed-share-21111:3; do
-            arm=''${cell%%:*} want=''${cell#*:}
-            evalArm "$arm"
-            [ "$rc" -eq 0 ] || die "$arm" "expected exit 0, got $rc"
-            [ "$val" = "2" ] || die "$arm" "expected value 2, got '$val'"
-            n=$(traced)
-            [ "$n" = "$want" ] || die "$arm" "expected the declared checks to run $want times, the spy counted $n"
           done
           endblk; fi
 
