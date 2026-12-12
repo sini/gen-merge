@@ -7128,6 +7128,7 @@
 {"key":{"kind":"test","name":"proton-pass-agent-sshAuthSock"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"protonmail-bridge-basic-configuration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"protonmail-bridge-empty-settings"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"psd-basic"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ptyxis-basic-palette"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"pubs-example-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"pyenv-bash"},"verdict":"PASS"}
