@@ -106,7 +106,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
             graph-cost reuse-cost either-gate-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -552,6 +552,36 @@
           echo "identity-walk: set bytes $iw100 / $iw400 / $iw1600 at n = 100 / 400 / 1600"
           endblk; fi
 
+          if sel identity-walk-list; then blk identity-walk-list 4
+          # The warm identity walk's list limb allocates the same set bytes for every instance it reads: a `listOf`
+          # registry of n instances and one warm evaluation from its prior, at n = 100, 200, 400, 800. The walk answers
+          # entries as a list and builds the map once, so the three marginals per instance are equal. A walk folding
+          # its map with `//` copies it per entry and reads 5328 / 5944 / 7144 (4744 ×3 here, on Nix 2.36.0).
+          for n in 100 200 400 800; do
+            setBytesOf "identity-walk-list-$n"
+            [ "$val" = "\"warm-$n\"" ] || die "identity-walk-list-$n" "expected value \"warm-$n\", got '$val'"
+            eval "iwl$n=$bytes"
+          done
+          [ $((2 * (iwl200 - iwl100))) = $((iwl400 - iwl200)) ] && [ $((2 * (iwl400 - iwl200))) = $((iwl800 - iwl400)) ] \
+            || die identity-walk-list-800 "set bytes per instance are not constant in the list limb: $iwl100 / $iwl200 / $iwl400 / $iwl800"
+          echo "identity-walk-list: $(((iwl800 - iwl400) / 400)) set bytes per instance ($iwl100 / $iwl200 / $iwl400 / $iwl800 at n = 100 / 200 / 400 / 800)"
+          endblk; fi
+
+          if sel identity-chain-cost; then blk identity-chain-cost 2
+          # ADR-0032: a warm chain's cost, as thunks per step between k = 1 and 4 links over 400 minted instances,
+          # each link started from the one before it. A link's map is walked once, in the evaluation that owns it,
+          # and read by the next link as its prior; a link re-walking its prior reads 7475 (Nix 2.36.0). The bound is
+          # the landed figure, in THUNKS; an optimization lowers it in the same change.
+          thunksOf identity-chain-cost-1
+          [ "$val" = '"warm-1"' ] || die identity-chain-cost-1 "expected value \"warm-1\", got '$val'"
+          t1=$thunks
+          thunksOf identity-chain-cost-4
+          [ "$val" = '"warm,warm,warm,warm-4"' ] || die identity-chain-cost-4 "expected value \"warm,warm,warm,warm-4\", got '$val'"
+          per=$(((thunks - t1) / 3))
+          [ "$per" -le "4138" ] || die identity-chain-cost-4 "a warm chain costs $per thunks per step, over its bound 4138"
+          echo "identity-chain-cost: $per thunks per step (bound 4138)"
+          endblk; fi
+
           if sel met-cost; then blk met-cost 8
           # ADR-0032: the cost of a met record, as thunks per option between n = 100 and
           # 200, n options each declared twice and defined. The bounds are the landed figures, in THUNKS: they
@@ -815,12 +845,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "130" ] || die runner "expected 130 evaluations, ran $ran"
-            echo "tests-process: 130 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "136" ] || die runner "expected 136 evaluations, ran $ran"
+            echo "tests-process: 136 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 130 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 136 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

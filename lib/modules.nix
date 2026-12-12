@@ -10090,7 +10090,7 @@ let
               inherit strict uncheckedConfig;
               # this evaluation's identity map as a PRIOR, walked once and shared by every warm
               # evaluation started from it, under the name it is read by (an already-interned symbol)
-              priorIdentities = identityMapOf allOptions uncheckedConfig;
+              inherit priorIdentities;
               # the declaration tree the next warm evaluation walks this one's identities with: the
               # unserved one, as that evaluation walks its own (`nextIdentities`)
               options = allOptions;
@@ -10174,180 +10174,189 @@ let
           # STRUCTURAL position is still reachable in principle, since the value's own keys guide that
           # arm — it is a strictly smaller residual than a cycle guard's, and neither a derivation nor
           # a completed type can occupy one.
-          identityMapOf =
-            declTree: cfg:
-            let
-              # The lockstep descent: declaration `d` and value `v` at loc `l`, one step each. It
-              # answers the map's entries as a list in walk order, built into the map once below.
-              # An INSTANCE is a position whose declaration declares an `id_hash` option, which is
-              # what the one mint stamps (ADR-0034: decided at the declaration, never by inspecting
-              # a value). Only that instance's `id_hash` is read. `null` there is a nullable's
-              # absent instance.
-              go =
-                loc: d: v:
-                if isOptLeaf d then
-                  below loc (d.type or null) v
-                else if isAttrs d && d ? id_hash && isOptLeaf d.id_hash then
-                  # The value contradicting its declaration is refused by name, in the VALUE position
-                  # so the refusal fires exactly where `v.id_hash` was forced: gen-memo forces a new
-                  # position's key, never its value.
-                  (
-                    if v == null then
-                      [ ]
-                    else
-                      [
-                        {
-                          name = showOption loc;
-                          value =
-                            if isAttrs v && v ? id_hash then
-                              v.id_hash
-                            else
-                              throw "gen-merge: `evalModuleTree' at option `${showOption loc}': the warm identity walk reads the option as an instance (its declaration declares `id_hash'), and the value there is ${
-                                if isAttrs v then "a set without `id_hash'" else "a ${builtins.typeOf v}"
-                              }: the type declared there holds its module set somewhere its declaration does not say";
-                        }
-                      ]
-                  )
-                else if isAttrs d && isAttrs v then
-                  # an evaluation's config holds no `_module` (`uncheckedConfig` drops it), so the engine's group is not read
-                  concatMap (
-                    k: if k == "_module" && !(v ? _module) then [ ] else go (loc ++ [ k ]) d.${k} (v.${k} or null)
-                  ) (attrNames d)
-                else
-                  [ ];
+          #
+          # THE WALK IS APPLIED HERE, ONCE PER EVALUATION, over `uncheckedConfig`: this record's
+          # `priorIdentities` and its own `nextIdentities` read the same map, so a chain's next link
+          # never walks its prior again. It is bound under the name the record reads it by, a symbol
+          # every evaluation has already interned, so no evaluation pays for a new name.
+          priorIdentities =
+            (
+              declTree: cfg:
+              let
+                # The lockstep descent: declaration `d` and value `v` at loc `l`, one step each. It
+                # answers the map's entries as a list in walk order, built into the map once below.
+                # An INSTANCE is a position whose declaration declares an `id_hash` option, which is
+                # what the one mint stamps (ADR-0034: decided at the declaration, never by inspecting
+                # a value). Only that instance's `id_hash` is read. `null` there is a nullable's
+                # absent instance.
+                go =
+                  loc: d: v:
+                  if isOptLeaf d then
+                    below loc (d.type or null) v
+                  else if isAttrs d && d ? id_hash && isOptLeaf d.id_hash then
+                    # The value contradicting its declaration is refused by name, in the VALUE position
+                    # so the refusal fires exactly where `v.id_hash` was forced: gen-memo forces a new
+                    # position's key, never its value.
+                    (
+                      if v == null then
+                        [ ]
+                      else
+                        [
+                          {
+                            name = showOption loc;
+                            value =
+                              if isAttrs v && v ? id_hash then
+                                v.id_hash
+                              else
+                                throw "gen-merge: `evalModuleTree' at option `${showOption loc}': the warm identity walk reads the option as an instance (its declaration declares `id_hash'), and the value there is ${
+                                  if isAttrs v then "a set without `id_hash'" else "a ${builtins.typeOf v}"
+                                }: the type declared there holds its module set somewhere its declaration does not say";
+                          }
+                        ]
+                    )
+                  else if isAttrs d && isAttrs v then
+                    # an evaluation's config holds no `_module` (`uncheckedConfig` drops it), so the engine's group is not read
+                    concatMap (
+                      k: if k == "_module" && !(v ? _module) then [ ] else go (loc ++ [ k ]) d.${k} (v.${k} or null)
+                    ) (attrNames d)
+                  else
+                    [ ];
 
-              # An ELEMENT position IS a declared leaf whose type is the element type — which is what
-              # `attrsOf`/`listOf` say themselves, descending to the element under their placeholder
-              # segment in `substructure.declares`. Spelling it as a descriptor keeps ONE entry point
-              # into the descent, so the `id_hash` test is not written twice.
-              elemDecl = ty: {
-                _type = "option";
-                type = ty;
-              };
+                # An ELEMENT position IS a declared leaf whose type is the element type — which is what
+                # `attrsOf`/`listOf` say themselves, descending to the element under their placeholder
+                # segment in `substructure.declares`. Spelling it as a descriptor keeps ONE entry point
+                # into the descent, so the `id_hash` test is not written twice.
+                elemDecl = ty: {
+                  _type = "option";
+                  type = ty;
+                };
 
-              # Below a declared leaf, by the TYPE'S OWN ANSWER.
-              #
-              # A NESTING SEAM STOPS THE WALK, read off the gen-native mark before any protocol read
-              # — the fence `mergeTypes` already has. `(evalModuleTree …).type` refuses `functor`, so
-              # asking it `importedCarried` would throw on a warm read that cold serves. Its own
-              # truthful answer is `nestedTypes = { }` (it wraps no element type), and a nested
-              # tree's eval is always cold, the same boundary provenance draws.
-              below =
-                loc: ty: v:
-                if !(isAttrs ty) then
-                  [ ]
-                else
-                  let
-                    element = interface.importedCarried "element" ty;
-                    # Where the type's own `declares` puts its element: `loc` for a wrapper, one
-                    # segment below for a container, `null` for a type carrying no single element.
-                    elementAt = interface.importedElementPrefix ty loc;
-                  in
-                  # AN ELEMENT THAT CARRIES NOTHING declares no instance at any depth (`listOf str`,
-                  # `attrsOf raw`, `nullOr str`), so neither the value nor the type's level is read.
-                  if
-                    element != null
-                    && interface.importedCarried "element" element == null
-                    && (interface.importedSubstructure element).modules == null
-                  then
+                # Below a declared leaf, by the TYPE'S OWN ANSWER.
+                #
+                # A NESTING SEAM STOPS THE WALK, read off the gen-native mark before any protocol read
+                # — the fence `mergeTypes` already has. `(evalModuleTree …).type` refuses `functor`, so
+                # asking it `importedCarried` would throw on a warm read that cold serves. Its own
+                # truthful answer is `nestedTypes = { }` (it wraps no element type), and a nested
+                # tree's eval is always cold, the same boundary provenance draws.
+                below =
+                  loc: ty: v:
+                  if !(isAttrs ty) then
                     [ ]
-                  # A WRAPPER THAT ADDS NO PATH LEVEL (gen's `nullOr`, any type whose `declares`
-                  # hands its element the same prefix) holds its element's value AT
-                  # this position, so it is re-entered here with the element type rather than
-                  # iterated: the value's keys are the element's own options, not entries.
-                  else if element != null && elementAt == loc then
-                    below loc element v
-                  # AN ELEMENT WHOSE POSITION THE TYPE DOES NOT STATE: the type carries an element but
-                  # has no rebuild to ask where it sits — a raw foreign record (nixpkgs' `listOf`,
-                  # `nullOr`, `uniq`, …), or one that crossed stating its own relation and so owes no
-                  # `recarry`. Wrapper and container cannot be told apart, and either guess reads the
-                  # wrong level; the functor payload would answer only by being read for what the type
-                  # carries, which it does not state. So its entries are not walked: a moved identity
-                  # there is served warm, equal to cold. The module-set arm below is not a fallback
-                  # either: it would hand the ELEMENT's declarations to the container's value at the
-                  # container's own loc, and read an entry name as an instance.
-                  else if element != null && elementAt == null then
-                    [ ]
-                  else if element != null then
-                    # A container: one level into the VALUE's keys or indices, each with the element
-                    # type. Asked FIRST, because a container's module set IS its element's — a
-                    # registry would otherwise answer the module-set arm below and skip the key level
-                    # its instances live at.
-                    #
-                    # ── ONE EXPANSION FOR THE WHOLE CONTAINER, AT THE PLACEHOLDER ────────────────
-                    # Handing every key the element DESCRIPTOR re-enters the module-set arm below at
-                    # that key's own loc, and `substructure.declares` is a nested `evalModuleTree`
-                    # TAKING THE PREFIX — so the element's entire declaration eval re-runs once per
-                    # ENTRY and Nix shares nothing between the applications. On a registry that is
-                    # the dominant cost of this whole walk, and it buys nothing: what a container's
-                    # element declares does not vary with the key, and every vocabulary that answers
-                    # this question says so itself. `attrsOf`/`listOf` expose the element's surface
-                    # under a LITERAL PLACEHOLDER segment (`lib/types.nix:366` and `:324`), and
-                    # nixpkgs' `getSubOptions` appends the same two placeholders — which is what
-                    # makes the hoist legible across `interface` rather than a gen-side shortcut.
-                    # Expanding at `loc ++ [ placeholder ]` is therefore the DECLARATION STRATUM's
-                    # own coordinate for this position, bound once here and shared by every entry;
-                    # the per-key coordinate stays on `loc`, which is what the map is keyed by.
-                    #
-                    # The element's own answer is asked, not the container's, and only when the
-                    # element is not ITSELF a container: a nested container's expansion would append
-                    # a second placeholder and answer for the element's element, one level below the
-                    # keys this arm is walking. That case keeps the descriptor and re-hoists at its
-                    # own level. A foreign element is asked where its module set sits, as the
-                    # module-set arm below asks, at the placeholder coordinate its declaration was
-                    # stamped at: one forwarding its set to a level further down (a `coercedTo` over
-                    # a `listOf`, a stripped `listOf`) holds no instance at the entry, and its entries
-                    # are not walked.
-                    let
-                      edAt =
-                        ph:
-                        let
-                          elemSub = interface.importedSubstructure element;
-                        in
-                        if interface.importedCarried "element" element != null || elemSub.modules == null then
-                          elemDecl element
-                        else
-                          let
-                            d = interface.importedWalkDeclares element elemSub (loc ++ [ ph ]);
-                          in
-                          if element ? substructure || interface.importedHeldAt (loc ++ [ ph ]) d then d else { };
-                    in
-                    if isAttrs v then
-                      let
-                        ed = edAt "<name>";
-                      in
-                      concatMap (k: go (loc ++ [ k ]) ed v.${k}) (attrNames v)
-                    else if isList v then
-                      let
-                        ed = edAt "*";
-                      in
-                      concatLists (prelude.imap0 (i: x: go (loc ++ [ (toString i) ]) ed x) v)
-                    else
-                      [ ]
                   else
                     let
-                      sub = interface.importedSubstructure ty;
+                      element = interface.importedCarried "element" ty;
+                      # Where the type's own `declares` puts its element: `loc` for a wrapper, one
+                      # segment below for a container, `null` for a type carrying no single element.
+                      elementAt = interface.importedElementPrefix ty loc;
                     in
-                    # A type naming a module set: expand what it DECLARES and re-enter the lockstep
-                    # descent at the same loc. `substructure.declares` runs a nested `evalModuleTree`
-                    # with no defs supplied, so the expansion is a declaration-side spine eval and no
-                    # instance-authored value is forced.
-                    if sub.modules == null then
+                    # AN ELEMENT THAT CARRIES NOTHING declares no instance at any depth (`listOf str`,
+                    # `attrsOf raw`, `nullOr str`), so neither the value nor the type's level is read.
+                    if
+                      element != null
+                      && interface.importedCarried "element" element == null
+                      && (interface.importedSubstructure element).modules == null
+                    then
                       [ ]
+                    # A WRAPPER THAT ADDS NO PATH LEVEL (gen's `nullOr`, any type whose `declares`
+                    # hands its element the same prefix) holds its element's value AT
+                    # this position, so it is re-entered here with the element type rather than
+                    # iterated: the value's keys are the element's own options, not entries.
+                    else if element != null && elementAt == loc then
+                      below loc element v
+                    # AN ELEMENT WHOSE POSITION THE TYPE DOES NOT STATE: the type carries an element but
+                    # has no rebuild to ask where it sits — a raw foreign record (nixpkgs' `listOf`,
+                    # `nullOr`, `uniq`, …), or one that crossed stating its own relation and so owes no
+                    # `recarry`. Wrapper and container cannot be told apart, and either guess reads the
+                    # wrong level; the functor payload would answer only by being read for what the type
+                    # carries, which it does not state. So its entries are not walked: a moved identity
+                    # there is served warm, equal to cold. The module-set arm below is not a fallback
+                    # either: it would hand the ELEMENT's declarations to the container's value at the
+                    # container's own loc, and read an entry name as an instance.
+                    else if element != null && elementAt == null then
+                      [ ]
+                    else if element != null then
+                      # A container: one level into the VALUE's keys or indices, each with the element
+                      # type. Asked FIRST, because a container's module set IS its element's — a
+                      # registry would otherwise answer the module-set arm below and skip the key level
+                      # its instances live at.
+                      #
+                      # ── ONE EXPANSION FOR THE WHOLE CONTAINER, AT THE PLACEHOLDER ────────────────
+                      # Handing every key the element DESCRIPTOR re-enters the module-set arm below at
+                      # that key's own loc, and `substructure.declares` is a nested `evalModuleTree`
+                      # TAKING THE PREFIX — so the element's entire declaration eval re-runs once per
+                      # ENTRY and Nix shares nothing between the applications. On a registry that is
+                      # the dominant cost of this whole walk, and it buys nothing: what a container's
+                      # element declares does not vary with the key, and every vocabulary that answers
+                      # this question says so itself. `attrsOf`/`listOf` expose the element's surface
+                      # under a LITERAL PLACEHOLDER segment (`lib/types.nix:366` and `:324`), and
+                      # nixpkgs' `getSubOptions` appends the same two placeholders — which is what
+                      # makes the hoist legible across `interface` rather than a gen-side shortcut.
+                      # Expanding at `loc ++ [ placeholder ]` is therefore the DECLARATION STRATUM's
+                      # own coordinate for this position, bound once here and shared by every entry;
+                      # the per-key coordinate stays on `loc`, which is what the map is keyed by.
+                      #
+                      # The element's own answer is asked, not the container's, and only when the
+                      # element is not ITSELF a container: a nested container's expansion would append
+                      # a second placeholder and answer for the element's element, one level below the
+                      # keys this arm is walking. That case keeps the descriptor and re-hoists at its
+                      # own level. A foreign element is asked where its module set sits, as the
+                      # module-set arm below asks, at the placeholder coordinate its declaration was
+                      # stamped at: one forwarding its set to a level further down (a `coercedTo` over
+                      # a `listOf`, a stripped `listOf`) holds no instance at the entry, and its entries
+                      # are not walked.
+                      let
+                        edAt =
+                          ph:
+                          let
+                            elemSub = interface.importedSubstructure element;
+                          in
+                          if interface.importedCarried "element" element != null || elemSub.modules == null then
+                            elemDecl element
+                          else
+                            let
+                              d = interface.importedWalkDeclares element elemSub (loc ++ [ ph ]);
+                            in
+                            if element ? substructure || interface.importedHeldAt (loc ++ [ ph ]) d then d else { };
+                      in
+                      if isAttrs v then
+                        let
+                          ed = edAt "<name>";
+                        in
+                        concatMap (k: go (loc ++ [ k ]) ed v.${k}) (attrNames v)
+                      else if isList v then
+                        let
+                          ed = edAt "*";
+                        in
+                        concatLists (prelude.imap0 (i: x: go (loc ++ [ (toString i) ]) ed x) v)
+                      else
+                        [ ]
                     else
                       let
-                        decl = interface.importedWalkDeclares ty sub loc;
+                        sub = interface.importedSubstructure ty;
                       in
-                      # A gen record states its module set by its own construction; a foreign one is
-                      # asked where the set sits, and one holding it below its position is not walked.
-                      if ty ? substructure || interface.importedHeldAt loc decl then go loc decl v else [ ];
-              entries = go [ ] declTree cfg;
-              merged = listToAttrs entries;
-            in
-            # The LAST entry of a name wins, as a `//` fold keeps it, and `listToAttrs` keeps the first:
-            # two locs can print one name, since `showOption` prints a `<…>` segment verbatim. Only a
-            # map that lost an entry to such a name is rebuilt reversed.
-            if length (attrNames merged) == length entries then merged else listToAttrs (reverse entries);
+                      # A type naming a module set: expand what it DECLARES and re-enter the lockstep
+                      # descent at the same loc. `substructure.declares` runs a nested `evalModuleTree`
+                      # with no defs supplied, so the expansion is a declaration-side spine eval and no
+                      # instance-authored value is forced.
+                      if sub.modules == null then
+                        [ ]
+                      else
+                        let
+                          decl = interface.importedWalkDeclares ty sub loc;
+                        in
+                        # A gen record states its module set by its own construction; a foreign one is
+                        # asked where the set sits, and one holding it below its position is not walked.
+                        if ty ? substructure || interface.importedHeldAt loc decl then go loc decl v else [ ];
+                entries = go [ ] declTree cfg;
+                merged = listToAttrs entries;
+              in
+              # The LAST entry of a name wins, as a `//` fold keeps it, and `listToAttrs` keeps the first:
+              # two locs can print one name, since `showOption` prints a `<…>` segment verbatim. Only a
+              # map that lost an entry to such a name is rebuilt reversed.
+              if length (attrNames merged) == length entries then merged else listToAttrs (reverse entries)
+            )
+              allOptions
+              uncheckedConfig;
 
           identityHeld =
             if !warmActive then
@@ -10367,7 +10376,9 @@ let
                   # ADDS an option is the discrimination the warm path exists to make, and one that
                   # REMOVES an option leaves the next tree under-describing the prior config.
                   priorIdentities = warmFrom.warmDecision.priorIdentities;
-                  nextIdentities = identityMapOf allOptions config;
+                  # THIS evaluation's map, the `let` binding above (the set is not recursive), read
+                  # after the orphan check as `config` is: `uncheckedConfig` after `_orphanCheck`
+                  nextIdentities = builtins.seq _orphanCheck priorIdentities;
                 };
 
         in
