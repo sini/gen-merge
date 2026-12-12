@@ -107,7 +107,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
-            graph-cost reuse-cost either-gate-cost"
+            graph-cost reuse-cost either-gate-cost door-cost"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -260,6 +260,20 @@
             [ "$rc" -eq 0 ] || die "$1" "expected exit 0, got $rc"
             bytes=$(tr -d ' \n' < "$TMPDIR/stats" | grep -o '"list":{[^}]*}' | grep -o '"bytes":[0-9]*' | cut -d: -f2 || true)
             [ -n "$bytes" ] || die "$1" "the evaluator wrote no list.bytes to $TMPDIR/stats: cannot measure"
+          }
+
+          # statsOf <arm>: as callsOf, leaving the process's own nrFunctionCalls in `calls`, nrThunks in `thunks` and
+          # allocated bytes (values, environments, sets and lists) in `bytes`, all from one evaluation.
+          statsOf() {
+            export NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$TMPDIR/stats"
+            rm -f "$TMPDIR/stats"
+            evalArm "$1"
+            unset NIX_SHOW_STATS NIX_SHOW_STATS_PATH
+            [ "$rc" -eq 0 ] || die "$1" "expected exit 0, got $rc"
+            calls="" thunks="" bytes=""
+            stats=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["nrFunctionCalls"], s["nrThunks"], sum(s[k]["bytes"] for k in ("values","envs","sets","list")))' "$TMPDIR/stats" || true)
+            read -r calls thunks bytes <<< "$stats" || true
+            [ -n "$bytes" ] || die "$1" "the evaluator's statistics in $TMPDIR/stats carry no calls, thunks and bytes: cannot measure"
           }
 
           if sel outer-options-read; then blk outer-options-read 3
@@ -812,15 +826,51 @@
           echo "either-gate-cost: $per thunks per option (bound 1266)"
           endblk; fi
 
+          if sel door-cost; then blk door-cost 13
+          # ADR-0032 over ADR-0039 THE MEET: one option redeclared n times through the `mkOptionType` door, each declaration a
+          # distinct value, so the fold's debt grows one form per declaration. Every later step owes every form, and decides
+          # what it owes from facts the debt carries beside each form (its one-value key, whether it owes a `verify`), never
+          # by re-walking the debt. So calls and thunks are LINEAR in n: the second difference over n = 16, 32, 64,
+          # c64 - 3 c32 + 2 c16, is 0 for any linear count and 1536 a for a n^2 term (re-walking the debt reads 7680 calls and
+          # 10752 thunks). Bytes keep a quadratic residual, the debt's lists copied by `++` at each append (each step's
+          # list is one form longer); it is ratcheted at the landed figure, per evaluator. An optimization lowers it.
+          for shape in plain:24576 enum:36864; do
+            sh=''${shape%%:*} maxBytes=''${shape#*:}
+            for n in 16 32 64; do
+              statsOf "door-redeclared-$sh-$n"
+              want=2
+              [ "$sh" = enum ] && want='"b"'
+              [ "$val" = "$want" ] || die "door-redeclared-$sh-$n" "expected value $want, got '$val'"
+              eval "c$n=$calls t$n=$thunks b$n=$bytes"
+            done
+            rCalls=$((c64 - 3 * c32 + 2 * c16)) rThunks=$((t64 - 3 * t32 + 2 * t16)) rBytes=$((b64 - 3 * b32 + 2 * b16))
+            [ "$rCalls" -le 0 ] || die "door-redeclared-$sh-64" "calls over n = 16, 32, 64 have second difference $rCalls, not linear: a step re-walks the debt"
+            [ "$rThunks" -le 0 ] || die "door-redeclared-$sh-64" "thunks over n = 16, 32, 64 have second difference $rThunks, not linear: a step re-walks the debt"
+            [ "$rBytes" -le "$maxBytes" ] || die "door-redeclared-$sh-64" "bytes over n = 16, 32, 64 have second difference $rBytes, over its bound $maxBytes"
+            echo "door-cost $sh: second differences calls $rCalls, thunks $rThunks, bytes $rBytes (bound $maxBytes); calls per declaration $(((c64 - c32) / 32))"
+          done
+          # Every declared check is asked as main asks it: n + 1 times for n distinct declarations (one is asked twice,
+          # main's own pre-existing count), and a record declared at several positions once per distinct record, plus one.
+          # A step dropping a debt form reads n, one duplicating the debt 2n.
+          for cell in door-owed-count-4:5 door-owed-count-8:9 door-owed-count-16:17 door-owed-share-1122:3 door-owed-share-121212:3 door-owed-share-1231234:5 door-owed-share-21111:3; do
+            arm=''${cell%%:*} want=''${cell#*:}
+            evalArm "$arm"
+            [ "$rc" -eq 0 ] || die "$arm" "expected exit 0, got $rc"
+            [ "$val" = "2" ] || die "$arm" "expected value 2, got '$val'"
+            n=$(traced)
+            [ "$n" = "$want" ] || die "$arm" "expected the declared checks to run $want times, the spy counted $n"
+          done
+          endblk; fi
+
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "130" ] || die runner "expected 130 evaluations, ran $ran"
-            echo "tests-process: 130 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "143" ] || die runner "expected 143 evaluations, ran $ran"
+            echo "tests-process: 143 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 130 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 143 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

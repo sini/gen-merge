@@ -585,6 +585,50 @@ let
           [ { new = 3; } ]
       )
     )).config.new;
+  # ONE OPTION REDECLARED THROUGH THE `mkOptionType` DOOR (ADR-0039 THE MEET, ADR-0032): `n` declarations, each its own
+  # `m.mkOptionType` call over nixpkgs' `int` (`plain`) or `enum` (`enum`, the first declaration `[ "a" "c" ]` less "a" by
+  # `addCheck`, the rest `[ "b" ]`), and one definition every check admits, forced. Each call mints a distinct value, so the
+  # fold's debt grows one form per declaration, which every later step owes.
+  doorRedeclared =
+    shape: n:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      ty =
+        i:
+        if shape == "enum" then
+          (
+            if i == 0 then
+              np.addCheck (np.enum [
+                "a"
+                "c"
+              ]) (v: v != "a")
+            else
+              np.enum [ "b" ]
+          )
+        else
+          np.int;
+      v =
+        (eval (
+          builtins.genList (i: { options.o = m.mkOption { type = m.mkOptionType (ty i); }; }) n
+          ++ [ { config.o = if shape == "enum" then "b" else 2; } ]
+        )).config.o;
+    in
+    builtins.deepSeq v v;
+  # how often the door's declared checks run: `n` declarations, each its own check closure tracing the runner's label;
+  # `pat` draws the declarations from shared records (a record reused is one value, owed once), else each is its own
+  doorOwedCount =
+    pat:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      rec' = _: m.mkOptionType (np.addCheck np.int (v: builtins.trace label (builtins.isInt v)));
+      recs = builtins.genList rec' (builtins.foldl' (a: b: if b > a then b else a) 0 pat);
+      v =
+        (eval (
+          map (r: { options.o = m.mkOption { type = builtins.elemAt recs (r - 1); }; }) pat
+          ++ [ { config.o = 2; } ]
+        )).config.o;
+    in
+    builtins.deepSeq v v;
   metCost =
     mode: n:
     let
@@ -1548,6 +1592,46 @@ let
         ])
         (d.check "s")
       ];
+    # ONE OPTION REDECLARED THROUGH THE `mkOptionType` DOOR: its cost at n = 16, 32, 64, and how often its checks run
+    door-redeclared-plain-16 = doorRedeclared "plain" 16;
+    door-redeclared-plain-32 = doorRedeclared "plain" 32;
+    door-redeclared-plain-64 = doorRedeclared "plain" 64;
+    door-redeclared-enum-16 = doorRedeclared "enum" 16;
+    door-redeclared-enum-32 = doorRedeclared "enum" 32;
+    door-redeclared-enum-64 = doorRedeclared "enum" 64;
+    door-owed-count-4 = doorOwedCount (builtins.genList (i: i + 1) 4);
+    door-owed-count-8 = doorOwedCount (builtins.genList (i: i + 1) 8);
+    door-owed-count-16 = doorOwedCount (builtins.genList (i: i + 1) 16);
+    door-owed-share-1122 = doorOwedCount [
+      1
+      1
+      2
+      2
+    ];
+    door-owed-share-121212 = doorOwedCount [
+      1
+      2
+      1
+      2
+      1
+      2
+    ];
+    door-owed-share-1231234 = doorOwedCount [
+      1
+      2
+      3
+      1
+      2
+      3
+      4
+    ];
+    door-owed-share-21111 = doorOwedCount [
+      2
+      1
+      1
+      1
+      1
+    ];
     # THE RE-HOMED EITHER'S COHERENCE GATE BUILDS NOTHING FOR A MODULE-SET MEMBER (ADR-0032)
     either-gate-modset-100 = eitherGateModset 100;
     either-gate-modset-200 = eitherGateModset 200;
