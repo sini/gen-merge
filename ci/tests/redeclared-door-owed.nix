@@ -90,8 +90,9 @@ in
       };
       test-the-stored-key-is-the-appended-forms-own = {
         expr = {
-          append = count "mkBefore = d\\.mkBefore [+][+] \\[ x ];\n *mkBeforeKeys = \\(d\\.mkBeforeKeys or \\[ ]\\) [+][+] \\[ \\(closuresFirst \\[ x ] x\\) ];\n";
-          writers = count "mkBeforeKeys = ";
+          append = count "mkBefore = d\\.mkBefore [+][+] \\[ x ];\n *keys = \\(d\\.keys or \\[ ]\\) [+][+] \\[ \\(closuresFirst \\[ x ] x\\) ];\n";
+          # the node's `keys` are written at that append alone (a linkset's own `keys` are `s.keys ++ [ k ]`)
+          writers = count "keys = \\(d\\.keys or";
         };
         expected = {
           append = 1;

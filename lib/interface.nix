@@ -7655,7 +7655,7 @@ let
               !(builtins.elem completeExport rewrites.bNames.completedLeaves)
               && !(builtins.elem completeExport rewrites.keys)
               # each listed form's one-value key, stored at its one append (`metWith.anything.elemsOf`)
-              && !(builtins.elem completeExport (rewrites.bNames.mkBeforeKeys or [ ]))
+              && !(builtins.elem completeExport (rewrites.bNames.keys or [ ]))
 
             else if rewrites != null && rewrites ? exports then
               builtins.all (k: completeExport != k) rewrites.exports
@@ -8197,10 +8197,11 @@ let
           // (
             if k == "mkBefore" then
               # beside each listed form, its one-value key, the expression the meet compares, computed once here rather
-              # than at every later step (`mkBeforeKeys`: absent on a node with no listed form, read as `or [ ]`)
+              # than at every later step (`keys`, parallel to `mkBefore` as a set's `keys` to its `collisions`; absent on a node with no
+              # listed form, read as `or [ ]`)
               {
                 mkBefore = d.mkBefore ++ [ x ];
-                mkBeforeKeys = (d.mkBeforeKeys or [ ]) ++ [ (closuresFirst [ x ] x) ];
+                keys = (d.keys or [ ]) ++ [ (closuresFirst [ x ] x) ];
               }
             else
               {
@@ -8227,9 +8228,9 @@ let
       # A node holding a pending declaration is owed committed against `m` (`close`), as the fold records it (lib/modules.nix
       # `structuring`); that view is read here, and never recorded
       refuseUnreconciledMint =
-        meets: m: mayOwe: allOwe: os: vocabularyDefect: d:
+        meets: m: mayOwe: whole: os: vocabularyDefect: d:
         if isAttrs m && d.pending != [ ] then
-          metWith.anything.refuseUnreconciledMint meets m mayOwe allOwe os vocabularyDefect (
+          metWith.anything.refuseUnreconciledMint meets m mayOwe whole os vocabularyDefect (
             metWith.anything.close null m d // { pending = [ ]; }
           )
         else
@@ -8269,12 +8270,12 @@ let
           ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
           ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true)
           # the listed forms owed whole where the join's own facts decide `keep` for every one: each is owed (a relation's
-          # own word, or `allOwe`: the thread is non-null and the join states no relation, so `mayOwe` holds of every
+          # own word, or `whole`: the thread is non-null and the join states no relation, so `mayOwe` holds of every
           # operand) and none has the join's one-value key. That is `filter keep d.mkBefore`, the same list in the same order
           ++ (
             if
-              (meets != false || allOwe)
-              && (vocabularyDefect == null || !(builtins.elem vocabularyDefect (d.mkBeforeKeys or [ ])))
+              (meets != false || whole)
+              && (vocabularyDefect == null || !(builtins.elem vocabularyDefect (d.keys or [ ])))
             then
               d.mkBefore
             else
