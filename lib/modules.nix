@@ -89,8 +89,6 @@ let
   # against the 0.500 bound), where the inline test costs those arms nothing.
   inherit (builtins) isFunction functionArgs;
   inherit (priority)
-    dischargeProperties
-    dischargeDefAt
     dischargeIn
     filterOverrides
     filterOverridesRich
@@ -135,27 +133,35 @@ let
     in
     loc: concatStringsSep "." (map showPart loc);
 
-  # The conflict refusal, ONE text for both leaf folds (`mergeLeaf` below and the boundary's
-  # `leafFold`), so the engine and what it publishes outward cannot drift apart. ADR-0025 item 1:
-  # a refusal names what a reader acts on, and for a conflict that is every contributing
-  # definition's FILE, listed with its value where a scalar prints — the information nixpkgs'
-  # `mergeEqualOption` lists. It is built only on the refusal path, where the fold's agreement test
-  # has already forced every value to WHNF, and it renders through gen-prelude's shared `renderValue`.
-  #
-  # A LIST is named by its type here and never handed to the shared renderer, whose string-list arm
-  # forces every element. The agreement test does not force them — list `==` decides unequal lengths
-  # before it reads an element — so an element that aborts at WHNF (`({ }).nope`, a missing config
-  # attribute) would first be forced INSIDE the refusal, turning this catchable, named refusal into
-  # an uncatchable abort (ADR-0025 item 1). Forcing no element keeps the refusal total on every list.
-  #
-  # `showDefLine` is the "- In `file'" line, shared with the undeclared-option refusal (`_orphanCheck`,
-  # `lib/undeclared-text.nix`), which names ONE definition as nixpkgs' `showDefs [ firstDef ]` does and
-  # renders its value as nixpkgs' `showDefs` does, not through `showValue`.
-  showValue = v: if builtins.isList v then "<a list>" else prelude.renderValue v;
   showDefLine = d: rest: "\n- In `${toString (d.file or "<unknown-file>")}'${rest}";
-  showDefs = defs: concatStringsSep "" (map (d: showDefLine d ": ${showValue d.value}") defs);
   showConflict =
-    loc: defs: "gen-merge: the option `${showOption loc}' has conflicting definitions:" + showDefs defs;
+    let
+      showDefs =
+        let
+          # The conflict refusal, ONE text for both leaf folds (`mergeLeaf` below and the boundary's
+          # `leafFold`), so the engine and what it publishes outward cannot drift apart. ADR-0025 item 1:
+          # a refusal names what a reader acts on, and for a conflict that is every contributing
+          # definition's FILE, listed with its value where a scalar prints — the information nixpkgs'
+          # `mergeEqualOption` lists. It is built only on the refusal path, where the fold's agreement test
+          # has already forced every value to WHNF, and it renders through gen-prelude's shared `renderValue`.
+          #
+          # A LIST is named by its type here and never handed to the shared renderer, whose string-list arm
+          # forces every element. The agreement test does not force them — list `==` decides unequal lengths
+          # before it reads an element — so an element that aborts at WHNF (`({ }).nope`, a missing config
+          # attribute) would first be forced INSIDE the refusal, turning this catchable, named refusal into
+          # an uncatchable abort (ADR-0025 item 1). Forcing no element keeps the refusal total on every list.
+          #
+          # `showDefLine` is the "- In `file'" line, shared with the undeclared-option refusal (`_orphanCheck`,
+          # `lib/undeclared-text.nix`), which names ONE definition as nixpkgs' `showDefs [ firstDef ]` does and
+          # renders its value as nixpkgs' `showDefs` does, not through `showValue`.
+          showValue = v: if builtins.isList v then "<a list>" else prelude.renderValue v;
+          showDefs = defs: concatStringsSep "" (map (d: showDefLine d ": ${showValue d.value}") defs);
+        in
+        showDefs;
+      showConflict =
+        loc: defs: "gen-merge: the option `${showOption loc}' has conflicting definitions:" + showDefs defs;
+    in
+    showConflict;
 
   # The definition the undeclared-option refusal names: nixpkgs takes `head merged.unmatchedDefns`
   # (modules.nix), which is NAME-SORTED per level across a level's own undeclared keys and its
@@ -984,16 +990,20 @@ let
   # (`interface.sameValue.subject`). The comparison runs only on the path where a witnessed rewrite would be dropped;
   # a record with no witness short-circuits. The kept value publishes nixpkgs' phrase (`interface.sameValue.kept`).
   # `replacesVerify` (lib/interface.nix), restated inline for cost: this is asked of both operands of every step
-  verifySlice = builtins.intersectAttrs { verify = null; };
   dropsWrappedCheck =
-    m: o:
-    (
-      interface.rewritesCheck o
-      ||
-        o ? verify
-        && !(builtins.isFunction (o.__typeSelf or null) && verifySlice o == verifySlice (o.__typeSelf null))
-    )
-    && !(interface.sameValue m o);
+    let
+      verifySlice = builtins.intersectAttrs { verify = null; };
+      dropsWrappedCheck =
+        m: o:
+        (
+          interface.rewritesCheck o
+          ||
+            o ? verify
+            && !(builtins.isFunction (o.__typeSelf or null) && verifySlice o == verifySlice (o.__typeSelf null))
+        )
+        && !(interface.sameValue m o);
+    in
+    dropsWrappedCheck;
   mergeTypesBy =
     relation: a: b:
     let
@@ -1098,44 +1108,6 @@ let
   mergeTypesReasonWithin = mergeTypesReasonBy true;
 
   # ── the declared-type LIST: how N declarations of one option (or N freeform winners) merge ──
-  #
-  # nixpkgs' `mergeOptionDecls` folds `res.type.typeMerge opt.options.type.functor` over a
-  # declaration list `evalModules` has REVERSED, so the accumulated type is seeded from the LAST
-  # declaration and decides against each earlier one: [a,b,c] = (c ⊳ b) ⊳ a. `⊳` is not
-  # associative, so the bracketing is part of the answer, not a presentation choice: a left fold
-  # (a ⊳ b) ⊳ c, or pairwise-correct operands under a left fold, c ⊳ (b ⊳ a), each disagree with
-  # nixpkgs from three declarations up. Both planes read the list through `mergeDeclaredTypes`.
-  #
-  # `declaredPair earlier later` is ONE fold step, and it answers
-  # `{ merged = <type>; }` or `{ refused = <reason-or-null>; earlier; later; }`:
-  #   · VETO FIRST — an earlier gen-native relation (`typeMergeRel`) that refuses the later operand
-  #     is the answer, in that relation's own words. No later relation overrules it. EXCEPT a refusal
-  #     stated `vetoes = false`: the relation's answer AS THE DECIDER, mirroring what its nixpkgs twin's
-  #     relation answers in the order where the twin decides — the leaf relation's payload refusal, and
-  #     a refusal of a FOREIGN partner (raw, or stating its author's relation, `retainedRelation`) by
-  #     the leaf relation (`lib/types.nix` `nullaryRel`) or by a stated foreign relation
-  #     (`interface.foreignRel`). A refusal of a gen-native later operand still vetoes, except where the
-  #     earlier operand states its author's relation over one nullary functor named as its own type name
-  #     (the key agreement, below): there gen's decider and nixpkgs' read one key, so the veto is not asked.
-  #     Elsewhere the veto over a gen-native later operand is a hold, not a law (README "Redeclaring an
-  #     option"), and the earlier operand IS asked, which nixpkgs never does. On a `vetoes = false` refusal
-  #     and on a key-agreeing pair the step does as nixpkgs does: the later operand decides, and the refusal
-  #     only names the pair where that relation
-  #     gives no join (a foreign relation's assert included, taken through `tryEval` on this path
-  #     alone, as `interface.joinInRebuiltPartner` takes one). A partner relation's own `throw` is
-  #     caught the same way, so it is reported in gen's words and the partner's are lost; an `abort`
-  #     is not caught and surfaces unchanged.
-  #   · otherwise the LATER operand decides, `mergeTypes later earlier`, which is nixpkgs'
-  #     `later.typeMerge earlier.functor` on a foreign pair.
-  # Because the step is asked of the ACCUMULATED later type, a gen relation is asked about the type
-  # the later declarations jointly became, never about a declaration a later relation has already
-  # merged away. Where this departs from nixpkgs it departs by REFUSING — where a step's gen relation
-  # refuses, or where a foreign join drops a name an operand states (`interface.joinRenames`) — or,
-  # for a foreign pair that is one shared value, by keeping it: README "Known byte-mode boundaries
-  # (deliberate)".
-  # the step with no thread, applied once (owner, 2026-10-30, D.4: the null step's per-step env equals main's on Lix, at
-  # one load thunk)
-  declaredPair = bandedLeaves null;
   bandedLeaves =
     rewrites: earlier: later:
     let
@@ -1341,336 +1313,378 @@ let
   # its form fixed at its own step (`interface.metWith.anything.seen`), and is owed by its check alone; a step over a held accumulator
   # holds its earlier operand and the accumulator itself, the pair a step with no debt holds (`answers`).
   mergeDeclaredTypes =
-    ts:
     let
-      n = length ts;
-      # the fold's met-step machinery, thunked only by a fold whose step builds a met record
-      library = rec {
-        # one role down, a step thread's thread (`rolesMet`, and a gen container relation's element meet, `lib/types.nix`),
-        # and the meet of one role pair with it, carried by the thread: a fold that never meets binds neither
-        readers =
-          rewrites: functorRecord: f:
-          if rewrites == null then
-            null
-          else if !(rewrites ? band) then
-            interface.metWith.anything.functorRecord rewrites f
-          else
-            let
-              importLeaf = functorRecord rewrites.band;
-              own = builtins.concatMap (
-                d:
-                let
-                  x = f d;
-                in
-                if x == null then [ ] else [ x ]
-              ) rewrites.own;
-            in
-            {
-              band = importLeaf;
-              bNames = importLeaf.node;
-              inherit (rewrites) readers exports;
-              inherit own;
-              keys = map keyOf own;
-              xs = importLeaf.node.all ++ own;
-            };
-        # a step thread's meet of one role pair (`mkMerge` the role thread): the relation's answer met with the thread once, unless
-        # the relation met it (`replaced`); the one descent a gen container relation's element meet takes under a debt
-        exports =
-          mkMerge: a: b:
-          let
-            x = relationMergeWithin mkMerge a b;
-          in
-          if x == null then
-            null
-          else if x ? replaced then
-            x.replaced
-          else
-            interface.metWith.metWith mkMerge false x mkMerge.xs;
-        keyOf = x: interface.closuresFirst [ x ] x;
-        # each declaration's one-value key (`closuresFirst`, as `metWith`'s one-value test reads it), read only by a met
-        # step and shared by every step that reads it
-        ks = map keyOf ts;
-        # a debt extended by the declaration at `j`, owed as `d` (its own-step form, ADR-0039 THE MEET: a declaration's
-        # relativisation to its own parameters is the step's where it meets), one per value (`ks`, the declarations' keys),
-        # in folding order; a later step owes them as they are (`rewrites.ds`, `interface.metWith.metWith`)
-        # THE DEBT AT EVERY ROLE: beside the forms (`ds`) and the declarations' keys (`ks`), a tree (`bNames`) whose node at the
-        # top and at each role down (`el`, each `priorityBand`) is an owed set (`interface.metWith.anything.elemsOf`): the forms owed
-        # there, each declaration added once, in the form its own step's meet owes it at that node (relativised against that
-        # step's join there where the join widens its tree, `interface.metWith.anything.seen`; where the join is its own tree,
-        # pending, relativised once by the first later join that widens it: ADR-0039 THE MEET, "relativised once, at the join
-        # that widens it"). A step owes each node's set as one operand: it pays one extension per node it descends,
-        # never the debt re-read per step and per role (`d` the form at the top, `completedLeaves` the step's join)
-        defineEmbedded =
-          o: j: raw: completedLeaves:
-          let
-            link = builtins.elemAt ks j;
-            so = interface.metWith.anything.shapeOf interface.importedTypeWalkFuel raw;
-            # the declaration's tree compared with the step's join's ONCE: its own-step form here (`seen`'s test, read off
-            # it) and at every node down the debt tree (`structuring`); a tree stating no parameter at any node is relativised
-            # at none (`false`), so it builds no comparison
-            deep =
-              if interface.metWith.anything.stated so then
-                interface.metWith.anything.pair so (
-                  interface.metWith.anything.shapeOf interface.importedTypeWalkFuel completedLeaves
-                )
-              else
-                false;
-            d =
-              if deep != false && deep.holds && !deep.same then
-                interface.metWith.anything.witnessedCheck completedLeaves raw
-              else
-                raw;
-          in
-          if builtins.elem link o.ks then
-            o
-          else
-            {
-              ds = o.ds ++ [ d ];
-              ks = o.ks ++ [ link ];
-              bNames = structuring o.bNames d raw completedLeaves link deep;
-            };
-        # the empty debt tree, every node empty, built as deep as a step descends
-        inlineOwn = {
-          node = interface.metWith.anything.scopeDefect;
-          el = inlineOwn;
-          priorityBand = [
-            inlineOwn
-            inlineOwn
-          ];
-        };
-        # the tree `t` extended by the declaration `raw`, owed as `x` at this node, over the step's join `completedLeaves` there
-        # (`deep`: `raw`'s tree compared with `completedLeaves`' at this node, `interface.metWith.anything.node`; `null` walks;
-        # `false`: no node of `raw`'s tree states a parameter, so none is relativised)
-        structuring =
-          t: x: raw: completedLeaves: defaultOrderPriority: deep:
-          let
-            protocolNames = y: if y == null then null else y.__meetJoin or y;
-            markShared =
-              importLeaf: mergeConfigAttrs: lintLib: allow:
-              if mergeConfigAttrs == null then
-                importLeaf
-              else
-                let
-                  # the role's comparison read off this node's; where none is read there (a role that is not its payload
-                  # element), its own trees compared once, and read node by node below it
-                  c =
-                    let
-                      c0 = interface.metWith.anything.nodeAt completedLeaves deep allow raw;
-                    in
-                    if lintLib != null && c0 == null then
-                      interface.metWith.anything.pair (interface.metWith.anything.shapeOf interface.importedTypeWalkFuel mergeConfigAttrs) (
-                        interface.metWith.anything.shapeOf interface.importedTypeWalkFuel lintLib
-                      )
-                    else
-                      c0;
-                in
-                structuring importLeaf (
-                  if lintLib == null then
-                    mergeConfigAttrs
-                  else
-                    interface.metWith.anything.seen c lintLib mergeConfigAttrs
-                ) mergeConfigAttrs lintLib (keyOf mergeConfigAttrs) c;
-            re = interface.carriedAt "element" raw;
-            ra = interface.carriedAt "alternatives" raw;
-            completeParametric =
-              if completedLeaves == null then null else interface.carriedAt "alternatives" completedLeaves;
-          in
-          {
-            node = interface.metWith.anything.elemsOf t.node x raw defaultOrderPriority deep completedLeaves;
-            el = markShared t.el re (
-              if completedLeaves == null then
+      #
+      # nixpkgs' `mergeOptionDecls` folds `res.type.typeMerge opt.options.type.functor` over a
+      # declaration list `evalModules` has REVERSED, so the accumulated type is seeded from the LAST
+      # declaration and decides against each earlier one: [a,b,c] = (c ⊳ b) ⊳ a. `⊳` is not
+      # associative, so the bracketing is part of the answer, not a presentation choice: a left fold
+      # (a ⊳ b) ⊳ c, or pairwise-correct operands under a left fold, c ⊳ (b ⊳ a), each disagree with
+      # nixpkgs from three declarations up. Both planes read the list through `mergeDeclaredTypes`.
+      #
+      # `declaredPair earlier later` is ONE fold step, and it answers
+      # `{ merged = <type>; }` or `{ refused = <reason-or-null>; earlier; later; }`:
+      #   · VETO FIRST — an earlier gen-native relation (`typeMergeRel`) that refuses the later operand
+      #     is the answer, in that relation's own words. No later relation overrules it. EXCEPT a refusal
+      #     stated `vetoes = false`: the relation's answer AS THE DECIDER, mirroring what its nixpkgs twin's
+      #     relation answers in the order where the twin decides — the leaf relation's payload refusal, and
+      #     a refusal of a FOREIGN partner (raw, or stating its author's relation, `retainedRelation`) by
+      #     the leaf relation (`lib/types.nix` `nullaryRel`) or by a stated foreign relation
+      #     (`interface.foreignRel`). A refusal of a gen-native later operand still vetoes, except where the
+      #     earlier operand states its author's relation over one nullary functor named as its own type name
+      #     (the key agreement, below): there gen's decider and nixpkgs' read one key, so the veto is not asked.
+      #     Elsewhere the veto over a gen-native later operand is a hold, not a law (README "Redeclaring an
+      #     option"), and the earlier operand IS asked, which nixpkgs never does. On a `vetoes = false` refusal
+      #     and on a key-agreeing pair the step does as nixpkgs does: the later operand decides, and the refusal
+      #     only names the pair where that relation
+      #     gives no join (a foreign relation's assert included, taken through `tryEval` on this path
+      #     alone, as `interface.joinInRebuiltPartner` takes one). A partner relation's own `throw` is
+      #     caught the same way, so it is reported in gen's words and the partner's are lost; an `abort`
+      #     is not caught and surfaces unchanged.
+      #   · otherwise the LATER operand decides, `mergeTypes later earlier`, which is nixpkgs'
+      #     `later.typeMerge earlier.functor` on a foreign pair.
+      # Because the step is asked of the ACCUMULATED later type, a gen relation is asked about the type
+      # the later declarations jointly became, never about a declaration a later relation has already
+      # merged away. Where this departs from nixpkgs it departs by REFUSING — where a step's gen relation
+      # refuses, or where a foreign join drops a name an operand states (`interface.joinRenames`) — or,
+      # for a foreign pair that is one shared value, by keeping it: README "Known byte-mode boundaries
+      # (deliberate)".
+      # the step with no thread, applied once (owner, 2026-10-30, D.4: the null step's per-step env equals main's on Lix, at
+      # one load thunk)
+      declaredPair = bandedLeaves null;
+      mergeDeclaredTypes =
+        ts:
+        let
+          n = length ts;
+          # the fold's met-step machinery, thunked only by a fold whose step builds a met record
+          library = rec {
+            # one role down, a step thread's thread (`rolesMet`, and a gen container relation's element meet, `lib/types.nix`),
+            # and the meet of one role pair with it, carried by the thread: a fold that never meets binds neither
+            readers =
+              rewrites: functorRecord: f:
+              if rewrites == null then
                 null
+              else if !(rewrites ? band) then
+                interface.metWith.anything.functorRecord rewrites f
               else
-                protocolNames (interface.carriedAt "element" completedLeaves)
-            ) 0;
-            priorityBand = builtins.genList (
-              allow:
-              markShared (builtins.elemAt t.priorityBand allow)
-                (if ra == null then null else builtins.elemAt ra allow)
-                (
-                  if completeParametric == null then
+                let
+                  importLeaf = functorRecord rewrites.band;
+                  own = builtins.concatMap (
+                    d:
+                    let
+                      x = f d;
+                    in
+                    if x == null then [ ] else [ x ]
+                  ) rewrites.own;
+                in
+                {
+                  band = importLeaf;
+                  bNames = importLeaf.node;
+                  inherit (rewrites) readers exports;
+                  inherit own;
+                  keys = map keyOf own;
+                  xs = importLeaf.node.all ++ own;
+                };
+            # a step thread's meet of one role pair (`mkMerge` the role thread): the relation's answer met with the thread once, unless
+            # the relation met it (`replaced`); the one descent a gen container relation's element meet takes under a debt
+            exports =
+              mkMerge: a: b:
+              let
+                x = relationMergeWithin mkMerge a b;
+              in
+              if x == null then
+                null
+              else if x ? replaced then
+                x.replaced
+              else
+                interface.metWith.metWith mkMerge false x mkMerge.xs;
+            keyOf = x: interface.closuresFirst [ x ] x;
+            # each declaration's one-value key (`closuresFirst`, as `metWith`'s one-value test reads it), read only by a met
+            # step and shared by every step that reads it
+            ks = map keyOf ts;
+            # a debt extended by the declaration at `j`, owed as `d` (its own-step form, ADR-0039 THE MEET: a declaration's
+            # relativisation to its own parameters is the step's where it meets), one per value (`ks`, the declarations' keys),
+            # in folding order; a later step owes them as they are (`rewrites.ds`, `interface.metWith.metWith`)
+            # THE DEBT AT EVERY ROLE: beside the forms (`ds`) and the declarations' keys (`ks`), a tree (`bNames`) whose node at the
+            # top and at each role down (`el`, each `priorityBand`) is an owed set (`interface.metWith.anything.elemsOf`): the forms owed
+            # there, each declaration added once, in the form its own step's meet owes it at that node (relativised against that
+            # step's join there where the join widens its tree, `interface.metWith.anything.seen`; where the join is its own tree,
+            # pending, relativised once by the first later join that widens it: ADR-0039 THE MEET, "relativised once, at the join
+            # that widens it"). A step owes each node's set as one operand: it pays one extension per node it descends,
+            # never the debt re-read per step and per role (`d` the form at the top, `completedLeaves` the step's join)
+            defineEmbedded =
+              o: j: raw: completedLeaves:
+              let
+                link = builtins.elemAt ks j;
+                so = interface.metWith.anything.shapeOf interface.importedTypeWalkFuel raw;
+                # the declaration's tree compared with the step's join's ONCE: its own-step form here (`seen`'s test, read off
+                # it) and at every node down the debt tree (`structuring`); a tree stating no parameter at any node is relativised
+                # at none (`false`), so it builds no comparison
+                deep =
+                  if interface.metWith.anything.stated so then
+                    interface.metWith.anything.pair so (
+                      interface.metWith.anything.shapeOf interface.importedTypeWalkFuel completedLeaves
+                    )
+                  else
+                    false;
+                d =
+                  if deep != false && deep.holds && !deep.same then
+                    interface.metWith.anything.witnessedCheck completedLeaves raw
+                  else
+                    raw;
+              in
+              if builtins.elem link o.ks then
+                o
+              else
+                {
+                  ds = o.ds ++ [ d ];
+                  ks = o.ks ++ [ link ];
+                  bNames = structuring o.bNames d raw completedLeaves link deep;
+                };
+            # the empty debt tree, every node empty, built as deep as a step descends
+            inlineOwn = {
+              node = interface.metWith.anything.scopeDefect;
+              el = inlineOwn;
+              priorityBand = [
+                inlineOwn
+                inlineOwn
+              ];
+            };
+            # the tree `t` extended by the declaration `raw`, owed as `x` at this node, over the step's join `completedLeaves` there
+            # (`deep`: `raw`'s tree compared with `completedLeaves`' at this node, `interface.metWith.anything.node`; `null` walks;
+            # `false`: no node of `raw`'s tree states a parameter, so none is relativised)
+            structuring =
+              t: x: raw: completedLeaves: defaultOrderPriority: deep:
+              let
+                protocolNames = y: if y == null then null else y.__meetJoin or y;
+                markShared =
+                  importLeaf: mergeConfigAttrs: lintLib: allow:
+                  if mergeConfigAttrs == null then
+                    importLeaf
+                  else
+                    let
+                      # the role's comparison read off this node's; where none is read there (a role that is not its payload
+                      # element), its own trees compared once, and read node by node below it
+                      c =
+                        let
+                          c0 = interface.metWith.anything.nodeAt completedLeaves deep allow raw;
+                        in
+                        if lintLib != null && c0 == null then
+                          interface.metWith.anything.pair (interface.metWith.anything.shapeOf interface.importedTypeWalkFuel mergeConfigAttrs) (
+                            interface.metWith.anything.shapeOf interface.importedTypeWalkFuel lintLib
+                          )
+                        else
+                          c0;
+                    in
+                    structuring importLeaf (
+                      if lintLib == null then
+                        mergeConfigAttrs
+                      else
+                        interface.metWith.anything.seen c lintLib mergeConfigAttrs
+                    ) mergeConfigAttrs lintLib (keyOf mergeConfigAttrs) c;
+                re = interface.carriedAt "element" raw;
+                ra = interface.carriedAt "alternatives" raw;
+                completeParametric =
+                  if completedLeaves == null then null else interface.carriedAt "alternatives" completedLeaves;
+              in
+              {
+                node = interface.metWith.anything.elemsOf t.node x raw defaultOrderPriority deep completedLeaves;
+                el = markShared t.el re (
+                  if completedLeaves == null then
                     null
                   else
-                    protocolNames (builtins.elemAt completeParametric allow)
-                )
-                allow
-            ) 2;
-          };
-        # the empty debt
-        completeType = {
-          ds = [ ];
-          ks = [ ];
-          bNames = inlineOwn;
-        };
-        # the debt behind the first step that meets: every declaration from index `i` to the last, one per value, each in
-        # the form that step's meet (join `j`) owes it. None was owed at its own step (each step since built
-        # no met record), so each meets here, carried by this step's later operand
-        elemsOf =
-          i: j:
-          builtins.foldl' (o: x: defineEmbedded o x (builtins.elemAt ts x) j) completeType (
-            builtins.genList (x: n - 1 - x) (n - i)
-          );
-        # step `i`'s record `r`, over operands `earlier` and `later`, behind the debt `checkedScope` (a
-        # met accumulator's, or `elemsOf`'s, read against this step's join):
-        # `r` itself where the step built no met record (the next step owes nothing), else `{ merged; checkedTypes; sealed }`,
-        # the debt extended by this step's earlier in the form this step's meet owed it (`interface.metWith.anything.seen`)
-        spelledRead =
-          r: i: later: checkedScope:
-          let
-            t = r.merged;
-            earlier = builtins.elemAt ts i;
-            k = builtins.elemAt ks i;
-            pb = keyOf later;
-            structured = earlier ? __meetJoin || later ? __meetJoin;
-            # a met record is built by this step where it is neither operand (an operand that is one is a declaration)
-            ctorOf = x: x ? __meetJoin && (!structured || keyOf x != k && keyOf x != pb);
-          in
-          if !(ctorOf t) then
-            r
-          else
-            let
-              j = t.__meetJoin or t;
-              checkedTypes = defineEmbedded (
-                if builtins.isFunction checkedScope then checkedScope j else checkedScope
-              ) i earlier j;
-              # the step's carrier under every meet it built (a relation's meet, then the step's own), and at each
-              # role the carrier's own met role likewise: a foreign relation asked of the carrier asks its roles'
-              # exported `typeMerge`, which would meet them again. A role that is a declaration's own role is kept
-              # (`declaredAt`), at `element` and at either `alternatives` member. A step that built no met record
-              # (above) leaves the next step owing nothing, so a role it met keeps its meet: unwound there, that
-              # role's declared checks would be owed by nobody
-              inline = x: if ctorOf x then inline x.__meetJoin else x;
-              # a role is a declaration's own where its record is one of the debt's at that role (`unapplicable`)
-              declaredAt = node: x: builtins.elem (keyOf x) node.unapplicable;
-              u = inline t;
-              e = interface.carriedAt "element" u;
-              al = interface.carriedAt "alternatives" u;
-              re =
-                if e != null && e ? __meetJoin && !(declaredAt checkedTypes.bNames.el.node e) then
-                  interface.rebuiltOverAt "element" (inline e) u
-                else
-                  null;
-            in
-            {
-              merged = t;
-              inherit checkedTypes;
-              sealed =
-                if re != null then
-                  re
-                else if al != null && builtins.any (y: y ? __meetJoin) al then
-                  (
-                    let
-                      fieldList = builtins.genList (
-                        allow:
+                    protocolNames (interface.carriedAt "element" completedLeaves)
+                ) 0;
+                priorityBand = builtins.genList (
+                  allow:
+                  markShared (builtins.elemAt t.priorityBand allow)
+                    (if ra == null then null else builtins.elemAt ra allow)
+                    (
+                      if completeParametric == null then
+                        null
+                      else
+                        protocolNames (builtins.elemAt completeParametric allow)
+                    )
+                    allow
+                ) 2;
+              };
+            # the empty debt
+            completeType = {
+              ds = [ ];
+              ks = [ ];
+              bNames = inlineOwn;
+            };
+            # the debt behind the first step that meets: every declaration from index `i` to the last, one per value, each in
+            # the form that step's meet (join `j`) owes it. None was owed at its own step (each step since built
+            # no met record), so each meets here, carried by this step's later operand
+            elemsOf =
+              i: j:
+              builtins.foldl' (o: x: defineEmbedded o x (builtins.elemAt ts x) j) completeType (
+                builtins.genList (x: n - 1 - x) (n - i)
+              );
+            # step `i`'s record `r`, over operands `earlier` and `later`, behind the debt `checkedScope` (a
+            # met accumulator's, or `elemsOf`'s, read against this step's join):
+            # `r` itself where the step built no met record (the next step owes nothing), else `{ merged; checkedTypes; sealed }`,
+            # the debt extended by this step's earlier in the form this step's meet owed it (`interface.metWith.anything.seen`)
+            spelledRead =
+              r: i: later: checkedScope:
+              let
+                t = r.merged;
+                earlier = builtins.elemAt ts i;
+                k = builtins.elemAt ks i;
+                pb = keyOf later;
+                structured = earlier ? __meetJoin || later ? __meetJoin;
+                # a met record is built by this step where it is neither operand (an operand that is one is a declaration)
+                ctorOf = x: x ? __meetJoin && (!structured || keyOf x != k && keyOf x != pb);
+              in
+              if !(ctorOf t) then
+                r
+              else
+                let
+                  j = t.__meetJoin or t;
+                  checkedTypes = defineEmbedded (
+                    if builtins.isFunction checkedScope then checkedScope j else checkedScope
+                  ) i earlier j;
+                  # the step's carrier under every meet it built (a relation's meet, then the step's own), and at each
+                  # role the carrier's own met role likewise: a foreign relation asked of the carrier asks its roles'
+                  # exported `typeMerge`, which would meet them again. A role that is a declaration's own role is kept
+                  # (`declaredAt`), at `element` and at either `alternatives` member. A step that built no met record
+                  # (above) leaves the next step owing nothing, so a role it met keeps its meet: unwound there, that
+                  # role's declared checks would be owed by nobody
+                  inline = x: if ctorOf x then inline x.__meetJoin else x;
+                  # a role is a declaration's own where its record is one of the debt's at that role (`unapplicable`)
+                  declaredAt = node: x: builtins.elem (keyOf x) node.unapplicable;
+                  u = inline t;
+                  e = interface.carriedAt "element" u;
+                  al = interface.carriedAt "alternatives" u;
+                  re =
+                    if e != null && e ? __meetJoin && !(declaredAt checkedTypes.bNames.el.node e) then
+                      interface.rebuiltOverAt "element" (inline e) u
+                    else
+                      null;
+                in
+                {
+                  merged = t;
+                  inherit checkedTypes;
+                  sealed =
+                    if re != null then
+                      re
+                    else if al != null && builtins.any (y: y ? __meetJoin) al then
+                      (
                         let
-                          y = builtins.elemAt al allow;
+                          fieldList = builtins.genList (
+                            allow:
+                            let
+                              y = builtins.elemAt al allow;
+                            in
+                            if
+                              y ? __meetJoin && !(declaredAt (builtins.elemAt checkedTypes.bNames.priorityBand allow).node y)
+                            then
+                              inline y
+                            else
+                              y
+                          ) 2;
+                          x = interface.rebuiltOverAt "alternatives" fieldList u;
                         in
-                        if
-                          y ? __meetJoin && !(declaredAt (builtins.elemAt checkedTypes.bNames.priorityBand allow).node y)
-                        then
-                          inline y
-                        else
-                          y
-                      ) 2;
-                      x = interface.rebuiltOverAt "alternatives" fieldList u;
-                    in
-                    if x == null then u else x
-                  )
-                else
-                  u;
-            };
-        # the step over a met accumulator: asks its carrier and owes its debt and this step's earlier; the last step's
-        # record is not read for a met one
-        readPair =
-          acc: i:
-          let
-            earlier = builtins.elemAt ts i;
-            # this step owes its earlier as this step's meet relativises it, and the debt as owed at each one's own step
-            own = if builtins.elem (builtins.elemAt ks i) acc.checkedTypes.ks then [ ] else [ earlier ];
-            xs = acc.checkedTypes.ds ++ own;
-            r = bandedLeaves (
-              {
-                inherit xs own;
-                # `own`'s one-value keys, the fold's memo
-                keys = if own == [ ] then [ ] else [ (builtins.elemAt ks i) ];
-                inherit (acc.checkedTypes) ds;
-                # the role thread and its meet, for a gen container relation's element meet (`lib/types.nix`)
-                inherit readers exports;
-                band = acc.checkedTypes.bNames;
-                bNames = acc.checkedTypes.bNames.node;
-              }
-              # a held accumulator: this step holds its earlier and the accumulator's own unchecked fold, as main's step
-              # held them (the debt is owed as a check only)
-              // (
-                if acc.merged ? holds then
+                        if x == null then u else x
+                      )
+                    else
+                      u;
+                };
+            # the step over a met accumulator: asks its carrier and owes its debt and this step's earlier; the last step's
+            # record is not read for a met one
+            readPair =
+              acc: i:
+              let
+                earlier = builtins.elemAt ts i;
+                # this step owes its earlier as this step's meet relativises it, and the debt as owed at each one's own step
+                own = if builtins.elem (builtins.elemAt ks i) acc.checkedTypes.ks then [ ] else [ earlier ];
+                xs = acc.checkedTypes.ds ++ own;
+                r = bandedLeaves (
                   {
-                    answers = [
-                      earlier
-                      acc.merged
-                    ];
+                    inherit xs own;
+                    # `own`'s one-value keys, the fold's memo
+                    keys = if own == [ ] then [ ] else [ (builtins.elemAt ks i) ];
+                    inherit (acc.checkedTypes) ds;
+                    # the role thread and its meet, for a gen container relation's element meet (`lib/types.nix`)
+                    inherit readers exports;
+                    band = acc.checkedTypes.bNames;
+                    bNames = acc.checkedTypes.bNames.node;
                   }
-                else
-                  { }
-              )
-            ) earlier acc.sealed;
-          in
-          if i == 0 || r ? refused then r else markShared (spelledRead r i acc.sealed acc.checkedTypes);
-        # a record that built no met record yet carries `__meetJoin` passed an operand on: marked, so the next step does
-        # not take it for one its step built
-        markShared =
-          x:
-          if x ? checkedTypes || !(x.merged ? __meetJoin) then
-            x
-          else
-            {
-              inherit (x) merged;
-              markShared = true;
-            };
-      };
-      steps = builtins.genList (j: n - 2 - j) (n - 1);
+                  # a held accumulator: this step holds its earlier and the accumulator's own unchecked fold, as main's step
+                  # held them (the debt is owed as a check only)
+                  // (
+                    if acc.merged ? holds then
+                      {
+                        answers = [
+                          earlier
+                          acc.merged
+                        ];
+                      }
+                    else
+                      { }
+                  )
+                ) earlier acc.sealed;
+              in
+              if i == 0 || r ? refused then r else markShared (spelledRead r i acc.sealed acc.checkedTypes);
+            # a record that built no met record yet carries `__meetJoin` passed an operand on: marked, so the next step does
+            # not take it for one its step built
+            markShared =
+              x:
+              if x ? checkedTypes || !(x.merged ? __meetJoin) then
+                x
+              else
+                {
+                  inherit (x) merged;
+                  markShared = true;
+                };
+          };
+          steps = builtins.genList (j: n - 2 - j) (n - 1);
+        in
+        # No declaration is a met record (the common fold): an accumulator that carries `__meetJoin` was then built by the
+        # step before, so that step's record is classified only when this step reads it, and a step that builds none is
+        # `declaredPair`'s own answer, as before this fold owed a debt. The step's earlier operand is forced first, as
+        # `declaredPair` forces it
+        if !(builtins.any (t: t ? __meetJoin) ts) then
+          foldl' (
+            acc: i:
+            if acc ? refused then
+              acc
+            else if acc ? checkedTypes then
+              library.readPair acc i
+            else if acc ? markShared then
+              let
+                r = declaredPair (builtins.elemAt ts i) acc.merged;
+              in
+              if i == 0 || r ? refused then
+                r
+              else
+                library.markShared (library.spelledRead r i acc.merged (library.elemsOf (i + 1)))
+            else if !(acc.merged ? __meetJoin) then
+              declaredPair (builtins.elemAt ts i) acc.merged
+            else
+              # the step before built it, and neither of its operands carried `__meetJoin` (`later`: `declaredPair`'s record
+              # states it)
+              library.readPair (library.spelledRead acc (i + 1) { } (library.elemsOf (i + 2))) i
+          ) { merged = prelude.last ts; } steps
+        else
+          foldl' (
+            acc: i:
+            if acc ? refused then
+              acc
+            else if acc ? checkedTypes then
+              library.readPair acc i
+            else
+              let
+                r = declaredPair (builtins.elemAt ts i) acc.merged;
+              in
+              if i == 0 || r ? refused then
+                r
+              else
+                library.markShared (library.spelledRead r i acc.merged (library.elemsOf (i + 1)))
+          ) { merged = prelude.last ts; } steps;
     in
-    # No declaration is a met record (the common fold): an accumulator that carries `__meetJoin` was then built by the
-    # step before, so that step's record is classified only when this step reads it, and a step that builds none is
-    # `declaredPair`'s own answer, as before this fold owed a debt. The step's earlier operand is forced first, as
-    # `declaredPair` forces it
-    if !(builtins.any (t: t ? __meetJoin) ts) then
-      foldl' (
-        acc: i:
-        if acc ? refused then
-          acc
-        else if acc ? checkedTypes then
-          library.readPair acc i
-        else if acc ? markShared then
-          let
-            r = declaredPair (builtins.elemAt ts i) acc.merged;
-          in
-          if i == 0 || r ? refused then
-            r
-          else
-            library.markShared (library.spelledRead r i acc.merged (library.elemsOf (i + 1)))
-        else if !(acc.merged ? __meetJoin) then
-          declaredPair (builtins.elemAt ts i) acc.merged
-        else
-          # the step before built it, and neither of its operands carried `__meetJoin` (`later`: `declaredPair`'s record
-          # states it)
-          library.readPair (library.spelledRead acc (i + 1) { } (library.elemsOf (i + 2))) i
-      ) { merged = prelude.last ts; } steps
-    else
-      foldl' (
-        acc: i:
-        if acc ? refused then
-          acc
-        else if acc ? checkedTypes then
-          library.readPair acc i
-        else
-          let
-            r = declaredPair (builtins.elemAt ts i) acc.merged;
-          in
-          if i == 0 || r ? refused then
-            r
-          else
-            library.markShared (library.spelledRead r i acc.merged (library.elemsOf (i + 1)))
-      ) { merged = prelude.last ts; } steps;
+    mergeDeclaredTypes;
   # A relation-supplied reason is that relation's own text and names the DECIDING (later) type
   # first; only the null-reason fallback is spelled here, and it names the pair in authored order,
   # through the library's one total name reader (`interface.nameOf`). Where the two state functor
@@ -1812,151 +1826,155 @@ let
   # The shadow chain `redeclareDecl` threads, as the published oldest-first list: one
   # `genericClosure` walk back along `prev` (each node's `key` is its depth), reversed once. The
   # functional queue: a `++` per step would copy every earlier entry, quadratic in bytes when forced.
-  shadowChainList =
-    c:
-    map (n: n.entry) (
-      reverse (
-        builtins.genericClosure {
-          startSet = [ c ];
-          operator = n: if n.prev == null then [ ] else [ n.prev ];
-        }
-      )
-    );
   redeclareDecl =
-    sitesAt: lk:
     let
-      sites = sitesAt lk;
-      # the loc's typed sites and the index of the last of them, bound ONCE per loc: the step function
-      # below is applied to the loc's whole declaration list, so a scan of `sites` inside it would run
-      # once per declaring module
-      typed = filter (s: s.decl ? type) sites;
-      lastTypedIdx = if typed == [ ] then -1 else (prelude.last typed).idx;
-      # the declared-type list through module index `i`: every typed site at or before it, and the
-      # list's answer. Bound once per loc and applied per step, so a step that is not the last typed
-      # one allocates the one `type` thunk that reads it, and nothing else.
-      through =
-        i:
+      shadowChainList =
+        c:
+        map (n: n.entry) (
+          reverse (
+            builtins.genericClosure {
+              startSet = [ c ];
+              operator = n: if n.prev == null then [ ] else [ n.prev ];
+            }
+          )
+        );
+      redeclareDecl =
+        sitesAt: lk:
         let
-          prior = filter (s: s.idx <= i) typed;
-          declaredTypes = map (s: s.decl.type) prior;
-        in
-        {
-          inherit prior declaredTypes;
-          upTo = mergeDeclaredTypes declaredTypes;
-        };
-      typeOf =
-        r:
-        if r.upTo ? merged then
-          fixupModuleSets r
-        else
-          throw "gen-merge: option `${showOption lk}': the declarations through the one in ${(prelude.last r.prior).file} do not merge on their own (${declaredRefusalText r.upTo}); a later declaration decides them";
-      step =
-        j: av: bv:
-        let
-          modIndex = (prelude.elemAt sites j).idx;
-          merged = av // bv;
-          # PRESENCE, never value equality: deciding "did B restate this field" by comparison would
-          # force declaration values nothing has asked for. `_type` is the metadata every option record
-          # carries — identical by construction, so never a shadow.
-          shadowed = filter (k: k != "_type" && bv ? ${k}) (attrNames av);
-          # `av` is an ACCUMULATION of every earlier module that declared `lk`, and `file` names the one
-          # that most recently contributed to it — the last declaring site before this merge. It is NOT
-          # "the file that declared every field in the record": a module that only ADDS a field shadows
-          # nothing and records no entry, yet its contribution is what a later module goes on to shadow,
-          # and that entry must name IT rather than whoever declared the option first. Indexing the site
-          # list by how many entries have accumulated says otherwise and is wrong for exactly that shape
-          # — shadow events and declaring modules are different counts. `<unknown-file>` where there is
-          # no earlier site (a decl tree assembled outside the module fold), never a guess. It is also
-          # the label an anonymous declaring module carries (nixpkgs' `unknownModule`), so the entry does
-          # not tell "no earlier site" from "an anonymous module declared it"; nothing compares it.
-          #
-          # `overridden` appears ONLY where a declaration really was shadowed: a layering module that
-          # merely ADDS fields leaves the record exactly what the plain union produced. An intermediate
-          # step's `overridden` is a chain node (`shadowChainList`), cons-ed in constant space; nothing
-          # observes it, since each entry's `declaration` drops the field and only the next step reads
-          # it. The last step (`j + 1 == length sites`, the alignment `elemAt sites j` already rests on)
-          # publishes the list, oldest first.
-          chain =
+          sites = sitesAt lk;
+          # the loc's typed sites and the index of the last of them, bound ONCE per loc: the step function
+          # below is applied to the loc's whole declaration list, so a scan of `sites` inside it would run
+          # once per declaring module
+          typed = filter (s: s.decl ? type) sites;
+          lastTypedIdx = if typed == [ ] then -1 else (prelude.last typed).idx;
+          # the declared-type list through module index `i`: every typed site at or before it, and the
+          # list's answer. Bound once per loc and applied per step, so a step that is not the last typed
+          # one allocates the one `type` thunk that reads it, and nothing else.
+          through =
+            i:
             let
-              c = {
-                key = (av.overridden.key or 0) + 1;
-                entry = {
-                  file = if j == 0 then "<unknown-file>" else (prelude.elemAt sites (j - 1)).file;
-                  declaration = builtins.removeAttrs av [ "overridden" ];
-                };
-                prev = av.overridden or null;
-              };
+              prior = filter (s: s.idx <= i) typed;
+              declaredTypes = map (s: s.decl.type) prior;
             in
-            if j + 1 == length sites then shadowChainList c else c;
-          kept =
-            if shadowed == [ ] then
-              if av ? overridden && j + 1 == length sites then
-                merged // { overridden = shadowChainList av.overridden; }
+            {
+              inherit prior declaredTypes;
+              upTo = mergeDeclaredTypes declaredTypes;
+            };
+          typeOf =
+            r:
+            if r.upTo ? merged then
+              fixupModuleSets r
+            else
+              throw "gen-merge: option `${showOption lk}': the declarations through the one in ${(prelude.last r.prior).file} do not merge on their own (${declaredRefusalText r.upTo}); a later declaration decides them";
+          step =
+            j: av: bv:
+            let
+              modIndex = (prelude.elemAt sites j).idx;
+              merged = av // bv;
+              # PRESENCE, never value equality: deciding "did B restate this field" by comparison would
+              # force declaration values nothing has asked for. `_type` is the metadata every option record
+              # carries — identical by construction, so never a shadow.
+              shadowed = filter (k: k != "_type" && bv ? ${k}) (attrNames av);
+              # `av` is an ACCUMULATION of every earlier module that declared `lk`, and `file` names the one
+              # that most recently contributed to it — the last declaring site before this merge. It is NOT
+              # "the file that declared every field in the record": a module that only ADDS a field shadows
+              # nothing and records no entry, yet its contribution is what a later module goes on to shadow,
+              # and that entry must name IT rather than whoever declared the option first. Indexing the site
+              # list by how many entries have accumulated says otherwise and is wrong for exactly that shape
+              # — shadow events and declaring modules are different counts. `<unknown-file>` where there is
+              # no earlier site (a decl tree assembled outside the module fold), never a guess. It is also
+              # the label an anonymous declaring module carries (nixpkgs' `unknownModule`), so the entry does
+              # not tell "no earlier site" from "an anonymous module declared it"; nothing compares it.
+              #
+              # `overridden` appears ONLY where a declaration really was shadowed: a layering module that
+              # merely ADDS fields leaves the record exactly what the plain union produced. An intermediate
+              # step's `overridden` is a chain node (`shadowChainList`), cons-ed in constant space; nothing
+              # observes it, since each entry's `declaration` drops the field and only the next step reads
+              # it. The last step (`j + 1 == length sites`, the alignment `elemAt sites j` already rests on)
+              # publishes the list, oldest first.
+              chain =
+                let
+                  c = {
+                    key = (av.overridden.key or 0) + 1;
+                    entry = {
+                      file = if j == 0 then "<unknown-file>" else (prelude.elemAt sites (j - 1)).file;
+                      declaration = builtins.removeAttrs av [ "overridden" ];
+                    };
+                    prev = av.overridden or null;
+                  };
+                in
+                if j + 1 == length sites then shadowChainList c else c;
+              kept =
+                if shadowed == [ ] then
+                  if av ? overridden && j + 1 == length sites then
+                    merged // { overridden = shadowChainList av.overridden; }
+                  else
+                    merged
+                else
+                  merged // { overridden = chain; };
+            in
+            # nixpkgs' `mergeOptionDecls` guard (`bothHave`), ahead of the type decision as there: two
+            # declarations both stating `default`, `example`, `description` or `apply` are refused, by
+            # PRESENCE. `av` is the accumulation, so the pair need not be adjacent.
+            if
+              av ? default && bv ? default
+              || av ? example && bv ? example
+              || av ? description && bv ? description
+              || av ? apply && bv ? apply
+            then
+              let
+                k = head (
+                  filter (k: av ? ${k} && bv ? ${k}) [
+                    "default"
+                    "example"
+                    "description"
+                    "apply"
+                  ]
+                );
+                earlier = filter (s: s.idx < modIndex && s.decl ? ${k}) sites;
+              in
+              throw "gen-merge: The option `${showOption lk}' in `${
+                if earlier == [ ] then "<unknown-file>" else (head earlier).file
+              }' is already declared in `${(prelude.elemAt sites j).file}': both declarations state `${k}'"
+            # A step whose two operands both carry a `type` shadows `type`, so it records a shadow by
+            # construction: its record is the union, the chain and the type, built in one `//`.
+            else if !((av ? type) && (bv ? type)) then
+              kept
+            # the LAST typed declaration decides the whole list; an earlier step's prefix is provisional
+            else if modIndex >= lastTypedIdx then
+              let
+                r = through modIndex;
+              in
+              if r.upTo ? refused then
+                throw "gen-merge: option `${showOption lk}' is declared with types that do not merge (${declaredRefusalText r.upTo}); declared in ${
+                  concatStringsSep ", " (map (s: s.file) sites)
+                }"
               else
                 merged
+                // {
+                  overridden = chain;
+                  type = typeOf r;
+                }
             else
-              merged // { overridden = chain; };
+              merged
+              // {
+                overridden = chain;
+                type = typeOf (through modIndex);
+              };
         in
-        # nixpkgs' `mergeOptionDecls` guard (`bothHave`), ahead of the type decision as there: two
-        # declarations both stating `default`, `example`, `description` or `apply` are refused, by
-        # PRESENCE. `av` is the accumulation, so the pair need not be adjacent.
-        if
-          av ? default && bv ? default
-          || av ? example && bv ? example
-          || av ? description && bv ? description
-          || av ? apply && bv ? apply
-        then
+        # the leaf's k declarations, folded from the left as the binary fold does, each step forced to
+        # WHNF as it is made (a lazy accumulator would be forced from the outside, to depth k); `j` is the
+        # position of the step's later operand in the loc's list
+        ys:
+        (foldl' (
+          acc: j:
           let
-            k = head (
-              filter (k: av ? ${k} && bv ? ${k}) [
-                "default"
-                "example"
-                "description"
-                "apply"
-              ]
-            );
-            earlier = filter (s: s.idx < modIndex && s.decl ? ${k}) sites;
+            v = step j acc.v (prelude.elemAt ys j);
           in
-          throw "gen-merge: The option `${showOption lk}' in `${
-            if earlier == [ ] then "<unknown-file>" else (head earlier).file
-          }' is already declared in `${(prelude.elemAt sites j).file}': both declarations state `${k}'"
-        # A step whose two operands both carry a `type` shadows `type`, so it records a shadow by
-        # construction: its record is the union, the chain and the type, built in one `//`.
-        else if !((av ? type) && (bv ? type)) then
-          kept
-        # the LAST typed declaration decides the whole list; an earlier step's prefix is provisional
-        else if modIndex >= lastTypedIdx then
-          let
-            r = through modIndex;
-          in
-          if r.upTo ? refused then
-            throw "gen-merge: option `${showOption lk}' is declared with types that do not merge (${declaredRefusalText r.upTo}); declared in ${
-              concatStringsSep ", " (map (s: s.file) sites)
-            }"
-          else
-            merged
-            // {
-              overridden = chain;
-              type = typeOf r;
-            }
-        else
-          merged
-          // {
-            overridden = chain;
-            type = typeOf (through modIndex);
-          };
+          builtins.seq v { inherit v; }
+        ) { v = head ys; } (prelude.genList (j: j + 1) (length ys - 1))).v;
     in
-    # the leaf's k declarations, folded from the left as the binary fold does, each step forced to
-    # WHNF as it is made (a lazy accumulator would be forced from the outside, to depth k); `j` is the
-    # position of the step's later operand in the loc's list
-    ys:
-    (foldl' (
-      acc: j:
-      let
-        v = step j acc.v (prelude.elemAt ys j);
-      in
-      builtins.seq v { inherit v; }
-    ) { v = head ys; } (prelude.genList (j: j + 1) (length ys - 1))).v;
+    redeclareDecl;
 
   # mergeOptionDecls — combine two option-decl TREES (nixpkgs mergeModules' descent, byte-mode).
   # This is what lets `options.a.b.c = mkOption {…}` build a NESTED tree rather than the old
@@ -2201,7 +2219,6 @@ let
     "config"
     "options"
   ];
-  isStructured = m: m ? config || m ? options;
   configOf =
     e:
     let
@@ -2280,252 +2297,255 @@ let
   # is the one that states them here, the name nixpkgs gives its own. The descriptions are nixpkgs'
   # text verbatim (`module-own-text.nix`): the docs walker renders them, and documentation is held to
   # nixpkgs' values (ADR-0039).
-  moduleOwnText = import ./module-own-text.nix;
-  moduleOwn = rec {
-    file = "lib/modules.nix";
-    options = prefix: {
-      args = {
-        type = strategies.lazyAttrsOf strategies.raw;
-        description = moduleOwnText.args;
-      }
-      // (if prefix == [ ] then { } else { internal = true; });
-      check = {
-        type = leaves.bool;
-        internal = true;
-        default = true;
-        description = "Whether to check whether all option definitions have matching declarations.";
-      };
-      freeformType = {
-        type = strategies.nullOr strategies.optionType;
-        internal = true;
-        default = null;
-        description = moduleOwnText.freeformType;
-      };
-      # nixpkgs' states no type: its record's `unspecified` is the fixup every untyped declaration gets
-      specialArgs = {
-        readOnly = true;
-        internal = true;
-        description = moduleOwnText.specialArgs;
-      };
-    };
-    # The four records over `own`, the evaluation's `optionDefs.moduleOwn`, added to a served tree. A
-    # module re-declaring a key states fields beside the engine's own, as nixpkgs merges the two
-    # (`moduleOwnRedeclared` has judged the pair), and its files follow the engine's in `declarations`,
-    # as nixpkgs' reversed module list puts its own module first. A `submodule`-typed `_module` leaf
-    # is one option, and nixpkgs serves that record alone.
-    serve =
-      prefix: own: served:
-      let
-        user = served._module or { };
-        record =
-          k: d:
-          let
-            lk = prefix ++ [
-              "_module"
-              k
-            ];
-            u = user.${k} or { };
-            o = own.${k};
-          in
-          {
-            _type = "option";
-          }
-          // d
-          // u
-          // {
-            # the engine's stated type (a re-declaration's has been judged to merge with it), else the
-            # re-declaration's, else nixpkgs' `fixupOptionType` default; a served `u` states the
-            # fixup for an untyped re-declaration, which must not displace the engine's own
-            type = d.type or u.type or strategies.unspecified;
-            loc = lk;
-            __toString = _: showOption lk;
-            declarations = [ file ] ++ (u.declarations or [ ]);
-            declarationPositions = [
-              (builtins.unsafeGetAttrPos k (options prefix))
-            ]
-            ++ (u.declarationPositions or [ ]);
-            definitionsWithLocations = o.defs;
-            definitions = map (x: x.value) o.defs;
-            files = map (x: x.file) o.defs;
-            isDefined = o.defs != [ ];
-            highestPrio = o.prio;
-            inherit (o) value;
-            options = [ ];
-            valueMeta = throw "gen-merge: the option `${showOption lk}' does not answer `valueMeta': it is the reference engine's v2-merge metadata, whose records carry that engine's own type objects and evaluations";
-          };
-      in
-      if isOptLeaf user then
-        served
-      else
-        served
-        // {
-          _module = user // mapAttrs (k: _: record k (options prefix).${k}) moduleOwnDecls;
-        };
-    # The same four declarations on a declarations-only tree, whose records are declarations whose
-    # evaluated keys refuse by name (`unansweredOptionKeys`), so the publications agree on the declared
-    # key set.
-    stamp =
-      prefix: stamped:
-      let
-        user = stamped._module or { };
-      in
-      if isOptLeaf user then
-        stamped
-      else
-        stamped
-        // {
-          _module =
-            user
-            // mapAttrs (
-              k: _:
-              let
-                lk = prefix ++ [
-                  "_module"
-                  k
-                ];
-                u = user.${k} or { };
-              in
-              {
-                _type = "option";
-              }
-              // (options prefix).${k}
-              // u
-              // unansweredOptionKeys
-              // {
-                options = [ ];
-                loc = lk;
-                __toString = _: showOption lk;
-                declarations = [ file ] ++ (u.declarations or [ ]);
-              }
-            ) moduleOwnDecls;
-        };
-    # THE DEFINITIONS OF `_module.args`, AS NIXPKGS' OPTION LISTS THEM. nixpkgs states
-    # three of them in modules of its own, at its collection's top level: `submoduleWith`'s placeholder
-    # first, its position's `{ _module.args.name = last loc; }` after the type's modules, and
-    # `internalModule`'s `{ extendModules; moduleType; }` last. Its collection is breadth-first and an
-    # option reads its definitions reversed, so a module below the top level precedes the internal
-    # module, a seed definition sits between it and the position's, and a type module the
-    # evaluation's top level holds sits between the position's and the placeholder's. Where nixpkgs
-    # locates the type's modules (`setDefaultModuleLocation`, a `root` here) they sit one level down,
-    # ahead of the internal module. This engine states none of the three as a module: `name` is a key
-    # (`positionArgsAt`), the internal set is one binding a module's definition merges over
-    # (`engine`), and a nested tree over definitions collects no placeholder, which its position
-    # always outranks. The record lists them where nixpkgs' would. A top-level module is classified
-    # as `declAnchorOf` classifies it.
-    definitions =
-      {
-        flat,
-        modList,
-        callM,
-        pushed,
-        root,
-        positioned,
-        holds,
-        nOwn,
-        name,
-        internal,
-      }:
-      let
-        nTop = length modList;
-        nFlat = length flat;
-        topPlain =
-          !(removal.removes flat modList)
-          && all (e: nodeKeyOf e == null) (
-            prelude.genList (builtins.elemAt flat) (if nTop < nFlat then nTop else nFlat)
-          );
-        graph =
-          let
-            graph0 = removal.closeKept flat (removal.rootOrder root (moduleTop callM modList).roots);
-          in
-          alignedGraph "the `_module.args' definitions" flat (
-            if length graph0 == length flat then graph0 else (a3.refinedGraph root flat callM modList).graph
-          );
-        k = length (root.nests.modules or [ ]);
-        # the top level's own decision, where the collection removed nothing: the record its
-        # first kept entry carries (a level decided on the slow branch), else the level kept whole
-        top0 = if flat == [ ] || removal.removes flat modList then null else head flat;
-        # a top-level module's authored index, read through the root's order (`rootOrder`), as
-        # `declAnchorOf`'s `i`
-        idx =
-          fi:
-          if top0 != null && top0 ? kept then
-            (
-              if fi >= length top0.kept then
-                null
-              else
-                let
-                  p = (builtins.elemAt top0.kept fi).p;
-                in
-                if p + k < nTop then p + k else p + k - nTop
-            )
-          else if top0 != null || topPlain then
-            (
-              if fi >= nTop then
-                null
-              else if fi + k < nTop then
-                fi + k
-              else
-                fi + k - nTop
-            )
-          else
-            let
-              g = builtins.elemAt graph fi;
-            in
-            if g.importer.key == "" then g.i else null;
-        stated = concatLists (
-          prelude.imap0 (
-            fi: e:
-            let
-              m0 = pushDownProperties e.attrs._module;
-            in
-            if e.attrs ? _module && m0 ? args then
-              [
-                {
-                  i = idx fi;
-                  file = e._file;
-                  value = m0.args;
-                }
-              ]
-            else
-              [ ]
-          ) pushed
-        );
-        deep = filter (d: d.i == null) stated;
-        top = filter (d: d.i != null && !(holds && d.i == nTop - 1)) stated;
-        own = filter (d: d.i < nOwn) top;
-        seed = filter (d: d.i >= nOwn) top;
-        def = d: { inherit (d) file value; };
-      in
-      map def (reverse deep)
-      ++ (if root != null then map def (reverse own) else [ ])
-      ++ [
-        {
-          inherit file;
-          value = internal;
+  moduleOwn =
+    let
+      moduleOwnText = import ./module-own-text.nix;
+    in
+    rec {
+      file = "lib/modules.nix";
+      options = prefix: {
+        args = {
+          type = strategies.lazyAttrsOf strategies.raw;
+          description = moduleOwnText.args;
         }
-      ]
-      ++ map def (reverse seed)
-      ++ optional positioned {
-        file = "<unknown-file>";
-        value.name = name;
-      }
-      ++ (if root != null then [ ] else map def (reverse own))
-      ++ optional (positioned || holds) {
-        file = namePlaceholder._file;
-        value = namePlaceholder._module.args;
+        // (if prefix == [ ] then { } else { internal = true; });
+        check = {
+          type = leaves.bool;
+          internal = true;
+          default = true;
+          description = "Whether to check whether all option definitions have matching declarations.";
+        };
+        freeformType = {
+          type = strategies.nullOr strategies.optionType;
+          internal = true;
+          default = null;
+          description = moduleOwnText.freeformType;
+        };
+        # nixpkgs' states no type: its record's `unspecified` is the fixup every untyped declaration gets
+        specialArgs = {
+          readOnly = true;
+          internal = true;
+          description = moduleOwnText.specialArgs;
+        };
       };
-    # A key's surviving definitions as nixpkgs' option reads them: discharged, override-filtered,
-    # each `{ file; value; }`, with the priority that survived (`null` for none, nixpkgs' 9999).
-    winners =
-      defs:
-      let
-        w = filterOverrides (concatMap (d: dischargeIn d.file d.value) defs);
-      in
-      {
-        defs = map (x: { inherit (x) file value; }) w;
-        prio = if w == [ ] then 9999 else (head w).priority;
-      };
-  };
+      # The four records over `own`, the evaluation's `optionDefs.moduleOwn`, added to a served tree. A
+      # module re-declaring a key states fields beside the engine's own, as nixpkgs merges the two
+      # (`moduleOwnRedeclared` has judged the pair), and its files follow the engine's in `declarations`,
+      # as nixpkgs' reversed module list puts its own module first. A `submodule`-typed `_module` leaf
+      # is one option, and nixpkgs serves that record alone.
+      serve =
+        prefix: own: served:
+        let
+          user = served._module or { };
+          record =
+            k: d:
+            let
+              lk = prefix ++ [
+                "_module"
+                k
+              ];
+              u = user.${k} or { };
+              o = own.${k};
+            in
+            {
+              _type = "option";
+            }
+            // d
+            // u
+            // {
+              # the engine's stated type (a re-declaration's has been judged to merge with it), else the
+              # re-declaration's, else nixpkgs' `fixupOptionType` default; a served `u` states the
+              # fixup for an untyped re-declaration, which must not displace the engine's own
+              type = d.type or u.type or strategies.unspecified;
+              loc = lk;
+              __toString = _: showOption lk;
+              declarations = [ file ] ++ (u.declarations or [ ]);
+              declarationPositions = [
+                (builtins.unsafeGetAttrPos k (options prefix))
+              ]
+              ++ (u.declarationPositions or [ ]);
+              definitionsWithLocations = o.defs;
+              definitions = map (x: x.value) o.defs;
+              files = map (x: x.file) o.defs;
+              isDefined = o.defs != [ ];
+              highestPrio = o.prio;
+              inherit (o) value;
+              options = [ ];
+              valueMeta = throw "gen-merge: the option `${showOption lk}' does not answer `valueMeta': it is the reference engine's v2-merge metadata, whose records carry that engine's own type objects and evaluations";
+            };
+        in
+        if isOptLeaf user then
+          served
+        else
+          served
+          // {
+            _module = user // mapAttrs (k: _: record k (options prefix).${k}) moduleOwnDecls;
+          };
+      # The same four declarations on a declarations-only tree, whose records are declarations whose
+      # evaluated keys refuse by name (`unansweredOptionKeys`), so the publications agree on the declared
+      # key set.
+      stamp =
+        prefix: stamped:
+        let
+          user = stamped._module or { };
+        in
+        if isOptLeaf user then
+          stamped
+        else
+          stamped
+          // {
+            _module =
+              user
+              // mapAttrs (
+                k: _:
+                let
+                  lk = prefix ++ [
+                    "_module"
+                    k
+                  ];
+                  u = user.${k} or { };
+                in
+                {
+                  _type = "option";
+                }
+                // (options prefix).${k}
+                // u
+                // unansweredOptionKeys
+                // {
+                  options = [ ];
+                  loc = lk;
+                  __toString = _: showOption lk;
+                  declarations = [ file ] ++ (u.declarations or [ ]);
+                }
+              ) moduleOwnDecls;
+          };
+      # THE DEFINITIONS OF `_module.args`, AS NIXPKGS' OPTION LISTS THEM. nixpkgs states
+      # three of them in modules of its own, at its collection's top level: `submoduleWith`'s placeholder
+      # first, its position's `{ _module.args.name = last loc; }` after the type's modules, and
+      # `internalModule`'s `{ extendModules; moduleType; }` last. Its collection is breadth-first and an
+      # option reads its definitions reversed, so a module below the top level precedes the internal
+      # module, a seed definition sits between it and the position's, and a type module the
+      # evaluation's top level holds sits between the position's and the placeholder's. Where nixpkgs
+      # locates the type's modules (`setDefaultModuleLocation`, a `root` here) they sit one level down,
+      # ahead of the internal module. This engine states none of the three as a module: `name` is a key
+      # (`positionArgsAt`), the internal set is one binding a module's definition merges over
+      # (`engine`), and a nested tree over definitions collects no placeholder, which its position
+      # always outranks. The record lists them where nixpkgs' would. A top-level module is classified
+      # as `declAnchorOf` classifies it.
+      definitions =
+        {
+          flat,
+          modList,
+          callM,
+          pushed,
+          root,
+          positioned,
+          holds,
+          nOwn,
+          name,
+          internal,
+        }:
+        let
+          nTop = length modList;
+          nFlat = length flat;
+          topPlain =
+            !(removal.removes flat modList)
+            && all (e: nodeKeyOf e == null) (
+              prelude.genList (builtins.elemAt flat) (if nTop < nFlat then nTop else nFlat)
+            );
+          graph =
+            let
+              graph0 = removal.closeKept flat (removal.rootOrder root (moduleTop callM modList).roots);
+            in
+            alignedGraph "the `_module.args' definitions" flat (
+              if length graph0 == length flat then graph0 else (a3.refinedGraph root flat callM modList).graph
+            );
+          k = length (root.nests.modules or [ ]);
+          # the top level's own decision, where the collection removed nothing: the record its
+          # first kept entry carries (a level decided on the slow branch), else the level kept whole
+          top0 = if flat == [ ] || removal.removes flat modList then null else head flat;
+          # a top-level module's authored index, read through the root's order (`rootOrder`), as
+          # `declAnchorOf`'s `i`
+          idx =
+            fi:
+            if top0 != null && top0 ? kept then
+              (
+                if fi >= length top0.kept then
+                  null
+                else
+                  let
+                    p = (builtins.elemAt top0.kept fi).p;
+                  in
+                  if p + k < nTop then p + k else p + k - nTop
+              )
+            else if top0 != null || topPlain then
+              (
+                if fi >= nTop then
+                  null
+                else if fi + k < nTop then
+                  fi + k
+                else
+                  fi + k - nTop
+              )
+            else
+              let
+                g = builtins.elemAt graph fi;
+              in
+              if g.importer.key == "" then g.i else null;
+          stated = concatLists (
+            prelude.imap0 (
+              fi: e:
+              let
+                m0 = pushDownProperties e.attrs._module;
+              in
+              if e.attrs ? _module && m0 ? args then
+                [
+                  {
+                    i = idx fi;
+                    file = e._file;
+                    value = m0.args;
+                  }
+                ]
+              else
+                [ ]
+            ) pushed
+          );
+          deep = filter (d: d.i == null) stated;
+          top = filter (d: d.i != null && !(holds && d.i == nTop - 1)) stated;
+          own = filter (d: d.i < nOwn) top;
+          seed = filter (d: d.i >= nOwn) top;
+          def = d: { inherit (d) file value; };
+        in
+        map def (reverse deep)
+        ++ (if root != null then map def (reverse own) else [ ])
+        ++ [
+          {
+            inherit file;
+            value = internal;
+          }
+        ]
+        ++ map def (reverse seed)
+        ++ optional positioned {
+          file = "<unknown-file>";
+          value.name = name;
+        }
+        ++ (if root != null then [ ] else map def (reverse own))
+        ++ optional (positioned || holds) {
+          file = namePlaceholder._file;
+          value = namePlaceholder._module.args;
+        };
+      # A key's surviving definitions as nixpkgs' option reads them: discharged, override-filtered,
+      # each `{ file; value; }`, with the priority that survived (`null` for none, nixpkgs' 9999).
+      winners =
+        defs:
+        let
+          w = filterOverrides (concatMap (d: dischargeIn d.file d.value) defs);
+        in
+        {
+          defs = map (x: { inherit (x) file value; }) w;
+          prio = if w == [ ] then 9999 else (head w).priority;
+        };
+    };
   # The option names this engine serves in an evaluation's option tree beside the declared ones,
   # read off the two constructors that serve them over a tree declaring nothing: `moduleOwn.serve`
   # (`_module`, every evaluation) and `interface.freeformSubOptions` (`_freeformOptions`, a freeform
@@ -2817,52 +2837,61 @@ let
   # evaluator may also read: nixpkgs applies a functor and reads only its result, so the marker never
   # reaches the module it collects, where a content-level `__reservedKeys` is an unsupported attribute
   # (structured) or a configuration key (shorthand).
-  hasAttrPath =
-    p: v: p == [ ] || (isAttrs v && v ? ${head p} && hasAttrPath (builtins.tail p) v.${head p});
   reservedHits =
-    e:
     let
-      m = e.content;
-      r = e.reserved;
-      names = r.names or null;
-      exempt = r.exempt or [ ];
+      hasAttrPath =
+        p: v: p == [ ] || (isAttrs v && v ? ${head p} && hasAttrPath (builtins.tail p) v.${head p});
+      reservedHits =
+        e:
+        let
+          m = e.content;
+          r = e.reserved;
+          names = r.names or null;
+          exempt = r.exempt or [ ];
+        in
+        if
+          isAttrs names
+          && all builtins.isString (builtins.attrValues names)
+          && builtins.isList exempt
+          && all (p: builtins.isList p && all builtins.isString p) exempt
+        then
+          (
+            if exempt != [ ] && all (p: hasAttrPath p m) exempt then
+              [ ]
+            else
+              filter (k: names ? ${k}) (attrNames (if m ? _type then pushDownProperties (configOf e) else m))
+          )
+        else
+          throw "gen-merge: module `${e._file}' is imported under a malformed `__reservedKeys': ${
+            if !(isAttrs r) then
+              "it is a ${builtins.typeOf r}"
+            else if !(isAttrs names) then
+              (if r ? names then "its `names' is a ${builtins.typeOf names}" else "it has no `names'")
+            else if !(all builtins.isString (builtins.attrValues names)) then
+              "its `names.${
+                head (filter (k: !(builtins.isString names.${k})) (attrNames names))
+              }' is not a refusal text"
+            else
+              "its `exempt' is not a list of attribute paths"
+          }. The key is { names = { <name> = <refusal text>; … }; exempt = [ <attribute path> … ]; }: `names' maps each reserved name to the text its refusal throws, and the optional `exempt' lists attribute paths (lists of strings) that exempt a module carrying them all.";
     in
-    if
-      isAttrs names
-      && all builtins.isString (builtins.attrValues names)
-      && builtins.isList exempt
-      && all (p: builtins.isList p && all builtins.isString p) exempt
-    then
-      (
-        if exempt != [ ] && all (p: hasAttrPath p m) exempt then
-          [ ]
-        else
-          filter (k: names ? ${k}) (attrNames (if m ? _type then pushDownProperties (configOf e) else m))
-      )
-    else
-      throw "gen-merge: module `${e._file}' is imported under a malformed `__reservedKeys': ${
-        if !(isAttrs r) then
-          "it is a ${builtins.typeOf r}"
-        else if !(isAttrs names) then
-          (if r ? names then "its `names' is a ${builtins.typeOf names}" else "it has no `names'")
-        else if !(all builtins.isString (builtins.attrValues names)) then
-          "its `names.${
-            head (filter (k: !(builtins.isString names.${k})) (attrNames names))
-          }' is not a refusal text"
-        else
-          "its `exempt' is not a list of attribute paths"
-      }. The key is { names = { <name> = <refusal text>; … }; exempt = [ <attribute path> … ]; }: `names' maps each reserved name to the text its refusal throws, and the optional `exempt' lists attribute paths (lists of strings) that exempt a module carrying them all.";
+    reservedHits;
   importsOf =
-    m:
     let
-      i = m.imports or [ ];
+      isStructured = m: m ? config || m ? options;
+      importsOf =
+        m:
+        let
+          i = m.imports or [ ];
+        in
+        if m ? require && !(isStructured m) then
+          m.require ++ (if isList i then i else [ i ])
+        else if isList i then
+          i
+        else
+          [ i ];
     in
-    if m ? require && !(isStructured m) then
-      m.require ++ (if isList i then i else [ i ])
-    else if isList i then
-      i
-    else
-      [ i ];
+    importsOf;
   topFreeformOf = m: m.freeformType or null;
 
   # ── WHAT AN EVALUATION DERIVES FROM ITS MODULE CLOSURE, AS FUNCTIONS OF `flat` ────────────────
@@ -3051,79 +3080,46 @@ let
       "k" + builtins.unsafeDiscardStringContext (toString m.key)
     else
       "a" + importer.key + ":" + toString i;
-  # An element's `nta` coordinates in its tree, and its minted id. An anonymous module's key names
-  # its importer's minted id, which is the element that reached it (`importer`), or the tree.
-  moduleCoords =
-    treeId: e:
-    if builtins.substring 0 1 e.key == "k" then
-      {
-        group = "key";
-        key = builtins.substring 1 (builtins.stringLength e.key) e.key;
-      }
-    else
-      {
-        group = "anon";
-        key = "${
-          if e.importer.key == "" then treeId else moduleNodeId treeId e.importer
-        }:anon-${toString (e.i + 1)}";
-      };
-  moduleNodeId =
-    treeId: e:
-    let
-      c = moduleCoords treeId e;
-    in
-    scope.mintNtaId {
-      host = treeId;
-      name = "modules";
-      inherit (c) group key;
-    };
 
-  # THE IDENTITY-KEYED CLOSURE, the graph's own: one level of it is the modules one importer names,
-  # each applied through the caller's `callM`, as the element the closure keys (`moduleKeyOf`).
-  # `importer` and `i` locate the element for its minted id; `next` is its imports' elements. It is
-  # built only where the graph is read (the family) or where the warm path needs a node's origin; the
-  # merge path collects by `moduleClosure` below, which keeps the same order and the same nodes.
-  moduleLevel =
-    callM: importer: mods:
-    prelude.imap0 (
-      i: m0:
-      let
-        m = callM m0;
-        self = {
-          key = moduleKeyOf importer i m0 m;
-          inherit
-            importer
-            i
-            m0
-            m
-            ;
-          next = moduleLevel callM self (importsOf m);
-        };
-      in
-      self
-    ) mods;
   # A tree's closure's top: the tree as importer, holding the tree's own module list (`roots`, its
   # import edges, a module named twice included).
   moduleTop =
-    callM: mods:
     let
-      top = {
-        key = "";
-        roots = moduleLevel callM top mods;
-      };
+      # THE IDENTITY-KEYED CLOSURE, the graph's own: one level of it is the modules one importer names,
+      # each applied through the caller's `callM`, as the element the closure keys (`moduleKeyOf`).
+      # `importer` and `i` locate the element for its minted id; `next` is its imports' elements. It is
+      # built only where the graph is read (the family) or where the warm path needs a node's origin; the
+      # merge path collects by `moduleClosure` below, which keeps the same order and the same nodes.
+      moduleLevel =
+        callM: importer: mods:
+        prelude.imap0 (
+          i: m0:
+          let
+            m = callM m0;
+            self = {
+              key = moduleKeyOf importer i m0 m;
+              inherit
+                importer
+                i
+                m0
+                m
+                ;
+              next = moduleLevel callM self (importsOf m);
+            };
+          in
+          self
+        ) mods;
+      moduleTop =
+        callM: mods:
+        let
+          top = {
+            key = "";
+            roots = moduleLevel callM top mods;
+          };
+        in
+        top;
     in
-    top;
-  # The closure from a start set: ONE `genericClosure`, a FIFO work list, so it is breadth-first,
-  # imports are yielded in declaration order and the first occurrence reached wins, as nixpkgs'
-  # `filterModules`. A losing occurrence takes its imports with it. The done-set is the finite set of
-  # node keys, so a keyed or path import cycle closes (nixpkgs overflows there: a named byte-mode
-  # boundary). Data that mints fresh keys without bound is non-well-founded and still diverges.
-  closeModules =
-    startSet:
-    builtins.genericClosure {
-      inherit startSet;
-      operator = e: e.next;
-    };
+    moduleTop;
 
   # ── THE MERGE PATH'S COLLECTION: the same closure, over entries ──────────────────────────────────
   # `moduleClosure specialArgs callM root mods` — every module a tree reaches, one entry `{ m0; _file; content; }` per
@@ -3263,7 +3259,6 @@ let
   # Every other dropped occurrence is a different module, which the reference loads before it drops it,
   # so it is decided by `removal.walk.lost`.
   isPathModule = m0: builtins.isPath m0 || isPathString m0;
-  keqOf = e: e.content.__keyEq or (e.m0.__keyEq or null);
   # ONE binding, so a tree that never meets a refined key pays one thunk.
   # An occurrence's REFINEMENT is its reference key's text after its last `#`. Two occurrences of one
   # meeting whose refinements differ are two keys; both compose, each under the meeting refined by its
@@ -3398,70 +3393,49 @@ let
   # `chain null`: the refined-key maps of x's level (head) and of every shallower level (tail), built
   # only where a meeting is decided distinct.
   keyedDrop =
-    class: callM: chain: w: x:
     let
-      k1 = builtins.substring 1 (builtins.stringLength x.k) x.k;
-      key = if builtins.substring 0 1 x.k == "m" then k1 + a3.sep + a3.refineOf x.e else k1;
-    in
-    if isPathModule x.e.m0 && isPathModule w.e.m0 && toString x.e.m0 == toString w.e.m0 then
-      false
-    else if builtins.substring 0 1 x.k == "m" && a3.distinctAt w x then
-      # (a3) two keys of one meeting: x is decided against the first occurrence of its own refined
-      # key, in this level or a shallower one, and kept where it is that first
-      let
-        rk = a3.refinedKeyOf x.k x.e;
-        rs = chain null;
-        here = builtins.head rs;
-        shallower = builtins.filter (d: d ? ${rk}) (builtins.tail rs);
-      in
-      if shallower != [ ] then
-        keyedDrop class callM a3.noRefined (builtins.head shallower).${rk} x
-      else if here.${rk}.p == x.p then
-        true
-      else
-        keyedDrop class callM a3.noRefined here.${rk} x
-    else if keqOf w.e == null && keqOf x.e == null then
-      removal.walk.lost class callM x.e
-    else if keqOf w.e == null || keqOf x.e == null then
-      throw "gen-merge: modules `${w.e._file}' and `${x.e._file}' share the key '${key}', and only `${
-        if keqOf w.e != null then w.e._file else x.e._file
-      }' publishes a key comparison (`__keyEq'). One key is one declaration: publish the comparison on both, or give them different keys."
-    else
-      let
-        same = (keqOf w.e).decide (keqOf w.e).subject (keqOf x.e).subject;
-      in
-      if same == true then
-        removal.walk.lost class callM x.e
-      else if same == false then
-        throw "gen-merge: modules `${w.e._file}' and `${x.e._file}' share the key '${key}' and are not equal under its key comparison (`__keyEq'). One key is one declaration: give them different keys, or import one of them."
-      else
-        throw "gen-merge: the key comparison (`__keyEq.decide') of key '${key}' returned ${builtins.typeOf same}, not a boolean. `decide' answers whether two occurrences of one key are one module: true or false.";
-  # THE SEAL-DECIDED FOLD (`__keyEq.onDistinct = "refuse-on-conflict"`, the one value; `moduleSyntaxChecked`
-  # refuses any other). One binding, never per level: a level allocates none of it, and an evaluation one thunk.
-  keyFold = rec {
-    composes = e: ((e.m0.__keyEq or null).onDistinct or null) == "refuse-on-conflict";
-    # A distinct construction is kept unless its record's `conflicts` says it collides with a kept one, which
-    # is refused by name.
-    refusesOn =
-      r: x:
-      (x.e.m0.__keyEq.onDistinct or null) == "refuse-on-conflict"
-      && composes r.e
-      && x.e.m0.__keyEq.conflicts r.e.m0.__keyEq.subject x.e.m0.__keyEq.subject;
-    sameConstructionIn =
-      class: callM: r: x:
-      if composes r.e then
+      keqOf = e: e.content.__keyEq or (e.m0.__keyEq or null);
+      keyedDrop =
+        class: callM: chain: w: x:
         let
-          same = r.e.m0.__keyEq.decide r.e.m0.__keyEq.subject x.e.m0.__keyEq.subject;
+          k1 = builtins.substring 1 (builtins.stringLength x.k) x.k;
+          key = if builtins.substring 0 1 x.k == "m" then k1 + a3.sep + a3.refineOf x.e else k1;
         in
-        if builtins.isBool same then
-          same
+        if isPathModule x.e.m0 && isPathModule w.e.m0 && toString x.e.m0 == toString w.e.m0 then
+          false
+        else if builtins.substring 0 1 x.k == "m" && a3.distinctAt w x then
+          # (a3) two keys of one meeting: x is decided against the first occurrence of its own refined
+          # key, in this level or a shallower one, and kept where it is that first
+          let
+            rk = a3.refinedKeyOf x.k x.e;
+            rs = chain null;
+            here = builtins.head rs;
+            shallower = builtins.filter (d: d ? ${rk}) (builtins.tail rs);
+          in
+          if shallower != [ ] then
+            keyedDrop class callM a3.noRefined (builtins.head shallower).${rk} x
+          else if here.${rk}.p == x.p then
+            true
+          else
+            keyedDrop class callM a3.noRefined here.${rk} x
+        else if keqOf w.e == null && keqOf x.e == null then
+          removal.walk.lost class callM x.e
+        else if keqOf w.e == null || keqOf x.e == null then
+          throw "gen-merge: modules `${w.e._file}' and `${x.e._file}' share the key '${key}', and only `${
+            if keqOf w.e != null then w.e._file else x.e._file
+          }' publishes a key comparison (`__keyEq'). One key is one declaration: publish the comparison on both, or give them different keys."
         else
-          throw "gen-merge: the key comparison (`__keyEq.decide') of `${x.e._file}' returned ${builtins.typeOf same}, not a boolean."
-      else if a3.distinctAt r x then
-        false
-      else
-        !(keyedDrop class callM a3.noRefined r x);
-  };
+          let
+            same = (keqOf w.e).decide (keqOf w.e).subject (keqOf x.e).subject;
+          in
+          if same == true then
+            removal.walk.lost class callM x.e
+          else if same == false then
+            throw "gen-merge: modules `${w.e._file}' and `${x.e._file}' share the key '${key}' and are not equal under its key comparison (`__keyEq'). One key is one declaration: give them different keys, or import one of them."
+          else
+            throw "gen-merge: the key comparison (`__keyEq.decide') of key '${key}' returned ${builtins.typeOf same}, not a boolean. `decide' answers whether two occurrences of one key are one module: true or false.";
+    in
+    keyedDrop;
   # Whether an entry names a node key: `nodeKeyOf e != null`, with a record answered by its `__moduleKey`'s presence
   # (`nodeKeyOf` reads a non-path record's `__moduleKey` first, and a path has none), so no record's key text is built
   # to answer it. A level reads that text only once it is keyed, in `first` (`meetKeyOf`), as a record's reference key
@@ -3495,158 +3469,188 @@ let
       in
       go 1 0;
   moduleLevels =
-    class: callM: seen: level:
-    if level == [ ] then
-      [ ]
-    # a level naming no node key drops nothing and meets nothing: it is its own kept list, binds none of the
-    # keyed level's `at`, `first`, `opt` and `kept`, and hands `seen` on unchanged
-    else if !(any namesNodeKey level) then
-      level
-      ++ moduleLevels class callM seen (
-        concatMap (
-          { content, ... }@e:
-          # an entry stating neither `imports` nor `require` imports nothing (`importsOf` is `[ ]`), so no walk is
-          # built for it and nothing is bound per entry (nixpkgs 6d6a008, d55f650)
-          if !(content ? imports || content ? require) then
-            [ ]
-          else if e ? dis then
-            removal.walk.keptEntries e.dis callM e (importsOf content)
-          else
-            moduleEntries callM e (importsOf content)
-        ) level
-      )
-    else
-      let
-        at = prelude.imap0 (p: e: {
-          inherit p e;
-          k = meetKeyOf e;
-        }) level;
-        # `listToAttrs` keeps a name's FIRST occurrence: the level's first entry per node key
-        first = listToAttrs (
-          concatMap (
-            x:
-            if x.k == null then
-              [ ]
-            else
-              [
-                {
-                  name = x.k;
-                  value = x;
-                }
-              ]
-          ) at
-        );
-        # A record publishing `__keyEq.onDistinct = "refuse-on-conflict"` (gen-schema's kinds and plain bases;
-        # never an aspect core) is decided against EVERY construction its key has kept, in collection order, by
-        # its `decide`: equal to one of them is that construction reached again and is dropped; otherwise its
-        # `conflicts` against a kept one is refused by name, and a construction distinct from all is kept.
-        # `seen."~"` carries a key's kept constructions into deeper levels.
-        opt =
-          builtins.foldl'
-            (
-              acc: x:
-              # the collision pre-check FIRST: a lone first holder (no deeper holder, first in its level) is
-              # kept without a fold step and without reading its record; it is the level's `first`, which every
-              # later occurrence of its key reads as a rep
-              if x.k == null || (!(seen ? ${x.k}) && first.${x.k}.p == x.p) then
-                acc
-              else if !((x.e.m0.__keyEq.onDistinct or null) == "refuse-on-conflict") then
-                acc
-              else
-                let
-                  # the level's first holder of the key is a rep too where it does not compose (a plain module or
-                  # a record stating the key without opting in), so the pair is decided, never skipped
-                  rs =
-                    acc.reps.${x.k} or (
-                      ((seen."~" or { }).${x.k} or (if seen ? ${x.k} then [ seen.${x.k} ] else [ ]))
-                      ++ (if !(seen ? ${x.k}) && first.${x.k}.p != x.p then [ first.${x.k} ] else [ ])
-                    );
-                  dup = any (r: keyFold.sameConstructionIn class callM r x) rs;
-                  clash = if dup then [ ] else builtins.filter (r: keyFold.refusesOn r x) rs;
-                in
-                if clash != [ ] then
-                  throw "gen-merge: modules `${(builtins.head clash).e._file}' and `${x.e._file}' share the key '${
-                    builtins.substring 1 (builtins.stringLength x.k) x.k
-                  }' and are two constructions its key comparison (`__keyEq') refuses to compose. One key is one declaration: give them different keys, or import one of them."
-                else
-                  {
-                    reps = acc.reps // {
-                      ${x.k} = if dup then rs else rs ++ [ x ];
-                    };
-                    keep = acc.keep // {
-                      ${toString x.p} = !dup;
-                    };
-                  }
-            )
-            {
-              reps = { };
-              keep = { };
-            }
-            at;
-        # A level holding ONE keyed entry and reached with nothing seen drops nothing: every unkeyed entry is
-        # kept, and the keyed one is its key's first holder (`meetKeyOf` names a key only where `nodeKeyOf`
-        # does), so the level is its own kept list without the per-entry tests. The scan stops at the second
-        # keyed entry.
-        kept =
-          if seen == { } && loneKeyed level then
-            level
-          else
+    let
+      # THE SEAL-DECIDED FOLD (`__keyEq.onDistinct = "refuse-on-conflict"`, the one value; `moduleSyntaxChecked`
+      # refuses any other). One binding, never per level: a level allocates none of it, and an evaluation one thunk.
+      keyFold = rec {
+        composes = e: ((e.m0.__keyEq or null).onDistinct or null) == "refuse-on-conflict";
+        # A distinct construction is kept unless its record's `conflicts` says it collides with a kept one, which
+        # is refused by name.
+        refusesOn =
+          r: x:
+          (x.e.m0.__keyEq.onDistinct or null) == "refuse-on-conflict"
+          && composes r.e
+          && x.e.m0.__keyEq.conflicts r.e.m0.__keyEq.subject x.e.m0.__keyEq.subject;
+        sameConstructionIn =
+          class: callM: r: x:
+          if composes r.e then
             let
-              keep = filter (
-                x:
-                x.k == null
-                || (
-                  if !(seen ? ${x.k}) && first.${x.k}.p == x.p then
-                    true
-                  else if (x.e.m0.__keyEq.onDistinct or null) == "refuse-on-conflict" then
-                    opt.keep.${toString x.p} or true
-                  else if seen ? ${x.k} || first.${x.k}.p != x.p then
-                    keyedDrop class callM (
-                      _: [ (a3.distinctFirst seen first at) ] ++ (seen."" or (_: [ ])) null
-                    ) (seen.${x.k} or first.${x.k}) x
-                  else
-                    true
-                )
-              ) at;
+              same = r.e.m0.__keyEq.decide r.e.m0.__keyEq.subject x.e.m0.__keyEq.subject;
             in
-            # the level's decision rides its first kept entry, for a later walk of the
-            # environment to re-apply along (`removal.closure` over `{ flat; }`); only this, the slow branch, records
-            map (
-              x:
-              if x.p == (head keep).p && !(x.e ? dis) then
-                x.e
-                // {
-                  inherit at seen first;
-                  kept = keep;
-                }
-              else
-                x.e
-            ) keep;
-      in
-      kept
-      # the EARLIEST holder of a node key stays its holder (`first // seen`): a later level's first of
-      # a key is itself decided against it, and must never replace it. The
-      # refined-key chain under "" is this level's, which already holds every shallower one.
-      ++
-        moduleLevels class callM
-          (
-            first
-            // seen
-            // {
-              # one lazy attribute: the deeper levels' reps are forced only where a later occurrence collides
-              "~" = (seen."~" or { }) // opt.reps;
-              "" = _: [ (a3.distinctFirst seen first at) ] ++ (seen."" or (_: [ ])) null;
-            }
-          )
-          (
+            if builtins.isBool same then
+              same
+            else
+              throw "gen-merge: the key comparison (`__keyEq.decide') of `${x.e._file}' returned ${builtins.typeOf same}, not a boolean."
+          else if a3.distinctAt r x then
+            false
+          else
+            !(keyedDrop class callM a3.noRefined r x);
+      };
+      moduleLevels =
+        class: callM: seen: level:
+        if level == [ ] then
+          [ ]
+        # a level naming no node key drops nothing and meets nothing: it is its own kept list, binds none of the
+        # keyed level's `at`, `first`, `opt` and `kept`, and hands `seen` on unchanged
+        else if !(any namesNodeKey level) then
+          level
+          ++ moduleLevels class callM seen (
             concatMap (
               { content, ... }@e:
-              if e ? dis then
+              # an entry stating neither `imports` nor `require` imports nothing (`importsOf` is `[ ]`), so no walk is
+              # built for it and nothing is bound per entry (nixpkgs 6d6a008, d55f650)
+              if !(content ? imports || content ? require) then
+                [ ]
+              else if e ? dis then
                 removal.walk.keptEntries e.dis callM e (importsOf content)
               else
                 moduleEntries callM e (importsOf content)
-            ) kept
-          );
+            ) level
+          )
+        else
+          let
+            at = prelude.imap0 (p: e: {
+              inherit p e;
+              k = meetKeyOf e;
+            }) level;
+            # `listToAttrs` keeps a name's FIRST occurrence: the level's first entry per node key
+            first = listToAttrs (
+              concatMap (
+                x:
+                if x.k == null then
+                  [ ]
+                else
+                  [
+                    {
+                      name = x.k;
+                      value = x;
+                    }
+                  ]
+              ) at
+            );
+            # A record publishing `__keyEq.onDistinct = "refuse-on-conflict"` (gen-schema's kinds and plain bases;
+            # never an aspect core) is decided against EVERY construction its key has kept, in collection order, by
+            # its `decide`: equal to one of them is that construction reached again and is dropped; otherwise its
+            # `conflicts` against a kept one is refused by name, and a construction distinct from all is kept.
+            # `seen."~"` carries a key's kept constructions into deeper levels.
+            opt =
+              builtins.foldl'
+                (
+                  acc: x:
+                  # the collision pre-check FIRST: a lone first holder (no deeper holder, first in its level) is
+                  # kept without a fold step and without reading its record; it is the level's `first`, which every
+                  # later occurrence of its key reads as a rep
+                  if x.k == null || (!(seen ? ${x.k}) && first.${x.k}.p == x.p) then
+                    acc
+                  else if !((x.e.m0.__keyEq.onDistinct or null) == "refuse-on-conflict") then
+                    acc
+                  else
+                    let
+                      # the level's first holder of the key is a rep too where it does not compose (a plain module or
+                      # a record stating the key without opting in), so the pair is decided, never skipped
+                      rs =
+                        acc.reps.${x.k} or (
+                          ((seen."~" or { }).${x.k} or (if seen ? ${x.k} then [ seen.${x.k} ] else [ ]))
+                          ++ (if !(seen ? ${x.k}) && first.${x.k}.p != x.p then [ first.${x.k} ] else [ ])
+                        );
+                      dup = any (r: keyFold.sameConstructionIn class callM r x) rs;
+                      clash = if dup then [ ] else builtins.filter (r: keyFold.refusesOn r x) rs;
+                    in
+                    if clash != [ ] then
+                      throw "gen-merge: modules `${(builtins.head clash).e._file}' and `${x.e._file}' share the key '${
+                        builtins.substring 1 (builtins.stringLength x.k) x.k
+                      }' and are two constructions its key comparison (`__keyEq') refuses to compose. One key is one declaration: give them different keys, or import one of them."
+                    else
+                      {
+                        reps = acc.reps // {
+                          ${x.k} = if dup then rs else rs ++ [ x ];
+                        };
+                        keep = acc.keep // {
+                          ${toString x.p} = !dup;
+                        };
+                      }
+                )
+                {
+                  reps = { };
+                  keep = { };
+                }
+                at;
+            # A level holding ONE keyed entry and reached with nothing seen drops nothing: every unkeyed entry is
+            # kept, and the keyed one is its key's first holder (`meetKeyOf` names a key only where `nodeKeyOf`
+            # does), so the level is its own kept list without the per-entry tests. The scan stops at the second
+            # keyed entry.
+            kept =
+              if seen == { } && loneKeyed level then
+                level
+              else
+                let
+                  keep = filter (
+                    x:
+                    x.k == null
+                    || (
+                      if !(seen ? ${x.k}) && first.${x.k}.p == x.p then
+                        true
+                      else if (x.e.m0.__keyEq.onDistinct or null) == "refuse-on-conflict" then
+                        opt.keep.${toString x.p} or true
+                      else if seen ? ${x.k} || first.${x.k}.p != x.p then
+                        keyedDrop class callM (
+                          _: [ (a3.distinctFirst seen first at) ] ++ (seen."" or (_: [ ])) null
+                        ) (seen.${x.k} or first.${x.k}) x
+                      else
+                        true
+                    )
+                  ) at;
+                in
+                # the level's decision rides its first kept entry, for a later walk of the
+                # environment to re-apply along (`removal.closure` over `{ flat; }`); only this, the slow branch, records
+                map (
+                  x:
+                  if x.p == (head keep).p && !(x.e ? dis) then
+                    x.e
+                    // {
+                      inherit at seen first;
+                      kept = keep;
+                    }
+                  else
+                    x.e
+                ) keep;
+          in
+          kept
+          # the EARLIEST holder of a node key stays its holder (`first // seen`): a later level's first of
+          # a key is itself decided against it, and must never replace it. The
+          # refined-key chain under "" is this level's, which already holds every shallower one.
+          ++
+            moduleLevels class callM
+              (
+                first
+                // seen
+                // {
+                  # one lazy attribute: the deeper levels' reps are forced only where a later occurrence collides
+                  "~" = (seen."~" or { }) // opt.reps;
+                  "" = _: [ (a3.distinctFirst seen first at) ] ++ (seen."" or (_: [ ])) null;
+                }
+              )
+              (
+                concatMap (
+                  { content, ... }@e:
+                  if e ? dis then
+                    removal.walk.keptEntries e.dis callM e (importsOf content)
+                  else
+                    moduleEntries callM e (importsOf content)
+                ) kept
+              );
+    in
+    moduleLevels;
   # `root.collected`, where present, is read INSTEAD of `mods`: every caller builds it as `mods` rotated by the
   # own-module count (`childTree`). A root whose `collected` is not that permutation of `mods` drops or invents
   # modules silently, so a caller holding other modules (a re-evaluation) passes no `collected`.
@@ -3709,367 +3713,381 @@ let
   # a clean collection is told apart by its head alone. ONE top-level binding (one load thunk); the
   # first collection that walks forces its seven attributes, and the walk's own helpers are one of
   # them (`walk`), built only where a module states `disabledModules` or loses its key.
-  removal = rec {
-    # THE ROOT'S LEVEL. nixpkgs hands each own module of a once-declared type through
-    # `setDefaultModuleLocation`, a wrapper at the head of the tree's top level that names no definition:
-    # its two effects are the file its import inherits (the root's `_file`) and the level
-    # it sits at. A breadth-first queue whose head is k wrappers, each importing one own module, is the
-    # same queue, once the top level is popped, as one starting with the top level's other modules and
-    # then the k own modules: so the level is an ORDER of the top level, read after each module's
-    # coordinate is assigned, and mints no node. k is the count of the type's own modules, read off the nesting
-    # record a located root carries (`nests`, `childTree`), so building the root allocates no count. The merge
-    # path's collection reads the root's `collected`, the same rotation built where the two halves are still apart;
-    # a reader of the indexed, authored list (the graph, the anchors, the removal walk) rotates it here. Bound in
-    # this record and not at the top level (one load thunk less): every reader pairs it with `closeKept` on the
-    # same list.
-    rootOrder =
-      root: xs:
-      let
-        k = length (root.nests.modules or [ ]);
-        l = length xs;
-      in
-      if k == 0 then
-        xs
-      else
-        prelude.genList (i: prelude.elemAt xs (if i + k < l then i + k else i + k - l)) l;
-    # the reference's `checkModule`, in its words
-    classOk =
-      class: e:
-      class == null
-      || (e.content._class or null) == null
-      || e.content._class == class
-      || throw "gen-merge: The module `${e._file}` (class: ${builtins.toJSON e.content._class}) cannot be imported into a module evaluation that expects class ${builtins.toJSON class}.";
-    # The collection of a module list whose top level is `plain`. Every argument of a call here is a
-    # variable, `none` and `statesNone` included, since a literal there is a thunk per call: the
-    # walk's result is the one binding the clean path pays.
-    none = { };
-    statesNone = e: !(e.content ? disabledModules);
-    closure =
-      specialArgs: class: callM: root: mods: plain:
-      if isAttrs plain then
-        # a later walk of the environment, re-applying along the first walk's decision `flat` (`plain` is the guard's
-        # record, handed whole so the call passes no selected argument, or a pass fold's copy of its `closure`):
-        # its kept entries in order, each recorded level's decision (`at`, `seen`, `first`, `kept`) on that level's
-        # first kept entry. `prev` lists, per level this walk re-applied keyed, the decision's `first` beside this
-        # walk's own `level`, so every key a level reads is held as this walk holds it, and every dropped occurrence
-        # is decided against this walk's own holder: the same path (`keyedDrop`'s first arm, the one drop a shared
-        # decision makes). Any difference walks in full, as base does.
+  removal =
+    let
+      # The closure from a start set: ONE `genericClosure`, a FIFO work list, so it is breadth-first,
+      # imports are yielded in declaration order and the first occurrence reached wins, as nixpkgs'
+      # `filterModules`. A losing occurrence takes its imports with it. The done-set is the finite set of
+      # node keys, so a keyed or path import cycle closes (nixpkgs overflows there: a named byte-mode
+      # boundary). Data that mints fresh keys without bound is non-well-founded and still diverges.
+      closeModules =
+        startSet:
+        builtins.genericClosure {
+          inherit startSet;
+          operator = e: e.next;
+        };
+    in
+    rec {
+      # THE ROOT'S LEVEL. nixpkgs hands each own module of a once-declared type through
+      # `setDefaultModuleLocation`, a wrapper at the head of the tree's top level that names no definition:
+      # its two effects are the file its import inherits (the root's `_file`) and the level
+      # it sits at. A breadth-first queue whose head is k wrappers, each importing one own module, is the
+      # same queue, once the top level is popped, as one starting with the top level's other modules and
+      # then the k own modules: so the level is an ORDER of the top level, read after each module's
+      # coordinate is assigned, and mints no node. k is the count of the type's own modules, read off the nesting
+      # record a located root carries (`nests`, `childTree`), so building the root allocates no count. The merge
+      # path's collection reads the root's `collected`, the same rotation built where the two halves are still apart;
+      # a reader of the indexed, authored list (the graph, the anchors, the removal walk) rotates it here. Bound in
+      # this record and not at the top level (one load thunk less): every reader pairs it with `closeKept` on the
+      # same list.
+      rootOrder =
+        root: xs:
         let
-          flat = (plain.closure or plain).flat;
-          next = concatMap ({ content, ... }@e: moduleEntries callM e (importsOf content));
-          fill =
-            n: prev:
-            {
-              at,
-              seen,
-              first,
-              kept,
-              ...
-            }:
-            level:
-            if
-              map meetKeyOf level == map (x: x.k) at
-              # every key the level reads: held as this walk holds it, and a dropped one decided by `keyedDrop`'s first
-              # arm, which reads no key comparison
-              && all (
-                {
-                  p,
-                  k,
-                  ...
-                }:
-                k == null
-                || (
-                  (seen ? ${k}) == any (x: x.first ? ${k}) prev
-                  && (
-                    !(seen ? ${k}) && first.${k}.p == p
-                    || (
-                      let
-                        x = builtins.elemAt level p;
-                        w =
-                          if seen ? ${k} then
-                            let
-                              g = prelude.last (filter (g: g.first ? ${k}) prev);
-                            in
-                            builtins.elemAt g.level g.first.${k}.p
-                          else
-                            builtins.elemAt level first.${k}.p;
-                      in
-                      isPathModule x.m0 && isPathModule w.m0 && toString x.m0 == toString w.m0
+          k = length (root.nests.modules or [ ]);
+          l = length xs;
+        in
+        if k == 0 then
+          xs
+        else
+          prelude.genList (i: prelude.elemAt xs (if i + k < l then i + k else i + k - l)) l;
+      # the reference's `checkModule`, in its words
+      classOk =
+        class: e:
+        class == null
+        || (e.content._class or null) == null
+        || e.content._class == class
+        || throw "gen-merge: The module `${e._file}` (class: ${builtins.toJSON e.content._class}) cannot be imported into a module evaluation that expects class ${builtins.toJSON class}.";
+      # The collection of a module list whose top level is `plain`. Every argument of a call here is a
+      # variable, `none` and `statesNone` included, since a literal there is a thunk per call: the
+      # walk's result is the one binding the clean path pays.
+      none = { };
+      statesNone = e: !(e.content ? disabledModules);
+      closure =
+        specialArgs: class: callM: root: mods: plain:
+        if isAttrs plain then
+          # a later walk of the environment, re-applying along the first walk's decision `flat` (`plain` is the guard's
+          # record, handed whole so the call passes no selected argument, or a pass fold's copy of its `closure`):
+          # its kept entries in order, each recorded level's decision (`at`, `seen`, `first`, `kept`) on that level's
+          # first kept entry. `prev` lists, per level this walk re-applied keyed, the decision's `first` beside this
+          # walk's own `level`, so every key a level reads is held as this walk holds it, and every dropped occurrence
+          # is decided against this walk's own holder: the same path (`keyedDrop`'s first arm, the one drop a shared
+          # decision makes). Any difference walks in full, as base does.
+          let
+            flat = (plain.closure or plain).flat;
+            next = concatMap ({ content, ... }@e: moduleEntries callM e (importsOf content));
+            fill =
+              n: prev:
+              {
+                at,
+                seen,
+                first,
+                kept,
+                ...
+              }:
+              level:
+              if
+                map meetKeyOf level == map (x: x.k) at
+                # every key the level reads: held as this walk holds it, and a dropped one decided by `keyedDrop`'s first
+                # arm, which reads no key comparison
+                && all (
+                  {
+                    p,
+                    k,
+                    ...
+                  }:
+                  k == null
+                  || (
+                    (seen ? ${k}) == any (x: x.first ? ${k}) prev
+                    && (
+                      !(seen ? ${k}) && first.${k}.p == p
+                      || (
+                        let
+                          x = builtins.elemAt level p;
+                          w =
+                            if seen ? ${k} then
+                              let
+                                g = prelude.last (filter (g: g.first ? ${k}) prev);
+                              in
+                              builtins.elemAt g.level g.first.${k}.p
+                            else
+                              builtins.elemAt level first.${k}.p;
+                        in
+                        isPathModule x.m0 && isPathModule w.m0 && toString x.m0 == toString w.m0
+                      )
                     )
                   )
+                ) at
+              then
+                # the top level's `kept` is re-emitted only where it dropped: a top level kept whole is read by position
+                # (`moduleOwn.definitions`' `idx`), so its copy would be paid by every re-walk and read by none
+                map (
+                  { p, ... }:
+                  if n == 0 && p == (head kept).p && length kept != length at then
+                    builtins.elemAt level p // { inherit kept; }
+                  else
+                    builtins.elemAt level p
+                ) kept
+                ++ steps (n + length kept) ([ { inherit first level; } ] ++ prev) (
+                  next (map ({ p, ... }: builtins.elemAt level p) kept)
                 )
-              ) at
-            then
-              # the top level's `kept` is re-emitted only where it dropped: a top level kept whole is read by position
-              # (`moduleOwn.definitions`' `idx`), so its copy would be paid by every re-walk and read by none
-              map (
-                { p, ... }:
-                if n == 0 && p == (head kept).p && length kept != length at then
-                  builtins.elemAt level p // { inherit kept; }
-                else
-                  builtins.elemAt level p
-              ) kept
-              ++ steps (n + length kept) ([ { inherit first level; } ] ++ prev) (
-                next (map ({ p, ... }: builtins.elemAt level p) kept)
-              )
-            else
-              [ { left = true; } ];
-          steps =
-            n: prev: level:
-            if level == [ ] then
-              (if n == length flat then [ ] else [ { left = true; } ])
-            else if n >= length flat then
-              # a level the first walk dropped whole: every occurrence decided against this walk's own holder, by the
-              # same path
-              (
-                if
-                  all (
-                    e:
-                    let
-                      k = meetKeyOf e;
-                      g = prelude.last (filter (g: g.first ? ${k}) prev);
-                      w = builtins.elemAt g.level g.first.${k}.p;
-                    in
-                    k != null
-                    && builtins.substring 0 1 k == "k"
-                    && any (x: x.first ? ${k}) prev
-                    && isPathModule e.m0
-                    && isPathModule w.m0
-                    && toString e.m0 == toString w.m0
-                  ) level
-                then
-                  [ ]
-                else
-                  [ { left = true; } ]
-              )
-            else if (builtins.elemAt flat n) ? kept then
-              fill n prev (builtins.elemAt flat n) level
-            else if any namesNodeKey level then
-              # kept whole and keyed: a lone keyed level reached with nothing held
-              (
-                if prev == [ ] && loneKeyed level then
-                  level
-                  ++ steps (n + length level) [
-                    {
-                      first.${meetKeyOf (head (filter namesNodeKey level))}.p = 0;
-                      level = filter namesNodeKey level;
-                    }
-                  ] (next level)
-                else
-                  [ { left = true; } ]
-              )
-            else
-              level ++ steps (n + length level) prev (next level);
-          u = steps 0 [ ] (
-            if root ? collected then moduleEntries callM root root.collected else moduleEntries callM root mods
-          );
-        in
-        # a pass's fold (`plain ? left`) judges the walk itself, so its fallback starts from the fold's own frame and a
-        # departing pass adds no call frame to the pass chain
-        if plain ? left || builtins.catAttrs "left" u == [ ] && all statesNone u then
-          u
-        else
-          (if class == null then moduleClosure else moduleClosureWith class) specialArgs callM root mods
-      else
-        let
-          u = moduleLevels class callM none plain;
-        in
-        if all statesNone u then
-          u
-        else
-          let
-            occ = walk.occurrences callM (walk.occurrenceLevel callM root mods);
-            dis = walk.keysOf (specialArgs.modulesPath or "") occ;
-          in
-          builtins.seq (walk.checked class occ) (
-            moduleLevels class callM { } (walk.keptEntries dis callM root mods)
-          );
-    # Whether a collection removed anything: every module of a non-empty tree removed, or a removal's
-    # entries carrying a non-empty key set.
-    removes = flat: mods: if flat == [ ] then mods != [ ] else (head flat).dis or { } != { };
-    # The identity-keyed closure from `startSet`, filtered by the key set `flat` was collected with.
-    closeKept =
-      flat: startSet:
-      if flat == [ ] then
-        [ ]
-      else if (head flat).dis or { } == { } then
-        closeModules startSet
-      else
-        let
-          dis = (head flat).dis;
-          # a record-keyed node is named by its result's `key`, the one a removal item states and a foreign
-          # evaluator keys by; one with no result key is named positionally, as nixpkgs names it
-          nk =
-            g:
-            if (g.m0.__moduleKey or null) != null && g.m ? key then
-              builtins.unsafeDiscardStringContext (toString g.m.key)
-            else if (g.m0.__moduleKey or null) == null && builtins.substring 0 1 g.key == "k" then
-              builtins.substring 1 (builtins.stringLength g.key) g.key
-            else
-              "${if g.importer.key == "" then "" else nk g.importer}:anon-${toString (g.i + 1)}";
-          keep = filter (g: !(dis ? ${nk g}));
-        in
-        builtins.genericClosure {
-          startSet = keep startSet;
-          operator = g: keep g.next;
-        };
-    # The removal's own walk, read only where a module states `disabledModules` or loses its key to a
-    # different module: one attribute, so a clean collection builds none of it.
-    walk = rec {
-      # an item's key, the reference's `isDisabled`'s `moduleKey`, verbatim
-      disabledKeyOf =
-        modulesPath: file: m:
-        if builtins.isString m then
-          (if builtins.substring 0 1 m == "/" then m else toString modulesPath + "/" + m)
-        else if isConvertible m then
-          (
-            if m ? key && m.key != toString m then
-              throw "gen-merge: Module `${file}` contains a disabledModules item that is an attribute set that can be converted to a string (${toString m}) but also has a `.key` attribute (${m.key}) with a different value. This makes it ambiguous which module should be disabled."
-            else
-              toString m
-          )
-        else if isAttrs m && m ? key then
-          m.key
-        else if isAttrs m then
-          throw "gen-merge: Module `${file}` contains a disabledModules item that is an attribute set, presumably a module, that does not have a `key` attribute. This means that the module system doesn't have any means to identify the module that should be disabled. Make sure that you've put the correct value in disabledModules: a string path relative to modulesPath, a path value, or an attribute set with a `key` attribute."
-        else
-          throw "gen-merge: Each disabledModules item must be a path, string, or a attribute set with a key attribute, or a value supported by toString. However, one of the disabledModules items in `${file}` is none of that, but is of type ${builtins.typeOf m}.";
-      # the reference's `isConvertibleWithToString`
-      isConvertible =
-        x:
-        builtins.isString x
-        || builtins.isPath x
-        || (isAttrs x && (x ? __toString || x ? outPath))
-        || builtins.elem (builtins.typeOf x) [
-          "null"
-          "int"
-          "float"
-          "bool"
-        ]
-        || (isList x && all isConvertible x);
-      # The key set the occurrences name, `modulesPath` resolving a relative string.
-      keysOf =
-        modulesPath: occ:
-        listToAttrs (
-          concatMap (
-            e:
-            if e.content ? disabledModules then
-              concatMap (
-                item:
-                let
-                  k = disabledKeyOf modulesPath e._file item;
-                in
-                if builtins.isString k then
-                  [
-                    {
-                      name = builtins.unsafeDiscardStringContext k;
-                      value = true;
-                    }
-                  ]
-                else
-                  [ ]
-              ) e.content.disabledModules
-            else
-              [ ]
-          ) occ
-        );
-      # THE OCCURRENCES the reference loads, from a start set: one entry per occurrence, up to two
-      # spellings of one module. An occurrence of a file is that file (`f<path>`), whose imports are the
-      # same wherever it is reached; a keyed set is one per key, importer and position
-      # (`s<key>@<importer>:<i>`), its importer spelled by node (a file, else its key, else its
-      # occurrence), so a keyed import cycle closes, where the reference overflows; an anonymous module
-      # is its importer's occurrence and its position.
-      occurrences =
-        callM: start:
-        builtins.genericClosure {
-          startSet = start;
-          operator = e: occurrenceLevel callM e (importsOf e.content);
-        };
-      occurrenceLevel =
-        callM: importer: mods:
-        let
-          ik = if importer == null then "" else importer.key;
-          node =
-            if importer == null then
-              ""
-            else if isPathModule importer.m0 then
-              importer.key
-            else if isAttrs importer.content && importer.content ? key then
-              "s" + builtins.unsafeDiscardStringContext (toString importer.content.key)
-            else
-              importer.key;
-        in
-        # Unordered by the root (`rootOrder`), and so nixpkgs' order: nixpkgs gathers `disabledModules`
-        # in `collectStructuredModules`, a pre-order walk in AUTHORED order in which an own module's
-        # location wrapper holds that module's authored slot. Rotating the occurrences would be wrong.
-        prelude.imap0 (
-          i: e:
-          e
-          // {
-            key =
-              if isPathModule e.m0 then
-                "f" + builtins.unsafeDiscardStringContext (toString e.m0)
-              else if isAttrs e.content && e.content ? key then
-                "s" + builtins.unsafeDiscardStringContext (toString e.content.key) + "@${node}:${toString i}"
               else
-                "a${ik}:${toString i}";
-          }
-        ) (moduleEntries callM importer mods);
-      # The reference's load-time checks over occurrences: `unifyModuleSyntax`'s (`moduleSyntaxChecked`)
-      # and `checkModule`'s, which reads the evaluation's `class` alone. A caller's `specialArgs._class`
-      # is the `_class` argument a module reads, never the class it is held to, so `specialArgs` is not
-      # in scope here.
-      checked = class: occ: all (e: isAttrs (moduleSyntaxChecked e) && classOk class e) occ;
-      # A losing occurrence `e` of the clean walk: loaded with its imports, and kept where one of them
-      # states `disabledModules` (see above). The removal's walk (whose entries carry `dis`) has loaded
-      # every occurrence already, and drops it.
-      lost =
-        class: callM: e:
-        if e ? dis then
-          false
+                [ { left = true; } ];
+            steps =
+              n: prev: level:
+              if level == [ ] then
+                (if n == length flat then [ ] else [ { left = true; } ])
+              else if n >= length flat then
+                # a level the first walk dropped whole: every occurrence decided against this walk's own holder, by the
+                # same path
+                (
+                  if
+                    all (
+                      e:
+                      let
+                        k = meetKeyOf e;
+                        g = prelude.last (filter (g: g.first ? ${k}) prev);
+                        w = builtins.elemAt g.level g.first.${k}.p;
+                      in
+                      k != null
+                      && builtins.substring 0 1 k == "k"
+                      && any (x: x.first ? ${k}) prev
+                      && isPathModule e.m0
+                      && isPathModule w.m0
+                      && toString e.m0 == toString w.m0
+                    ) level
+                  then
+                    [ ]
+                  else
+                    [ { left = true; } ]
+                )
+              else if (builtins.elemAt flat n) ? kept then
+                fill n prev (builtins.elemAt flat n) level
+              else if any namesNodeKey level then
+                # kept whole and keyed: a lone keyed level reached with nothing held
+                (
+                  if prev == [ ] && loneKeyed level then
+                    level
+                    ++ steps (n + length level) [
+                      {
+                        first.${meetKeyOf (head (filter namesNodeKey level))}.p = 0;
+                        level = filter namesNodeKey level;
+                      }
+                    ] (next level)
+                  else
+                    [ { left = true; } ]
+                )
+              else
+                level ++ steps (n + length level) prev (next level);
+            u = steps 0 [ ] (
+              if root ? collected then moduleEntries callM root root.collected else moduleEntries callM root mods
+            );
+          in
+          # a pass's fold (`plain ? left`) judges the walk itself, so its fallback starts from the fold's own frame and a
+          # departing pass adds no call frame to the pass chain
+          if plain ? left || builtins.catAttrs "left" u == [ ] && all statesNone u then
+            u
+          else
+            (if class == null then moduleClosure else moduleClosureWith class) specialArgs callM root mods
         else
           let
-            occ = occurrences callM [ (e // { key = "l"; }) ];
+            u = moduleLevels class callM none plain;
           in
-          builtins.seq (checked class occ) (any (o: o.content ? disabledModules) occ);
-      # An entry's reference key, its importer's given (`""` at the top).
-      nixKeyOf =
-        pk: i: e:
-        if isPathModule e.m0 then
-          builtins.unsafeDiscardStringContext (toString (e.content.key or e.m0))
-        else if isAttrs e.content && e.content ? key then
-          builtins.unsafeDiscardStringContext (toString e.content.key)
-        else
-          "${pk}:anon-${toString (i + 1)}";
-      # `moduleEntries`, without the entries whose key `dis` names.
-      keptEntries =
-        dis: callM: importer: mods:
-        let
-          pk = if importer == null then "" else importer.nk;
-          es = prelude.imap0 (
-            i: e:
+          if all statesNone u then
+            u
+          else
             let
-              nk = nixKeyOf pk i e;
+              occ = walk.occurrences callM (walk.occurrenceLevel callM root mods);
+              dis = walk.keysOf (specialArgs.modulesPath or "") occ;
             in
-            if dis ? ${nk} then [ ] else [ (e // { inherit nk dis; }) ]
-          ) (moduleEntries callM importer mods);
-        in
-        # rotated before the filter, so the count is the authored one; only a located root (never an
-        # importing entry) pays for the rotation, the walk's other importers read `es` as it is
-        if importer ? nests then concatLists (removal.rootOrder importer es) else concatLists es;
-      # The key set an evaluation removed by, off its collection, its modules and its arguments. Collected
-      # from a null root even in a nested tree: a key never reads a file, and the one refusal naming one
-      # (`disabledKeyOf`) was raised first by `closure`, over the same occurrences.
-      keysOfTree =
-        specialArgs: callM: flat: mods:
-        if flat != [ ] then
-          (head flat).dis or { }
-        else if mods == [ ] then
-          { }
+            builtins.seq (walk.checked class occ) (
+              moduleLevels class callM { } (walk.keptEntries dis callM root mods)
+            );
+      # Whether a collection removed anything: every module of a non-empty tree removed, or a removal's
+      # entries carrying a non-empty key set.
+      removes = flat: mods: if flat == [ ] then mods != [ ] else (head flat).dis or { } != { };
+      # The identity-keyed closure from `startSet`, filtered by the key set `flat` was collected with.
+      closeKept =
+        flat: startSet:
+        if flat == [ ] then
+          [ ]
+        else if (head flat).dis or { } == { } then
+          closeModules startSet
         else
-          keysOf (specialArgs.modulesPath or "") (occurrences callM (occurrenceLevel callM null mods));
+          let
+            dis = (head flat).dis;
+            # a record-keyed node is named by its result's `key`, the one a removal item states and a foreign
+            # evaluator keys by; one with no result key is named positionally, as nixpkgs names it
+            nk =
+              g:
+              if (g.m0.__moduleKey or null) != null && g.m ? key then
+                builtins.unsafeDiscardStringContext (toString g.m.key)
+              else if (g.m0.__moduleKey or null) == null && builtins.substring 0 1 g.key == "k" then
+                builtins.substring 1 (builtins.stringLength g.key) g.key
+              else
+                "${if g.importer.key == "" then "" else nk g.importer}:anon-${toString (g.i + 1)}";
+            keep = filter (g: !(dis ? ${nk g}));
+          in
+          builtins.genericClosure {
+            startSet = keep startSet;
+            operator = g: keep g.next;
+          };
+      # The removal's own walk, read only where a module states `disabledModules` or loses its key to a
+      # different module: one attribute, so a clean collection builds none of it.
+      walk = rec {
+        # an item's key, the reference's `isDisabled`'s `moduleKey`, verbatim
+        disabledKeyOf =
+          modulesPath: file: m:
+          if builtins.isString m then
+            (if builtins.substring 0 1 m == "/" then m else toString modulesPath + "/" + m)
+          else if isConvertible m then
+            (
+              if m ? key && m.key != toString m then
+                throw "gen-merge: Module `${file}` contains a disabledModules item that is an attribute set that can be converted to a string (${toString m}) but also has a `.key` attribute (${m.key}) with a different value. This makes it ambiguous which module should be disabled."
+              else
+                toString m
+            )
+          else if isAttrs m && m ? key then
+            m.key
+          else if isAttrs m then
+            throw "gen-merge: Module `${file}` contains a disabledModules item that is an attribute set, presumably a module, that does not have a `key` attribute. This means that the module system doesn't have any means to identify the module that should be disabled. Make sure that you've put the correct value in disabledModules: a string path relative to modulesPath, a path value, or an attribute set with a `key` attribute."
+          else
+            throw "gen-merge: Each disabledModules item must be a path, string, or a attribute set with a key attribute, or a value supported by toString. However, one of the disabledModules items in `${file}` is none of that, but is of type ${builtins.typeOf m}.";
+        # the reference's `isConvertibleWithToString`
+        isConvertible =
+          x:
+          builtins.isString x
+          || builtins.isPath x
+          || (isAttrs x && (x ? __toString || x ? outPath))
+          || builtins.elem (builtins.typeOf x) [
+            "null"
+            "int"
+            "float"
+            "bool"
+          ]
+          || (isList x && all isConvertible x);
+        # The key set the occurrences name, `modulesPath` resolving a relative string.
+        keysOf =
+          modulesPath: occ:
+          listToAttrs (
+            concatMap (
+              e:
+              if e.content ? disabledModules then
+                concatMap (
+                  item:
+                  let
+                    k = disabledKeyOf modulesPath e._file item;
+                  in
+                  if builtins.isString k then
+                    [
+                      {
+                        name = builtins.unsafeDiscardStringContext k;
+                        value = true;
+                      }
+                    ]
+                  else
+                    [ ]
+                ) e.content.disabledModules
+              else
+                [ ]
+            ) occ
+          );
+        # THE OCCURRENCES the reference loads, from a start set: one entry per occurrence, up to two
+        # spellings of one module. An occurrence of a file is that file (`f<path>`), whose imports are the
+        # same wherever it is reached; a keyed set is one per key, importer and position
+        # (`s<key>@<importer>:<i>`), its importer spelled by node (a file, else its key, else its
+        # occurrence), so a keyed import cycle closes, where the reference overflows; an anonymous module
+        # is its importer's occurrence and its position.
+        occurrences =
+          callM: start:
+          builtins.genericClosure {
+            startSet = start;
+            operator = e: occurrenceLevel callM e (importsOf e.content);
+          };
+        occurrenceLevel =
+          callM: importer: mods:
+          let
+            ik = if importer == null then "" else importer.key;
+            node =
+              if importer == null then
+                ""
+              else if isPathModule importer.m0 then
+                importer.key
+              else if isAttrs importer.content && importer.content ? key then
+                "s" + builtins.unsafeDiscardStringContext (toString importer.content.key)
+              else
+                importer.key;
+          in
+          # Unordered by the root (`rootOrder`), and so nixpkgs' order: nixpkgs gathers `disabledModules`
+          # in `collectStructuredModules`, a pre-order walk in AUTHORED order in which an own module's
+          # location wrapper holds that module's authored slot. Rotating the occurrences would be wrong.
+          prelude.imap0 (
+            i: e:
+            e
+            // {
+              key =
+                if isPathModule e.m0 then
+                  "f" + builtins.unsafeDiscardStringContext (toString e.m0)
+                else if isAttrs e.content && e.content ? key then
+                  "s" + builtins.unsafeDiscardStringContext (toString e.content.key) + "@${node}:${toString i}"
+                else
+                  "a${ik}:${toString i}";
+            }
+          ) (moduleEntries callM importer mods);
+        # The reference's load-time checks over occurrences: `unifyModuleSyntax`'s (`moduleSyntaxChecked`)
+        # and `checkModule`'s, which reads the evaluation's `class` alone. A caller's `specialArgs._class`
+        # is the `_class` argument a module reads, never the class it is held to, so `specialArgs` is not
+        # in scope here.
+        checked = class: occ: all (e: isAttrs (moduleSyntaxChecked e) && classOk class e) occ;
+        # A losing occurrence `e` of the clean walk: loaded with its imports, and kept where one of them
+        # states `disabledModules` (see above). The removal's walk (whose entries carry `dis`) has loaded
+        # every occurrence already, and drops it.
+        lost =
+          class: callM: e:
+          if e ? dis then
+            false
+          else
+            let
+              occ = occurrences callM [ (e // { key = "l"; }) ];
+            in
+            builtins.seq (checked class occ) (any (o: o.content ? disabledModules) occ);
+        # An entry's reference key, its importer's given (`""` at the top).
+        nixKeyOf =
+          pk: i: e:
+          if isPathModule e.m0 then
+            builtins.unsafeDiscardStringContext (toString (e.content.key or e.m0))
+          else if isAttrs e.content && e.content ? key then
+            builtins.unsafeDiscardStringContext (toString e.content.key)
+          else
+            "${pk}:anon-${toString (i + 1)}";
+        # `moduleEntries`, without the entries whose key `dis` names.
+        keptEntries =
+          dis: callM: importer: mods:
+          let
+            pk = if importer == null then "" else importer.nk;
+            es = prelude.imap0 (
+              i: e:
+              let
+                nk = nixKeyOf pk i e;
+              in
+              if dis ? ${nk} then [ ] else [ (e // { inherit nk dis; }) ]
+            ) (moduleEntries callM importer mods);
+          in
+          # rotated before the filter, so the count is the authored one; only a located root (never an
+          # importing entry) pays for the rotation, the walk's other importers read `es` as it is
+          if importer ? nests then concatLists (removal.rootOrder importer es) else concatLists es;
+        # The key set an evaluation removed by, off its collection, its modules and its arguments. Collected
+        # from a null root even in a nested tree: a key never reads a file, and the one refusal naming one
+        # (`disabledKeyOf`) was raised first by `closure`, over the same occurrences.
+        keysOfTree =
+          specialArgs: callM: flat: mods:
+          if flat != [ ] then
+            (head flat).dis or { }
+          else if mods == [ ] then
+            { }
+          else
+            keysOf (specialArgs.modulesPath or "") (occurrences callM (occurrenceLevel callM null mods));
+      };
     };
-  };
   # An entry's source class: a hand-built entry states it, a collected one is classified on demand.
   srcClassOf = e: e.srcClass or (classifyModule e.m0);
 
@@ -4079,47 +4097,51 @@ let
   # before it is paired: the same group, the same node key on the key group, and the same source
   # shape (a path's string, an attrset's names, else its type). `alignedGraph` returns the graph or
   # refuses by name, naming the first index that disagrees.
-  moduleShape =
-    m0:
-    if builtins.isPath m0 || isPathString m0 then
-      "p" + builtins.unsafeDiscardStringContext (toString m0)
-    else if isAttrs m0 then
-      "a" + concatStringsSep "," (attrNames m0)
-    else
-      builtins.typeOf m0;
   alignedGraph =
-    what: flat: graph:
     let
-      n = length flat;
-      agrees =
-        i:
+      moduleShape =
+        m0:
+        if builtins.isPath m0 || isPathString m0 then
+          "p" + builtins.unsafeDiscardStringContext (toString m0)
+        else if isAttrs m0 then
+          "a" + concatStringsSep "," (attrNames m0)
+        else
+          builtins.typeOf m0;
+      alignedGraph =
+        what: flat: graph:
         let
-          e = builtins.elemAt flat i;
-          g = builtins.elemAt graph i;
-          k = nodeKeyOf e;
-        in
-        (
-          if k == null then
-            builtins.substring 0 1 g.key == "a"
-          # a node the kept graph spells refined ((a3), `a3.refinedGraph`) agrees by its refinement
-          else
-            k == g.key
-            || (
-              let
-                r = a3.refineOf e;
-              in
-              r != null && g.key == k + a3.sep + r
+          n = length flat;
+          agrees =
+            i:
+            let
+              e = builtins.elemAt flat i;
+              g = builtins.elemAt graph i;
+              k = nodeKeyOf e;
+            in
+            (
+              if k == null then
+                builtins.substring 0 1 g.key == "a"
+              # a node the kept graph spells refined ((a3), `a3.refinedGraph`) agrees by its refinement
+              else
+                k == g.key
+                || (
+                  let
+                    r = a3.refineOf e;
+                  in
+                  r != null && g.key == k + a3.sep + r
+                )
             )
-        )
-        && moduleShape e.m0 == moduleShape g.m0;
-      bad = filter (i: !(agrees i)) (prelude.genList (i: i) n);
+            && moduleShape e.m0 == moduleShape g.m0;
+          bad = filter (i: !(agrees i)) (prelude.genList (i: i) n);
+        in
+        if length graph != n then
+          throw "gen-merge: ${what} reads ${toString (length graph)} module nodes where the tree collected ${toString n}; the two collections of one module set disagree"
+        else if bad != [ ] then
+          throw "gen-merge: ${what} pairs module node ${toString (head bad)} with a different module than the tree collected there; the two collections of one module set disagree"
+        else
+          graph;
     in
-    if length graph != n then
-      throw "gen-merge: ${what} reads ${toString (length graph)} module nodes where the tree collected ${toString n}; the two collections of one module set disagree"
-    else if bad != [ ] then
-      throw "gen-merge: ${what} pairs module node ${toString (head bad)} with a different module than the tree collected there; the two collections of one module set disagree"
-    else
-      graph;
+    alignedGraph;
 
   # THE FAMILY a minting tree publishes (`nta.modules`): one child per closure entry, grouped by
   # namespace, minted only when the family is read. Its ids come from the identity-keyed closure
@@ -4130,63 +4152,93 @@ let
   # discriminates the node by data (`mode = "module"`) and carries what the node
   # answers, off the host's record: its entry and the ids its imports identify to.
   moduleFamily =
-    treeId: defIndex: flat: kg:
     let
-      inherit (kg) top;
-      graph = alignedGraph "the module family of `${treeId}'" flat kg.graph;
-      n = length flat;
-      indexed = prelude.genList (
-        i:
+      # An element's `nta` coordinates in its tree, and its minted id. An anonymous module's key names
+      # its importer's minted id, which is the element that reached it (`importer`), or the tree.
+      moduleCoords =
+        treeId: e:
+        if builtins.substring 0 1 e.key == "k" then
+          {
+            group = "key";
+            key = builtins.substring 1 (builtins.stringLength e.key) e.key;
+          }
+        else
+          {
+            group = "anon";
+            key = "${
+              if e.importer.key == "" then treeId else moduleNodeId treeId e.importer
+            }:anon-${toString (e.i + 1)}";
+          };
+      moduleNodeId =
+        treeId: e:
         let
-          g = builtins.elemAt graph i;
+          c = moduleCoords treeId e;
+        in
+        scope.mintNtaId {
+          host = treeId;
+          name = "modules";
+          inherit (c) group key;
+        };
+      moduleFamily =
+        treeId: defIndex: flat: kg:
+        let
+          inherit (kg) top;
+          graph = alignedGraph "the module family of `${treeId}'" flat kg.graph;
+          n = length flat;
+          indexed = prelude.genList (
+            i:
+            let
+              g = builtins.elemAt graph i;
+            in
+            {
+              inherit i g;
+              e = builtins.elemAt flat i;
+              c = moduleCoords treeId g;
+            }
+          ) n;
+          groupOf =
+            grp: f:
+            listToAttrs (
+              concatMap (
+                x:
+                if x.c.group == grp then
+                  [
+                    {
+                      name = x.c.key;
+                      value = f x;
+                    }
+                  ]
+                else
+                  [ ]
+              ) indexed
+            );
+          byGroup = f: {
+            key = groupOf "key" f;
+            anon = groupOf "anon" f;
+          };
         in
         {
-          inherit i g;
-          e = builtins.elemAt flat i;
-          c = moduleCoords treeId g;
-        }
-      ) n;
-      groupOf =
-        grp: f:
-        listToAttrs (
-          concatMap (
-            x:
-            if x.c.group == grp then
-              [
-                {
-                  name = x.c.key;
-                  value = f x;
-                }
-              ]
-            else
-              [ ]
-          ) indexed
-        );
-      byGroup = f: {
-        key = groupOf "key" f;
-        anon = groupOf "anon" f;
-      };
+          roots = map (moduleNodeId treeId) top.roots;
+          product = byGroup (x: [
+            {
+              attr = "definitions";
+              def = defIndex;
+              at = [
+                x.i
+                "m0"
+              ];
+            }
+          ]);
+          positions = byGroup (x: {
+            mode = "module";
+            member = null;
+            inherit (x.e) _file content;
+            srcClass = srcClassOf x.e;
+            imports = map (moduleNodeId treeId) x.g.next;
+          });
+        };
     in
-    {
-      roots = map (moduleNodeId treeId) top.roots;
-      product = byGroup (x: [
-        {
-          attr = "definitions";
-          def = defIndex;
-          at = [
-            x.i
-            "m0"
-          ];
-        }
-      ]);
-      positions = byGroup (x: {
-        mode = "module";
-        member = null;
-        inherit (x.e) _file content;
-        srcClass = srcClassOf x.e;
-        imports = map (moduleNodeId treeId) x.g.next;
-      });
-    };
+    moduleFamily;
 
   # ── warm re-eval decision layer (design spec §§1-2) ─────────────────────────
   # The opt-in warm path reuses the previous eval's declared-leaf values/provenance for locs PROVABLY
@@ -4710,7 +4762,12 @@ let
   # Whether a definition survives discharge — nixpkgs' `isDefined = defsFinal != [ ]`, decided by
   # discharge alone because `filterOverrides` never empties a non-empty list. The `? _type` fast
   # path is nixpkgs' own: a value with no property marker cannot discharge to nothing.
-  isDefinedValue = v: !(v ? _type) || dischargeProperties v != [ ];
+  isDefinedValue =
+    let
+      inherit (priority) dischargeProperties;
+      isDefinedValue = v: !(v ? _type) || dischargeProperties v != [ ];
+    in
+    isDefinedValue;
   isDefinedBy = defs: any (d: isDefinedValue d.value) defs;
   # A list of property-free definitions is its own answer: every pass maps it to itself (a value that is no property
   # discharges to itself at the default priority, so the override pass keeps every one, and with no order marker the
@@ -5718,17 +5775,24 @@ let
   # because its reader is the gen fold that consumes it (a guard carrier under a mounted aspect tree), so a
   # nixpkgs consumer at depth 1 or more reads its definitions.
   nestedTreeAt =
-    m: site:
-    # the bridge's child carries how many of its modules are the site's definitions on its own knot, read only
-    # where its `_module.args` record is: a field of the request would be paid by every evaluation
-    evalModuleTreeWith (knotRootPositioned // { seeds = length site.defs; }) m.carried m.inherited (
-      {
-        modules = site.nests.modules ++ map site.nests.entry site.defs;
-        prefix = site.loc;
-        inherit (site.nests) specialArgs check coreShortCircuit;
-      }
-      // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
-    );
+    let
+      knotRootPositioned = knotRoot // {
+        positioned = true;
+      };
+      nestedTreeAt =
+        m: site:
+        # the bridge's child carries how many of its modules are the site's definitions on its own knot, read only
+        # where its `_module.args` record is: a field of the request would be paid by every evaluation
+        evalModuleTreeWith (knotRootPositioned // { seeds = length site.defs; }) m.carried m.inherited (
+          {
+            modules = site.nests.modules ++ map site.nests.entry site.defs;
+            prefix = site.loc;
+            inherit (site.nests) specialArgs check coreShortCircuit;
+          }
+          // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
+        );
+    in
+    nestedTreeAt;
   # The door's EMPTY VALUE: the tree over no definitions at no position, named by the placeholder,
   # as nixpkgs' `emptyValue` is `base.config`.
   emptyTreeAt =
@@ -5873,16 +5937,32 @@ let
   # whose own fold is this one at the same `loc`, over the same definitions.
   # Applied to its fold once, at the two bindings below, so a call allocates what a twin spelled out does.
   threadedWith =
-    fold: ev: loc: type:
     let
-      t = interface.homedAt "evalModuleTree" loc type;
+      threadedUnder =
+        ev: loc: t:
+        if containerAt loc t then
+          let
+            read = (ev.child { inherit (ev) position; }).value;
+          in
+          {
+            mergeDefs = _: _: read;
+            whenEmpty.value = read;
+          }
+        else
+          threadedAs ev t;
+      threadedWith =
+        fold: ev: loc: type:
+        let
+          t = interface.homedAt "evalModuleTree" loc type;
+        in
+        fold loc (
+          if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
+            threadedUnder ev loc t
+          else
+            threadedAs ev t
+        );
     in
-    fold loc (
-      if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
-        threadedUnder ev loc t
-      else
-        threadedAs ev t
-    );
+    threadedWith;
   mergeDefsThreaded = threadedWith mergeDefs;
   # The threaded twin of `mergeDefsPartial`: the same accessor rule, folding partially.
   mergeDefsThreadedPartial = threadedWith mergeDefsPartial;
@@ -5907,16 +5987,21 @@ let
   # nixpkgs merges: that element's keys are its definitions' data, read when the element is. One
   # predicate, read by the walk (`keyWalk`) and the fold (`unionNodeAt`).
   keyedOverAt =
-    loc: t:
-    !(t ? choose || t ? __threadedForeign)
-    && (
-      ((t.mergeDefs.container or null) == "lazyAttrsOf" && t ? carries.element)
-      || (
-        (t.mergeDefs.container or null) == "attrsOf"
-        && t ? carries.element
-        && !(keyedOverMemberAt loc t.carries.element)
-      )
-    );
+    let
+      keyedOverMemberAt = throughNullOr keyedOverAt;
+      keyedOverAt =
+        loc: t:
+        !(t ? choose || t ? __threadedForeign)
+        && (
+          ((t.mergeDefs.container or null) == "lazyAttrsOf" && t ? carries.element)
+          || (
+            (t.mergeDefs.container or null) == "attrsOf"
+            && t ? carries.element
+            && !(keyedOverMemberAt loc t.carries.element)
+          )
+        );
+    in
+    keyedOverAt;
   # An element's predicate, looked through `nullOr`, which adds no step: would it key
   # over-approximately (`keyedOverAt`), or is it a container (`containerAt`)? Over any other element
   # an `attrsOf` keys over-approximately itself: an element that is a container is then a node in the
@@ -5941,8 +6026,6 @@ let
           pred loc m;
     in
     go;
-  keyedOverMemberAt = throughNullOr keyedOverAt;
-  containerMemberAt = throughNullOr containerAt;
   # THE FOLD'S HALF OF THE CONTAINER NODE, at gen's `defineType` door (generalized,
   # ADR-0039). The walk mints a node under every over-approximating container
   # that adds a step (`keyWalk`); WHAT it minted at a position is the evaluation accessor's
@@ -6056,18 +6139,6 @@ let
   accessorUnansweredRefusal =
     loc: t:
     "gen-merge: `evalModuleTree': option `${showOption loc}': its type `${t.name or "<container>"}' folds as a container, but the evaluation accessor its fold was handed does not state what the key walk minted here: a container's threaded fold above it rebuilt or narrowed the site its accessor's `child' receives. Extend the accessor it was handed (`ev // { position = …; }`) and pass `child' its site whole";
-  threadedUnder =
-    ev: loc: t:
-    if containerAt loc t then
-      let
-        read = (ev.child { inherit (ev) position; }).value;
-      in
-      {
-        mergeDefs = _: _: read;
-        whenEmpty.value = read;
-      }
-    else
-      threadedAs ev t;
 
   # The evaluation's accessor at one group of a node of the one evaluation: a nested tree is read through the reading node's own record, as its `nested` child at the
   # group and the fold's position, never through an identifier.
@@ -6143,40 +6214,25 @@ let
   # bare definition each, all at the default priority, none an order marker), so it is returned
   # whole, as `dischargeProperties`' own `isProperty` fast path does per value.
   addressedDefs =
-    defs:
-    if all (d: !(isAttrs d.value && d.value ? _type)) defs then
-      defs
-    else
-      let
-        discharged = concatMap dischargeDefAt defs;
-        winners = filterOverrides discharged;
-      in
-      if any (w: isOrderMarker w.value) winners then
-        sortProperties (
-          map (w: if isOrderMarker w.value then w // { at = w.at ++ [ "content" ]; } else w) winners
-        )
-      else
-        winners;
-
-  # INVARIANT REFUSALS of the key walk (ADR-0039). Below a step under an
-  # over-approximating container, every position `containerAt` holds is a container node, a union with
-  # a container member included, so the walk never keys such a container in place. These are reached
-  # only where the walk and `containerAt` disagree about a type, which is a gen-merge defect, not a
-  # declaration's.
-  stepContainerInvariantRefusal =
-    group: under: t:
-    "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${t.name or "<container>"}' of nested trees below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
-  # A definition a FOREIGN merge built (the threaded split's site, below a nixpkgs container's own
-  # merge) has no declaration address: the merge may reorder, filter, merge or construct its
-  # definitions, and hands each only nixpkgs' `{ file; value; }`, so no declaring position survives
-  # it (ADR-0034: what has no structural identity gets none, and a named refusal where one is
-  # demanded). Read only by a nesting type that declares `nests.declAt`.
-  foreignDeclAtRefusal =
-    group: loc: t:
-    "gen-merge: `declAt': option `${showOption group}': the definition at `${showOption loc}' was built by the foreign merge of `${t.name or "<container>"}', which hands each definition only `{ file; value; }' and states no declaring position, so it has no declaration address";
-  unionStepContainerInvariantRefusal =
-    group: under: u: pos: t:
-    "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${u.name or "<union>"}' at position ${builtins.toJSON pos}, whose member `${t.name or "<container>"}' holds nested trees, below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
+    let
+      inherit (priority) dischargeDefAt;
+      addressedDefs =
+        defs:
+        if all (d: !(isAttrs d.value && d.value ? _type)) defs then
+          defs
+        else
+          let
+            discharged = concatMap dischargeDefAt defs;
+            winners = filterOverrides discharged;
+          in
+          if any (w: isOrderMarker w.value) winners then
+            sortProperties (
+              map (w: if isOrderMarker w.value then w // { at = w.at ++ [ "content" ]; } else w) winners
+            )
+          else
+            winners;
+    in
+    addressedDefs;
 
   # ── THE CONTAINER NODE's POSITION ───────────────────────
   # Below a step under an over-approximating container (`lazyAttrsOf`, or any other: a consumer's
@@ -6191,60 +6247,21 @@ let
   # (`readsMintedNode`, at the `defineType` door). `nullOr` at the position itself adds no step and is
   # looked through by both, never promoted.
   containerAt =
-    loc: t:
-    isAttrs t
-    && !(interface.isNesting t)
-    && interface.canNest t
-    && (
-      if t ? choose then
-        any (containerMemberAt loc) (t.carries.alternatives or [ ])
-      else
-        !((t.mergeDefs.container or null) == "nullOr" && t ? carries.element) && t ? split
-    );
-
-  # The member a union's fold folds through: `choose`, repeated through nested unions; `null` where
-  # no member takes every definition (the fold's refusal).
-  chosenAt =
-    loc: defs: t:
-    if isAttrs t && t ? choose then
-      let
-        c = t.choose loc (plainDefs defs);
-      in
-      if c == null then null else chosenAt loc defs (interface.homedAt "evalModuleTree" loc c)
-    else
-      t;
-
-  # A definition list as a fold reads it, without the walk's addresses.
-  plainDefs = map (d: {
-    inherit (d) file value;
-  });
-
-  # THE MEMBER A POSITION'S CHILD EVALUATES UNDER: the type the host
-  # fold's own `split` chain reaches at the child's position `rel`, replayed from a union's position
-  # with each union's `choose` applied over that position's `loc` and definitions, and each
-  # element's definitions passed through the fold's own passes first. The chain reads the bindings
-  # the fold reads, so the fold's selection and the child's admission cannot disagree. `null` where
-  # the chain does not reach the position: the candidate refusal.
-  memberChain =
-    t: rel: loc: defs:
-    if !(isAttrs t) then
-      null
-    else if t ? choose then
-      memberChain (interface.homedAt "evalModuleTree" loc (t.choose loc (plainDefs defs))) rel loc defs
-    else if interface.isNesting t || !(t ? split) then
-      (if rel == [ ] then t else null)
-    else
-      let
-        # `nullOr`'s element adds no step, so it continues the chain at the same position.
-        es = filter (e: take (length e.step) rel == e.step) (t.split loc (plainDefs defs));
-        e = head es;
-      in
-      if es == [ ] then
-        (if rel == [ ] then t else null)
-      else
-        memberChain (interface.homedAt "evalModuleTree" e.loc e.type) (drop (length e.step) rel) e.loc (
-          addressedDefs (map (d: d // { at = [ ]; }) e.defs)
+    let
+      containerMemberAt = throughNullOr containerAt;
+      containerAt =
+        loc: t:
+        isAttrs t
+        && !(interface.isNesting t)
+        && interface.canNest t
+        && (
+          if t ? choose then
+            any (containerMemberAt loc) (t.carries.alternatives or [ ])
+          else
+            !((t.mergeDefs.container or null) == "nullOr" && t ? carries.element) && t ? split
         );
+    in
+    containerAt;
 
   # `under`: `null` where every enclosing container keys EXACTLY (`attrsOf`, `listOf`, `nullOr`,
   # whose key sets already read each element's definitions to WHNF), else the name of the enclosing
@@ -6278,185 +6295,252 @@ let
   # container's own fold forces them; an over-approximated position's definitions are a thunk,
   # read when its seed is.
   keyWalk =
-    under: group: t: pos: loc: defs:
-    if !(isAttrs t) || !(interface.canNest t) then
-      [ ]
-    else if interface.isNesting t then
-      [
-        {
-          key = pos;
-          type = t;
-          member = t;
-          inherit loc defs;
-        }
-      ]
-    else if under != null && pos == [ ] then
-      # AT THE WALK'S OWN ROOT (an option's position, or a container node's), UNDER A CONTAINER THAT
-      # ADDED NO STEP (`unique`, `coercedTo`): the position is the one read, and its container's fold is
-      # its element's over the same definitions, so keying the element forces nothing the read does
-      # not (ADR-0039). It is walked as the root is. Below a step it is a container
-      # node (the next arm).
-      keyWalk null group t pos loc defs
-    else if pos != [ ] && containerAt loc t then
-      # Below the walk's own root (`pos != [ ]`, which `under != null` implies past the arm above).
-      if under == null && keyedOverAt loc t then
-        # KEYED OVER-APPROXIMATELY: an attribute-keyed container at an exact container's element. Its
-        # candidate keys are its definitions' attribute names, with no definedness pass, and its
-        # elements are walked in the over-approximating regime (`under = "lazyAttrsOf"`), whose
-        # positions key without forcing their definitions, and whose container elements are nodes
-        # (none of them keys over-approximately, `keyedOverAt`). The key set is taken over the container's own
-        # domain, through its fold's door (`admitsAll` over `admits`): a position with a definition
-        # outside it is refused by name where it is read, before any key under it is read, so it has
-        # none.
-        if admitsAll t.admits defs then
+    let
+      # INVARIANT REFUSALS of the key walk (ADR-0039). Below a step under an
+      # over-approximating container, every position `containerAt` holds is a container node, a union with
+      # a container member included, so the walk never keys such a container in place. These are reached
+      # only where the walk and `containerAt` disagree about a type, which is a gen-merge defect, not a
+      # declaration's.
+      stepContainerInvariantRefusal =
+        group: under: t:
+        "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${t.name or "<container>"}' of nested trees below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
+      # A definition a FOREIGN merge built (the threaded split's site, below a nixpkgs container's own
+      # merge) has no declaration address: the merge may reorder, filter, merge or construct its
+      # definitions, and hands each only nixpkgs' `{ file; value; }`, so no declaring position survives
+      # it (ADR-0034: what has no structural identity gets none, and a named refusal where one is
+      # demanded). Read only by a nesting type that declares `nests.declAt`.
+      foreignDeclAtRefusal =
+        group: loc: t:
+        "gen-merge: `declAt': option `${showOption group}': the definition at `${showOption loc}' was built by the foreign merge of `${t.name or "<container>"}', which hands each definition only `{ file; value; }' and states no declaring position, so it has no declaration address";
+      # The member a union's fold folds through: `choose`, repeated through nested unions; `null` where
+      # no member takes every definition (the fold's refusal).
+      chosenAt =
+        loc: defs: t:
+        if isAttrs t && t ? choose then
           let
-            # Each key's definitions, grouped once (as `mergeTree`'s `defsByKey`), in `defs`' order, so
-            # each key is answered by a lookup rather than a scan of `defs`.
-            defsByKey = builtins.zipAttrsWith (_: vs: vs) (
-              map (
-                d:
-                mapAttrs (k: value: {
-                  inherit (d) file;
-                  inherit value;
-                  at = d.at ++ [ k ];
-                }) d.value
-              ) defs
+            c = t.choose loc (plainDefs defs);
+          in
+          if c == null then null else chosenAt loc defs (interface.homedAt "evalModuleTree" loc c)
+        else
+          t;
+      # A definition list as a fold reads it, without the walk's addresses.
+      plainDefs = map (d: {
+        inherit (d) file value;
+      });
+      # THE MEMBER A POSITION'S CHILD EVALUATES UNDER: the type the host
+      # fold's own `split` chain reaches at the child's position `rel`, replayed from a union's position
+      # with each union's `choose` applied over that position's `loc` and definitions, and each
+      # element's definitions passed through the fold's own passes first. The chain reads the bindings
+      # the fold reads, so the fold's selection and the child's admission cannot disagree. `null` where
+      # the chain does not reach the position: the candidate refusal.
+      memberChain =
+        t: rel: loc: defs:
+        if !(isAttrs t) then
+          null
+        else if t ? choose then
+          memberChain (interface.homedAt "evalModuleTree" loc (t.choose loc (plainDefs defs))) rel loc defs
+        else if interface.isNesting t || !(t ? split) then
+          (if rel == [ ] then t else null)
+        else
+          let
+            # `nullOr`'s element adds no step, so it continues the chain at the same position.
+            es = filter (e: take (length e.step) rel == e.step) (t.split loc (plainDefs defs));
+            e = head es;
+          in
+          if es == [ ] then
+            (if rel == [ ] then t else null)
+          else
+            memberChain (interface.homedAt "evalModuleTree" e.loc e.type) (drop (length e.step) rel) e.loc (
+              addressedDefs (map (d: d // { at = [ ]; }) e.defs)
             );
+      # A UNION's keys (v10, S1 RULED (ii)): each member that may nest, in order, at the union's own
+      # position, which a union's members add no step to. A nesting member contributes that position; a
+      # union member is walked by this same rule. A union holding a container member reaches this walk
+      # only under an over-approximating container (`keyWalk` keys it where read otherwise). A position
+      # two members key is ONE key (`listToAttrs` keeps the first). Under an
+      # over-approximating container, below a step, a union with a container member is a container node
+      # (`containerAt`), whose own walk takes this rule with `under = null`; at the walk's own root
+      # `keyWalk` walks the union as the root is. So a container member reached here with `under` set is
+      # an invariant refusal.
+      unionKeys =
+        let
+          unionStepContainerInvariantRefusal =
+            group: under: u: pos: t:
+            "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${u.name or "<union>"}' at position ${builtins.toJSON pos}, whose member `${t.name or "<container>"}' holds nested trees, below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
+          unionKeys =
+            under: group: u: pos: loc: defs: t:
+            concatMap (
+              mt0:
+              let
+                mt = interface.homedAt "evalModuleTree" loc mt0;
+              in
+              if !(isAttrs mt) || !(interface.canNest mt) then
+                [ ]
+              else if interface.isNesting mt then
+                [
+                  {
+                    key = pos;
+                    inherit loc defs;
+                  }
+                ]
+              else if mt ? choose then
+                unionKeys under group u pos loc defs mt
+              else if !(mt ? split) then
+                [ ]
+              else if (mt.mergeDefs.container or null) == "nullOr" && mt ? carries.element then
+                unionKeys under group u pos loc (if under == null then filter (d: d.value != null) defs else defs) {
+                  carries.alternatives = [ mt.carries.element ];
+                }
+              else if under != null then
+                throw (unionStepContainerInvariantRefusal group under u pos mt)
+              else
+                [ ]
+            ) (t.carries.alternatives or [ ]);
+        in
+        unionKeys;
+      keyWalk =
+        under: group: t: pos: loc: defs:
+        if !(isAttrs t) || !(interface.canNest t) then
+          [ ]
+        else if interface.isNesting t then
+          [
+            {
+              key = pos;
+              type = t;
+              member = t;
+              inherit loc defs;
+            }
+          ]
+        else if under != null && pos == [ ] then
+          # AT THE WALK'S OWN ROOT (an option's position, or a container node's), UNDER A CONTAINER THAT
+          # ADDED NO STEP (`unique`, `coercedTo`): the position is the one read, and its container's fold is
+          # its element's over the same definitions, so keying the element forces nothing the read does
+          # not (ADR-0039). It is walked as the root is. Below a step it is a container
+          # node (the next arm).
+          keyWalk null group t pos loc defs
+        else if pos != [ ] && containerAt loc t then
+          # Below the walk's own root (`pos != [ ]`, which `under != null` implies past the arm above).
+          if under == null && keyedOverAt loc t then
+            # KEYED OVER-APPROXIMATELY: an attribute-keyed container at an exact container's element. Its
+            # candidate keys are its definitions' attribute names, with no definedness pass, and its
+            # elements are walked in the over-approximating regime (`under = "lazyAttrsOf"`), whose
+            # positions key without forcing their definitions, and whose container elements are nodes
+            # (none of them keys over-approximately, `keyedOverAt`). The key set is taken over the container's own
+            # domain, through its fold's door (`admitsAll` over `admits`): a position with a definition
+            # outside it is refused by name where it is read, before any key under it is read, so it has
+            # none.
+            if admitsAll t.admits defs then
+              let
+                # Each key's definitions, grouped once (as `mergeTree`'s `defsByKey`), in `defs`' order, so
+                # each key is answered by a lookup rather than a scan of `defs`.
+                defsByKey = builtins.zipAttrsWith (_: vs: vs) (
+                  map (
+                    d:
+                    mapAttrs (k: value: {
+                      inherit (d) file;
+                      inherit value;
+                      at = d.at ++ [ k ];
+                    }) d.value
+                  ) defs
+                );
+              in
+              concatMap (
+                k:
+                keyWalk "lazyAttrsOf" group (interface.homedAt "evalModuleTree" (loc ++ [ k ]) t.carries.element) (
+                  pos ++ [ k ]
+                ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
+              ) (attrNames defsByKey)
+            else
+              [ ]
+          else
+            # KEYED WHERE READ: a container in the over-approximating regime (`under != null`), or any
+            # other container at an exact container's element (a union's `choose`, a foreign container's
+            # own merge, a list's indices, which are the positions its definedness pass leaves, another
+            # split container's own `split`, or an `attrsOf` over a container, whose element's keys are
+            # that element's data). Under an exact container it is a CONTAINER NODE,
+            # whose own walk runs only when the position is read, so no sibling's read forces or splits its
+            # definitions (`unionNodeAt`).
+            [
+              {
+                key = pos;
+                type = t;
+                member = t;
+                container = true;
+                inherit loc defs;
+              }
+            ]
+        else if under == null && t ? choose && containerAt loc t then
+          # At the walk's own root (an option's position, or a node's) the position IS the one read, and
+          # a union holding a container member is keyed by the member its `choose` takes, as its fold is.
+          let
+            c = chosenAt loc defs t;
+          in
+          if c == null then [ ] else keyWalk null group c pos loc defs
+        else if t ? choose then
+          map (
+            r:
+            r
+            // {
+              type = t;
+              member = memberChain t (drop (length pos) r.key) loc defs;
+            }
+          ) (unionKeys under group t pos loc defs t)
+        else if !(t ? split) then
+          [ ]
+        else if under != null then
+          (
+            if (t.mergeDefs.container or null) == "nullOr" && t ? carries.element then
+              keyWalk under group (interface.homedAt "evalModuleTree" loc t.carries.element) pos loc (
+                filter (d: d.value != null) defs
+              )
+            else
+              throw (stepContainerInvariantRefusal group under t)
+          )
+        else
+          let
+            name = t.name or null;
+            # `interface.keysExactly`, read inline: every container the walk splits would pay a call
+            # (`ci/tests/nesting-keys.nix` `nesting-keys-keys-exactly-census` holds the two equal)
+            exact = t.keysExactly or (name == "attrsOf" || name == "listOf" || name == "nullOr");
           in
           concatMap (
-            k:
-            keyWalk "lazyAttrsOf" group (interface.homedAt "evalModuleTree" (loc ++ [ k ]) t.carries.element) (
-              pos ++ [ k ]
-            ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
-          ) (attrNames defsByKey)
-        else
-          [ ]
-      else
-        # KEYED WHERE READ: a container in the over-approximating regime (`under != null`), or any
-        # other container at an exact container's element (a union's `choose`, a foreign container's
-        # own merge, a list's indices, which are the positions its definedness pass leaves, another
-        # split container's own `split`, or an `attrsOf` over a container, whose element's keys are
-        # that element's data). Under an exact container it is a CONTAINER NODE,
-        # whose own walk runs only when the position is read, so no sibling's read forces or splits its
-        # definitions (`unionNodeAt`).
-        [
-          {
-            key = pos;
-            type = t;
-            member = t;
-            container = true;
-            inherit loc defs;
-          }
-        ]
-    else if under == null && t ? choose && containerAt loc t then
-      # At the walk's own root (an option's position, or a node's) the position IS the one read, and
-      # a union holding a container member is keyed by the member its `choose` takes, as its fold is.
-      let
-        c = chosenAt loc defs t;
-      in
-      if c == null then [ ] else keyWalk null group c pos loc defs
-    else if t ? choose then
-      map (
-        r:
-        r
-        // {
-          type = t;
-          member = memberChain t (drop (length pos) r.key) loc defs;
-        }
-      ) (unionKeys under group t pos loc defs t)
-    else if !(t ? split) then
-      [ ]
-    else if under != null then
-      (
-        if (t.mergeDefs.container or null) == "nullOr" && t ? carries.element then
-          keyWalk under group (interface.homedAt "evalModuleTree" loc t.carries.element) pos loc (
-            filter (d: d.value != null) defs
-          )
-        else
-          throw (stepContainerInvariantRefusal group under t)
-      )
-    else
-      let
-        name = t.name or null;
-        # `interface.keysExactly`, read inline: every container the walk splits would pay a call
-        # (`ci/tests/nesting-keys.nix` `nesting-keys-keys-exactly-census` holds the two equal)
-        exact = t.keysExactly or (name == "attrsOf" || name == "listOf" || name == "nullOr");
-      in
-      concatMap (
-        e:
-        keyWalk (if exact then null else name) group (interface.homedAt "evalModuleTree" e.loc e.type)
-          (pos ++ e.step)
-          e.loc
-          (
-            addressedDefs (
-              map (
-                # A threaded foreign split hands its foreign merge `{ file; value; }` alone, so a definition
-                # that merge built carries no address back (`foreignDeclAtRefusal`); every other split is
-                # gen's own and passes the carrier through. Below a foreign split the carrier is told apart
-                # by its `at`, since the foreign merge may write an attrset `file` of its own. Tested inline:
-                # a `let` binding costs every gen-native split a thunk.
-                if t ? __threadedForeign then
-                  d:
-                  if isAttrs d.file && d.file ? at then
-                    {
-                      inherit (d.file) file;
-                      inherit (d) value;
-                      at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
-                    }
-                  else
-                    {
-                      inherit (d) file value;
-                      at = throw (foreignDeclAtRefusal group e.loc t);
-                    }
-                else
-                  d: {
-                    inherit (d.file) file;
-                    inherit (d) value;
-                    at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
-                  }
-              ) e.defs
-            )
-          )
-      ) (t.split loc (map (d: d // { file = d; }) defs));
-
-  # A UNION's keys (v10, S1 RULED (ii)): each member that may nest, in order, at the union's own
-  # position, which a union's members add no step to. A nesting member contributes that position; a
-  # union member is walked by this same rule. A union holding a container member reaches this walk
-  # only under an over-approximating container (`keyWalk` keys it where read otherwise). A position
-  # two members key is ONE key (`listToAttrs` keeps the first). Under an
-  # over-approximating container, below a step, a union with a container member is a container node
-  # (`containerAt`), whose own walk takes this rule with `under = null`; at the walk's own root
-  # `keyWalk` walks the union as the root is. So a container member reached here with `under` set is
-  # an invariant refusal.
-  unionKeys =
-    under: group: u: pos: loc: defs: t:
-    concatMap (
-      mt0:
-      let
-        mt = interface.homedAt "evalModuleTree" loc mt0;
-      in
-      if !(isAttrs mt) || !(interface.canNest mt) then
-        [ ]
-      else if interface.isNesting mt then
-        [
-          {
-            key = pos;
-            inherit loc defs;
-          }
-        ]
-      else if mt ? choose then
-        unionKeys under group u pos loc defs mt
-      else if !(mt ? split) then
-        [ ]
-      else if (mt.mergeDefs.container or null) == "nullOr" && mt ? carries.element then
-        unionKeys under group u pos loc (if under == null then filter (d: d.value != null) defs else defs) {
-          carries.alternatives = [ mt.carries.element ];
-        }
-      else if under != null then
-        throw (unionStepContainerInvariantRefusal group under u pos mt)
-      else
-        [ ]
-    ) (t.carries.alternatives or [ ]);
+            e:
+            keyWalk (if exact then null else name) group (interface.homedAt "evalModuleTree" e.loc e.type)
+              (pos ++ e.step)
+              e.loc
+              (
+                addressedDefs (
+                  map (
+                    # A threaded foreign split hands its foreign merge `{ file; value; }` alone, so a definition
+                    # that merge built carries no address back (`foreignDeclAtRefusal`); every other split is
+                    # gen's own and passes the carrier through. Below a foreign split the carrier is told apart
+                    # by its `at`, since the foreign merge may write an attrset `file` of its own. Tested inline:
+                    # a `let` binding costs every gen-native split a thunk.
+                    if t ? __threadedForeign then
+                      d:
+                      if isAttrs d.file && d.file ? at then
+                        {
+                          inherit (d.file) file;
+                          inherit (d) value;
+                          at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
+                        }
+                      else
+                        {
+                          inherit (d) file value;
+                          at = throw (foreignDeclAtRefusal group e.loc t);
+                        }
+                    else
+                      d: {
+                        inherit (d.file) file;
+                        inherit (d) value;
+                        at = d.file.at ++ (if name == "listOf" then [ (prelude.last e.step) ] else e.step);
+                      }
+                  ) e.defs
+                )
+              )
+          ) (t.split loc (map (d: d // { file = d; }) defs));
+    in
+    keyWalk;
 
   # ★ GROWTH OVER EMPTY SEEDS, REFUSED BY NAME (a default,
   # *defaulted, reversible*). A child with an empty seed whose own walk keys an empty-seed position
@@ -7497,11 +7581,6 @@ let
   # The roots are built once for the library rather than per call: the node set is a constant.
   knotId = "module-tree";
   knotAttr = "result";
-  knotScope = scope.mkRoots {
-    parentGraph = scope.graph.node knotId;
-    importGraph = scope.graph.empty;
-    decls.${knotId} = { };
-  };
   #
   # ── THE MINTING KNOT ─────────────────────────────────────────────────
   # A ROOT evaluation's knot is a node of the kind `module-tree`, which declares ONE `nta`, `nested`:
@@ -7564,7 +7643,6 @@ let
     ];
   };
   knotNoChildren = _: _: { };
-  knotNoImports = _: _: [ ];
   # IMPORT EDGES, gen-scope's `imports` reference attribute (Hedin 2000): a module node names the ids
   # its imports identify to, a tree the ids of its own module list, anything else none. A diamond is
   # two edges into one id, and `queryReverse` answers a module's importers.
@@ -7622,14 +7700,24 @@ let
       type.empty."[]" = r._nested.typePosition;
     };
   driveKnot =
-    f:
-    (scope.eval { } {
-      children = knotNoChildren;
-      imports = knotNoImports;
-      ${knotAttr} = self: id: f self (self.get id knotAttr);
-    } knotScope).get
-      knotId
-      knotAttr;
+    let
+      knotScope = scope.mkRoots {
+        parentGraph = scope.graph.node knotId;
+        importGraph = scope.graph.empty;
+        decls.${knotId} = { };
+      };
+      knotNoImports = _: _: [ ];
+      driveKnot =
+        f:
+        (scope.eval { } {
+          children = knotNoChildren;
+          imports = knotNoImports;
+          ${knotAttr} = self: id: f self (self.get id knotAttr);
+        } knotScope).get
+          knotId
+          knotAttr;
+    in
+    driveKnot;
   # `exposes`: the gen-scope evaluation itself rides the result as `_evaluation`, for this
   # library's own suites (its `allNodeIds` holds the minted children). Never the published door's.
   driveKnotMinting =
@@ -7928,86 +8016,66 @@ let
         seedsFrom ra self (scope.decodeNta id).host p;
     };
   childTree =
-    ra: self: id:
     let
-      p = self.getHostAt "positions";
-      member = p.member;
-      n = member.nests;
-      m = if p.mode == "called" then n.calledMode else p.mode;
-    in
-    # Each tree branch below passes the group's root, which locates this type's own modules: the nesting
-    # record (`nests`, whose modules `rootOrder` counts) and the top level in the order a located collection
-    # reads it, `rest ++ n.modules`, the authored `n.modules ++ rest` rotated, built where the two halves are
-    # still apart (`moduleClosure` reads it for the modules). Inline at each branch: a let-bound helper is a
-    # thunk on every child.
-    # A MODULE NODE answers its closure entry off the host's position record, as a
-    # container node reads its definitions (arm (B)), and never a tree evaluation.
-    if p.mode == "module" then
-      {
-        inherit (p) _file content srcClass;
-      }
-    else if !(interface.isNesting member) && p.mode == "container" then
-      containerNode self id
-    else if !(interface.isNesting member) then
-      throw "gen-merge: `evalModuleTree': option `${showOption p.loc}': the fold of the tree holding it did not select a nested tree at this position${
-        if isAttrs member then " (it folds as `${member.name or "<unnamed>"}')" else ""
-      }, so this nested tree is a candidate and is never evaluated"
-    # The child of a PARTIAL nesting type (`nests.partial`, lib/types.nix `partialSubmodule`) is driven on a
-    # partial knot, built here so that only a partial child pays for it, and selected as the call's head so
-    # that every other child pays no argument for the choice. With an empty seed too: its declared defaults
-    # are a definition at `mkOptionDefault` there as they are under one empty definition, or the empty
-    # value would beat a later `mkDefault` at the default priority.
-    else if p.defs == [ ] then
-      (if n.partial or false then closedChildPartial else closedChild) m.carried m.inherited (
-        {
-          inherit (n) modules;
-          inherit (n) coreShortCircuit;
-          root =
-            if p.group.root == null then
-              null
-            else
-              p.group.root
-              // {
-                nests = n;
-                collected = [ namePlaceholder ] ++ n.modules;
-              };
-          inherit (n.empty) prefix specialArgs check;
-        }
-        // (if (n.class or null) == null then { } else { inherit (n) class; })
-      ) self (self.get id knotAttr)
-    # A nesting type that declares `nests.declAt` receives each seed's declaration address
-    # (`seedDeclAts`), in its own call; every other child is built exactly as before, with no `declAt`
-    # attribute and no `if` operand in its `modules`. The chosen call is applied once, outside the
-    # `if`: applied in each branch, every tree pays 48 bytes more. A partial type declares no `declAt`
-    # (lib/types.nix `mkSubmodule`), so the first branch never holds a partial child.
-    else
-      (
-        if n.declAt or false then
-          let
-            declAts = seedDeclAts.seedsOf ra self id p;
-            seeds = prelude.imap0 (
-              k: d:
-              n.entry {
-                inherit (d) file value;
-                declAt = builtins.elemAt declAts k;
-              }
-            ) p.defs;
-          in
-          evalModuleTreeWith knotChildPositioned m.carried m.inherited (
+      # The knots an evaluation is driven on, chosen where `evalModuleTreeWith` is bound, so a call
+      # pays no argument for the choice: a root's (the minting knot), a root's whose evaluation is
+      # exposed to this library's suites, and the declaration-only plain knot a type's `declares` reads
+      # (it folds no value, so it holds no child). A child's knot is its own node (`childTree`). `partial`: the
+      # evaluation's declared options fold partially (the realizer's `mergeOption`); only `childTree` sets it.
+      # `closed`: the tree is closed by the name placeholder; only `closedTree` sets it.
+      knotChild = {
+        partial = false;
+        mints = true;
+        exposes = false;
+        inner = true;
+        positioned = false;
+        closed = false;
+        drive = null;
+      };
+      # A nested tree over definitions at a position: the sets its modules are applied to hold the
+      # position's `name` (`positionArgsAt` of its `prefix`), resolved against the modules' own
+      # definitions by `positionNameOf` only when one states it. A knot, not an argument, because the
+      # argument record is built per child and every field on it is paid per child.
+      knotChildPositioned = knotChild // {
+        positioned = true;
+      };
+      closedChild = closedTree knotChild;
+      closedChildPartial = closedTree (knotChild // { partial = true; });
+      childTree =
+        ra: self: id:
+        let
+          p = self.getHostAt "positions";
+          member = p.member;
+          n = member.nests;
+          m = if p.mode == "called" then n.calledMode else p.mode;
+        in
+        # Each tree branch below passes the group's root, which locates this type's own modules: the nesting
+        # record (`nests`, whose modules `rootOrder` counts) and the top level in the order a located collection
+        # reads it, `rest ++ n.modules`, the authored `n.modules ++ rest` rotated, built where the two halves are
+        # still apart (`moduleClosure` reads it for the modules). Inline at each branch: a let-bound helper is a
+        # thunk on every child.
+        # A MODULE NODE answers its closure entry off the host's position record, as a
+        # container node reads its definitions (arm (B)), and never a tree evaluation.
+        if p.mode == "module" then
+          {
+            inherit (p) _file content srcClass;
+          }
+        else if !(interface.isNesting member) && p.mode == "container" then
+          containerNode self id
+        else if !(interface.isNesting member) then
+          throw "gen-merge: `evalModuleTree': option `${showOption p.loc}': the fold of the tree holding it did not select a nested tree at this position${
+            if isAttrs member then " (it folds as `${member.name or "<unnamed>"}')" else ""
+          }, so this nested tree is a candidate and is never evaluated"
+        # The child of a PARTIAL nesting type (`nests.partial`, lib/types.nix `partialSubmodule`) is driven on a
+        # partial knot, built here so that only a partial child pays for it, and selected as the call's head so
+        # that every other child pays no argument for the choice. With an empty seed too: its declared defaults
+        # are a definition at `mkOptionDefault` there as they are under one empty definition, or the empty
+        # value would beat a later `mkDefault` at the default priority.
+        else if p.defs == [ ] then
+          (if n.partial or false then closedChildPartial else closedChild) m.carried m.inherited (
             {
-              modules = n.modules ++ seeds;
-              # `nests.locOf`, stated beside `declAt`, names the tree's prefix from its one seed's record
-              # and declaration address, so its option locs, messages and `name` render the position the
-              # seed was declared at, not the one the merge gave it. Over several seeds the merge position
-              # stands. Knot identity reads `id`, never `prefix`, so no node moves.
-              prefix =
-                if n ? locOf && builtins.length p.defs == 1 then
-                  n.locOf p.loc {
-                    inherit (builtins.head p.defs) file value;
-                    declAt = builtins.head declAts;
-                  }
-                else
-                  p.loc;
+              inherit (n) modules;
+              inherit (n) coreShortCircuit;
               root =
                 if p.group.root == null then
                   null
@@ -8015,76 +8083,93 @@ let
                   p.group.root
                   // {
                     nests = n;
-                    collected = seeds ++ n.modules;
+                    collected = [ namePlaceholder ] ++ n.modules;
                   };
-              inherit (n) specialArgs check coreShortCircuit;
+              inherit (n.empty) prefix specialArgs check;
             }
             // (if (n.class or null) == null then { } else { inherit (n) class; })
-          )
+          ) self (self.get id knotAttr)
+        # A nesting type that declares `nests.declAt` receives each seed's declaration address
+        # (`seedDeclAts`), in its own call; every other child is built exactly as before, with no `declAt`
+        # attribute and no `if` operand in its `modules`. The chosen call is applied once, outside the
+        # `if`: applied in each branch, every tree pays 48 bytes more. A partial type declares no `declAt`
+        # (lib/types.nix `mkSubmodule`), so the first branch never holds a partial child.
         else
-          let
-            seeds = map (d: n.entry { inherit (d) file value; }) p.defs;
-          in
           (
-            if n.partial or false then
-              evalModuleTreeWith (knotChildPositioned // { partial = true; })
+            if n.declAt or false then
+              let
+                declAts = seedDeclAts.seedsOf ra self id p;
+                seeds = prelude.imap0 (
+                  k: d:
+                  n.entry {
+                    inherit (d) file value;
+                    declAt = builtins.elemAt declAts k;
+                  }
+                ) p.defs;
+              in
+              evalModuleTreeWith knotChildPositioned m.carried m.inherited (
+                {
+                  modules = n.modules ++ seeds;
+                  # `nests.locOf`, stated beside `declAt`, names the tree's prefix from its one seed's record
+                  # and declaration address, so its option locs, messages and `name` render the position the
+                  # seed was declared at, not the one the merge gave it. Over several seeds the merge position
+                  # stands. Knot identity reads `id`, never `prefix`, so no node moves.
+                  prefix =
+                    if n ? locOf && builtins.length p.defs == 1 then
+                      n.locOf p.loc {
+                        inherit (builtins.head p.defs) file value;
+                        declAt = builtins.head declAts;
+                      }
+                    else
+                      p.loc;
+                  root =
+                    if p.group.root == null then
+                      null
+                    else
+                      p.group.root
+                      // {
+                        nests = n;
+                        collected = seeds ++ n.modules;
+                      };
+                  inherit (n) specialArgs check coreShortCircuit;
+                }
+                // (if (n.class or null) == null then { } else { inherit (n) class; })
+              )
             else
-              evalModuleTreeWith knotChildPositioned
+              let
+                seeds = map (d: n.entry { inherit (d) file value; }) p.defs;
+              in
+              (
+                if n.partial or false then
+                  evalModuleTreeWith (knotChildPositioned // { partial = true; })
+                else
+                  evalModuleTreeWith knotChildPositioned
+              )
+                m.carried
+                m.inherited
+                (
+                  {
+                    modules = n.modules ++ seeds;
+                    prefix = p.loc;
+                    root =
+                      if p.group.root == null then
+                        null
+                      else
+                        p.group.root
+                        // {
+                          nests = n;
+                          collected = seeds ++ n.modules;
+                        };
+                    inherit (n) specialArgs check coreShortCircuit;
+                  }
+                  // (if (n.class or null) == null then { } else { inherit (n) class; })
+                )
           )
-            m.carried
-            m.inherited
-            (
-              {
-                modules = n.modules ++ seeds;
-                prefix = p.loc;
-                root =
-                  if p.group.root == null then
-                    null
-                  else
-                    p.group.root
-                    // {
-                      nests = n;
-                      collected = seeds ++ n.modules;
-                    };
-                inherit (n) specialArgs check coreShortCircuit;
-              }
-              // (if (n.class or null) == null then { } else { inherit (n) class; })
-            )
-      )
-        self
-        (self.get id knotAttr);
+            self
+            (self.get id knotAttr);
+    in
+    childTree;
 
-  # The knots an evaluation is driven on, chosen where `evalModuleTreeWith` is bound, so a call
-  # pays no argument for the choice: a root's (the minting knot), a root's whose evaluation is
-  # exposed to this library's suites, and the declaration-only plain knot a type's `declares` reads
-  # (it folds no value, so it holds no child). A child's knot is its own node (`childTree`). `partial`: the
-  # evaluation's declared options fold partially (the realizer's `mergeOption`); only `childTree` sets it.
-  # `closed`: the tree is closed by the name placeholder; only `closedTree` sets it.
-  knotChild = {
-    partial = false;
-    mints = true;
-    exposes = false;
-    inner = true;
-    positioned = false;
-    closed = false;
-    drive = null;
-  };
-  # A nested tree over definitions at a position: the sets its modules are applied to hold the
-  # position's `name` (`positionArgsAt` of its `prefix`), resolved against the modules' own
-  # definitions by `positionNameOf` only when one states it. A knot, not an argument, because the
-  # argument record is built per child and every field on it is paid per child.
-  knotChildPositioned = knotChild // {
-    positioned = true;
-  };
-  knotNested = {
-    partial = false;
-    mints = false;
-    exposes = false;
-    inner = false;
-    positioned = false;
-    closed = false;
-    drive = driveKnot;
-  };
   knotRoot = {
     partial = false;
     mints = true;
@@ -8093,9 +8178,6 @@ let
     positioned = false;
     closed = false;
     drive = driveKnotMinting false;
-  };
-  knotRootPositioned = knotRoot // {
-    positioned = true;
   };
   # THE ONE WAY a tree is closed by the name placeholder: its module set gains `namePlaceholder` last and its knot
   # states it, in one act, so `_own.holds` reads the knot and compares no module value.
@@ -8110,17 +8192,6 @@ let
     carried: inherited: r:
     evalModuleTreeWith k carried inherited (r // { modules = r.modules ++ [ namePlaceholder ]; });
   closedRoot = closedTree knotRoot;
-  closedChild = closedTree knotChild;
-  closedChildPartial = closedTree (knotChild // { partial = true; });
-  knotExposed = {
-    partial = false;
-    mints = true;
-    exposes = true;
-    inner = false;
-    positioned = false;
-    closed = false;
-    drive = driveKnotMinting true;
-  };
 
   # ── evalModuleTree — one call = one `evalModules`, one knot on the one evaluator ──────
   # `carried`: whether this evaluation's `undeclared` report is read. `inherited`: whether a tree
@@ -10841,12 +10912,36 @@ let
   # The published door's engine: a ROOT evaluation, which mints its nested positions.
   evalModuleTreeUnchecked = evalModuleTreeWith knotRoot true false;
   # The same, with the gen-scope evaluation on the result as `_evaluation` (this library's suites).
-  evalModuleTreeExposed = evalModuleTreeWith knotExposed true false;
+  evalModuleTreeExposed =
+    let
+      knotExposed = {
+        partial = false;
+        mints = true;
+        exposes = true;
+        inner = false;
+        positioned = false;
+        closed = false;
+        drive = driveKnotMinting true;
+      };
+    in
+    evalModuleTreeWith knotExposed true false;
   # The root evaluation, and a NESTED one made by a nesting type's called fold (`lib/types.nix`
   # `submodule`), which mints nothing because its tree is a position of the evaluation that holds it,
   # each over a module set its caller closes with the name placeholder.
   evalModuleTreeClosed = closedRoot true false;
-  evalModuleTreeNestedClosed = closedTree knotNested true false;
+  evalModuleTreeNestedClosed =
+    let
+      knotNested = {
+        partial = false;
+        mints = false;
+        exposes = false;
+        inner = false;
+        positioned = false;
+        closed = false;
+        drive = driveKnot;
+      };
+    in
+    closedTree knotNested true false;
 
   # The published door is OPTIONS FIRST, `modules` LAST: the closed options
   # set is a `prelude.door`, refused by name and catchably at `evalModuleTree opts`'s own WHNF, so
