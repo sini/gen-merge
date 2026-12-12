@@ -841,8 +841,8 @@
           done
           # ADR-0032 over ADR-0039 THE MEET: one option redeclared n times through the `mkOptionType` door, each declaration a
           # distinct value, so the fold's debt grows one form per declaration. Every later step owes every form, and decides
-          # what it owes from facts the debt carries beside each form (its one-value key, whether it owes a `verify`), never
-          # by re-walking the debt. So calls and thunks are LINEAR in n: the second difference over n = 16, 32, 64,
+          # what it owes from the one-value key the debt carries beside each form, and asks whether any owes a `verify` by
+          # primop, never by re-walking the debt. So calls and thunks are LINEAR in n: the second difference over n = 16, 32, 64,
           # c64 - 3 c32 + 2 c16, is 0 for any linear count and 1536 a for a n^2 term (re-walking the debt reads 7680 calls and
           # 10752 thunks). Bytes keep a quadratic residual, the debt's lists copied by `++` at each append (each step's
           # list is one form longer); it is ratcheted at the landed figure, per evaluator. An optimization lowers it.

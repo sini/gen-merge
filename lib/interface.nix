@@ -7230,11 +7230,8 @@ let
   # A redeclared option accepts a definition only where EVERY declared check accepts it. `meetOf j os`
   # is the join `j` (the carrier: its fold, name, functor) restricted by each check in `os`, published as
   # a witnessed rewrite (`check` is not `_checkWitness`), so every later step sees it as owed.
-  meetOf = j: os: meetOfOwing j os (builtins.any metWith.anything.owesVerify os);
-  # `meetOf` with its verify gate's answer handed in: `anyVerify` is `builtins.any metWith.anything.owesVerify os`, which a
-  # debt step carries beside its debt (`metWith.anything.elemsOf`) rather than re-scanning it
-  meetOfOwing =
-    j: os: anyVerify:
+  meetOf =
+    j: os:
     let
       fold = j.mergeDefs or (importedRawFold j);
       # each check in its cheapest callable form: a witness record's function, not its functor
@@ -7405,9 +7402,14 @@ let
       ids = metIdentity j (metWith.anything.freeformLeaf os) { } met;
     in
     # a `verify` no completion's check states: a foreign operand's, or a gen `//` copy's that replaced its completion's
-    # (`replacesVerify`). A definition alone is not the value it refines. The test is `metWith.anything.owesVerify`,
-    # asked by the caller (`anyVerify`) and here in `vf`, which only the verified record binds
-    if !anyVerify then
+    # (`replacesVerify`). A definition alone is not the value it refines. The test is spelled inline
+    # here and in `vf`, which only the verified record binds: a binding in this `let` is paid by every meet (ADR-0032).
+    # An operand stating no `verify` owes none, so where none states one (`catAttrs`, a primop) the operands are not
+    # walked: a fold's debt of forms stating none (a door over a nixpkgs type) costs no lambda per form at every step
+    if
+      builtins.catAttrs "verify" os == [ ]
+      || !(builtins.any (o: o ? verify && (!(o ? typeMergeRel) || replacesVerify o)) os)
+    then
       met
     else
       let
@@ -7417,7 +7419,7 @@ let
           v:
           builtins.foldl' (
             e: o:
-            if e != null || !(metWith.anything.owesVerify o) then
+            if e != null || !(o ? verify && (!(o ? typeMergeRel) || replacesVerify o)) then
               e
             else
               (
@@ -7652,7 +7654,8 @@ let
             if rewrites != null && rewrites ? bNames then
               !(builtins.elem completeExport rewrites.bNames.completedLeaves)
               && !(builtins.elem completeExport rewrites.keys)
-              && !(builtins.elem completeExport rewrites.bNames.mkBeforeKeys)
+              # each listed form's one-value key, stored at its one append (`metWith.anything.elemsOf`)
+              && !(builtins.elem completeExport (rewrites.bNames.mkBeforeKeys or [ ]))
 
             else if rewrites != null && rewrites ? exports then
               builtins.all (k: completeExport != k) rewrites.exports
@@ -7703,7 +7706,30 @@ let
             else if rewrites == null || !(rewrites ? own) then
               rel notM
             else if rewrites ? bNames then
-              debt.owed ++ owedOwn
+              metWith.anything.refuseUnreconciledMint meets m mayOwe (
+                rewrites != null && !(m ? typeMergeRel)
+              ) os completeExport rewrites.bNames
+              # the step's own operands relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
+              ++ builtins.concatLists (
+                builtins.genList (
+                  i:
+                  let
+                    o = elemAt rewrites.own i;
+                    c = if rewrites ? oc then elemAt rewrites.oc i else null;
+                  in
+                  if (meets != false || mayOwe o) && completeExport != elemAt rewrites.keys i then
+                    [
+                      (
+                        if fresh && (if c == null then widens o else !c.same && c.holds) then
+                          metWith.anything.witnessedCheck m o
+                        else
+                          o
+                      )
+                    ]
+                  else
+                    [ ]
+                ) (length rewrites.own)
+              )
             else
               builtins.concatLists (
                 builtins.genList (
@@ -7719,39 +7745,6 @@ let
                   if meets == false then filter mayOwe rewrites.own else rewrites.own
                 )
               );
-          # a debt step's operands: the debt node's (`refuseUnreconciledMint`, which also answers whether any owes a `verify`;
-          # `allOwe`: every form is owed by `mayOwe`, the thread being non-null and the join stating no relation), then the
-          # step's own, relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
-          debt = metWith.anything.refuseUnreconciledMint meets m mayOwe (
-            rewrites != null && !(m ? typeMergeRel)
-          ) os completeExport rewrites.bNames;
-          owedOwn = builtins.concatLists (
-            builtins.genList (
-              i:
-              let
-                o = elemAt rewrites.own i;
-                c = if rewrites ? oc then elemAt rewrites.oc i else null;
-              in
-              if (meets != false || mayOwe o) && completeExport != elemAt rewrites.keys i then
-                [
-                  (
-                    if fresh && (if c == null then widens o else !c.same && c.holds) then
-                      metWith.anything.witnessedCheck m o
-                    else
-                      o
-                  )
-                ]
-              else
-                [ ]
-            ) (length rewrites.own)
-          );
-          # `meetOf`'s verify gate over `once`: a debt step's answer is carried with its debt, so no step re-scans it. `once`
-          # owes a `verify` exactly where `owed` does: the operand it drops has the one-value key, so the record, of the other
-          anyVerify =
-            if !(rewrites ? tag) && rewrites != null && rewrites ? own && rewrites ? bNames then
-              debt.anyVerify || builtins.any metWith.anything.owesVerify owedOwn
-            else
-              builtins.any metWith.anything.owesVerify once;
           once =
             if
               length owed == 2
@@ -7799,7 +7792,7 @@ let
           # carrier's, and never refused for a refusal of a declaration's spelling, which a
           # served pair would move from served to refused (ADR-0039, parity rule (2)).
           let
-            met = meetOfOwing m once anyVerify;
+            met = meetOf m once;
             kept =
               if answers != null then
                 # main's own selection over what its step met: owed (`mayOwe`, the meet not holding), never the join
@@ -8022,7 +8015,7 @@ let
           in
           if kept == [ ] then met else h
         else
-          meetOfOwing m once anyVerify;
+          meetOf m once;
     # a step owing `rewrites` exports the answers its relation already met with them, so `mergeTypesBy` meets only a bare join
     # `replaced` is a field-name tag on a type-or-wrapper union, read only by `declaredPair`: a foreign type carrying a
     # `replaced` attribute would be misread there (no such input is known)
@@ -8044,9 +8037,6 @@ let
       # states no relation (a carrier with no payload compares witnesses per declaration, as `metWith` does). Any other
       # declaration (a hold, a rewrite, a role-carrying relation, a replaced `verify`) stays a listed operand (`mkBefore`),
       # met as before.
-      # an operand owing a `verify` no completion's check states (a foreign operand's, or a gen `//` copy's that replaced its
-      # completion's, `replacesVerify`): read on the met record's merged value (`meetOf`'s `vf`, `lint`)
-      owesVerify = o: o ? verify && (!(o ? typeMergeRel) || replacesVerify o);
       completeType =
         o:
         let
@@ -8063,7 +8053,7 @@ let
         if !(o ? __stockCheck) then d else (v: d v || !(direct o.__stockCheck v));
       lint =
         o:
-        if metWith.anything.owesVerify o then
+        if o ? verify && (!(o ? typeMergeRel) || replacesVerify o) then
           let
             st =
               if o ? __stockCheck then
@@ -8143,9 +8133,6 @@ let
         exact = metWith.anything.linkset;
         minPrio = metWith.anything.linkset;
         mkBefore = [ ];
-        # beside `mkBefore`, extended at its one append (`elemsOf`): each form's one-value key, and whether any form owes a `verify`
-        mkBeforeKeys = [ ];
-        mkBeforeVerify = false;
         pending = [ ];
         lifted = null;
         base = null;
@@ -8209,10 +8196,11 @@ let
           d
           // (
             if k == "mkBefore" then
+              # beside each listed form, its one-value key, the expression the meet compares, computed once here rather
+              # than at every later step (`mkBeforeKeys`: absent on a node with no listed form, read as `or [ ]`)
               {
                 mkBefore = d.mkBefore ++ [ x ];
-                mkBeforeKeys = d.mkBeforeKeys ++ [ (closuresFirst [ x ] x) ];
-                mkBeforeVerify = d.mkBeforeVerify || metWith.anything.owesVerify x;
+                mkBeforeKeys = (d.mkBeforeKeys or [ ]) ++ [ (closuresFirst [ x ] x) ];
               }
             else
               {
@@ -8276,24 +8264,22 @@ let
                 (if (m._checkWitness or null) == null then [ ] else refuseParametricMerge set minPrio)
               else
                 filter keep set.collisions;
-            parts =
-              (if d.plain.n == 0 then [ ] else refuseParametricMerge d.plain false)
-              ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
-              ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true);
-            # `keep` decided for every listed form at once where the join's own facts settle it: each is owed (`allOwe`, or a
-            # relation's own word) and none has the join's one-value key. Then the listed forms are owed as they stand, the
-            # same list in the same order as `filter keep`, and whether any owes a `verify` is the node's
-            decided =
-              (meets != false || allOwe)
-              && (vocabularyDefect == null || !(builtins.elem vocabularyDefect d.mkBeforeKeys));
-            listed = if decided then d.mkBefore else filter keep d.mkBefore;
           in
-          {
-            owed = parts ++ listed;
-            anyVerify =
-              builtins.any metWith.anything.owesVerify parts
-              || (if decided then d.mkBeforeVerify else builtins.any metWith.anything.owesVerify listed);
-          };
+          (if d.plain.n == 0 then [ ] else refuseParametricMerge d.plain false)
+          ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
+          ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true)
+          # the listed forms owed whole where the join's own facts decide `keep` for every one: each is owed (a relation's
+          # own word, or `allOwe`: the thread is non-null and the join states no relation, so `mayOwe` holds of every
+          # operand) and none has the join's one-value key. That is `filter keep d.mkBefore`, the same list in the same order
+          ++ (
+            if
+              (meets != false || allOwe)
+              && (vocabularyDefect == null || !(builtins.elem vocabularyDefect (d.mkBeforeKeys or [ ])))
+            then
+              d.mkBefore
+            else
+              filter keep d.mkBefore
+          );
       # the debt node `d`, holding a pending declaration, met by the join `m`: each pending tree `m` widens is relativised
       # there, once and for good (ADR-0039 THE MEET, "relativised once, at the join that widens it"): every one widened, the
       # widened view, pending-free; some, the entries since the first pending one refolded with those trees' entries

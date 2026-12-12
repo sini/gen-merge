@@ -1,7 +1,7 @@
 # One option redeclared through the `mkOptionType` door: WHICH check refuses, by its message (ADR-0039 THE MEET, ADR-0025
 # item 1). Each declaration is its own `mkOptionType` call, so the fold's debt grows one form per declaration and every
-# later step owes every form. The step decides what it owes from facts carried beside each form, so these cells pin that
-# the owed set, its ORDER and its `verify` gate are main's (`tests/redeclared-door-owed.nix` holds the served values).
+# later step owes every form. The step decides what it owes from keys carried beside each form, and its `verify` gate
+# by a primop presence test, so these cells pin that the owed set, its ORDER and its `verify` gate are main's (`tests/redeclared-door-owed.nix` holds the served values).
 #
 # - A rejecting `addCheck` at the listed positions of eight: refused with the meet's own message.
 # - A foreign `int // { verify }` beside door declarations, rejecting 2 at the listed positions: the message names the

@@ -1,13 +1,12 @@
 # One option redeclared through the `mkOptionType` door owes every declared check (ADR-0039 THE MEET). Each declaration is
 # its own `mkOptionType` call, so the fold's debt grows one form per declaration, and each step decides what it owes from
-# facts carried beside each form (`interface.nix` `metWith.anything.elemsOf`): its one-value key and whether it owes a
-# `verify`. The messages are `../tests-error-redeclared-door.nix`'s.
+# facts carried beside each form (`interface.nix` `metWith.anything.elemsOf`): its one-value key. The messages are `../tests-error-redeclared-door.nix`'s.
 #
 # - Served values: n declarations, every one `int` except position k, which rejects 2; definition 2. Served only where
 #   nothing is planted (k = 0); a step dropping a debt form serves 2 at a planted k.
 # - The stored key: a step owing its listed forms whole tests the join's one-value key against the keys stored beside them,
 #   where main compares `closuresFirst [ o ] o` per form. The two agree because the key stored is that expression over the
-#   very form appended, in the same update as the append, and nothing else writes the keys. No fixture here reaches a join
+#   very form appended, in the same update as the append, and nothing else writes the keys (the empty node states none). No fixture here reaches a join
 #   whose key IS a debt form's, so this cell, not a value, pins that arm.
 {
   genMerge,
@@ -91,12 +90,12 @@ in
       };
       test-the-stored-key-is-the-appended-forms-own = {
         expr = {
-          append = count "mkBefore = d\\.mkBefore [+][+] \\[ x ];\n *mkBeforeKeys = d\\.mkBeforeKeys [+][+] \\[ \\(closuresFirst \\[ x ] x\\) ];\n";
+          append = count "mkBefore = d\\.mkBefore [+][+] \\[ x ];\n *mkBeforeKeys = \\(d\\.mkBeforeKeys or \\[ ]\\) [+][+] \\[ \\(closuresFirst \\[ x ] x\\) ];\n";
           writers = count "mkBeforeKeys = ";
         };
         expected = {
           append = 1;
-          writers = 2;
+          writers = 1;
         };
       };
     };
