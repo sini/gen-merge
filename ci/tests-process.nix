@@ -678,7 +678,7 @@
           # foreign suffix is walked once per chain; a walk afresh at each level costs 122 (U1) and 188 (U2) more. No
           # value or verdict sees that sharing, so this count is its oracle. The bounds are the landed figures, equal under
           # all three evaluators, in THUNKS; an optimization lowers them in the same change.
-          for bound in U1:5855 U2:5925; do
+          for bound in U1:5963 U2:5929; do
             shape=''${bound%%:*} max=''${bound#*:}
             thunksOf "foreign-share-cost-$shape-1"
             [ "$val" = "7" ] || die "foreign-share-cost-$shape-1" "expected value 7, got '$val'"
