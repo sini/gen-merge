@@ -644,37 +644,6 @@ let
       ];
     };
   };
-  # The leaf rows by the digest of the leaf each stands for, bound once. A vocabulary lacking a leaf
-  # or minting none for it reaches no row through it, and neither does one lacking a row's MEMBER or
-  # minting none for it: the row is never formed, so the leaf publishes under its own name.
-  mintOfLeaf = k: (types.${k} or { }).__mint.minted or null;
-  leafEmbeddings = builtins.listToAttrs (
-    prelude.concatMap
-      (
-        k:
-        let
-          d = mintOfLeaf k;
-        in
-        if
-          builtins.isString d
-          && builtins.all (m: builtins.isString (mintOfLeaf m)) (embeddings.${k}.members or [ ])
-        then
-          [
-            {
-              name = d;
-              value = embeddings.${k};
-            }
-          ]
-        else
-          [ ]
-      )
-      [
-        "string"
-        "path"
-        "pathLike"
-        "number"
-      ]
-  );
   # A row whose parameters are TYPES (`members`: the vocabulary's leaves it is a union of) states
   # them at the completion, over the completed leaves `completed`, under the alternatives role's
   # payload key; every other row is its own. A members row therefore answers `? params` too, with
@@ -714,69 +683,111 @@ let
   # The stamp is asked only of a record whose mint IS a leaf's. Read by the leaf completion
   # (`default.nix` `completeExport`) and by the join witness (`joinRenames`).
   embedsOf =
-    t:
-    if t ? carries then
-      null
-    else
-      let
-        r = leafEmbeddings.${t.__mint.minted or ""} or null;
-      in
-      # the record its completion produced (its stamp holds), or a `//` copy of it restating only
-      # NAME-CARRIED fields (`exportClasses.nameCarried`, the fields a delta may restate, translating
-      # nothing: the nixpkgs idiom `t // { description = …; }`), whose stamp holds once those are read
-      # off its completion. Its check, fold and relation are its completion's, so it reaches the row
-      # its mint does; a copy changing any other field (`verify`, `check`, a mint) does not.
-      if
-        r != null
-        && builtins.isFunction (t.__typeSelf or null)
-        && (
-          stampOk t
-          || stampOk (
-            builtins.removeAttrs t exportClasses.nameCarried
-            // builtins.intersectAttrs (builtins.listToAttrs (
-              map (n: {
-                name = n;
-                value = null;
-              }) exportClasses.nameCarried
-            )) (t.__typeSelf null)
-          )
-        )
-      then
-        r
-      else
-        null;
-  # A completed record's mint, `null` for any other: the leaf identity a row's TYPE-valued
-  # parameter is decided by (ADR-0034's MINTED regime), read under the completion stamp exactly as
-  # `embedsOf` reads a leaf's, so a raw `//` copy keeping its base's mark reaches none. The stamp
-  # detects a raw copy and a copy re-completed through the published `defineType`, which keeps the
-  # stale stamp a copy arrives with (`keepStamp`).
-  completedMintOf =
-    t:
     let
-      d = (t.__mint or { }).minted or null;
+      # The leaf rows by the digest of the leaf each stands for, bound once. A vocabulary lacking a leaf
+      # or minting none for it reaches no row through it, and neither does one lacking a row's MEMBER or
+      # minting none for it: the row is never formed, so the leaf publishes under its own name.
+      leafEmbeddings =
+        let
+          mintOfLeaf = k: (types.${k} or { }).__mint.minted or null;
+        in
+        builtins.listToAttrs (
+          prelude.concatMap
+            (
+              k:
+              let
+                d = mintOfLeaf k;
+              in
+              if
+                builtins.isString d
+                && builtins.all (m: builtins.isString (mintOfLeaf m)) (embeddings.${k}.members or [ ])
+              then
+                [
+                  {
+                    name = d;
+                    value = embeddings.${k};
+                  }
+                ]
+              else
+                [ ]
+            )
+            [
+              "string"
+              "path"
+              "pathLike"
+              "number"
+            ]
+        );
+      embedsOf =
+        t:
+        if t ? carries then
+          null
+        else
+          let
+            r = leafEmbeddings.${t.__mint.minted or ""} or null;
+          in
+          # the record its completion produced (its stamp holds), or a `//` copy of it restating only
+          # NAME-CARRIED fields (`exportClasses.nameCarried`, the fields a delta may restate, translating
+          # nothing: the nixpkgs idiom `t // { description = …; }`), whose stamp holds once those are read
+          # off its completion. Its check, fold and relation are its completion's, so it reaches the row
+          # its mint does; a copy changing any other field (`verify`, `check`, a mint) does not.
+          if
+            r != null
+            && builtins.isFunction (t.__typeSelf or null)
+            && (
+              stampOk t
+              || stampOk (
+                builtins.removeAttrs t exportClasses.nameCarried
+                // builtins.intersectAttrs (builtins.listToAttrs (
+                  map (n: {
+                    name = n;
+                    value = null;
+                  }) exportClasses.nameCarried
+                )) (t.__typeSelf null)
+              )
+            )
+          then
+            r
+          else
+            null;
     in
-    if isAttrs t && builtins.isString d && builtins.isFunction (t.__typeSelf or null) && stampOk t then
-      d
-    else
-      null;
+    embedsOf;
   # Two member lists agree position by position, each pair by its minted identity; pointer
   # equality is that regime's fast path (an equal record has an equal stamped mint), never a second
   # regime. A member with no mint (a foreign leaf) agrees with none of gen's.
   membersAgree =
-    xs: ys:
-    isList xs
-    && isList ys
-    && length xs == length ys
-    && prelude.all (
-      i:
-      let
-        x = elemAt xs i;
-        y = elemAt ys i;
-        dx = completedMintOf x;
-        dy = completedMintOf y;
-      in
-      x == y || (dx != null && dy != null && dx == dy)
-    ) (prelude.genList (i: i) (length xs));
+    let
+      # A completed record's mint, `null` for any other: the leaf identity a row's TYPE-valued
+      # parameter is decided by (ADR-0034's MINTED regime), read under the completion stamp exactly as
+      # `embedsOf` reads a leaf's, so a raw `//` copy keeping its base's mark reaches none. The stamp
+      # detects a raw copy and a copy re-completed through the published `defineType`, which keeps the
+      # stale stamp a copy arrives with (`keepStamp`).
+      completedMintOf =
+        t:
+        let
+          d = (t.__mint or { }).minted or null;
+        in
+        if isAttrs t && builtins.isString d && builtins.isFunction (t.__typeSelf or null) && stampOk t then
+          d
+        else
+          null;
+      membersAgree =
+        xs: ys:
+        isList xs
+        && isList ys
+        && length xs == length ys
+        && prelude.all (
+          i:
+          let
+            x = elemAt xs i;
+            y = elemAt ys i;
+            dx = completedMintOf x;
+            dy = completedMintOf y;
+          in
+          x == y || (dx != null && dy != null && dx == dy)
+        ) (prelude.genList (i: i) (length xs));
+    in
+    membersAgree;
   # The embedded payload: the role's key beside the embedding's fixed parameters. The one source for
   # the export's published payload and for the join (`joinCarriedInStatedRelation`).
   embeddedPayload =
@@ -1482,59 +1493,6 @@ let
       else
         null;
   # ── WHICH DECLARED POSITION AN ELEMENT A FOREIGN REBUILD HANDS BACK IS FOLDED AT ──────────────────
-  # A foreign rebuild hands each element back as the record its `substSubModules` closes over, from
-  # before any refinement, so the refinement the element owes is found by its witness on the declared
-  # side. Every `sameValue.foreignForwarding` row forwards to ONE role (`forwardStep`'s foreign arm),
-  # so along a chain of such rows the element's position is a function of the container alone: the
-  # first witnessed record the chain reaches is the one declared at the element's own position, at
-  # any depth. `null` where the chain leaves the table (an unrecognised record, `attrTag`, a gen
-  # container), reaches another witness, or exhausts the fuel: no position is attributed, and nothing
-  # is refused here.
-  attributedAt =
-    fuel: e: d:
-    if !(isAttrs d) then
-      null
-    else if d ? _checkWitness then
-      (if d._checkWitness == e._checkWitness then d else null)
-    else if fuel <= 0 then
-      null
-    else
-      let
-        st = forwardStep d;
-      in
-      if st != null && st ? row then attributedAt (fuel - 1) e st.element else null;
-  # The refinement carried on an element of container `t` by its witness alone: the first declared
-  # record among `t`'s direct positions that `e`'s witness names and whose `check` is rewritten.
-  carriedElement =
-    t: e: fold:
-    let
-      nt = t.nestedTypes or { };
-      declared = prelude.attrValues nt ++ (if t ? elemType then [ t.elemType ] else [ ]);
-      rewritten = filter (
-        d: isAttrs d && d ? _checkWitness && d._checkWitness == e._checkWitness && rewritesCheck d
-      ) declared;
-    in
-    if e ? _checkWitness && rewritten != [ ] then checkedFold (head rewritten) fold else fold;
-  # The refinement an element of foreign container `t` owes, carried on its fold: the check declared
-  # at the element's own position where the chain attributes one (`attributedAt`), else
-  # `carriedElement`'s. The walk is read once per application to `(t, e)`, outside the fold's
-  # per-call arguments.
-  # ★ AN OPEN DEFECT, NOT A PRICE (the owner's parity-defect rule, 2026-10-09, rule 1): where the
-  # chain is not attributed (a container with two or more positions outside the table), one witness
-  # names every position holding the record, so `carriedElement` applies the first refined one's
-  # check to an element folded at any of them: a refusal at a position that owes none, and silence
-  # at a refined position below the container's direct ones. Neither is accepted semantics.
-  refinedFold =
-    t: e: fold:
-    let
-      a = if e ? _checkWitness then attributedAt importedTypeWalkFuel e t else null;
-    in
-    if a == null then
-      carriedElement t e fold
-    else if rewritesCheck a then
-      checkedFold a fold
-    else
-      fold;
   # Does a type forward its `getSubModules` to a nesting type's module set: a chain of forwarding steps
   # (`forwardStep`, a gen container's or a stock one's) ending at a nesting type? nixpkgs locates a module
   # set only there (`mergeOptionDecls`), and a union forwards none (`either', `oneOf'). Walked by steps,
@@ -1642,29 +1600,33 @@ let
   # read: the record's own field is called, the class the walk read before.
   # Only a `false` verdict takes the rebuild, the builtin tested first, as `importedOwnSubstructure`
   # guards its rewritten rebuild: a chain the verdict's fuel does not reach is applied as given.
-  importedWalkFile = "<unknown-file>";
   importedWalkDeclares =
-    t: sub:
-    # a stated `substructure` first, binding nothing: a gen record or a door copy pays the call alone
-    if t ? substructure then
-      sub.declares
-    else if !((t.getSubOptions or null) ? __functor) then
-      sub.declares
-    else if (prelude.applicability t.getSubOptions).verdict != false then
-      sub.declares
-    else
-      let
-        rebuilt = sub.rebuild (
-          map (m: {
-            _file = importedWalkFile;
-            imports = [ m ];
-          }) sub.modules
-        );
-      in
-      if isAttrs rebuilt && (rebuilt ? substructure || isFunction (rebuilt.getSubOptions or null)) then
-        (importedSubstructure rebuilt).declares
-      else
-        sub.declares;
+    let
+      importedWalkFile = "<unknown-file>";
+      importedWalkDeclares =
+        t: sub:
+        # a stated `substructure` first, binding nothing: a gen record or a door copy pays the call alone
+        if t ? substructure then
+          sub.declares
+        else if !((t.getSubOptions or null) ? __functor) then
+          sub.declares
+        else if (prelude.applicability t.getSubOptions).verdict != false then
+          sub.declares
+        else
+          let
+            rebuilt = sub.rebuild (
+              map (m: {
+                _file = importedWalkFile;
+                imports = [ m ];
+              }) sub.modules
+            );
+          in
+          if isAttrs rebuilt && (rebuilt ? substructure || isFunction (rebuilt.getSubOptions or null)) then
+            (importedSubstructure rebuilt).declares
+          else
+            sub.declares;
+    in
+    importedWalkDeclares;
 
   # The rebuild of a nesting type for an option-group declared beneath it (nixpkgs'
   # `optionTreeToOption`): the type over the group's module, stating no `specialArgs`, as nixpkgs'
@@ -2070,26 +2032,6 @@ let
     else
       [ ];
 
-  # What a record's functor payload OFFERS to merge on as an element or members; `[ ]` for a record
-  # with `carries`. Read only where `declaredWrapped` is empty, and only to
-  # JUDGE the offer: the walk below refuses a record offering a type that declares a gen nesting type
-  # while stating none (OQ1 arm (ii-a), *defaulted, reversible*), and never takes the offer as a
-  # declaration.
-  payloadOffered =
-    t:
-    let
-      payload = (t.functor or { }).payload or null;
-      role = payloadRole payload;
-    in
-    if t ? carries then
-      [ ]
-    else if role == "element" then
-      [ payload.elemType ]
-    else if role == "alternatives" then
-      payload.elemType
-    else
-      [ ];
-
   # ★ THE DECLARED OPT-OUT (S2, RULED (i) with the escape hatch, 2026-09-27; the
   # pattern is ADR-0023's "declared opt-out as the interim"). An author states the answer the walk
   # below cannot reach by setting `declaresNesting = false` on the foreign type — the container or
@@ -2131,49 +2073,81 @@ let
   # merges on (the 2026-09-25 ruling), so it declares nothing; its own fold would then evaluate the
   # nested tree standalone, and nothing in the record says so.
   declaresNestingAt =
-    door: loc: root:
     let
-      go =
-        fuel: t:
-        if !(isAttrs t) then
-          false
-        else if t ? declaresNesting then
-          (
-            let
-              marker = declaresNestingMarkerRefusal t;
-            in
-            if marker == null then false else throw marker
-          )
-        else if isNesting t then
-          true
+      # What a record's functor payload OFFERS to merge on as an element or members; `[ ]` for a record
+      # with `carries`. Read only where `declaredWrapped` is empty, and only to
+      # JUDGE the offer: the walk below refuses a record offering a type that declares a gen nesting type
+      # while stating none (OQ1 arm (ii-a), *defaulted, reversible*), and never takes the offer as a
+      # declaration.
+      payloadOffered =
+        t:
+        let
+          payload = (t.functor or { }).payload or null;
+          role = payloadRole payload;
+        in
+        if t ? carries then
+          [ ]
+        else if role == "element" then
+          [ payload.elemType ]
+        else if role == "alternatives" then
+          payload.elemType
         else
-          let
-            wrapped = declaredWrapped t;
-          in
-          if wrapped == [ ] then
-            # presence first, inline: the walk ends at every leaf here, and the judging is paid only
-            # where a payload offers an element at all
-            (
-              if
-                ((t.functor or { }).payload or null) ? elemType && prelude.any (go (fuel - 1)) (payloadOffered t)
-              then
-                throw (nestingOfferRefusal door loc t)
+          [ ];
+      # The offer refusal's text (OQ1 arm (ii-a)): a record stating no element whose functor payload
+      # offers one that declares a gen nesting type, raised inside the walk with its caller's door.
+      nestingOfferRefusal =
+        door: loc: t:
+        "${doorAt door loc}the option type `${nameOf t}' offers a type declaring a gen nesting type to merge on "
+        + "(its functor payload's `elemType') but states no element it carries; a payload says what a "
+        + "type merges on, not what it carries, so its fold would evaluate the nested tree standalone "
+        + "and nothing would say so. State the element in `nestedTypes.elemType' or a top-level "
+        + "`elemType', or state `declaresNesting = false' on the type and take that stated price";
+      declaresNestingAt =
+        door: loc: root:
+        let
+          go =
+            fuel: t:
+            if !(isAttrs t) then
+              false
+            else if t ? declaresNesting then
+              (
+                let
+                  marker = declaresNestingMarkerRefusal t;
+                in
+                if marker == null then false else throw marker
+              )
+            else if isNesting t then
+              true
+            else
+              let
+                wrapped = declaredWrapped t;
+              in
+              if wrapped == [ ] then
+                # presence first, inline: the walk ends at every leaf here, and the judging is paid only
+                # where a payload offers an element at all
+                (
+                  if
+                    ((t.functor or { }).payload or null) ? elemType && prelude.any (go (fuel - 1)) (payloadOffered t)
+                  then
+                    throw (nestingOfferRefusal door loc t)
+                  else
+                    false
+                )
+              else if fuel <= 0 then
+                throw (
+                  "gen-merge: cannot decide whether the option type `${nameOf root}' declares a gen nesting "
+                  + "type as an element: its type structure nests deeper than the walk's fuel ("
+                  + toString importedTypeWalkFuel
+                  + "), as a self-referential element does. Wrap the element in a recognised container "
+                  + "(attrsOf, lazyAttrsOf, listOf, nullOr, either, oneOf), declare no gen nesting element, "
+                  + "or state the answer with `declaresNesting = false' on the type"
+                )
               else
-                false
-            )
-          else if fuel <= 0 then
-            throw (
-              "gen-merge: cannot decide whether the option type `${nameOf root}' declares a gen nesting "
-              + "type as an element: its type structure nests deeper than the walk's fuel ("
-              + toString importedTypeWalkFuel
-              + "), as a self-referential element does. Wrap the element in a recognised container "
-              + "(attrsOf, lazyAttrsOf, listOf, nullOr, either, oneOf), declare no gen nesting element, "
-              + "or state the answer with `declaresNesting = false' on the type"
-            )
-          else
-            prelude.any (go (fuel - 1)) wrapped;
+                prelude.any (go (fuel - 1)) wrapped;
+        in
+        go importedTypeWalkFuel root;
     in
-    go importedTypeWalkFuel root;
+    declaresNestingAt;
   declaresNesting = declaresNestingAt null null;
 
   # ── RE-HOMING: A STOCK FOREIGN CONTAINER, RECOGNISED (F2 elaboration, RULED "take (i)") ───────
@@ -2202,84 +2176,137 @@ let
   # (asking `canNest` first would let a record stating `str` over a nesting payload fold standalone,
   # silently). A stock record states one value in both places (`rehomeAgreed`).
   importedRehomeAt =
-    door: loc: t:
     let
-      name = (t.functor or { }).name or null;
+      # A recognition `r` of `t`, or the disagreement refusal where its payload offers another element
+      # than the carrying spelling states. Two elements are the same type when their `check` and `merge`
+      # are the same closures: a stock record states one value in both places, so the two are
+      # pointer-equal there, and two separate constructions differ. Only those two slots are compared,
+      # never the records whole: `==` on two distinct type records forces every attribute, and a
+      # self-referential `description` (nixpkgs' `types.json` shape) then recurses uncatchably; a
+      # compared record's `type` would be forced as well. `closuresOf` is not used here: it filters the
+      # export fields by `isFunction`, which forces that same `description`.
+      rehomeAgreed =
+        let
+          # The re-homing disagreement's text (OQ2 arm (b)): the record, both statements, and the way out.
+          rehomeDisagreementRefusal =
+            door: loc: t:
+            "${doorAt door loc}the option type `${nameOf t}' states "
+            + (if (statedRoles t) ? alternatives then "its members" else "its element")
+            + " in a carrying spelling and offers a different one to merge on in its functor payload's "
+            + "`elemType'; it would carry one type and merge on another, so no reading of it is the type it "
+            + "states. State the same type in both";
+          rehomeAgreed =
+            door: loc: t: r:
+            if door == recognitionDoor then
+              r
+            else
+              let
+                slots =
+                  x:
+                  builtins.intersectAttrs {
+                    check = null;
+                    merge = null;
+                  } x;
+                same = a: b: isAttrs a && isAttrs b && (slots a == slots b);
+                offered = t.functor.payload.elemType;
+              in
+              if
+                (
+                  if r ? alternatives then
+                    isList offered
+                    && length offered == 2
+                    && same (elemAt offered 0) (elemAt r.alternatives 0)
+                    && same (elemAt offered 1) (elemAt r.alternatives 1)
+                  else
+                    same offered r.element
+                )
+              then
+                r
+              else
+                throw (rehomeDisagreementRefusal door loc t);
+        in
+        rehomeAgreed;
+      importedRehomeAt =
+        door: loc: t:
+        let
+          name = (t.functor or { }).name or null;
+        in
+        # everything past the name is bound only past the functor-name test: a door asks this of every
+        # foreign record stating an element, so a binding ahead of it is paid per instance
+        if
+          !(isAttrs t)
+          || t ? carries
+          || !(name == "attrsWith" || name == "listOf" || name == "nullOr" || name == "either")
+        then
+          null
+        else
+          let
+            payload = t.functor.payload or null;
+            keys = if isAttrs payload then attrNames payload else [ ];
+            roles = statedRoles t;
+          in
+          # ★ AN OVERRIDE NIXPKGS' MOUNT KEEPS IS THE RECORD'S OWN FOLD (ADR-0039's serve half,
+          # ADR-0025 item 1). nixpkgs folds a record by `merge.v2` where it states one and by its `merge`
+          # otherwise. A record stating no `v2` whose own functor rebuilds one that states it (this lib's
+          # constructor folds by v2) is a `//` override of that constructor's fold, whatever its `check` (an
+          # `addCheck` or a copied `check` over the override changes nothing). nixpkgs' mount rebuilds a record
+          # stating a module set through its own `substSubModules` (`fixupOptionType`, and every stock
+          # container's rebuild below it), which erases an override the rebuild does not forward. A record
+          # stating a module set whose rebuild forwards the override is therefore not one of the six: it threads
+          # (`threadedForeign`) and its own merge folds it, as nixpkgs' does. Asked inline, last, and only of a
+          # record the payload test recognises; the functor and the rebuild only of a record whose merge states
+          # no `v2`. NOT DETECTED, OPEN DEFECTS, each re-homed and losing its override
+          # silently: (1) an override spelled in `merge.v2` (the record states a `v2`, as the stock one does),
+          # `addCheck`-wrapped or not; (2) any override on a release whose constructor states no `v2`: every
+          # container on nixpkgs 25.05, and `nullOr` on nixos-25.11 and nixos-26.05; (3) an `either` or `oneOf`,
+          # which states no module set and so cannot thread: unrecognised, it would refuse the
+          # override that preserves the value (`t // { merge = loc: defs: t.merge loc defs; }`) where re-homing
+          # serves it.
+          if
+            name == "attrsWith"
+            &&
+              keys == [
+                "elemType"
+                "lazy"
+                "placeholder"
+              ]
+            && payload.placeholder == "name"
+            && roles ? element
+            && !(
+              !(isV2 t)
+              && isV2 (t.functor.type t.functor.payload)
+              && isList (t.getSubModules or null)
+              && !(isV2 (t.substSubModules t.getSubModules))
+            )
+          then
+            rehomeAgreed door loc t {
+              container = if payload.lazy then "lazyAttrsOf" else "attrsOf";
+              inherit (roles) element;
+            }
+          else if
+            (name == "listOf" || name == "nullOr")
+            && keys == [ "elemType" ]
+            && roles ? element
+            && !(
+              !(isV2 t)
+              && isV2 (t.functor.type t.functor.payload)
+              && isList (t.getSubModules or null)
+              && !(isV2 (t.substSubModules t.getSubModules))
+            )
+          then
+            rehomeAgreed door loc t {
+              container = name;
+              inherit (roles) element;
+            }
+          else if name == "either" && keys == [ "elemType" ] && roles ? alternatives then
+            rehomeAgreed door loc t {
+              container = "either";
+              inherit (roles) alternatives;
+            }
+          else
+            null;
     in
-    # everything past the name is bound only past the functor-name test: a door asks this of every
-    # foreign record stating an element, so a binding ahead of it is paid per instance
-    if
-      !(isAttrs t)
-      || t ? carries
-      || !(name == "attrsWith" || name == "listOf" || name == "nullOr" || name == "either")
-    then
-      null
-    else
-      let
-        payload = t.functor.payload or null;
-        keys = if isAttrs payload then attrNames payload else [ ];
-        roles = statedRoles t;
-      in
-      # ★ AN OVERRIDE NIXPKGS' MOUNT KEEPS IS THE RECORD'S OWN FOLD (ADR-0039's serve half,
-      # ADR-0025 item 1). nixpkgs folds a record by `merge.v2` where it states one and by its `merge`
-      # otherwise. A record stating no `v2` whose own functor rebuilds one that states it (this lib's
-      # constructor folds by v2) is a `//` override of that constructor's fold, whatever its `check` (an
-      # `addCheck` or a copied `check` over the override changes nothing). nixpkgs' mount rebuilds a record
-      # stating a module set through its own `substSubModules` (`fixupOptionType`, and every stock
-      # container's rebuild below it), which erases an override the rebuild does not forward. A record
-      # stating a module set whose rebuild forwards the override is therefore not one of the six: it threads
-      # (`threadedForeign`) and its own merge folds it, as nixpkgs' does. Asked inline, last, and only of a
-      # record the payload test recognises; the functor and the rebuild only of a record whose merge states
-      # no `v2`. NOT DETECTED, OPEN DEFECTS, each re-homed and losing its override
-      # silently: (1) an override spelled in `merge.v2` (the record states a `v2`, as the stock one does),
-      # `addCheck`-wrapped or not; (2) any override on a release whose constructor states no `v2`: every
-      # container on nixpkgs 25.05, and `nullOr` on nixos-25.11 and nixos-26.05; (3) an `either` or `oneOf`,
-      # which states no module set and so cannot thread: unrecognised, it would refuse the
-      # override that preserves the value (`t // { merge = loc: defs: t.merge loc defs; }`) where re-homing
-      # serves it.
-      if
-        name == "attrsWith"
-        &&
-          keys == [
-            "elemType"
-            "lazy"
-            "placeholder"
-          ]
-        && payload.placeholder == "name"
-        && roles ? element
-        && !(
-          !(isV2 t)
-          && isV2 (t.functor.type t.functor.payload)
-          && isList (t.getSubModules or null)
-          && !(isV2 (t.substSubModules t.getSubModules))
-        )
-      then
-        rehomeAgreed door loc t {
-          container = if payload.lazy then "lazyAttrsOf" else "attrsOf";
-          inherit (roles) element;
-        }
-      else if
-        (name == "listOf" || name == "nullOr")
-        && keys == [ "elemType" ]
-        && roles ? element
-        && !(
-          !(isV2 t)
-          && isV2 (t.functor.type t.functor.payload)
-          && isList (t.getSubModules or null)
-          && !(isV2 (t.substSubModules t.getSubModules))
-        )
-      then
-        rehomeAgreed door loc t {
-          container = name;
-          inherit (roles) element;
-        }
-      else if name == "either" && keys == [ "elemType" ] && roles ? alternatives then
-        rehomeAgreed door loc t {
-          container = "either";
-          inherit (roles) alternatives;
-        }
-      else
-        null;
+    importedRehomeAt;
   importedRehome = importedRehomeAt null null;
 
   # THE RECOGNITION DOOR: asked through it, `importedRehomeAt` answers its recognition and never
@@ -2289,53 +2316,6 @@ let
   # does not recognise is threaded, and is marked. A door rather than a second binding, so
   # re-homing's own call pays nothing for it (`homedAt` asks per position).
   recognitionDoor = "the type-time mark";
-
-  # A recognition `r` of `t`, or the disagreement refusal where its payload offers another element
-  # than the carrying spelling states. Two elements are the same type when their `check` and `merge`
-  # are the same closures: a stock record states one value in both places, so the two are
-  # pointer-equal there, and two separate constructions differ. Only those two slots are compared,
-  # never the records whole: `==` on two distinct type records forces every attribute, and a
-  # self-referential `description` (nixpkgs' `types.json` shape) then recurses uncatchably; a
-  # compared record's `type` would be forced as well. `closuresOf` is not used here: it filters the
-  # export fields by `isFunction`, which forces that same `description`.
-  rehomeAgreed =
-    door: loc: t: r:
-    if door == recognitionDoor then
-      r
-    else
-      let
-        slots =
-          x:
-          builtins.intersectAttrs {
-            check = null;
-            merge = null;
-          } x;
-        same = a: b: isAttrs a && isAttrs b && (slots a == slots b);
-        offered = t.functor.payload.elemType;
-      in
-      if
-        (
-          if r ? alternatives then
-            isList offered
-            && length offered == 2
-            && same (elemAt offered 0) (elemAt r.alternatives 0)
-            && same (elemAt offered 1) (elemAt r.alternatives 1)
-          else
-            same offered r.element
-        )
-      then
-        r
-      else
-        throw (rehomeDisagreementRefusal door loc t);
-
-  # The re-homing disagreement's text (OQ2 arm (b)): the record, both statements, and the way out.
-  rehomeDisagreementRefusal =
-    door: loc: t:
-    "${doorAt door loc}the option type `${nameOf t}' states "
-    + (if (statedRoles t) ? alternatives then "its members" else "its element")
-    + " in a carrying spelling and offers a different one to merge on in its functor payload's "
-    + "`elemType'; it would carry one type and merge on another, so no reading of it is the type it "
-    + "states. State the same type in both";
 
   # A refusal's opening: the door and the option where the caller named them (R6), as
   # `nestingImportRefusal` opens; bare where it asked the interface directly.
@@ -2366,100 +2346,162 @@ let
   # standalone evaluation through the bridge (`bridge`, below). So does a type carrying the declared
   # opt-out `declaresNesting = false`, by name.
   homedAt =
-    door: loc: t:
-    if !(isAttrs t) || t ? verify || t ? carries || t ? __threadedForeign || isNesting t then
-      t
-    else if !(statesWrapped t) then
-      guardedSubmodule t
-    else
-      let
-        r = importedRehomeAt door loc t;
-      in
-      # an element below may owe a verify the foreign fold cannot read (`owedCopyBelow`), asked only of a
-      # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
-      if r != null && (canNest t || owedCopyBelow t) then
-        (
+    let
+      # A foreign container re-homing does not recognise, rebuilt by its own functor over its element completed,
+      # and restricted by its own `check` as every foreign rebuild is (`carryBy`). A record
+      # whose functor rebuilds nothing but whose merged value is typed by the copy itself (nixpkgs `coercedTo`'s
+      # `finalType`) keeps its own fold, its merged value restricted by the copy completed, as gen's spine
+      # restricts a merged value by its `verify`; one whose copy is on its coercion side alone (`coercedType`)
+      # keeps it too, a definition it coerces restricted by that side completed, so a definition the copy
+      # rejects is refused by name where the stale `check` would coerce it. Under a container that side
+      # completed reads its head alone, as `coercedTo` reads a check copy's there (both engines). Any other
+      # owing record is refused by name: a container's `check` reads its head alone (nixpkgs' and gen's
+      # alike), so no predicate over a merged value reaches a copy below one; that is a `finalType` holding
+      # the copy under a container, and a record outside the stock vocabulary whose `nestedTypes` hold one.
+      # A record holding only copies whose `check` was rewritten is folded as it is: its fold reads the
+      # check they state.
+      completedOver =
+        let
+          # an owed copy whose `check` is still its completion's witness, so a foreign fold reads its base's domain
+          # alone; a copy whose `check` was rewritten (the published door's, or an author's) states its own
+          staleCopyAt = copyAt (x: replacesVerify x && !(rewritesCheck x));
+          owedCopyRefusal =
+            door: loc: t:
+            "${doorAt door loc}the option type `${nameOf t}' holds a `//' copy whose `verify' its fold cannot read "
+            + "(it reads the copy's `check', its base's), and its functor rebuilds no element to carry it. Complete "
+            + "the copy with `types.defineType', which publishes its `verify' as its `check'";
+          completedOver =
+            door: loc: t:
+            let
+              e = carriedAt "element" t;
+              x = if e == null then null else rebuiltOverAt "element" (completedElement door loc e) t;
+              final = t.nestedTypes.finalType or null;
+              coerced = t.nestedTypes.coercedType or null;
+            in
+            if isAttrs x && x ? merge && x ? check then
+              # the record's own empty value rides on its functor's rebuild, as its check does: the functor rebuilds the
+              # constructor, not a `//` over it (nixpkgs `nonEmptyListOf`'s `{ }` over `listOf`'s)
+              carryBy false t (if t ? emptyValue then x // { inherit (t) emptyValue; } else x)
+            else if e == null && replacesVerify final && !(owedCopyAt coerced) && t ? merge then
+              valueRestrictedBy (completedElement door loc final) t
+            else if e == null && owedCopyAt coerced && !(owedCopyAt final) && t ? merge then
+              coercionRestrictedBy (completedElement door loc coerced) t
+            # nixpkgs `attrTag`: its functor rebuilds it over its tags, each tag's type completed
+            else if t ? functor.payload.tags && builtins.isFunction (t.functor.type or null) then
+              carryBy false t (
+                t.functor.type {
+                  tags = builtins.mapAttrs (
+                    _: o: if isAttrs o && o ? type then o // { type = completedElement door loc o.type; } else o
+                  ) t.functor.payload.tags;
+                }
+              )
+            else if prelude.any staleCopyAt (declaredWrapped t) then
+              throw (owedCopyRefusal door loc t)
+            # a stock module set below a v2 record no rebuild above reaches (`either`, `coercedTo`, `attrListOf`): its fold
+            # kept, its value guarded through the metadata that fold returned, which records the member it chose
+            else if t ? merge.v2 then
+              metaGuarded t
+            else
+              t;
+        in
+        completedOver;
+      homedAt =
+        door: loc: t:
+        if !(isAttrs t) || t ? verify || t ? carries || t ? __threadedForeign || isNesting t then
+          t
+        else if !(statesWrapped t) then
+          guardedSubmodule t
+        else
           let
-            rebuilt =
-              if r.container == "either" then
-                if
-                  (
-                    { alternatives, ... }:
-                    # the module-set clause: coh exempts such a member, so opening the gate for it builds a no-op rebuild
-                    !((elemAt alternatives 0).check.isV2MergeCoherent or false)
-                    && ((elemAt alternatives 0).merge or { }) ? v2
-                    && ((elemAt alternatives 0).getSubModules or null) == null
-                    ||
-                      !((elemAt alternatives 1).check.isV2MergeCoherent or false)
-                      && ((elemAt alternatives 1).merge or { }) ? v2
-                      && ((elemAt alternatives 1).getSubModules or null) == null
-                  )
-                    r
-                then
-                  # ★ A DEFINITION AN INCOHERENT v2 MEMBER'S CHECK ADMITS, AT A RE-HOMED NIXPKGS `either`, IS REFUSED
-                  # AS NIXPKGS' `either` REFUSES IT (ADR-0039 rule (2), narrow application): pinned nixpkgs coherence
-                  # holds at the stock-host merge.v2 boundary with a gen member participating. One the member's check
-                  # rejects and another member takes is served where nixpkgs refuses it, an open divergence. The member
-                  # is judged by `adHocChecked`, gen's own rule, so one stating a module set keeps that rule's exemption:
-                  # gen folds such a record and no stock-owned merge.v2 refusal path exists for it, which is what the
-                  # exception requires. Those members (a module set, or a container over one, gen's or nixpkgs') are
-                  # HELD served as they are today, not because ADR-0039 b1 licenses them.
-                  let
-                    coh =
-                      x:
-                      if isAttrs x && adHocChecked x && isAttrs (x.mergeDefs or { }) then
-                        x
-                        // {
-                          mergeDefs = (x.mergeDefs or { }) // {
-                            headJudge = l: _: adHocFold x l [ ];
-                          };
-                        }
-                      else
-                        x;
-                  in
-                  constructors.either (coh (homedAt door loc (elemAt r.alternatives 0))) (
-                    coh (homedAt door loc (elemAt r.alternatives 1))
-                  )
-                else
-                  constructors.either (homedAt door loc (elemAt r.alternatives 0)) (
-                    homedAt door loc (elemAt r.alternatives 1)
-                  )
-              else
-                constructors.${r.container} (homedAt door loc r.element);
+            r = importedRehomeAt door loc t;
           in
-          # ★ THE RECORD'S OWN `check` RIDES ON THE REBUILD: a functor rebuilds
-          # the container and its element, and a refinement `{ x : F e | p x }` is not part of the
-          # functor, so `addCheck` over a stock container is rebuilt away unless carried. A foreign
-          # record has no witness, so a rewritten check cannot be told from the stock one; the
-          # record's check is carried on every re-home, and gen's own fold applies it as a
-          # rewritten check (`checkedFold`). One that reaches the nested tree reads the tree's
-          # `check`, its module-value domain.
-          # Stated where a fold asks it too: nixpkgs' fold reads `merge.v2`'s `headError`, never `check`, so the
-          # check rides there as nixpkgs' `addCheck` places it, after the rebuild's own (`verifiedMerge.lifted`).
-          # It is one lazy binding in the one update: gen's fold never asks `merge.v2`, so it pays that binding alone.
-          # The rebuild is v2 where the declared record may not be (a `//` override of its `merge`), and v2-ness is
-          # the declared record's: a check carried from a record that is not v2 is no ad-hoc override, so it is
-          # marked coherent, as nixpkgs' protocol reads it there (`adHocChecked`). The mark is read first, so a
-          # record already marked never forces its `merge`
-          rebuilt
-          // {
-            check =
-              if t.check.isV2MergeCoherent or false || isV2 t then
-                t.check
-              else
-                witnessRecord t.check // { isV2MergeCoherent = true; };
-            merge =
-              if isV2 rebuilt then rebuildClosed.verifiedMerge.lifted t.check rebuilt.merge else rebuilt.merge;
-          }
-        )
-      else if declaresNestingAt door loc t then
-        threadedForeign door loc t
-      else if
-        !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
-      then
-        completedOver door loc t
-      else
-        t;
+          # an element below may owe a verify the foreign fold cannot read (`owedCopyBelow`), asked only of a
+          # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
+          if r != null && (canNest t || owedCopyBelow t) then
+            (
+              let
+                rebuilt =
+                  if r.container == "either" then
+                    if
+                      (
+                        { alternatives, ... }:
+                        # the module-set clause: coh exempts such a member, so opening the gate for it builds a no-op rebuild
+                        !((elemAt alternatives 0).check.isV2MergeCoherent or false)
+                        && ((elemAt alternatives 0).merge or { }) ? v2
+                        && ((elemAt alternatives 0).getSubModules or null) == null
+                        ||
+                          !((elemAt alternatives 1).check.isV2MergeCoherent or false)
+                          && ((elemAt alternatives 1).merge or { }) ? v2
+                          && ((elemAt alternatives 1).getSubModules or null) == null
+                      )
+                        r
+                    then
+                      # ★ A DEFINITION AN INCOHERENT v2 MEMBER'S CHECK ADMITS, AT A RE-HOMED NIXPKGS `either`, IS REFUSED
+                      # AS NIXPKGS' `either` REFUSES IT (ADR-0039 rule (2), narrow application): pinned nixpkgs coherence
+                      # holds at the stock-host merge.v2 boundary with a gen member participating. One the member's check
+                      # rejects and another member takes is served where nixpkgs refuses it, an open divergence. The member
+                      # is judged by `adHocChecked`, gen's own rule, so one stating a module set keeps that rule's exemption:
+                      # gen folds such a record and no stock-owned merge.v2 refusal path exists for it, which is what the
+                      # exception requires. Those members (a module set, or a container over one, gen's or nixpkgs') are
+                      # HELD served as they are today, not because ADR-0039 b1 licenses them.
+                      let
+                        coh =
+                          x:
+                          if isAttrs x && adHocChecked x && isAttrs (x.mergeDefs or { }) then
+                            x
+                            // {
+                              mergeDefs = (x.mergeDefs or { }) // {
+                                headJudge = l: _: adHocFold x l [ ];
+                              };
+                            }
+                          else
+                            x;
+                      in
+                      constructors.either (coh (homedAt door loc (elemAt r.alternatives 0))) (
+                        coh (homedAt door loc (elemAt r.alternatives 1))
+                      )
+                    else
+                      constructors.either (homedAt door loc (elemAt r.alternatives 0)) (
+                        homedAt door loc (elemAt r.alternatives 1)
+                      )
+                  else
+                    constructors.${r.container} (homedAt door loc r.element);
+              in
+              # ★ THE RECORD'S OWN `check` RIDES ON THE REBUILD: a functor rebuilds
+              # the container and its element, and a refinement `{ x : F e | p x }` is not part of the
+              # functor, so `addCheck` over a stock container is rebuilt away unless carried. A foreign
+              # record has no witness, so a rewritten check cannot be told from the stock one; the
+              # record's check is carried on every re-home, and gen's own fold applies it as a
+              # rewritten check (`checkedFold`). One that reaches the nested tree reads the tree's
+              # `check`, its module-value domain.
+              # Stated where a fold asks it too: nixpkgs' fold reads `merge.v2`'s `headError`, never `check`, so the
+              # check rides there as nixpkgs' `addCheck` places it, after the rebuild's own (`verifiedMerge.lifted`).
+              # It is one lazy binding in the one update: gen's fold never asks `merge.v2`, so it pays that binding alone.
+              # The rebuild is v2 where the declared record may not be (a `//` override of its `merge`), and v2-ness is
+              # the declared record's: a check carried from a record that is not v2 is no ad-hoc override, so it is
+              # marked coherent, as nixpkgs' protocol reads it there (`adHocChecked`). The mark is read first, so a
+              # record already marked never forces its `merge`
+              rebuilt
+              // {
+                check =
+                  if t.check.isV2MergeCoherent or false || isV2 t then
+                    t.check
+                  else
+                    witnessRecord t.check // { isV2MergeCoherent = true; };
+                merge =
+                  if isV2 rebuilt then rebuildClosed.verifiedMerge.lifted t.check rebuilt.merge else rebuilt.merge;
+              }
+            )
+          else if declaresNestingAt door loc t then
+            threadedForeign door loc t
+          else if
+            !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
+          then
+            completedOver door loc t
+          else
+            t;
+    in
+    homedAt;
 
   # ── A VERIFY INSIDE A NIXPKGS SUBMODULE, READ WHERE NIXPKGS READS ──────────────────────────
   # A stock nixpkgs submodule's nested evaluation reads each option's `check` alone, so a `//` copy declared inside
@@ -2504,37 +2546,50 @@ let
   # asked `? verify` first and pays no call. A copy of a gen container over a gen nesting element (`listOf
   # (submodule …)`) is reached by neither binding and is still served (an open defect).
   guardedAt =
-    o: v:
-    if !(isAttrs o) then
-      v
-    else if o._type or null != "option" then
-      guardedConfig o v
-    else
-      guardedOption o (o.type or null) (o.definitionsWithLocations or [ ]) v;
-  guardedOption =
-    o: t: defs: v:
-    if
-      !(isAttrs t) || defs == [ ] || (t ? carries && !(t ? verify && replacesVerify t)) || isNesting t
-    then
-      v
-    # the copy itself: its `verify` over its own fold, as gen's engine applies one declared bare; nixpkgs' value kept
-    else if replacesVerify t then
-      guardedVerify o.loc (t.verify (t.merge o.loc defs)) v
-    # an owed copy, a module set or an `either` on the frontier: the option folded again over nixpkgs' final
-    # definitions by its type completed along that frontier (`frontierCompleted`), then its `apply`. That fold
-    # reads no option-level `check`, so an ad-hoc override (`adHocChecked`) is first judged as gen's root judges
-    # the same declared type: refused by name, as at the root (`adHocFold`). Inline: a binding costs every load a
-    # thunk
-    else if frontierAt owesAtFrontier t then
-      (
-        if !(adHocChecked t) then
-          guardedOwed o.loc t defs (if o ? apply then o.apply else (x: x)) v
+    let
+      guardedOption =
+        let
+          owesAtFrontier = x: replacesVerify x || isStockSubmodule x || isEither x;
+          # an option whose type owes along its frontier, folded over its final definitions by the type completed there, then
+          # its `apply`: the value nixpkgs' read would give, its checks those of the type as declared
+          guardedOwed =
+            l: ty: defs: applied: v:
+            applied (foldCompleted l ty defs);
+          guardedOption =
+            o: t: defs: v:
+            if
+              !(isAttrs t) || defs == [ ] || (t ? carries && !(t ? verify && replacesVerify t)) || isNesting t
+            then
+              v
+            # the copy itself: its `verify` over its own fold, as gen's engine applies one declared bare; nixpkgs' value kept
+            else if replacesVerify t then
+              guardedVerify o.loc (t.verify (t.merge o.loc defs)) v
+            # an owed copy, a module set or an `either` on the frontier: the option folded again over nixpkgs' final
+            # definitions by its type completed along that frontier (`frontierCompleted`), then its `apply`. That fold
+            # reads no option-level `check`, so an ad-hoc override (`adHocChecked`) is first judged as gen's root judges
+            # the same declared type: refused by name, as at the root (`adHocFold`). Inline: a binding costs every load a
+            # thunk
+            else if frontierAt owesAtFrontier t then
+              (
+                if !(adHocChecked t) then
+                  guardedOwed o.loc t defs (if o ? apply then o.apply else (x: x)) v
+                else
+                  adHocFold t o.loc defs
+              )
+            else
+              v;
+        in
+        guardedOption;
+      guardedAt =
+        o: v:
+        if !(isAttrs o) then
+          v
+        else if o._type or null != "option" then
+          guardedConfig o v
         else
-          adHocFold t o.loc defs
-      )
-    else
-      v;
-  owesAtFrontier = x: replacesVerify x || isStockSubmodule x || isEither x;
+          guardedOption o (o.type or null) (o.definitionsWithLocations or [ ]) v;
+    in
+    guardedAt;
   # the member nixpkgs' `either` merge folds these definitions by: the left one where it admits them, else the right
   # one, each asked as nixpkgs asks it (a v2 member by its merge's `headError`, which states a carried `verify`
   # (`verifiedMerge`), any other by its `check` on every definition); `null` where neither admits them (nixpkgs' own
@@ -2608,11 +2663,6 @@ let
       (if isAttrs e then [ e ] else [ ])
     else
       map (k: t.nestedTypes.${k}) sameValue.foreignForwarding.${n}.reads;
-  # an option whose type owes along its frontier, folded over its final definitions by the type completed there, then
-  # its `apply`: the value nixpkgs' read would give, its checks those of the type as declared
-  guardedOwed =
-    l: ty: defs: applied: v:
-    applied (foldCompleted l ty defs);
   foldCompleted =
     l: ty: defs:
     let
@@ -2643,77 +2693,151 @@ let
   # member (`judgedBelow`), an `attrTag` and a stock element container rebuilt by their own functor over their
   # frontier members completed, each member completed only when the rebuilt record forces it.
   frontierCompleted =
-    l: t:
-    if
-      !(isAttrs t)
-      || (t ? carries && !(t ? verify && replacesVerify t))
-      || isNesting t
-      || (t ? verify && !(replacesVerify t))
-    then
-      t
-    else if replacesVerify t then
-      completedElement "evalModuleTree" l t
-    else if isStockSubmodule t then
-      guardedSubmodule t
-    else if isEither t && t ? merge.v2 then
-      metaGuarded t
-    else if t.functor.name or null == "coercedTo" && t ? merge.v2 then
-      (
+    let
+      # `r`'s fold, its merged value judged along `e`'s frontier (`guardedJudged`)
+      judgedBelow =
         let
-          f = t.nestedTypes.finalType;
-          k = t.nestedTypes.coercedType;
-          # a copy below `finalType` (a container's element, an `either`'s member): the merged value judged along
-          # `finalType`'s frontier, each element at its own read (`judgedBelow`)
-          final =
-            if replacesVerify f then
-              valueRestrictedBy (completedElement "evalModuleTree" l f) t
-            else if frontierAt judgedAt f then
-              judgedBelow f (metaGuarded t)
+          # a merged value refused by name where a copy on `e`'s frontier rejects it: through the `either` member nixpkgs'
+          # merge chose for it, and into a stock container's elements, each judged only when it is read
+          guardedJudged =
+            l: e: v:
+            let
+              n = e.name or null;
+              x = head (frontierOf e);
+            in
+            if replacesVerify e then
+              guardedVerify l (e.verify v) v
+            else if isEither e then
+              (
+                let
+                  c = eitherChosen l e [
+                    {
+                      file = "<definition>";
+                      value = v;
+                    }
+                  ];
+                in
+                if c == null then v else guardedJudged l c v
+              )
+            else if frontierOf e == [ ] then
+              v
+            else if (n == "listOf" || n == "unique") && isList v then
+              map (guardedJudged l x) v
+            else if (n == "attrsOf" || n == "lazyAttrsOf") && isAttrs v then
+              builtins.mapAttrs (_: guardedJudged l x) v
+            else if n == "nullOr" && v != null then
+              guardedJudged l x v
             else
-              metaGuarded t;
+              v;
+          judgedBelow =
+            e: r:
+            r
+            // {
+              merge = r.merge // {
+                v2 =
+                  args:
+                  let
+                    x = r.merge.v2 args;
+                  in
+                  x // { value = guardedJudged args.loc e x.value; };
+              };
+            };
         in
-        if replacesVerify k then
-          coercionRestrictedBy (completedElement "evalModuleTree" l k) final
-        else
-          final
-      )
-    else if
-      t.functor.name or null == "attrTag"
-      && t ? functor.payload.tags
-      && isFunction (t.functor.type or null)
-    then
-      carryBy false t (
-        t.functor.type {
-          tags = builtins.mapAttrs (
-            _: o: if isAttrs o && o ? type then o // { type = frontierCompleted l o.type; } else o
-          ) t.functor.payload.tags;
-        }
-      )
-    # a v2 container with no copy on its frontier keeps its own fold, its value guarded through its metadata; one
-    # holding a copy is rebuilt by its functor over its element completed, as nixpkgs rebuilds it; one whose functor
-    # rebuilds nothing (`attrListOf`) keeps its fold; over a copy its readers are judged by the copy's `verify`
-    else if t ? merge.v2 && !(frontierAt judgedAt t) then
-      metaGuarded t
-    else if frontierOf t != [ ] then
-      (
-        let
-          x = rebuiltOverAt "element" (frontierCompleted l (head (frontierOf t))) t;
-        in
-        if isAttrs x && x ? merge && x ? check then
-          carryBy false t x
-        # `attrListOf` rebuilds nothing by its functor: its fold kept, each element's merged value judged by the copy's
-        # `verify`, as gen's spine judges a merged value
-        else if
-          t.functor.name or null == "attrListOf" && t ? merge.v2 && judgedAt (head (frontierOf t))
+        judgedBelow;
+      attrListVerified =
+        e: t:
+        t
+        // {
+          merge = t.merge // {
+            v2 =
+              args:
+              let
+                r = t.merge.v2 args;
+                bad = prelude.foldl' (
+                  acc: el:
+                  if acc != null || !(isAttrs el) then
+                    acc
+                  else
+                    prelude.foldl' (a: k: if a != null then a else judged e el.${k}) null (attrNames el)
+                ) null (if isList r.value then r.value else [ ]);
+              in
+              if r.headError == null && bad != null then r // { headError.message = bad; } else r;
+          };
+        };
+      frontierCompleted =
+        l: t:
+        if
+          !(isAttrs t)
+          || (t ? carries && !(t ? verify && replacesVerify t))
+          || isNesting t
+          || (t ? verify && !(replacesVerify t))
         then
-          attrListVerified (head (frontierOf t)) t
-        else if t ? merge.v2 then
-          metaGuarded t
-        else
           t
-      )
-    else
-      t;
+        else if replacesVerify t then
+          completedElement "evalModuleTree" l t
+        else if isStockSubmodule t then
+          guardedSubmodule t
+        else if isEither t && t ? merge.v2 then
+          metaGuarded t
+        else if t.functor.name or null == "coercedTo" && t ? merge.v2 then
+          (
+            let
+              f = t.nestedTypes.finalType;
+              k = t.nestedTypes.coercedType;
+              # a copy below `finalType` (a container's element, an `either`'s member): the merged value judged along
+              # `finalType`'s frontier, each element at its own read (`judgedBelow`)
+              final =
+                if replacesVerify f then
+                  valueRestrictedBy (completedElement "evalModuleTree" l f) t
+                else if frontierAt judgedAt f then
+                  judgedBelow f (metaGuarded t)
+                else
+                  metaGuarded t;
+            in
+            if replacesVerify k then
+              coercionRestrictedBy (completedElement "evalModuleTree" l k) final
+            else
+              final
+          )
+        else if
+          t.functor.name or null == "attrTag"
+          && t ? functor.payload.tags
+          && isFunction (t.functor.type or null)
+        then
+          carryBy false t (
+            t.functor.type {
+              tags = builtins.mapAttrs (
+                _: o: if isAttrs o && o ? type then o // { type = frontierCompleted l o.type; } else o
+              ) t.functor.payload.tags;
+            }
+          )
+        # a v2 container with no copy on its frontier keeps its own fold, its value guarded through its metadata; one
+        # holding a copy is rebuilt by its functor over its element completed, as nixpkgs rebuilds it; one whose functor
+        # rebuilds nothing (`attrListOf`) keeps its fold; over a copy its readers are judged by the copy's `verify`
+        else if t ? merge.v2 && !(frontierAt judgedAt t) then
+          metaGuarded t
+        else if frontierOf t != [ ] then
+          (
+            let
+              x = rebuiltOverAt "element" (frontierCompleted l (head (frontierOf t))) t;
+            in
+            if isAttrs x && x ? merge && x ? check then
+              carryBy false t x
+            # `attrListOf` rebuilds nothing by its functor: its fold kept, each element's merged value judged by the copy's
+            # `verify`, as gen's spine judges a merged value
+            else if
+              t.functor.name or null == "attrListOf" && t ? merge.v2 && judgedAt (head (frontierOf t))
+            then
+              attrListVerified (head (frontierOf t)) t
+            else if t ? merge.v2 then
+              metaGuarded t
+            else
+              t
+          )
+        else
+          t;
+    in
+    frontierCompleted;
   # gen's own refusal of a value its declared `verify` rejects (`modules.nix`, the spine's)
   guardedVerify =
     l: e: v:
@@ -2774,11 +2898,12 @@ let
     go importedTypeWalkFuel;
   owedCopyAt = copyAt replacesVerify;
   # an owed copy, or a stock submodule whose nested options may hold one (`guardedSubmodule`)
-  guardedCopyAt = copyAt (x: replacesVerify x || isStockSubmodule x);
-  guardedBelow = t: prelude.any guardedCopyAt (declaredWrapped t);
-  # an owed copy whose `check` is still its completion's witness, so a foreign fold reads its base's domain
-  # alone; a copy whose `check` was rewritten (the published door's, or an author's) states its own
-  staleCopyAt = copyAt (x: replacesVerify x && !(rewritesCheck x));
+  guardedBelow =
+    let
+      guardedCopyAt = copyAt (x: replacesVerify x || isStockSubmodule x);
+      guardedBelow = t: prelude.any guardedCopyAt (declaredWrapped t);
+    in
+    guardedBelow;
   owedCopyBelow = t: prelude.any owedCopyAt (declaredWrapped t);
   # Is `e` a foreign container `homedAt` completes (`completedOver`) or re-homes for an owed copy below it?
   # A gen container asks it of its element ONCE, when it is built, and folds an element so answering
@@ -2846,52 +2971,6 @@ let
       )
     else
       homedAt door loc e;
-  # A foreign container re-homing does not recognise, rebuilt by its own functor over its element completed,
-  # and restricted by its own `check` as every foreign rebuild is (`carryBy`). A record
-  # whose functor rebuilds nothing but whose merged value is typed by the copy itself (nixpkgs `coercedTo`'s
-  # `finalType`) keeps its own fold, its merged value restricted by the copy completed, as gen's spine
-  # restricts a merged value by its `verify`; one whose copy is on its coercion side alone (`coercedType`)
-  # keeps it too, a definition it coerces restricted by that side completed, so a definition the copy
-  # rejects is refused by name where the stale `check` would coerce it. Under a container that side
-  # completed reads its head alone, as `coercedTo` reads a check copy's there (both engines). Any other
-  # owing record is refused by name: a container's `check` reads its head alone (nixpkgs' and gen's
-  # alike), so no predicate over a merged value reaches a copy below one; that is a `finalType` holding
-  # the copy under a container, and a record outside the stock vocabulary whose `nestedTypes` hold one.
-  # A record holding only copies whose `check` was rewritten is folded as it is: its fold reads the
-  # check they state.
-  completedOver =
-    door: loc: t:
-    let
-      e = carriedAt "element" t;
-      x = if e == null then null else rebuiltOverAt "element" (completedElement door loc e) t;
-      final = t.nestedTypes.finalType or null;
-      coerced = t.nestedTypes.coercedType or null;
-    in
-    if isAttrs x && x ? merge && x ? check then
-      # the record's own empty value rides on its functor's rebuild, as its check does: the functor rebuilds the
-      # constructor, not a `//` over it (nixpkgs `nonEmptyListOf`'s `{ }` over `listOf`'s)
-      carryBy false t (if t ? emptyValue then x // { inherit (t) emptyValue; } else x)
-    else if e == null && replacesVerify final && !(owedCopyAt coerced) && t ? merge then
-      valueRestrictedBy (completedElement door loc final) t
-    else if e == null && owedCopyAt coerced && !(owedCopyAt final) && t ? merge then
-      coercionRestrictedBy (completedElement door loc coerced) t
-    # nixpkgs `attrTag`: its functor rebuilds it over its tags, each tag's type completed
-    else if t ? functor.payload.tags && builtins.isFunction (t.functor.type or null) then
-      carryBy false t (
-        t.functor.type {
-          tags = builtins.mapAttrs (
-            _: o: if isAttrs o && o ? type then o // { type = completedElement door loc o.type; } else o
-          ) t.functor.payload.tags;
-        }
-      )
-    else if prelude.any staleCopyAt (declaredWrapped t) then
-      throw (owedCopyRefusal door loc t)
-    # a stock module set below a v2 record no rebuild above reaches (`either`, `coercedTo`, `attrListOf`): its fold
-    # kept, its value guarded through the metadata that fold returned, which records the member it chose
-    else if t ? merge.v2 then
-      metaGuarded t
-    else
-      t;
   # a merged value as a copy's `verify` judges it, through the `either` member nixpkgs' merge chose for it: the message
   # of the first rejection, or `null`
   judgedAt = x: replacesVerify x || isEither x;
@@ -2913,72 +2992,6 @@ let
       )
     else
       null;
-  # `r`'s fold, its merged value judged along `e`'s frontier (`guardedJudged`)
-  judgedBelow =
-    e: r:
-    r
-    // {
-      merge = r.merge // {
-        v2 =
-          args:
-          let
-            x = r.merge.v2 args;
-          in
-          x // { value = guardedJudged args.loc e x.value; };
-      };
-    };
-  # a merged value refused by name where a copy on `e`'s frontier rejects it: through the `either` member nixpkgs'
-  # merge chose for it, and into a stock container's elements, each judged only when it is read
-  guardedJudged =
-    l: e: v:
-    let
-      n = e.name or null;
-      x = head (frontierOf e);
-    in
-    if replacesVerify e then
-      guardedVerify l (e.verify v) v
-    else if isEither e then
-      (
-        let
-          c = eitherChosen l e [
-            {
-              file = "<definition>";
-              value = v;
-            }
-          ];
-        in
-        if c == null then v else guardedJudged l c v
-      )
-    else if frontierOf e == [ ] then
-      v
-    else if (n == "listOf" || n == "unique") && isList v then
-      map (guardedJudged l x) v
-    else if (n == "attrsOf" || n == "lazyAttrsOf") && isAttrs v then
-      builtins.mapAttrs (_: guardedJudged l x) v
-    else if n == "nullOr" && v != null then
-      guardedJudged l x v
-    else
-      v;
-  attrListVerified =
-    e: t:
-    t
-    // {
-      merge = t.merge // {
-        v2 =
-          args:
-          let
-            r = t.merge.v2 args;
-            bad = prelude.foldl' (
-              acc: el:
-              if acc != null || !(isAttrs el) then
-                acc
-              else
-                prelude.foldl' (a: k: if a != null then a else judged e el.${k}) null (attrNames el)
-            ) null (if isList r.value then r.value else [ ]);
-          in
-          if r.headError == null && bad != null then r // { headError.message = bad; } else r;
-      };
-    };
   metaGuarded =
     t:
     t
@@ -3052,11 +3065,6 @@ let
           in
           if refuses defs v then throw "gen-merge: option `${showOption loc}': ${message}" else v;
     };
-  owedCopyRefusal =
-    door: loc: t:
-    "${doorAt door loc}the option type `${nameOf t}' holds a `//' copy whose `verify' its fold cannot read "
-    + "(it reads the copy's `check', its base's), and its functor rebuilds no element to carry it. Complete "
-    + "the copy with `types.defineType', which publishes its `verify' as its `check'";
 
   # MAY this type be a CONTAINER NODE at an exact container's element, at its own position or
   # through a container below it? Gen's own union, or the stock foreign `either` that `homedAt`
@@ -3075,6 +3083,30 @@ let
   # marks a position that folds no union, which allocates the mark and nothing else, where an
   # unbounded descent through a cycle of containers alone never returns.
   mayFoldNested =
+    let
+      # MAY this element be a container the key walk's `containerMemberAt` holds? The type-time
+      # answer, read without homing, which over-approximates: a split container other than a `nullOr`
+      # stating its element (a
+      # gen union states `split`, so every union answers yes), or one looked through `nullOr`; a foreign
+      # record answers yes. An `attrsOf` over such an element may be a container node at an exact
+      # container's element (`modules.keyedOverAt`), so it is marked. Bounded as `mayFoldNested` is.
+      mayBeContainer =
+        let
+          go =
+            fuel: e:
+            isAttrs e
+            && !(isNesting e)
+            && canNest e
+            && (
+              if e ? carries then
+                (e ? split && !((e.mergeDefs.container or null) == "nullOr" && e ? carries.element))
+                || (e ? carries.element && (fuel <= 0 || go (fuel - 1) e.carries.element))
+              else
+                true
+            );
+        in
+        go importedTypeWalkFuel;
+    in
     let
       go =
         fuel: t:
@@ -3109,28 +3141,6 @@ let
             || r.container == "listOf"
             || (r.container == "attrsOf" && mayBeContainer r.element)
             || (r.container == "nullOr" && (fuel <= 0 || go (fuel - 1) r.element))
-        );
-    in
-    go importedTypeWalkFuel;
-  # MAY this element be a container the key walk's `containerMemberAt` holds? The type-time
-  # answer, read without homing, which over-approximates: a split container other than a `nullOr`
-  # stating its element (a
-  # gen union states `split`, so every union answers yes), or one looked through `nullOr`; a foreign
-  # record answers yes. An `attrsOf` over such an element may be a container node at an exact
-  # container's element (`modules.keyedOverAt`), so it is marked. Bounded as `mayFoldNested` is.
-  mayBeContainer =
-    let
-      go =
-        fuel: e:
-        isAttrs e
-        && !(isNesting e)
-        && canNest e
-        && (
-          if e ? carries then
-            (e ? split && !((e.mergeDefs.container or null) == "nullOr" && e ? carries.element))
-            || (e ? carries.element && (fuel <= 0 || go (fuel - 1) e.carries.element))
-          else
-            true
         );
     in
     go importedTypeWalkFuel;
@@ -3241,8 +3251,17 @@ let
   # Is the position an OPTION ROOT? An evaluation's option (its fold's mode states the `reader`) or
   # a declared option's group; not the freeform group, whose type is no option's, nor the value-only
   # `mergeOption`'s option. nixpkgs fixes up neither.
-  isOptionRoot = site: site ? reader || site ? hostMode && site.name != "freeform";
   homedRootFixed =
+    let
+      isOptionRoot = site: site ? reader || site ? hostMode && site.name != "freeform";
+      rootRebuildRefusal =
+        door: loc: t:
+        "gen-merge: `${door}' at option `${showOption loc}': the option type `${nameOf t}' states a module "
+        + "set (`getSubModules'), and its `substSubModules' rebuild over that set is not an option type. "
+        + "An option root stating a module set is mounted as that rebuild (fixupOptionType), here as in "
+        + "the module system it comes from. Make `substSubModules' return an option type, or state `getSubModules = null' "
+        + "where the type carries no module set";
+    in
     let
       # The mount over a module set: the door record's own rebuild with the record's own `check` riding on
       # it (`carriedCheck`), built from the record handed in, or the container rebuilt
@@ -4776,14 +4795,6 @@ let
     };
   };
 
-  rootRebuildRefusal =
-    door: loc: t:
-    "gen-merge: `${door}' at option `${showOption loc}': the option type `${nameOf t}' states a module "
-    + "set (`getSubModules'), and its `substSubModules' rebuild over that set is not an option type. "
-    + "An option root stating a module set is mounted as that rebuild (fixupOptionType), here as in "
-    + "the module system it comes from. Make `substSubModules' return an option type, or state `getSubModules = null' "
-    + "where the type carries no module set";
-
   # The rebuild of a foreign container over the thread marker, and whether it THREADS: judged on
   # the ORIGINAL record, position by position (`threadsAt`). `null` where the record has no rebuild
   # to call (nixpkgs never calls one where `getSubModules` is null, so an absent or null one
@@ -4937,6 +4948,84 @@ let
     door: loc0: t:
     threadedForeignWith (threadsAt door loc0 t) door loc0 t;
   threadedForeignWith =
+    let
+      # The refinement carried on an element of container `t` by its witness alone: the first declared
+      # record among `t`'s direct positions that `e`'s witness names and whose `check` is rewritten.
+      carriedElement =
+        t: e: fold:
+        let
+          nt = t.nestedTypes or { };
+          declared = prelude.attrValues nt ++ (if t ? elemType then [ t.elemType ] else [ ]);
+          rewritten = filter (
+            d: isAttrs d && d ? _checkWitness && d._checkWitness == e._checkWitness && rewritesCheck d
+          ) declared;
+        in
+        if e ? _checkWitness && rewritten != [ ] then checkedFold (head rewritten) fold else fold;
+      # The refinement an element of foreign container `t` owes, carried on its fold: the check declared
+      # at the element's own position where the chain attributes one (`attributedAt`), else
+      # `carriedElement`'s. The walk is read once per application to `(t, e)`, outside the fold's
+      # per-call arguments.
+      # ★ AN OPEN DEFECT, NOT A PRICE (the owner's parity-defect rule, 2026-10-09, rule 1): where the
+      # chain is not attributed (a container with two or more positions outside the table), one witness
+      # names every position holding the record, so `carriedElement` applies the first refined one's
+      # check to an element folded at any of them: a refusal at a position that owes none, and silence
+      # at a refined position below the container's direct ones. Neither is accepted semantics.
+      refinedFold =
+        let
+          # A foreign rebuild hands each element back as the record its `substSubModules` closes over, from
+          # before any refinement, so the refinement the element owes is found by its witness on the declared
+          # side. Every `sameValue.foreignForwarding` row forwards to ONE role (`forwardStep`'s foreign arm),
+          # so along a chain of such rows the element's position is a function of the container alone: the
+          # first witnessed record the chain reaches is the one declared at the element's own position, at
+          # any depth. `null` where the chain leaves the table (an unrecognised record, `attrTag`, a gen
+          # container), reaches another witness, or exhausts the fuel: no position is attributed, and nothing
+          # is refused here.
+          attributedAt =
+            fuel: e: d:
+            if !(isAttrs d) then
+              null
+            else if d ? _checkWitness then
+              (if d._checkWitness == e._checkWitness then d else null)
+            else if fuel <= 0 then
+              null
+            else
+              let
+                st = forwardStep d;
+              in
+              if st != null && st ? row then attributedAt (fuel - 1) e st.element else null;
+          refinedFold =
+            t: e: fold:
+            let
+              a = if e ? _checkWitness then attributedAt importedTypeWalkFuel e t else null;
+            in
+            if a == null then
+              carriedElement t e fold
+            else if rewritesCheck a then
+              checkedFold a fold
+            else
+              fold;
+        in
+        refinedFold;
+      # The refusal at a threaded element folded where the container's merge does not expose it
+      # (`threadedForeign`), in the import refusal's form.
+      unexposedRefusal =
+        door: loc: t:
+        "${doorAt door loc}the option type `${nameOf t}' folds its gen nesting element at a position its "
+        + "own merge does not expose when the option is merged (inside a value it returns, such as a "
+        + "function body), so that nested tree cannot be threaded into this evaluation. Declare the tree "
+        + "at a position the merge returns as a value, or state `declaresNesting = false' on the type and "
+        + "take the stated price: a nested tree it forwards to is then evaluated standalone";
+      # The stated-step refusal's text: a chain keyed by the step its functors state,
+      # whose merge folded no element of its own at the key read, `at`.
+      statedStepRefusal =
+        door: at: t:
+        "${doorAt door at}the option type `${nameOf t}' states (its functors) that its gen element sits "
+        + "one key below it, under a lazy `attrsWith', and its merge did not fold that key's own element "
+        + "there: the merge was overridden, so the functor misstates it, and this tree cannot be keyed "
+        + "where it is read. Declare the element under a container whose merge is its constructor's, or "
+        + "state `declaresNesting = false' on the type and take the stated price: a nested tree it "
+        + "forwards to is then evaluated standalone";
+    in
     let
       # `canNest`'s walk at `t` with `fuel` left, held as a value so a reader descending the same chain
       # shares it: `v` is the walk's answer, in its order and with its short-circuit; `cut` is whether it
@@ -6332,37 +6421,6 @@ let
     + "`check' does not read the nested tree; or state `declaresNesting = false' on the type and "
     + "take the stated price: a nested tree it forwards to is then evaluated standalone";
 
-  # The refusal at a threaded element folded where the container's merge does not expose it
-  # (`threadedForeign`), in the import refusal's form.
-  unexposedRefusal =
-    door: loc: t:
-    "${doorAt door loc}the option type `${nameOf t}' folds its gen nesting element at a position its "
-    + "own merge does not expose when the option is merged (inside a value it returns, such as a "
-    + "function body), so that nested tree cannot be threaded into this evaluation. Declare the tree "
-    + "at a position the merge returns as a value, or state `declaresNesting = false' on the type and "
-    + "take the stated price: a nested tree it forwards to is then evaluated standalone";
-
-  # The stated-step refusal's text: a chain keyed by the step its functors state,
-  # whose merge folded no element of its own at the key read, `at`.
-  statedStepRefusal =
-    door: at: t:
-    "${doorAt door at}the option type `${nameOf t}' states (its functors) that its gen element sits "
-    + "one key below it, under a lazy `attrsWith', and its merge did not fold that key's own element "
-    + "there: the merge was overridden, so the functor misstates it, and this tree cannot be keyed "
-    + "where it is read. Declare the element under a container whose merge is its constructor's, or "
-    + "state `declaresNesting = false' on the type and take the stated price: a nested tree it "
-    + "forwards to is then evaluated standalone";
-
-  # The offer refusal's text (OQ1 arm (ii-a)): a record stating no element whose functor payload
-  # offers one that declares a gen nesting type, raised inside the walk with its caller's door.
-  nestingOfferRefusal =
-    door: loc: t:
-    "${doorAt door loc}the option type `${nameOf t}' offers a type declaring a gen nesting type to merge on "
-    + "(its functor payload's `elemType') but states no element it carries; a payload says what a "
-    + "type merges on, not what it carries, so its fold would evaluate the nested tree standalone "
-    + "and nothing would say so. State the element in `nestedTypes.elemType' or a top-level "
-    + "`elemType', or state `declaresNesting = false' on the type and take that stated price";
-
   # THE BRIDGE (item 7, OQ11 (d)): the evaluation's accessor where there is no gen evaluation — a
   # foreign engine folding a gen type through its exported `merge`. Its child is ONE root evaluation
   # of the nested tree, in the type's own CALLED mode, as the exported fold made it before the
@@ -6390,14 +6448,18 @@ let
   # A fold as the foreign protocol publishes it: through the bridge where it carries the sibling,
   # and itself where it does not (a foreign fold, or a fold nothing nests under) — the export's
   # presence arm (gate C3).
-  bridged = f: if f ? threaded then f.threaded exportBridge else f;
-  # The export's accessor: a foreign caller (nixpkgs' fix-up, gen's of a foreign root, a hand call) hands the exported
-  # merge the record its own fix-up kept, so the record here is the one written. Do not derive a consumer accessor from
-  # this record: `exportBridge // { … }` inherits `rootRebuilds = false` silently (`//` copies every field, so no record
-  # can tell it was copied); derive from `bridge`, which refuses an accessor stating none
-  exportBridge = bridge // {
-    rootRebuilds = false;
-  };
+  bridged =
+    let
+      # The export's accessor: a foreign caller (nixpkgs' fix-up, gen's of a foreign root, a hand call) hands the exported
+      # merge the record its own fix-up kept, so the record here is the one written. Do not derive a consumer accessor from
+      # this record: `exportBridge // { … }` inherits `rootRebuilds = false` silently (`//` copies every field, so no record
+      # can tell it was copied); derive from `bridge`, which refuses an accessor stating none
+      exportBridge = bridge // {
+        rootRebuilds = false;
+      };
+      bridged = f: if f ? threaded then f.threaded exportBridge else f;
+    in
+    bridged;
 
   # THE FOREIGN-PROTOCOL TYPE MERGE, which is where the engine reaches this half. A foreign partner
   # has no gen relation and never will, so the question "do these two merge?" is asked in the
@@ -6693,36 +6755,39 @@ let
   # constructor curried over the member pair, so an ALTERNATIVES payload is applied positionally
   # (`rebuiltFromPayload`). The row is consumed here and a TYPE is what leaves.
   importedPartner =
-    f:
-    if !(isAttrs f) || !(f ? type) || f.type == null then
-      null
-    else
-      let
-        payload = f.payload or null;
-      in
-      if payload == null then
-        (if isFunction f.type then null else f.type)
-      else if isFunction f.type then
-        (if payloadRole payload == "alternatives" then rebuiltFromPayload f payload else f.type payload)
-      else
-        null;
-
-  # `f.type` APPLIED TO AN ALTERNATIVES PAYLOAD (the caller tests the role, so no other payload pays
-  # for this), with the one foreign spelling where that is not the protocol: nixpkgs' `either` states
-  # its relation in an overridden `typeMerge` and leaves `functor.type` as the constructor itself,
-  # curried over the member pair, so `f.type payload` is a FUNCTION awaiting a second member. An
-  # application that answers a function is therefore applied positionally, the way
-  # `roleSpelling.alternatives` already reads that payload. Keyed on the role and the application's
-  # result, never on a constructor name.
-  rebuiltFromPayload =
-    f: payload:
     let
-      applied = f.type payload;
+      # `f.type` APPLIED TO AN ALTERNATIVES PAYLOAD (the caller tests the role, so no other payload pays
+      # for this), with the one foreign spelling where that is not the protocol: nixpkgs' `either` states
+      # its relation in an overridden `typeMerge` and leaves `functor.type` as the constructor itself,
+      # curried over the member pair, so `f.type payload` is a FUNCTION awaiting a second member. An
+      # application that answers a function is therefore applied positionally, the way
+      # `roleSpelling.alternatives` already reads that payload. Keyed on the role and the application's
+      # result, never on a constructor name.
+      rebuiltFromPayload =
+        f: payload:
+        let
+          applied = f.type payload;
+        in
+        if isFunction applied && length payload.elemType == 2 then
+          f.type (head payload.elemType) (elemAt payload.elemType 1)
+        else
+          applied;
+      importedPartner =
+        f:
+        if !(isAttrs f) || !(f ? type) || f.type == null then
+          null
+        else
+          let
+            payload = f.payload or null;
+          in
+          if payload == null then
+            (if isFunction f.type then null else f.type)
+          else if isFunction f.type then
+            (if payloadRole payload == "alternatives" then rebuiltFromPayload f payload else f.type payload)
+          else
+            null;
     in
-    if isFunction applied && length payload.elemType == 2 then
-      f.type (head payload.elemType) (elemAt payload.elemType 1)
-    else
-      applied;
+    importedPartner;
 
   # importType — the inbound arm as one translation, for a foreign record entering this library
   # whole: a consumer's `mkOptionType` descriptor, or a leaf vocabulary injected in place of gen's.
@@ -7453,1215 +7518,1218 @@ let
         vids = metIdentity j (metWith.anything.freeformLeaf os) { verify = true; } verified;
       in
       verified;
-  # The answer of every type merge: `m` met with each operand whose check it does not carry.
-  #  - A gen operand's construction certificate (`typeMergeRel.exact`) says its relation is gen's, not that
-  #    `m` carries its check. It is read against `m`: the operand is carried where `m` is its own construction
-  #    (one check witness, compared by `==` as the check-witness protocol compares it), where `m` is a container
-  #    join (`carries`: its rebuild re-carries each role's check one role down; asked first, as `mergeTypesBy`
-  #    asks it, so two calls of one container construction are carried whatever their witnesses), or where `m`
-  #    is a fresh join (`statesPayload m` and no operand's check witness is `m`'s): it states a payload, a join
-  #    a parametric relation built over its operands' parameters, and is no operand's own construction. A leaf
-  #    answer carries one construction's check, its own, and a payload it states is that construction's
-  #    parameters (gen's `number` and `pathLike` state one on their own answer), so an author record reusing
-  #    gen's relation over its own check, a gen record holding another construction's relation, and a second
-  #    construction of the same name each owe theirs. Otherwise only a foreign operand, a witnessed rewrite (a
-  #    wrapper's check, or a met record), or a foreign answer can owe one (`mayOwe`, asked before any
-  #    comparison: a certified step compares nothing). An operand that IS `m` owes nothing.
-  #    The certificate is still read as presence: it does not ask WHICH construction a relation was written
-  #    for, so a container relation transplanted onto another container answers a fresh join over the
-  #    relation's parameters, not its holder's, and two records borrowing one leaf's relation without it meet
-  #    as a fresh join. That residue is an open defect.
-  #  - A module set's join is the union of its declarations, itself the meet of what they declare, and its
-  #    own check is the module shape: its records are never compared (a comparison would evaluate their
-  #    modules). Every check it does not carry rides on it instead, as the declaration list's fixup carries
-  #    a root (`carriedAtDepth`): a witnessed rewrite's, a foreign wrapper's, a mounted record's. The step
-  #    carries it HERE, at every step, because the fixup reaches only a root and its containers' elements:
-  #    a union's member (`either` states no module set) is a step no fixup runs on, and the freeform plane's
-  #    steps are carried before its merge's fixup runs (`lib/modules.nix` `mergeTypeDefs`). Carried here, the meet holds at every step by itself, which is the induction the
-  #    redeclaration law states (`lib/modules.nix` `mergeTypesBy`). Over a FOREIGN join, which states no
-  #    relation, the owed conjunction REPLACES the join's own check rather than conjoining it, as at a
-  #    root (`carryBy`): a foreign join stricter than its operands' conjunction is not kept stricter
-  #    there, and nixpkgs' own union serves the same value.
-  #  - A FRESH join (neither operand) of the SAME constructors that changes an operand's own PARAMETERS
-  #    is those constructors' law over them, as nixpkgs' `enum` unions its values: that operand is owed
-  #    RELATIVISED to its own parameters, `v: o.check v || !(stock o).check v`, where `stock o` is its
-  #    constructor rebuilt from its functor (`__stockCheck`, read inline by `meetOf`). A wrapper's check
-  #    is not in `stock o`, so it stays owed, while the union holds. The parameters are a TREE:
-  #    each node's functor payload less the roles it carries, and its elements' trees, so
-  #    `nullOr (enum [a])`, `unique`, `either` and `oneOf` over an enum widen as the bare enum does. The
-  #    trees must name the same constructors at every node, and a node where they differ must state the
-  #    operand's parameters: a nullary node states none, and a join that changes one changes the
-  #    operand's check, which is then owed whole. A wrapper BELOW the top is not in `stock o`'s top
-  #    node but is met at its own depth, where the join's roles are met (`rolesMet`, lib/modules.nix).
-  #    This is sound only because the join's elements are themselves met, so a tree's elements are
-  #    exactly the roles `rolesMet` meets, as `carriedAt` reads them (an element type, or a PAIR of
-  #    alternatives): a member the meet does not meet is never released by the tree.
-  #  - One value declared twice owes its check once.
-  # Every binding is local, so the library's load pays for this one lambda alone.
-  # `meets`: the relation that answered `m` said `meets` (its answer is the step's carrier, not the meet), so
-  # every operand is owed and the exactness test is not asked: a relation's own word outranks a field's presence
-  # the hold's trigger (`metWith`, below): an operand stating a relation gen did not construct (a
-  # `typeMergeRel` with no `exact` witness), not relativised to its own parameters (`__stockCheck`), carrying no
-  # element or alternatives role. Bound once here: a lambda written where it is passed is a thunk per meet.
-  uncertifiedLeaf =
-    o:
-    o ? typeMergeRel
-    && !(o ? typeMergeRel.exact)
-    && !(o ? __stockCheck)
-    && !(o ? carries.element || o ? carries.alternatives || (o.functor.payload or null) ? elemType);
   # the meet: called as `metWith.core meets m os`; its members are the meet with a fold step's `rewrites` and the helpers it and
   # the declaration fold read, thunked only by an evaluation that meets
-  metWith = {
-    # the meet with no fold-step thread, applied once: `metWith.core` is main's three applications
-    core = metWith.metWith null;
-    # the roles the meet meets, read as `carriedAt` reads a payload: an element type, or a pair of
-    # alternatives; any other `elemType` states no element of the tree
-    # the parameter TREE: each constructor's name and payload less its roles, and its elements' trees
-    # (an element's parameters are its container's: `nullOr (enum [a])` is parameterised by `[a]`).
-    # Past the walk's fuel a tree states nothing more, so a change that deep is owed whole.
-    # a record declaring the record it `wraps` is parameterised by that record (`wrappedBase`)
-    # the same constructor at every node, and every node where the trees differ is one where the
-    # operand states parameters: a nullary node has none for a law to widen, so a join that changes
-    # it changes the operand's check (owed whole)
-    # an operand owed relativised to its own parameters beside the join `m` (`metWith`, `metWith.anything.seen`)
-    # the form a declaration `o` is owed in by a met accumulator's debt (lib/modules.nix `mergeDeclaredTypes`), fixed at
-    # the step where it meets the join `m`: relativised to its own parameters wherever `m` is its constructor's tree at the
-    # same or wider parameters, so a later step's wider join finds it owed relative to them (ADR-0039 THE MEET); on `m`'s
-    # own domain the two forms agree. A tree whose shape states no parameter at any node is owed whole, as main's own step
-    # (`widens`) owes it. That is not "no join widens it": `shapeOf` erases a payload that is not an attrset (an enum whose
-    # payload is its value list), so such a functor's own parameters are unread here as at main's step, main's open defect
-    # `rewrites` (lib/modules.nix `mergeDeclaredTypes`): a step owing a met accumulator's debt owes `rewrites.xs` = `rewrites.ds` (the
-    # debt, each record already relativised at its own step, owed as it is) ++ `rewrites.own` (the step's own earlier operand)
-    metWith =
-      rewrites: meets: m: os:
-      if
-        meets == false
-        && m ? typeMergeRel
-        && builtins.all (
-          o:
-          (
-            !(o ? check || o ? admits)
-            ||
-              o ? typeMergeRel.exact
-              && (
-                m ? carries
-                || ((o._checkWitness or null) == (m._checkWitness or null))
-                || statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
-              )
-          )
-          && !(rewritesCheck o)
-          && !(replacesVerify o)
-          && !(o ? holds)
-        ) (if rewrites != null && rewrites ? bNames then rewrites.bNames.mkBefore ++ rewrites.own else os)
-        && (
-          rewrites == null
-          || !(rewrites ? bNames)
-          || rewrites.bNames.plain.n == 0 && rewrites.bNames.exact.n == 0 && rewrites.bNames.minPrio.n == 0
-        )
-        && (rewrites == null || !(rewrites ? answers))
-      then
-        m
-      else
-        let
-          # a step over a held accumulator (lib/modules.nix `mergeDeclaredTypes`) holds what main's step held over the
-          # same pair: its earlier operand and the accumulator, by `own`'s read of each (the accumulator's `mergeDefs`, which
-          # demands its own kept folds); the debt is owed by its checks alone
-          answers = if rewrites == null then null else rewrites.answers or null;
-          mayOwe =
+  metWith =
+    let
+      # The answer of every type merge: `m` met with each operand whose check it does not carry.
+      #  - A gen operand's construction certificate (`typeMergeRel.exact`) says its relation is gen's, not that
+      #    `m` carries its check. It is read against `m`: the operand is carried where `m` is its own construction
+      #    (one check witness, compared by `==` as the check-witness protocol compares it), where `m` is a container
+      #    join (`carries`: its rebuild re-carries each role's check one role down; asked first, as `mergeTypesBy`
+      #    asks it, so two calls of one container construction are carried whatever their witnesses), or where `m`
+      #    is a fresh join (`statesPayload m` and no operand's check witness is `m`'s): it states a payload, a join
+      #    a parametric relation built over its operands' parameters, and is no operand's own construction. A leaf
+      #    answer carries one construction's check, its own, and a payload it states is that construction's
+      #    parameters (gen's `number` and `pathLike` state one on their own answer), so an author record reusing
+      #    gen's relation over its own check, a gen record holding another construction's relation, and a second
+      #    construction of the same name each owe theirs. Otherwise only a foreign operand, a witnessed rewrite (a
+      #    wrapper's check, or a met record), or a foreign answer can owe one (`mayOwe`, asked before any
+      #    comparison: a certified step compares nothing). An operand that IS `m` owes nothing.
+      #    The certificate is still read as presence: it does not ask WHICH construction a relation was written
+      #    for, so a container relation transplanted onto another container answers a fresh join over the
+      #    relation's parameters, not its holder's, and two records borrowing one leaf's relation without it meet
+      #    as a fresh join. That residue is an open defect.
+      #  - A module set's join is the union of its declarations, itself the meet of what they declare, and its
+      #    own check is the module shape: its records are never compared (a comparison would evaluate their
+      #    modules). Every check it does not carry rides on it instead, as the declaration list's fixup carries
+      #    a root (`carriedAtDepth`): a witnessed rewrite's, a foreign wrapper's, a mounted record's. The step
+      #    carries it HERE, at every step, because the fixup reaches only a root and its containers' elements:
+      #    a union's member (`either` states no module set) is a step no fixup runs on, and the freeform plane's
+      #    steps are carried before its merge's fixup runs (`lib/modules.nix` `mergeTypeDefs`). Carried here, the meet holds at every step by itself, which is the induction the
+      #    redeclaration law states (`lib/modules.nix` `mergeTypesBy`). Over a FOREIGN join, which states no
+      #    relation, the owed conjunction REPLACES the join's own check rather than conjoining it, as at a
+      #    root (`carryBy`): a foreign join stricter than its operands' conjunction is not kept stricter
+      #    there, and nixpkgs' own union serves the same value.
+      #  - A FRESH join (neither operand) of the SAME constructors that changes an operand's own PARAMETERS
+      #    is those constructors' law over them, as nixpkgs' `enum` unions its values: that operand is owed
+      #    RELATIVISED to its own parameters, `v: o.check v || !(stock o).check v`, where `stock o` is its
+      #    constructor rebuilt from its functor (`__stockCheck`, read inline by `meetOf`). A wrapper's check
+      #    is not in `stock o`, so it stays owed, while the union holds. The parameters are a TREE:
+      #    each node's functor payload less the roles it carries, and its elements' trees, so
+      #    `nullOr (enum [a])`, `unique`, `either` and `oneOf` over an enum widen as the bare enum does. The
+      #    trees must name the same constructors at every node, and a node where they differ must state the
+      #    operand's parameters: a nullary node states none, and a join that changes one changes the
+      #    operand's check, which is then owed whole. A wrapper BELOW the top is not in `stock o`'s top
+      #    node but is met at its own depth, where the join's roles are met (`rolesMet`, lib/modules.nix).
+      #    This is sound only because the join's elements are themselves met, so a tree's elements are
+      #    exactly the roles `rolesMet` meets, as `carriedAt` reads them (an element type, or a PAIR of
+      #    alternatives): a member the meet does not meet is never released by the tree.
+      #  - One value declared twice owes its check once.
+      # Every binding is local, so the library's load pays for this one lambda alone.
+      # `meets`: the relation that answered `m` said `meets` (its answer is the step's carrier, not the meet), so
+      # every operand is owed and the exactness test is not asked: a relation's own word outranks a field's presence
+      # the hold's trigger (`metWith`, below): an operand stating a relation gen did not construct (a
+      # `typeMergeRel` with no `exact` witness), not relativised to its own parameters (`__stockCheck`), carrying no
+      # element or alternatives role. Bound once here: a lambda written where it is passed is a thunk per meet.
+      uncertifiedLeaf =
+        o:
+        o ? typeMergeRel
+        && !(o ? typeMergeRel.exact)
+        && !(o ? __stockCheck)
+        && !(o ? carries.element || o ? carries.alternatives || (o.functor.payload or null) ? elemType);
+    in
+    {
+      # the meet with no fold-step thread, applied once: `metWith.core` is main's three applications
+      core = metWith.metWith null;
+      # the roles the meet meets, read as `carriedAt` reads a payload: an element type, or a pair of
+      # alternatives; any other `elemType` states no element of the tree
+      # the parameter TREE: each constructor's name and payload less its roles, and its elements' trees
+      # (an element's parameters are its container's: `nullOr (enum [a])` is parameterised by `[a]`).
+      # Past the walk's fuel a tree states nothing more, so a change that deep is owed whole.
+      # a record declaring the record it `wraps` is parameterised by that record (`wrappedBase`)
+      # the same constructor at every node, and every node where the trees differ is one where the
+      # operand states parameters: a nullary node has none for a law to widen, so a join that changes
+      # it changes the operand's check (owed whole)
+      # an operand owed relativised to its own parameters beside the join `m` (`metWith`, `metWith.anything.seen`)
+      # the form a declaration `o` is owed in by a met accumulator's debt (lib/modules.nix `mergeDeclaredTypes`), fixed at
+      # the step where it meets the join `m`: relativised to its own parameters wherever `m` is its constructor's tree at the
+      # same or wider parameters, so a later step's wider join finds it owed relative to them (ADR-0039 THE MEET); on `m`'s
+      # own domain the two forms agree. A tree whose shape states no parameter at any node is owed whole, as main's own step
+      # (`widens`) owes it. That is not "no join widens it": `shapeOf` erases a payload that is not an attrset (an enum whose
+      # payload is its value list), so such a functor's own parameters are unread here as at main's step, main's open defect
+      # `rewrites` (lib/modules.nix `mergeDeclaredTypes`): a step owing a met accumulator's debt owes `rewrites.xs` = `rewrites.ds` (the
+      # debt, each record already relativised at its own step, owed as it is) ++ `rewrites.own` (the step's own earlier operand)
+      metWith =
+        rewrites: meets: m: os:
+        if
+          meets == false
+          && m ? typeMergeRel
+          && builtins.all (
             o:
-            # a held operand owes nothing at a thread-free meet over a held carrier that states it holds it (`holds`: its
-            # check in the carrier's, its fold demanded at the carrier's node), as an operand that IS the carrier owes nothing.
-            # The statement names the record it was made for (`holds.record`) and is read only where the carrier's `check`
-            # and `mergeDefs` are that record's, compared slot by slot as the check-witness protocol compares: a `//` that
-            # replaced either is not the record the statement was made for, and states nothing. `merge` is compared too:
-            # `importedFold` folds a met record whose `merge` states `v2` by that `merge`, not by `mergeDefs`
-            !(
-              o ? holds
-              && rewrites == null
-              && m ? __meetJoin
-              && m ? holds.record
-              &&
-                builtins.intersectAttrs {
-                  check = null;
-                  mergeDefs = null;
-                  merge = null;
-                } m == builtins.intersectAttrs {
-                  check = null;
-                  mergeDefs = null;
-                  merge = null;
-                } m.holds.record
-              && builtins.any (c: closuresFirst [ c ] c == closuresFirst [ o ] o) m.holds.record.holds.members
+            (
+              !(o ? check || o ? admits)
+              ||
+                o ? typeMergeRel.exact
+                && (
+                  m ? carries
+                  || ((o._checkWitness or null) == (m._checkWitness or null))
+                  || statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
+                )
             )
-            && (
+            && !(rewritesCheck o)
+            && !(replacesVerify o)
+            && !(o ? holds)
+          ) (if rewrites != null && rewrites ? bNames then rewrites.bNames.mkBefore ++ rewrites.own else os)
+          && (
+            rewrites == null
+            || !(rewrites ? bNames)
+            || rewrites.bNames.plain.n == 0 && rewrites.bNames.exact.n == 0 && rewrites.bNames.minPrio.n == 0
+          )
+          && (rewrites == null || !(rewrites ? answers))
+        then
+          m
+        else
+          let
+            # a step over a held accumulator (lib/modules.nix `mergeDeclaredTypes`) holds what main's step held over the
+            # same pair: its earlier operand and the accumulator, by `own`'s read of each (the accumulator's `mergeDefs`, which
+            # demands its own kept folds); the debt is owed by its checks alone
+            answers = if rewrites == null then null else rewrites.answers or null;
+            mayOwe =
+              o:
+              # a held operand owes nothing at a thread-free meet over a held carrier that states it holds it (`holds`: its
+              # check in the carrier's, its fold demanded at the carrier's node), as an operand that IS the carrier owes nothing.
+              # The statement names the record it was made for (`holds.record`) and is read only where the carrier's `check`
+              # and `mergeDefs` are that record's, compared slot by slot as the check-witness protocol compares: a `//` that
+              # replaced either is not the record the statement was made for, and states nothing. `merge` is compared too:
+              # `importedFold` folds a met record whose `merge` states `v2` by that `merge`, not by `mergeDefs`
               !(
-                !(o ? check || o ? admits)
-                ||
-                  o ? typeMergeRel.exact
-                  && (
-                    m ? carries
-                    || ((o._checkWitness or null) == (m._checkWitness or null))
-                    || statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
-                  )
+                o ? holds
+                && rewrites == null
+                && m ? __meetJoin
+                && m ? holds.record
+                &&
+                  builtins.intersectAttrs {
+                    check = null;
+                    mergeDefs = null;
+                    merge = null;
+                  } m == builtins.intersectAttrs {
+                    check = null;
+                    mergeDefs = null;
+                    merge = null;
+                  } m.holds.record
+                && builtins.any (c: closuresFirst [ c ] c == closuresFirst [ o ] o) m.holds.record.holds.members
               )
-              || !(m ? typeMergeRel)
-              || (o ? _checkWitness && o ? check && o.check != o._checkWitness)
-              || replacesVerify o
-              || o ? holds
-            );
-          # the join's tree is walked only by a meet that asks whether an operand widens
-          widens =
-            let
-              sm = metWith.anything.shapeOf importedTypeWalkFuel m;
-            in
-            o:
-            let
-              so = metWith.anything.shapeOf importedTypeWalkFuel o;
-            in
-            so != sm && metWith.anything.widensAt so sm;
-          # a step owing a debt: what it owes is decided once (`owed`); the empty test reads that, as main's reads `maybe`
-          maybe =
-            if rewrites != null && rewrites ? bNames then
-              owed
-            else if meets == false then
-              filter mayOwe os
-            else
-              os;
-          # one value is the WHOLE record here, phrase included (`sameValue` leaves it out for the merge steps),
-          # compared inline so the meet binds nothing for it
-          completeExport = closuresFirst [ m ] m;
-          # a thread stating its operands' keys (`exports`, the fold's memo, `lib/modules.nix` `defineEmbedded`): parallel to `os`
-          # for a role's debt, to `rewrites.ds` for a step's
-          notM =
-            if rewrites != null && rewrites ? exports && !(rewrites ? own) then
-              builtins.concatLists (
-                builtins.genList (
-                  i:
-                  let
-                    o = elemAt os i;
-                  in
-                  if (meets != false || mayOwe o) && completeExport != elemAt rewrites.exports i then [ o ] else [ ]
-                ) (length os)
-              )
-            else
-              filter (o: completeExport != closuresFirst [ o ] o) maybe;
-          fresh =
-            # (a step owing a debt reads it off the thread here and below, binding nothing on a meet that owes none)
-            if rewrites != null && rewrites ? bNames then
-              !(builtins.elem completeExport rewrites.bNames.completedLeaves)
-              && !(builtins.elem completeExport rewrites.keys)
-              && builtins.all (o: completeExport != closuresFirst [ o ] o) rewrites.bNames.mkBefore
-
-            else if rewrites != null && rewrites ? exports then
-              builtins.all (k: completeExport != k) rewrites.exports
-              && builtins.all (o: completeExport != closuresFirst [ o ] o) (rewrites.own or [ ])
-            else
-              builtins.all (o: completeExport != closuresFirst [ o ] o) os;
-          rel = map (o: if fresh && widens o then metWith.anything.witnessedCheck m o else o);
-          # a step owing a met accumulator's debt (`rewrites.ds`, each declaration in its own-step form) relativises only its own
-          # earlier operand (`rewrites.own`); the debt is owed as it is
-          owed =
-            # one role down a step owing no debt (lib/modules.nix `rolesMet`, `os` its two operands): each operand's tree comparison
-            # with the join's is the node handed down (`rewrites.tag`; `null` walks), so neither tree is walked again
-            if rewrites ? tag then
+              && (
+                !(
+                  !(o ? check || o ? admits)
+                  ||
+                    o ? typeMergeRel.exact
+                    && (
+                      m ? carries
+                      || ((o._checkWitness or null) == (m._checkWitness or null))
+                      || statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
+                    )
+                )
+                || !(m ? typeMergeRel)
+                || (o ? _checkWitness && o ? check && o.check != o._checkWitness)
+                || replacesVerify o
+                || o ? holds
+              );
+            # the join's tree is walked only by a meet that asks whether an operand widens
+            widens =
               let
-                x = elemAt os 0;
-                y = elemAt os 1;
+                sm = metWith.anything.shapeOf importedTypeWalkFuel m;
               in
-              (
-                if (meets != false || mayOwe x) && completeExport != closuresFirst [ x ] x then
-                  [
-                    (
-                      if
-                        fresh && (if rewrites.tag.a == null then widens x else !rewrites.tag.a.same && rewrites.tag.a.holds)
-                      then
-                        metWith.anything.witnessedCheck m x
-                      else
-                        x
-                    )
-                  ]
-                else
-                  [ ]
-              )
-              ++ (
-                if (meets != false || mayOwe y) && completeExport != closuresFirst [ y ] y then
-                  [
-                    (
-                      if
-                        fresh && (if rewrites.tag.b == null then widens y else !rewrites.tag.b.same && rewrites.tag.b.holds)
-                      then
-                        metWith.anything.witnessedCheck m y
-                      else
-                        y
-                    )
-                  ]
-                else
-                  [ ]
-              )
-            else if rewrites == null || !(rewrites ? own) then
-              rel notM
-            else if rewrites ? bNames then
-              metWith.anything.refuseUnreconciledMint meets m mayOwe os completeExport rewrites.bNames
-              # the step's own operands relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
-              ++ builtins.concatLists (
-                builtins.genList (
-                  i:
-                  let
-                    o = elemAt rewrites.own i;
-                    c = if rewrites ? oc then elemAt rewrites.oc i else null;
-                  in
-                  if (meets != false || mayOwe o) && completeExport != elemAt rewrites.keys i then
+              o:
+              let
+                so = metWith.anything.shapeOf importedTypeWalkFuel o;
+              in
+              so != sm && metWith.anything.widensAt so sm;
+            # a step owing a debt: what it owes is decided once (`owed`); the empty test reads that, as main's reads `maybe`
+            maybe =
+              if rewrites != null && rewrites ? bNames then
+                owed
+              else if meets == false then
+                filter mayOwe os
+              else
+                os;
+            # one value is the WHOLE record here, phrase included (`sameValue` leaves it out for the merge steps),
+            # compared inline so the meet binds nothing for it
+            completeExport = closuresFirst [ m ] m;
+            # a thread stating its operands' keys (`exports`, the fold's memo, `lib/modules.nix` `defineEmbedded`): parallel to `os`
+            # for a role's debt, to `rewrites.ds` for a step's
+            notM =
+              if rewrites != null && rewrites ? exports && !(rewrites ? own) then
+                builtins.concatLists (
+                  builtins.genList (
+                    i:
+                    let
+                      o = elemAt os i;
+                    in
+                    if (meets != false || mayOwe o) && completeExport != elemAt rewrites.exports i then [ o ] else [ ]
+                  ) (length os)
+                )
+              else
+                filter (o: completeExport != closuresFirst [ o ] o) maybe;
+            fresh =
+              # (a step owing a debt reads it off the thread here and below, binding nothing on a meet that owes none)
+              if rewrites != null && rewrites ? bNames then
+                !(builtins.elem completeExport rewrites.bNames.completedLeaves)
+                && !(builtins.elem completeExport rewrites.keys)
+                && builtins.all (o: completeExport != closuresFirst [ o ] o) rewrites.bNames.mkBefore
+
+              else if rewrites != null && rewrites ? exports then
+                builtins.all (k: completeExport != k) rewrites.exports
+                && builtins.all (o: completeExport != closuresFirst [ o ] o) (rewrites.own or [ ])
+              else
+                builtins.all (o: completeExport != closuresFirst [ o ] o) os;
+            rel = map (o: if fresh && widens o then metWith.anything.witnessedCheck m o else o);
+            # a step owing a met accumulator's debt (`rewrites.ds`, each declaration in its own-step form) relativises only its own
+            # earlier operand (`rewrites.own`); the debt is owed as it is
+            owed =
+              # one role down a step owing no debt (lib/modules.nix `rolesMet`, `os` its two operands): each operand's tree comparison
+              # with the join's is the node handed down (`rewrites.tag`; `null` walks), so neither tree is walked again
+              if rewrites ? tag then
+                let
+                  x = elemAt os 0;
+                  y = elemAt os 1;
+                in
+                (
+                  if (meets != false || mayOwe x) && completeExport != closuresFirst [ x ] x then
                     [
                       (
-                        if fresh && (if c == null then widens o else !c.same && c.holds) then
-                          metWith.anything.witnessedCheck m o
+                        if
+                          fresh && (if rewrites.tag.a == null then widens x else !rewrites.tag.a.same && rewrites.tag.a.holds)
+                        then
+                          metWith.anything.witnessedCheck m x
                         else
-                          o
+                          x
                       )
                     ]
                   else
                     [ ]
-                ) (length rewrites.own)
-              )
-            else
-              builtins.concatLists (
-                builtins.genList (
-                  i:
-                  let
-                    o = elemAt rewrites.ds i;
-                  in
-                  if (meets != false || mayOwe o) && completeExport != elemAt rewrites.exports i then [ o ] else [ ]
-                ) (length rewrites.ds)
-              )
-              ++ rel (
-                filter (o: completeExport != closuresFirst [ o ] o) (
-                  if meets == false then filter mayOwe rewrites.own else rewrites.own
                 )
-              );
-          once =
-            if
-              length owed == 2
-              && !(head owed ? spelledRead)
-              && !(elemAt owed 1 ? spelledRead)
-              && closuresFirst [ (head owed) ] (head owed) == closuresFirst [ (elemAt owed 1) ] (elemAt owed 1)
-            then
-              [ (head owed) ]
-            else
-              owed;
-        in
-        if maybe == [ ] && answers == null then
-          m
-        else if (importedSubstructure m).modules != null then
-          carriedAtDepth true os m
-        else if owed == [ ] && answers == null then
-          m
-        # a held operand (a record met holding, `holds`) is held again wherever it is met. So is an operand stating a
-        # relation gen did not construct (a `typeMergeRel` with no `exact` witness) and not relativised to its own
-        # parameters (`__stockCheck`), where it carries no element or alternatives role: its name-keeping answer
-        # certifies no fold, and an element or alternatives role is met (or held) at that role's own depth
-        # (`rolesMet`). Those two roles are all the test reads, so an operand whose members sit in another slot (a
-        # module set, an `attrTag`'s tags, a `coercedTo`'s final type) passes it; a module-set join is met above,
-        # before this branch
-        else if
-          meets == "holds"
-          || answers != null
-          || builtins.catAttrs "holds" once != [ ]
-          ||
-            !(m ? typeMergeRel)
-            && builtins.any (
-              o:
-              o ? typeMergeRel && !(o ? retainedRelation) && (o ? carries.element || o ? carries.alternatives)
-              || o.notBool or false
-            ) once
-          || builtins.any uncertifiedLeaf once
-        then
-          # The join was taken PAST the witness (it renames an operand: the carrier is not that operand's own
-          # constructor), so the carrier's fold is not that operand's. A declaration's admission is its `check` AND
-          # its `merge` (nixpkgs' containers judge their readers in `merge`; a fold may refuse what its check
-          # accepts), so each held operand's unchecked fold runs beside the carrier's over the same definitions, and
-          # its value is demanded position by position as the served value is: an attribute or list element of the
-          # served value forces the same position of each operand's value, and a leaf forces it whole. The met value
-          # is served where every declaration's admission (its check and its own fold) accepts it, as lazily as the
-          # carrier's, and never refused for a refusal of a declaration's spelling, which a
-          # served pair would move from served to refused (ADR-0039, parity rule (2)).
-          let
-            met = meetOf m once;
-            kept =
-              if answers != null then
-                # main's own selection over what its step met: owed (`mayOwe`, the meet not holding), never the join
-                (if meets == false then filter mayOwe answers else answers)
-              else if meets == "holds" || builtins.catAttrs "holds" once != [ ] then
-                # a step taken past the witness holds such an operand whole, by its unchecked fold
-                metWith.anything.freeformLeaf once
-              else if !(m ? typeMergeRel) then
-                let
-                  # beside a carrier gen did not construct, an operand owed relativised to its own parameters (the union
-                  # law) is held as its own constructor over the role the join carries, which is what that law owes; where the
-                  # join states no element or alternatives role it owes its relativised check alone, unless the join's payload
-                  # IS its element (a type), which no role meet reads: then it is held whole
-                  rebuilt = builtins.concatMap (
-                    o:
-                    if !(o ? __stockCheck) then
-                      [ o ]
-                    else
-                      let
-                        e = carriedAt "element" m;
-                        a = carriedAt "alternatives" m;
-                        x =
-                          if e != null then
-                            rebuiltOverAt "element" e o
-                          else if a != null then
-                            rebuiltOverAt "alternatives" a o
-                          else
-                            null;
-                      in
-                      if x != null then
-                        [ x ]
-                      else if (m.functor.payload or null) ? _type then
-                        [ o ]
-                      else
-                        [ ]
-                  );
-                in
-                rebuilt (
-                  # an operand is not held where its own fold cannot be read as its admission: it states a module set at
-                  # any depth (a module set's join is the union of its declarations, and a held fold would evaluate its
-                  # own alone; its checks are carried at depth, `carriedAtDepth`), or an ad-hoc v2 override (its fold
-                  # refuses its spelling, `adHocChecked`; its check is owed). Past the walk's fuel the operand is held,
-                  # so a wrong answer refuses
-                  let
-                    go =
-                      fuel: t:
-                      isAttrs t
-                      && (
-                        (importedSubstructure t).modules != null
-                        || isNesting t
-                        || adHocChecked t
-                        || fuel > 0 && builtins.any (go (fuel - 1)) (declaredWrapped t)
-                      );
-                  in
-                  filter (
-                    o:
-                    uncertifiedLeaf o
-                    ||
-                      o ? typeMergeRel
-                      && !(o ? retainedRelation)
-                      && (o ? carries.element || o ? carries.alternatives)
-                      && !(go importedTypeWalkFuel o)
-                  ) (metWith.anything.freeformLeaf once)
+                ++ (
+                  if (meets != false || mayOwe y) && completeExport != closuresFirst [ y ] y then
+                    [
+                      (
+                        if
+                          fresh && (if rewrites.tag.b == null then widens y else !rewrites.tag.b.same && rewrites.tag.b.holds)
+                        then
+                          metWith.anything.witnessedCheck m y
+                        else
+                          y
+                      )
+                    ]
+                  else
+                    [ ]
                 )
-              else
-                filter uncertifiedLeaf once;
-            walk =
-              v: vs:
-              builtins.foldl' (acc: ov: builtins.seq ov acc) (
-                if isAttrs v && !(v ? __functor) then
-                  builtins.mapAttrs (
-                    k: x: walk x (builtins.concatMap (ov: if isAttrs ov && ov ? ${k} then [ ov.${k} ] else [ ]) vs)
-                  ) v
-                else if isList v then
+              else if rewrites == null || !(rewrites ? own) then
+                rel notM
+              else if rewrites ? bNames then
+                metWith.anything.refuseUnreconciledMint meets m mayOwe os completeExport rewrites.bNames
+                # the step's own operands relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
+                ++ builtins.concatLists (
                   builtins.genList (
                     i:
-                    walk (elemAt v i) (
-                      builtins.concatMap (ov: if isList ov && i < length ov then [ (elemAt ov i) ] else [ ]) vs
-                    )
-                  ) (length v)
-                else
-                  v
-              ) vs;
-            # each held operand's value, by the fold it merges by WITHOUT a definition check (its check is owed already):
-            # `lib/modules.nix` `rawFold`, stated over this unit's own bindings so the meet takes no formal for it
-            # (`leafFold` is `mergeLeaf` on the same definitions). Written where it is applied, so a hold binds no slot for it
-            demand =
-              loc: defs: v:
-              walk v (
-                map (
-                  o:
-                  let
-                    f =
-                      if o ? mergeDefs then
-                        o.mergeDefs.unchecked or o.mergeDefs
-                      else
-                        let
-                          imported = importedRawFold o;
-                        in
-                        if imported == null then leafFold else imported;
-                  in
-                  if f ? v2 then
-                    (
-                      let
-                        r = f.v2 { inherit loc defs; };
-                      in
-                      if r.headError or null != null then throw r.headError.message else r.value
-                    )
-                  else
-                    f loc defs
-                ) kept
-              );
-            # what this hold states it holds (read by `mayOwe`), and the record it states it for: each held operand `once`
-            # states as itself (`members`), so its check is conjoined in `met`'s and, on this arm, `kept` (`freeformLeaf once`)
-            # demands its fold. A step owing a debt holds its answered pair, whose accumulator's check is not owed
-            # (lib/modules.nix `mergeDeclaredTypes`), so it states none; a spelled read stands for declarations `kept`
-            # expands, so it is not stated as itself. `holds` is this record on a held type record; on a relation's answer,
-            # a tree comparison and in the meet's identity arguments it is a boolean
-            holds = {
-              record = h;
-              members = if answers != null then [ ] else filter (o: o ? holds && !(o ? spelledRead)) once;
-            };
-            # the held record, named so its exported `typeMerge` meets a later join with IT (and so holds again), not
-            # with the unheld `met` that `meetOf`'s own `typeMerge` names
-            h =
-              met
-              // {
-                inherit holds;
-                ${if types ? mkIdentity && m ? __mint then "__mint" else null} = hids.__mint;
-                ${if types ? mkIdentity && m ? __mint then "__payload" else null} = hids.__payload;
-                ${if types ? mkIdentity && m ? __mint then "__sealed" else null} = hids.__sealed;
-                ${if types ? mkIdentity && m ? __mint then "__okAt" else null} = hids.__okAt;
-                ${if types ? mkIdentity && m ? __mint then "__typeSelf" else null} = _: h;
-                ${if types ? mkIdentity && m ? __mint then "__witness" else null} = metWitness;
-                ${if types ? mkIdentity && m ? __mint then "__stampReads" else null} = stampReads;
-                typeMerge =
-                  f:
-                  let
-                    # asked of the root join past every met or held record, as `meetOf`'s own `typeMerge` asks it
-                    asked = builtins.tryEval (
-                      if m ? __meetJoin then
-                        (
-                          let
-                            root = t: if t ? __meetJoin then root t.__meetJoin else callerTypeMerge t f;
-                          in
-                          root m.__meetJoin
-                        )
-                      else
-                        callerTypeMerge m f
-                    );
-                    r = if asked.success then asked.value else null;
-                  in
-                  # a step over a held record, as `lib/modules.nix` `mergeDeclaredTypes` holds one: the partner's declaration
-                  # is owed beside this record, relativised by its check where the join widens its own parameters (ADR-0039
-                  # THE MEET, as `metWith` relativises an operand), and the held record alone is held. Holding a partner
-                  # recovered from its functor beside an ad-hoc held record refuses values nixpkgs serves (ADR-0039 rule
-                  # (2)), and holding a declaration a door copy states moves no reading; the cells this leaves unserved are carried open
-                  if r == null then
-                    null
-                  else
                     let
-                      declared = (
-                        # the partner's DECLARATION, as the export's derived arm reads it: the slot a door copy states
-                        # (`__declared`), else the partner its functor recovers (`importedPartner`); none for a bare functor
-                        if isAttrs f && f ? __declared then
-                          [ f.__declared ]
-                        else
-                          let
-                            # only a payload carrying the partner's member records rebuilds the declaration itself
-                            p = if payloadRole (f.payload or null) == null then null else importedPartner f;
-                          in
-                          if isAttrs p then [ p ] else [ ]
-                      );
+                      o = elemAt rewrites.own i;
+                      c = if rewrites ? oc then elemAt rewrites.oc i else null;
                     in
-                    metWith.metWith {
-                      answers = [ h ];
-                    } false r ([ h ] ++ declared);
-                merge =
-                  if met.merge ? v2 then
-                    met.merge
-                    // {
-                      __functor =
-                        self: loc: defs:
-                        (self.v2 { inherit loc defs; }).value;
-                      v2 =
-                        args:
-                        let
-                          r = met.merge.v2 args;
-                        in
-                        r // { value = demand args.loc args.defs r.value; };
-                    }
-                  else
-                    (loc: defs: demand loc defs (met.merge loc defs));
-              }
-              // (
-                if (met.mergeDefs or null) == null then
-                  # a carrier with no fold of its own (a gen leaf) is folded by the engine's leaf fold, which never
-                  # reads `merge`: the hold states the carrier's alone fold, demanded as above (`rawFold` over a
-                  # type stating no `mergeDefs`)
-                  {
-                    mergeDefs =
-                      loc: defs:
-                      demand loc defs (
-                        let
-                          imported = importedRawFold met;
-                        in
-                        (if imported == null then leafFold else imported) loc defs
-                      );
-                  }
-                else
-                  {
-                    mergeDefs = (if isAttrs met.mergeDefs then met.mergeDefs else { }) // {
-                      __functor =
-                        _: loc: defs:
-                        demand loc defs (met.mergeDefs loc defs);
-                    };
-                  }
-              );
-            hids = metIdentity m (metWith.anything.freeformLeaf once) { holds = true; } h;
-          in
-          if kept == [ ] then met else h
-        else
-          meetOf m once;
-    # a step owing `rewrites` exports the answers its relation already met with them, so `mergeTypesBy` meets only a bare join
-    # `replaced` is a field-name tag on a type-or-wrapper union, read only by `declaredPair`: a foreign type carrying a
-    # `replaced` attribute would be misread there (no such input is known)
-    importLeaf = rewrites: x: if rewrites == null || x == null then x else { replaced = x; };
-    # THE FOREIGN ARM MEETS AT EVERY ROLE: the foreign join `r` is the carrier, and at each role the three
-    # records carry (an element; a union's two members) its own carried type is met with the operands'
-    # (`innerMet`), then `r` is rebuilt over the met roles by its own constructor. The top is met by the
-    # caller (`mergeTypesBy`).
-    # a step owing `rewrites` owes, at a role, the role each owed declaration carries, never the accumulated carrier's own met role
-    # the helpers the meet with a thread and the fold read, a set forced only where one is read
-    anything = {
-      # ── THE OWED SET: a fold's debt owed as ONE operand. `meetOf` owes
-      # each operand by its declared domain, relative to its own parameters where a join widened them (`fn`), and by its
-      # `verify` read once on the merged value where no completion states it (`lint`); both are conjunctions, so the
-      # debt's are folded ONE DECLARATION AT A TIME as the fold folds it (`elemsOf`): a step owing k declarations owes one
-      # record extended once, never a list of k re-read at every step and every role (ADR-0039 THE MEET, every declared check,
-      # each once per value; ADR-0032, no per-step re-derivation). Only a declaration whose owing no join decides is folded in
-      # (`refuseSharedMark`): `plain`, stating no relation, owed at every join; `exact`, a certified leaf, owed exactly where the join
-      # states no relation (a carrier with no payload compares witnesses per declaration, as `metWith` does). Any other
-      # declaration (a hold, a rewrite, a role-carrying relation, a replaced `verify`) stays a listed operand (`mkBefore`),
-      # met as before.
-      completeType =
-        o:
-        let
-          direct = c: if isAttrs c && c ? _fn then c._fn else c;
-          c = direct (o.check.__verifyProjection or (o.check or o.admits));
-          d =
-            if !(o ? verify) || !(o ? typeMergeRel) || replacesVerify o then
-              c
-            else if o ? _checkWitness && o.check == o._checkWitness then
-              (v: o.verify v == null)
-            else
-              (v: c v && o.verify v == null);
-        in
-        if !(o ? __stockCheck) then d else (v: d v || !(direct o.__stockCheck v));
-      lint =
-        o:
-        if o ? verify && (!(o ? typeMergeRel) || replacesVerify o) then
-          let
-            st =
-              if o ? __stockCheck then
-                (if isAttrs o.__stockCheck && o.__stockCheck ? _fn then o.__stockCheck._fn else o.__stockCheck)
-              else
-                null;
-          in
-          v: if st != null && !(st v) then null else o.verify v
-        else
-          null;
-      refuseSharedMark =
-        o:
-        if
-          !(o ? check || o ? admits)
-          || o ? holds
-          || replacesVerify o
-          || rewritesCheck o
-          || (o ? _checkWitness && o ? check && o.check != o._checkWitness)
-        then
-          "mkBefore"
-        else if !(o ? typeMergeRel) then
-          "plain"
-        else if !(o ? typeMergeRel.exact) then
-          "mkBefore"
-        else if
-          !(o ? carries.element || o ? carries.alternatives || (o.functor.payload or null) ? elemType)
-        then
-          "exact"
-        # a certified container: owed exactly where a certified leaf is, and where owed beside a join stating no relation it is
-        # what makes the meet hold (`metWith`'s role-carrying trigger)
-        else if (o ? carries.element || o ? carries.alternatives) && !(o ? retainedRelation) then
-          "minPrio"
-        else
-          "mkBefore";
-      linkset = {
-        n = 0;
-        inlineOwn = 0;
-        check = null;
-        verify = null;
-        collisions = [ ];
-        keys = [ ];
-      };
-      shorthandMeta = s: o: k: {
-        n = s.n + 1;
-        # how many state a check witness (a certified set beside a join with no payload is decided by witness, `refuseUnreconciledMint`)
-        inlineOwn = if (o._checkWitness or null) == null then s.inlineOwn else s.inlineOwn + 1;
-        check =
-          let
-            c = metWith.anything.completeType o;
-          in
-          if s.check == null then c else (v: s.check v && c v);
-        verify =
-          let
-            f = metWith.anything.lint o;
-          in
-          if f == null then
-            s.verify
-          else if s.verify == null then
-            f
-          else
-            (
-              v:
-              let
-                e = s.verify v;
-              in
-              if e != null then e else f v
-            );
-        collisions = s.collisions ++ [ o ];
-        keys = s.keys ++ [ k ];
-      };
-      # a debt node: the owed sets, the listed operands, and the keys of its forms (`collect`, the one-value test) and of the
-      # declarations' own records there (`unapplicable`, `lib/modules.nix` `declaredAt`); `elemsOf d x raw` folds in `x`, the form `raw`
-      # is owed in. The declarations a join of their own tree met are owed whole and listed by tree (`pending`); once one is,
-      # the node keeps its widened view (`lifted`), the node before the first of them (`base`) and every entry since (`tail`)
-      scopeDefect = {
-        plain = metWith.anything.linkset;
-        exact = metWith.anything.linkset;
-        minPrio = metWith.anything.linkset;
-        mkBefore = [ ];
-        pending = [ ];
-        lifted = null;
-        base = null;
-        tail = [ ];
-        completedLeaves = [ ];
-        unapplicable = [ ];
-        all = [ ];
-      };
-      # (`c`: `raw`'s tree compared with the join `m`'s at this node, `pair`; `m`: that join, `null` where none is there, `false`
-      # once the node is committed against it.) A node holding a pending declaration is first committed against `m` (`close`).
-      # A declaration a join of its own tree meets (`c.same`) is pending: folded whole into the node's sets, and widened into
-      # its widened view (begun as the node itself at the first pending declaration, `base`); once a view exists, each
-      # declaration enters both and is listed (`tail`), so a join widening only some pending trees refolds them (`close`)
-      elemsOf =
-        d: x: raw: defaultOrderPriority: c: m:
-        if isAttrs m && d.pending != [ ] then
-          metWith.anything.elemsOf (metWith.anything.close c m d) x raw defaultOrderPriority c false
-        else if m != null && c != null && c != false && c.structured && c.same then
-          let
-            # its relativised form, made from the declaration alone (its own parameters do not change at a later step)
-            e = {
-              inherit
-                x
-                raw
-                defaultOrderPriority
-                c
-                ;
-              lifted = metWith.anything.witnessedCheck x x;
-            };
-          in
-          metWith.anything.elemsOf (d // { lifted = null; }) x raw defaultOrderPriority null null
-          // {
-            lifted = metWith.anything.elemsOf (
-              if d.lifted == null then d else d.lifted
-            ) e.lifted raw defaultOrderPriority null null;
-            # `==` over shape trees: a payload holding a function is the same tree on Lix only (gen-merge AGENTS.md, the
-            # vocabulary row), so elsewhere such a declaration is listed as another tree, owed whole until widened
-            pending = if builtins.elem c.a d.pending then d.pending else d.pending ++ [ c.a ];
-            base = if d.lifted == null then d else d.base;
-            tail = (if d.lifted == null then [ ] else d.tail) ++ [ e ];
-          }
-        else if d.lifted != null then
-          metWith.anything.elemsOf (d // { lifted = null; }) x raw defaultOrderPriority null null
-          // {
-            lifted = metWith.anything.elemsOf d.lifted x raw defaultOrderPriority null null;
-            tail = d.tail ++ [
-              {
-                inherit x raw defaultOrderPriority;
-              }
-            ];
-          }
-        else
-          let
-            k = metWith.anything.refuseSharedMark x;
-            # one key per declaration (`defaultOrderPriority`, the declaration's own record's, from the fold's memo at the top): a form that is
-            # its own record (not relativised, `judgeAt`'s `__stockCheck`) shares it
-            definitionOf =
-              if x ? __stockCheck && !(raw ? __stockCheck) then closuresFirst [ x ] x else defaultOrderPriority;
-          in
-          # one update over the node: only the set `x`'s kind names is rebuilt; the others are the node's own
-          d
-          // (
-            if k == "mkBefore" then
-              { mkBefore = d.mkBefore ++ [ x ]; }
-            else
-              {
-                ${k} = metWith.anything.shorthandMeta d.${k} x definitionOf;
-                completedLeaves = d.completedLeaves ++ [ definitionOf ];
-              }
-          )
-          // {
-            unapplicable = d.unapplicable ++ [ defaultOrderPriority ];
-            # every form in folding order, read only where each operand is read (a module set's carriage)
-            all = d.all ++ [ x ];
-          };
-      # the set as the one operand `meetOf` owes; `_lk` is the declarations it stands for at this meet (owed, and not the
-      # join itself, as `metWith` selects a listed operand), read only by what reads each operand (the meet's identity, a hold)
-      ctorOf =
-        set: mkAfter: minPrio:
-        {
-          inherit (set) check;
-          spelledRead = mkAfter set.collisions;
-        }
-        // (if minPrio then { notBool = true; } else { })
-        // (if set.verify == null then { } else { inherit (set) verify; });
-      # the operands owing the debt node `d` at a meet of `m`: `vocabularyDefect`, `m`'s one-value key (`null`: none dropped).
-      # A node holding a pending declaration is owed committed against `m` (`close`), as the fold records it (lib/modules.nix
-      # `structuring`); that view is read here, and never recorded
-      refuseUnreconciledMint =
-        meets: m: mayOwe: os: vocabularyDefect: d:
-        if isAttrs m && d.pending != [ ] then
-          metWith.anything.refuseUnreconciledMint meets m mayOwe os vocabularyDefect (
-            metWith.anything.close null m d // { pending = [ ]; }
-          )
-        else
-          let
-            keep =
-              o:
-              (meets != false || mayOwe o)
-              && (vocabularyDefect == null || vocabularyDefect != closuresFirst [ o ] o);
-            # a set every declaration of which IS the join owes nothing here, as `metWith` drops a listed operand that is: the
-            # join is then kept as it is, not met (a role meet above rebuilds only over a met role)
-            refuseParametricMerge =
-              set: minPrio:
-              if vocabularyDefect != null && builtins.all (k: k == vocabularyDefect) set.keys then
-                [ ]
-              else
-                [ (metWith.anything.ctorOf set (filter keep) minPrio) ];
-            readPair = meets != false || !(m ? typeMergeRel);
-            # a certified set: owed whole beside a join stating no relation, carried whole by a FRESH join (one
-            # stating a payload that is no operand's own construction: no operand of the meet, `os`, has `m`'s witness), and
-            # otherwise decided by witness: a set stating none is carried exactly by a join stating none
-            structuring =
-              set: minPrio:
-              if set.n == 0 then
-                [ ]
-              else if readPair then
-                refuseParametricMerge set minPrio
-              else if
-                statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
-              then
-                [ ]
-              else if set.inlineOwn == 0 then
-                (if (m._checkWitness or null) == null then [ ] else refuseParametricMerge set minPrio)
-              else
-                filter keep set.collisions;
-          in
-          (if d.plain.n == 0 then [ ] else refuseParametricMerge d.plain false)
-          ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
-          ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true)
-          ++ filter keep d.mkBefore;
-      # the debt node `d`, holding a pending declaration, met by the join `m`: each pending tree `m` widens is relativised
-      # there, once and for good (ADR-0039 THE MEET, "relativised once, at the join that widens it"): every one widened, the
-      # widened view, pending-free; some, the entries since the first pending one refolded with those trees' entries
-      # widened; none, `d`. `m`'s tree is the comparison `c`'s where one is read at this node (`c.b`), else walked. A step
-      # owes the node so committed (`refuseUnreconciledMint`), and the fold records it (`elemsOf`, at each node it
-      # extends), so no later join re-makes it. `==` over shape trees is the Lix-only sameness for a payload holding a
-      # function (gen-merge AGENTS.md)
-      close =
-        c: m: d:
-        let
-          sm = if c == null || c == false then metWith.anything.shapeOf importedTypeWalkFuel m else c.b;
-          w = filter (t: t != sm && metWith.anything.widensAt t sm) d.pending;
-        in
-        if w == [ ] then
-          d
-        else if length w == length d.pending then
-          d.lifted
-        else
-          builtins.foldl' (
-            n: e:
-            let
-              lifted = e ? c && builtins.elem e.c.a w;
-            in
-            metWith.anything.elemsOf n (if lifted then e.lifted else e.x) e.raw e.defaultOrderPriority (
-              if lifted then null else e.c or null
-            ) false
-          ) d.base d.tail;
-      # each operand as the declarations it stands for
-      freeformLeaf = builtins.concatMap (o: o.spelledRead or [ o ]);
-      elementsOf =
-        p:
-        if isAttrs p && p ? elemType then
-          (
-            if isList p.elemType then
-              (if length p.elemType == 2 then p.elemType else [ ])
-            else if isAttrs p.elemType then
-              [ p.elemType ]
-            else
-              [ ]
-          )
-        else
-          [ ];
-      # a met record states its join's tree (`__shapeTree`, made once and only where read): a foreign relation asked of a
-      # carrier whose roles are met records asks each role's exported `typeMerge` (nixpkgs' `binOp` recursion), whose meet
-      # reads that role's tree; read off the record, it is walked once, not once per level above it
-      shapeOf =
-        fuel: t:
-        if t ? __shapeTree then
-          t.__shapeTree
-        else
-          let
-            f = (wrappedBase t).functor or { };
-            p = f.payload or null;
-          in
-          {
-            n = f.name or null;
-            p =
-              if isAttrs p then
-                builtins.removeAttrs p [
-                  "elemType"
-                  "modules"
-                ]
-              else
-                { };
-            e =
-              if fuel == 0 then
-                [ ]
-              else
-                map (metWith.anything.shapeOf (fuel - 1)) (metWith.anything.elementsOf p);
-          };
-      widensAt =
-        a: b:
-        a.n == b.n
-        && length a.e == length b.e
-        && (a.p == b.p || a.p != { } && b.p != { })
-        && builtins.all (i: metWith.anything.widensAt (elemAt a.e i) (elemAt b.e i)) (
-          builtins.genList (i: i) (length a.e)
-        );
-      # two trees compared ONCE, node by node: `same` is `a == b` and `holds` is `widensAt a b`, each a node's own test over
-      # its elements' answers (`es`), so a role meet below reads its node (`below`) instead of walking its subtree again
-      node =
-        a: b:
-        let
-          n = length a.e;
-          es =
-            if n == length b.e then
-              builtins.genList (i: metWith.anything.node (elemAt a.e i) (elemAt b.e i)) n
-            else
-              [ ];
-        in
-        {
-          inherit es;
-          same = a.n == b.n && n == length b.e && a.p == b.p && builtins.all (c: c.same) es;
-          holds =
-            a.n == b.n
-            && n == length b.e
-            && (a.p == b.p || a.p != { } && b.p != { })
-            && builtins.all (c: c.holds) es;
-          # `seen`'s `structured` over `a`, read first (a tree with no parameters reads no join) and decisive only where `holds`
-          # (so `es` are all of `a`'s elements)
-          structured =
-            a.p != { } && (a.p._type or null) != "option-type"
-            || a.e != [ ] && builtins.any (c: c.structured) es;
-        };
-      # `node` as the fold's debt reads it (lib/modules.nix `defineEmbedded`, `structuring`): each node keeps the two trees it
-      # compared (`a`, the declaration's; `b`, the join's), so the fold reads them at every role it descends, and the meet's
-      # own comparisons, which read neither, keep none
-      pair =
-        a: b:
-        let
-          n = length a.e;
-          es =
-            if n == length b.e then
-              builtins.genList (i: metWith.anything.pair (elemAt a.e i) (elemAt b.e i)) n
-            else
-              [ ];
-        in
-        {
-          inherit a b es;
-          same = a.n == b.n && n == length b.e && a.p == b.p && builtins.all (c: c.same) es;
-          holds =
-            a.n == b.n
-            && n == length b.e
-            && (a.p == b.p || a.p != { } && b.p != { })
-            && builtins.all (c: c.holds) es;
-          # `seen`'s `structured` over `a`, read first (a tree with no parameters reads no join) and decisive only where `holds`
-          # (so `es` are all of `a`'s elements)
-          structured =
-            a.p != { } && (a.p._type or null) != "option-type"
-            || a.e != [ ] && builtins.any (c: c.structured) es;
-        };
-      # whether the role `carriedAt` reads on `x` is the payload element `shapeOf` walks: `x` states no `wraps` (`shapeOf` reads
-      # `wrappedBase`), and a gen `carries` it states (read first by `carriedAt`) is its payload's `elemType` (a gen
-      # constructor's own; `==` answers at once on the one value)
-      direct =
-        x:
-        !(x ? wraps)
-        && (
-          !(x ? carries && !(x ? retainedRelation))
-          || (
-            let
-              e = (x.functor.payload or null).elemType or null;
-            in
-            e != null && (x.carries.element or x.carries.alternatives or null) == e
-          )
-        );
-      # the node of the comparison `c` one role down at `i`, for the operand `x` beside the join `r`: the comparison of the
-      # role trees where both read their payload element there (`direct`; a role join met or rebuilt over met roles keeps
-      # its tree: `__shapeTree`, `rebuiltOverAt`'s functor), else `null` (the meet there walks it)
-      nodeAt =
-        r: c: i: x:
-        # (`false`, a tree stating no parameter, holds for the role's tree only where that role is `x`'s payload element)
-        if c == false then
-          (if metWith.anything.direct x then false else null)
-        else if c != null && i < length c.es && metWith.anything.direct x && metWith.anything.direct r then
-          elemAt c.es i
-        else
-          null;
-      # a step thread's role thread `t` (`readers`) one role down at `i` (`f`, the role each record carries there) beside the join
-      # `r`, stating its own operands' comparisons with the role join's (`oc`, parallel to `t.own`): made once at the step's
-      # descent top (`rewrites.own` against `r`) and read node by node below it, so a debt-owing step's role meet walks no tree
-      inner =
-        rewrites: r: i: f: t:
-        if t == null || !(t ? own) then
-          t
-        else
-          t
-          // {
-            # at the descent's top the role's own trees are compared (what `widens` there would walk), below it the node read
-            oc = builtins.concatLists (
-              builtins.genList (
-                n:
-                let
-                  o = elemAt rewrites.own n;
-                  x = f o;
-                in
-                if x == null then
-                  [ ]
-                else
-                  [
-                    (
-                      if rewrites ? oc then
-                        metWith.anything.nodeAt r (elemAt rewrites.oc n) i o
-                      else
-                        metWith.anything.node (metWith.anything.shapeOf importedTypeWalkFuel x) (
-                          metWith.anything.shapeOf importedTypeWalkFuel (f r)
-                        )
-                    )
-                  ]
-              ) (length rewrites.own)
-            );
-          };
-      # a declaration `o`'s own-step form beside the join `m`, read off the comparison `c` of `o`'s tree with `m`'s (`pair`;
-      # `false`: `o`'s tree states no parameter): relativised where `m` widens its tree; whole where `m` is its own tree, pending
-      # until a later join widens it (`elemsOf`, which reads `c.same`); else whole
-      seen =
-        c: m: o:
-        if c != false && c.structured && c.holds && !c.same then metWith.anything.witnessedCheck m o else o;
-      # the comparisons of the operands `a`, `b` with the join `r` one role down at `i`, whose role records are `a'`, `b'`, `r'`:
-      # at a descent's top (`rewrites` is `null`) the role's own trees compared, which is what the meet there would walk; below
-      # it the role above's node read (`rewrites.tag`, `nodeAt`)
-      below =
-        rewrites: r: i: a: b: r': a': b':
-        if rewrites == null then
-          let
-            tree = metWith.anything.shapeOf importedTypeWalkFuel r';
-          in
-          {
-            a = metWith.anything.node (metWith.anything.shapeOf importedTypeWalkFuel a') tree;
-            b = metWith.anything.node (metWith.anything.shapeOf importedTypeWalkFuel b') tree;
-          }
-        else
-          {
-            a = metWith.anything.nodeAt r rewrites.tag.a i a;
-            b = metWith.anything.nodeAt r rewrites.tag.b i b;
-          };
-      # `o` owed relativised to its own parameters beside the join `m`, which it reads only to ask whether that join is a
-      # container (`m.functor.payload ? elemType`); a join of `o`'s own tree answers that as `o` does, so a declaration
-      # pending since its own step is relativised against itself (`elemsOf`)
-      witnessedCheck =
-        m: o:
-        let
-          s = importedPartner ((wrappedBase o).functor or null);
-        in
-        if isAttrs s && s ? check then
-          o
-          // {
-            # an ad-hoc override's functor rebuilds the override, whose check is the debt, never its parameters:
-            # membership is its v2 merge's, `headError` and the forced merge, as `rebuildClosed.own` reads a base.
-            # (`adHocChecked`, restated inline: this is asked of every widened operand of every meet)
-            # a non-v2 container stock whose check is not its completion's witness rebuilds the operand, whose check is
-            # the debt: its own parameters are its payload, judged at every depth by its constructor as its foreign
-            # protocol names one (nixpkgs' `defaultTypeMerge` takes the functor name for constructor identity): the
-            # container `importedRehomeAt` recognises it as, over the roles it recognises (`homedAt`'s gen rebuild, one
-            # level); a stock of no recognised name keeps its own check (ADR-0039 reading 5's open defect under the
-            # parity-defect rule (3)). Asked only of a value the operand's check rejects (`meetOf`)
-            __stockCheck =
-              if
-                ((m.functor or { }).payload or null) ? elemType
-                && !(s ? _checkWitness && s.check == s._checkWitness)
-                && (!(isV2 s) || s.check.isV2MergeCoherent or false)
-                && (s.getSubModules or null) == null
-              then
-                v:
-                (
-                  let
-                    # the stock over the operand's functor with its roles read as declared, at every depth: a met record there
-                    # as its root join (`__meetJoin`, as `shapeOf` reads a met record's tree and a met record's `typeMerge`
-                    # asks its root). A met role's parameters are its join's; the checks it conjoins are the fold's debt,
-                    # owed by the met record itself, never its parameters. Bound here, so only an asked judge pays for it
-                    f = (wrappedBase o).functor;
-                    e = (f.payload or null).elemType or null;
-                    root = t: if t ? __meetJoin then root t.__meetJoin else t;
-                    declared =
-                      g:
-                      let
-                        inner =
-                          t:
-                          if !(isAttrs t && t ? __meetJoin) then
-                            t
+                    if (meets != false || mayOwe o) && completeExport != elemAt rewrites.keys i then
+                      [
+                        (
+                          if fresh && (if c == null then widens o else !c.same && c.holds) then
+                            metWith.anything.witnessedCheck m o
                           else
-                            let
-                              r = root t;
-                              u = (wrappedBase r).functor or null;
-                              re = if isAttrs u then (u.payload or null).elemType or null else null;
-                              q =
-                                if isAttrs re && re ? __meetJoin || isList re && builtins.any (x: x ? __meetJoin) re then
-                                  importedPartner (declared u)
-                                else
-                                  null;
-                            in
-                            if isAttrs q then q else r;
-                      in
-                      g
-                      // {
-                        payload = g.payload // {
-                          elemType =
-                            if isList g.payload.elemType then map inner g.payload.elemType else inner g.payload.elemType;
-                        };
-                      };
-                    d =
-                      if isAttrs e && e ? __meetJoin || isList e && builtins.any (x: x ? __meetJoin) e then
-                        importedPartner (declared f)
-                      else
-                        s;
-                    p = importedRehomeAt recognitionDoor null d;
-                    j =
-                      if p.container == "either" then
-                        constructors.either (elemAt p.alternatives 0) (elemAt p.alternatives 1)
-                      else
-                        constructors.${p.container} p.element;
-                    defs = [
-                      {
-                        file = "<stock>";
-                        value = v;
-                      }
-                    ];
-                    # a member passes its element's check at every element (nixpkgs merges only checked definitions),
-                    # so a value with an element failing it is decided without building the judge, read off the roles
-                    # the recognition reads and asked first; the recognition is then asked only where the stock's own
-                    # check (main's answer for an unrecognised name) admits the value. A check that throws, and an
-                    # element stating a property, are left to the judge
-                    roles = statedRoles d;
-                    name = (s.functor or { }).name or null;
-                    r = builtins.tryEval (
-                      if roles ? alternatives then
-                        prelude.any (a: a.check v) roles.alternatives
-                      else if !(roles ? element) then
-                        true
-                      else if name == "nullOr" then
-                        v == null || roles.element.check v
-                      else if name == "listOf" then
-                        isList v && all (x: isAttrs x && x ? _type || roles.element.check x) v
-                      else if name == "attrsWith" then
-                        isAttrs v && all (x: isAttrs x && x ? _type || roles.element.check x) (builtins.attrValues v)
-                      else
-                        true
-                    );
-                    # an element role that is a foreign leaf (no roles, no v2 merge, no `verify`) is a member exactly where its
-                    # check admits, so where every element passed it a coherent stock's head check (the head test, never a
-                    # debt) decides the value alone
-                    leaf = e: isAttrs e && !(e ? verify) && !(isV2 e) && statedRoles e == { };
-                  in
-                  if r.success && !r.value then
-                    s.check v && p == null
-                  else if p == null then
-                    s.check v
-                  else if
-                    s.check.isV2MergeCoherent or false
-                    && r.success
-                    && (roles ? element && leaf roles.element || roles ? alternatives && all leaf roles.alternatives)
-                  then
-                    # for `either`, main's coherent answer; what a met alternative conjoins is debt its record owes
-                    s.check v
-                  else
-                    (
-                      if isV2 j then
-                        (
-                          let
-                            result = j.merge.v2 {
-                              loc = [ "<stock>" ];
-                              inherit defs;
-                            };
-                            r = builtins.tryEval (builtins.deepSeq result.value true);
-                          in
-                          (j.check v) && r.success && r.value
+                            o
                         )
-                      else
-                        j.check v
-                        && (
-                          let
-                            r = builtins.tryEval (builtins.deepSeq (j.merge [ "<stock>" ] defs) true);
-                          in
-                          r.success && r.value
-                        )
-                    )
+                      ]
+                    else
+                      [ ]
+                  ) (length rewrites.own)
                 )
-              else if
-                s.check.isV2MergeCoherent or false || !((s.merge or { }) ? v2) || (s.getSubModules or null) != null
-              then
-                s.check
               else
-                v:
-                (
-                  let
-                    defs = [
-                      {
-                        file = "<stock>";
-                        value = v;
-                      }
-                    ];
-                  in
-                  (s.merge.v2 {
-                    loc = [ "<stock>" ];
-                    inherit defs;
-                  }).headError == null
-                  && (
+                builtins.concatLists (
+                  builtins.genList (
+                    i:
                     let
-                      r = builtins.tryEval (builtins.deepSeq (s.merge [ "<stock>" ] defs) true);
+                      o = elemAt rewrites.ds i;
                     in
-                    r.success && r.value
+                    if (meets != false || mayOwe o) && completeExport != elemAt rewrites.exports i then [ o ] else [ ]
+                  ) (length rewrites.ds)
+                )
+                ++ rel (
+                  filter (o: completeExport != closuresFirst [ o ] o) (
+                    if meets == false then filter mayOwe rewrites.own else rewrites.own
                   )
                 );
-          }
-        else
-          o;
-      # a tree stating a parameter at some node; a payload that is itself a type is the container's element (nixpkgs' `binOp`
-      # delegates to the element's `typeMerge`), never its parameters
-      stated =
-        t: t.p != { } && (t.p._type or null) != "option-type" || builtins.any metWith.anything.stated t.e;
-      functorRecord =
-        rewrites: f:
-        if rewrites == null then
-          null
-        else
+            once =
+              if
+                length owed == 2
+                && !(head owed ? spelledRead)
+                && !(elemAt owed 1 ? spelledRead)
+                && closuresFirst [ (head owed) ] (head owed) == closuresFirst [ (elemAt owed 1) ] (elemAt owed 1)
+              then
+                [ (head owed) ]
+              else
+                owed;
+          in
+          if maybe == [ ] && answers == null then
+            m
+          else if (importedSubstructure m).modules != null then
+            carriedAtDepth true os m
+          else if owed == [ ] && answers == null then
+            m
+          # a held operand (a record met holding, `holds`) is held again wherever it is met. So is an operand stating a
+          # relation gen did not construct (a `typeMergeRel` with no `exact` witness) and not relativised to its own
+          # parameters (`__stockCheck`), where it carries no element or alternatives role: its name-keeping answer
+          # certifies no fold, and an element or alternatives role is met (or held) at that role's own depth
+          # (`rolesMet`). Those two roles are all the test reads, so an operand whose members sit in another slot (a
+          # module set, an `attrTag`'s tags, a `coercedTo`'s final type) passes it; a module-set join is met above,
+          # before this branch
+          else if
+            meets == "holds"
+            || answers != null
+            || builtins.catAttrs "holds" once != [ ]
+            ||
+              !(m ? typeMergeRel)
+              && builtins.any (
+                o:
+                o ? typeMergeRel && !(o ? retainedRelation) && (o ? carries.element || o ? carries.alternatives)
+                || o.notBool or false
+              ) once
+            || builtins.any uncertifiedLeaf once
+          then
+            # The join was taken PAST the witness (it renames an operand: the carrier is not that operand's own
+            # constructor), so the carrier's fold is not that operand's. A declaration's admission is its `check` AND
+            # its `merge` (nixpkgs' containers judge their readers in `merge`; a fold may refuse what its check
+            # accepts), so each held operand's unchecked fold runs beside the carrier's over the same definitions, and
+            # its value is demanded position by position as the served value is: an attribute or list element of the
+            # served value forces the same position of each operand's value, and a leaf forces it whole. The met value
+            # is served where every declaration's admission (its check and its own fold) accepts it, as lazily as the
+            # carrier's, and never refused for a refusal of a declaration's spelling, which a
+            # served pair would move from served to refused (ADR-0039, parity rule (2)).
+            let
+              met = meetOf m once;
+              kept =
+                if answers != null then
+                  # main's own selection over what its step met: owed (`mayOwe`, the meet not holding), never the join
+                  (if meets == false then filter mayOwe answers else answers)
+                else if meets == "holds" || builtins.catAttrs "holds" once != [ ] then
+                  # a step taken past the witness holds such an operand whole, by its unchecked fold
+                  metWith.anything.freeformLeaf once
+                else if !(m ? typeMergeRel) then
+                  let
+                    # beside a carrier gen did not construct, an operand owed relativised to its own parameters (the union
+                    # law) is held as its own constructor over the role the join carries, which is what that law owes; where the
+                    # join states no element or alternatives role it owes its relativised check alone, unless the join's payload
+                    # IS its element (a type), which no role meet reads: then it is held whole
+                    rebuilt = builtins.concatMap (
+                      o:
+                      if !(o ? __stockCheck) then
+                        [ o ]
+                      else
+                        let
+                          e = carriedAt "element" m;
+                          a = carriedAt "alternatives" m;
+                          x =
+                            if e != null then
+                              rebuiltOverAt "element" e o
+                            else if a != null then
+                              rebuiltOverAt "alternatives" a o
+                            else
+                              null;
+                        in
+                        if x != null then
+                          [ x ]
+                        else if (m.functor.payload or null) ? _type then
+                          [ o ]
+                        else
+                          [ ]
+                    );
+                  in
+                  rebuilt (
+                    # an operand is not held where its own fold cannot be read as its admission: it states a module set at
+                    # any depth (a module set's join is the union of its declarations, and a held fold would evaluate its
+                    # own alone; its checks are carried at depth, `carriedAtDepth`), or an ad-hoc v2 override (its fold
+                    # refuses its spelling, `adHocChecked`; its check is owed). Past the walk's fuel the operand is held,
+                    # so a wrong answer refuses
+                    let
+                      go =
+                        fuel: t:
+                        isAttrs t
+                        && (
+                          (importedSubstructure t).modules != null
+                          || isNesting t
+                          || adHocChecked t
+                          || fuel > 0 && builtins.any (go (fuel - 1)) (declaredWrapped t)
+                        );
+                    in
+                    filter (
+                      o:
+                      uncertifiedLeaf o
+                      ||
+                        o ? typeMergeRel
+                        && !(o ? retainedRelation)
+                        && (o ? carries.element || o ? carries.alternatives)
+                        && !(go importedTypeWalkFuel o)
+                    ) (metWith.anything.freeformLeaf once)
+                  )
+                else
+                  filter uncertifiedLeaf once;
+              walk =
+                v: vs:
+                builtins.foldl' (acc: ov: builtins.seq ov acc) (
+                  if isAttrs v && !(v ? __functor) then
+                    builtins.mapAttrs (
+                      k: x: walk x (builtins.concatMap (ov: if isAttrs ov && ov ? ${k} then [ ov.${k} ] else [ ]) vs)
+                    ) v
+                  else if isList v then
+                    builtins.genList (
+                      i:
+                      walk (elemAt v i) (
+                        builtins.concatMap (ov: if isList ov && i < length ov then [ (elemAt ov i) ] else [ ]) vs
+                      )
+                    ) (length v)
+                  else
+                    v
+                ) vs;
+              # each held operand's value, by the fold it merges by WITHOUT a definition check (its check is owed already):
+              # `lib/modules.nix` `rawFold`, stated over this unit's own bindings so the meet takes no formal for it
+              # (`leafFold` is `mergeLeaf` on the same definitions). Written where it is applied, so a hold binds no slot for it
+              demand =
+                loc: defs: v:
+                walk v (
+                  map (
+                    o:
+                    let
+                      f =
+                        if o ? mergeDefs then
+                          o.mergeDefs.unchecked or o.mergeDefs
+                        else
+                          let
+                            imported = importedRawFold o;
+                          in
+                          if imported == null then leafFold else imported;
+                    in
+                    if f ? v2 then
+                      (
+                        let
+                          r = f.v2 { inherit loc defs; };
+                        in
+                        if r.headError or null != null then throw r.headError.message else r.value
+                      )
+                    else
+                      f loc defs
+                  ) kept
+                );
+              # what this hold states it holds (read by `mayOwe`), and the record it states it for: each held operand `once`
+              # states as itself (`members`), so its check is conjoined in `met`'s and, on this arm, `kept` (`freeformLeaf once`)
+              # demands its fold. A step owing a debt holds its answered pair, whose accumulator's check is not owed
+              # (lib/modules.nix `mergeDeclaredTypes`), so it states none; a spelled read stands for declarations `kept`
+              # expands, so it is not stated as itself. `holds` is this record on a held type record; on a relation's answer,
+              # a tree comparison and in the meet's identity arguments it is a boolean
+              holds = {
+                record = h;
+                members = if answers != null then [ ] else filter (o: o ? holds && !(o ? spelledRead)) once;
+              };
+              # the held record, named so its exported `typeMerge` meets a later join with IT (and so holds again), not
+              # with the unheld `met` that `meetOf`'s own `typeMerge` names
+              h =
+                met
+                // {
+                  inherit holds;
+                  ${if types ? mkIdentity && m ? __mint then "__mint" else null} = hids.__mint;
+                  ${if types ? mkIdentity && m ? __mint then "__payload" else null} = hids.__payload;
+                  ${if types ? mkIdentity && m ? __mint then "__sealed" else null} = hids.__sealed;
+                  ${if types ? mkIdentity && m ? __mint then "__okAt" else null} = hids.__okAt;
+                  ${if types ? mkIdentity && m ? __mint then "__typeSelf" else null} = _: h;
+                  ${if types ? mkIdentity && m ? __mint then "__witness" else null} = metWitness;
+                  ${if types ? mkIdentity && m ? __mint then "__stampReads" else null} = stampReads;
+                  typeMerge =
+                    f:
+                    let
+                      # asked of the root join past every met or held record, as `meetOf`'s own `typeMerge` asks it
+                      asked = builtins.tryEval (
+                        if m ? __meetJoin then
+                          (
+                            let
+                              root = t: if t ? __meetJoin then root t.__meetJoin else callerTypeMerge t f;
+                            in
+                            root m.__meetJoin
+                          )
+                        else
+                          callerTypeMerge m f
+                      );
+                      r = if asked.success then asked.value else null;
+                    in
+                    # a step over a held record, as `lib/modules.nix` `mergeDeclaredTypes` holds one: the partner's declaration
+                    # is owed beside this record, relativised by its check where the join widens its own parameters (ADR-0039
+                    # THE MEET, as `metWith` relativises an operand), and the held record alone is held. Holding a partner
+                    # recovered from its functor beside an ad-hoc held record refuses values nixpkgs serves (ADR-0039 rule
+                    # (2)), and holding a declaration a door copy states moves no reading; the cells this leaves unserved are carried open
+                    if r == null then
+                      null
+                    else
+                      let
+                        declared = (
+                          # the partner's DECLARATION, as the export's derived arm reads it: the slot a door copy states
+                          # (`__declared`), else the partner its functor recovers (`importedPartner`); none for a bare functor
+                          if isAttrs f && f ? __declared then
+                            [ f.__declared ]
+                          else
+                            let
+                              # only a payload carrying the partner's member records rebuilds the declaration itself
+                              p = if payloadRole (f.payload or null) == null then null else importedPartner f;
+                            in
+                            if isAttrs p then [ p ] else [ ]
+                        );
+                      in
+                      metWith.metWith {
+                        answers = [ h ];
+                      } false r ([ h ] ++ declared);
+                  merge =
+                    if met.merge ? v2 then
+                      met.merge
+                      // {
+                        __functor =
+                          self: loc: defs:
+                          (self.v2 { inherit loc defs; }).value;
+                        v2 =
+                          args:
+                          let
+                            r = met.merge.v2 args;
+                          in
+                          r // { value = demand args.loc args.defs r.value; };
+                      }
+                    else
+                      (loc: defs: demand loc defs (met.merge loc defs));
+                }
+                // (
+                  if (met.mergeDefs or null) == null then
+                    # a carrier with no fold of its own (a gen leaf) is folded by the engine's leaf fold, which never
+                    # reads `merge`: the hold states the carrier's alone fold, demanded as above (`rawFold` over a
+                    # type stating no `mergeDefs`)
+                    {
+                      mergeDefs =
+                        loc: defs:
+                        demand loc defs (
+                          let
+                            imported = importedRawFold met;
+                          in
+                          (if imported == null then leafFold else imported) loc defs
+                        );
+                    }
+                  else
+                    {
+                      mergeDefs = (if isAttrs met.mergeDefs then met.mergeDefs else { }) // {
+                        __functor =
+                          _: loc: defs:
+                          demand loc defs (met.mergeDefs loc defs);
+                      };
+                    }
+                );
+              hids = metIdentity m (metWith.anything.freeformLeaf once) { holds = true; } h;
+            in
+            if kept == [ ] then met else h
+          else
+            meetOf m once;
+      # a step owing `rewrites` exports the answers its relation already met with them, so `mergeTypesBy` meets only a bare join
+      # `replaced` is a field-name tag on a type-or-wrapper union, read only by `declaredPair`: a foreign type carrying a
+      # `replaced` attribute would be misread there (no such input is known)
+      importLeaf = rewrites: x: if rewrites == null || x == null then x else { replaced = x; };
+      # THE FOREIGN ARM MEETS AT EVERY ROLE: the foreign join `r` is the carrier, and at each role the three
+      # records carry (an element; a union's two members) its own carried type is met with the operands'
+      # (`innerMet`), then `r` is rebuilt over the met roles by its own constructor. The top is met by the
+      # caller (`mergeTypesBy`).
+      # a step owing `rewrites` owes, at a role, the role each owed declaration carries, never the accumulated carrier's own met role
+      # the helpers the meet with a thread and the fold read, a set forced only where one is read
+      anything = {
+        # ── THE OWED SET: a fold's debt owed as ONE operand. `meetOf` owes
+        # each operand by its declared domain, relative to its own parameters where a join widened them (`fn`), and by its
+        # `verify` read once on the merged value where no completion states it (`lint`); both are conjunctions, so the
+        # debt's are folded ONE DECLARATION AT A TIME as the fold folds it (`elemsOf`): a step owing k declarations owes one
+        # record extended once, never a list of k re-read at every step and every role (ADR-0039 THE MEET, every declared check,
+        # each once per value; ADR-0032, no per-step re-derivation). Only a declaration whose owing no join decides is folded in
+        # (`refuseSharedMark`): `plain`, stating no relation, owed at every join; `exact`, a certified leaf, owed exactly where the join
+        # states no relation (a carrier with no payload compares witnesses per declaration, as `metWith` does). Any other
+        # declaration (a hold, a rewrite, a role-carrying relation, a replaced `verify`) stays a listed operand (`mkBefore`),
+        # met as before.
+        completeType =
+          o:
+          let
+            direct = c: if isAttrs c && c ? _fn then c._fn else c;
+            c = direct (o.check.__verifyProjection or (o.check or o.admits));
+            d =
+              if !(o ? verify) || !(o ? typeMergeRel) || replacesVerify o then
+                c
+              else if o ? _checkWitness && o.check == o._checkWitness then
+                (v: o.verify v == null)
+              else
+                (v: c v && o.verify v == null);
+          in
+          if !(o ? __stockCheck) then d else (v: d v || !(direct o.__stockCheck v));
+        lint =
+          o:
+          if o ? verify && (!(o ? typeMergeRel) || replacesVerify o) then
+            let
+              st =
+                if o ? __stockCheck then
+                  (if isAttrs o.__stockCheck && o.__stockCheck ? _fn then o.__stockCheck._fn else o.__stockCheck)
+                else
+                  null;
+            in
+            v: if st != null && !(st v) then null else o.verify v
+          else
+            null;
+        refuseSharedMark =
+          o:
+          if
+            !(o ? check || o ? admits)
+            || o ? holds
+            || replacesVerify o
+            || rewritesCheck o
+            || (o ? _checkWitness && o ? check && o.check != o._checkWitness)
+          then
+            "mkBefore"
+          else if !(o ? typeMergeRel) then
+            "plain"
+          else if !(o ? typeMergeRel.exact) then
+            "mkBefore"
+          else if
+            !(o ? carries.element || o ? carries.alternatives || (o.functor.payload or null) ? elemType)
+          then
+            "exact"
+          # a certified container: owed exactly where a certified leaf is, and where owed beside a join stating no relation it is
+          # what makes the meet hold (`metWith`'s role-carrying trigger)
+          else if (o ? carries.element || o ? carries.alternatives) && !(o ? retainedRelation) then
+            "minPrio"
+          else
+            "mkBefore";
+        linkset = {
+          n = 0;
+          inlineOwn = 0;
+          check = null;
+          verify = null;
+          collisions = [ ];
+          keys = [ ];
+        };
+        shorthandMeta = s: o: k: {
+          n = s.n + 1;
+          # how many state a check witness (a certified set beside a join with no payload is decided by witness, `refuseUnreconciledMint`)
+          inlineOwn = if (o._checkWitness or null) == null then s.inlineOwn else s.inlineOwn + 1;
+          check =
+            let
+              c = metWith.anything.completeType o;
+            in
+            if s.check == null then c else (v: s.check v && c v);
+          verify =
+            let
+              f = metWith.anything.lint o;
+            in
+            if f == null then
+              s.verify
+            else if s.verify == null then
+              f
+            else
+              (
+                v:
+                let
+                  e = s.verify v;
+                in
+                if e != null then e else f v
+              );
+          collisions = s.collisions ++ [ o ];
+          keys = s.keys ++ [ k ];
+        };
+        # a debt node: the owed sets, the listed operands, and the keys of its forms (`collect`, the one-value test) and of the
+        # declarations' own records there (`unapplicable`, `lib/modules.nix` `declaredAt`); `elemsOf d x raw` folds in `x`, the form `raw`
+        # is owed in. The declarations a join of their own tree met are owed whole and listed by tree (`pending`); once one is,
+        # the node keeps its widened view (`lifted`), the node before the first of them (`base`) and every entry since (`tail`)
+        scopeDefect = {
+          plain = metWith.anything.linkset;
+          exact = metWith.anything.linkset;
+          minPrio = metWith.anything.linkset;
+          mkBefore = [ ];
+          pending = [ ];
+          lifted = null;
+          base = null;
+          tail = [ ];
+          completedLeaves = [ ];
+          unapplicable = [ ];
+          all = [ ];
+        };
+        # (`c`: `raw`'s tree compared with the join `m`'s at this node, `pair`; `m`: that join, `null` where none is there, `false`
+        # once the node is committed against it.) A node holding a pending declaration is first committed against `m` (`close`).
+        # A declaration a join of its own tree meets (`c.same`) is pending: folded whole into the node's sets, and widened into
+        # its widened view (begun as the node itself at the first pending declaration, `base`); once a view exists, each
+        # declaration enters both and is listed (`tail`), so a join widening only some pending trees refolds them (`close`)
+        elemsOf =
+          d: x: raw: defaultOrderPriority: c: m:
+          if isAttrs m && d.pending != [ ] then
+            metWith.anything.elemsOf (metWith.anything.close c m d) x raw defaultOrderPriority c false
+          else if m != null && c != null && c != false && c.structured && c.same then
+            let
+              # its relativised form, made from the declaration alone (its own parameters do not change at a later step)
+              e = {
+                inherit
+                  x
+                  raw
+                  defaultOrderPriority
+                  c
+                  ;
+                lifted = metWith.anything.witnessedCheck x x;
+              };
+            in
+            metWith.anything.elemsOf (d // { lifted = null; }) x raw defaultOrderPriority null null
+            // {
+              lifted = metWith.anything.elemsOf (
+                if d.lifted == null then d else d.lifted
+              ) e.lifted raw defaultOrderPriority null null;
+              # `==` over shape trees: a payload holding a function is the same tree on Lix only (gen-merge AGENTS.md, the
+              # vocabulary row), so elsewhere such a declaration is listed as another tree, owed whole until widened
+              pending = if builtins.elem c.a d.pending then d.pending else d.pending ++ [ c.a ];
+              base = if d.lifted == null then d else d.base;
+              tail = (if d.lifted == null then [ ] else d.tail) ++ [ e ];
+            }
+          else if d.lifted != null then
+            metWith.anything.elemsOf (d // { lifted = null; }) x raw defaultOrderPriority null null
+            // {
+              lifted = metWith.anything.elemsOf d.lifted x raw defaultOrderPriority null null;
+              tail = d.tail ++ [
+                {
+                  inherit x raw defaultOrderPriority;
+                }
+              ];
+            }
+          else
+            let
+              k = metWith.anything.refuseSharedMark x;
+              # one key per declaration (`defaultOrderPriority`, the declaration's own record's, from the fold's memo at the top): a form that is
+              # its own record (not relativised, `judgeAt`'s `__stockCheck`) shares it
+              definitionOf =
+                if x ? __stockCheck && !(raw ? __stockCheck) then closuresFirst [ x ] x else defaultOrderPriority;
+            in
+            # one update over the node: only the set `x`'s kind names is rebuilt; the others are the node's own
+            d
+            // (
+              if k == "mkBefore" then
+                { mkBefore = d.mkBefore ++ [ x ]; }
+              else
+                {
+                  ${k} = metWith.anything.shorthandMeta d.${k} x definitionOf;
+                  completedLeaves = d.completedLeaves ++ [ definitionOf ];
+                }
+            )
+            // {
+              unapplicable = d.unapplicable ++ [ defaultOrderPriority ];
+              # every form in folding order, read only where each operand is read (a module set's carriage)
+              all = d.all ++ [ x ];
+            };
+        # the set as the one operand `meetOf` owes; `_lk` is the declarations it stands for at this meet (owed, and not the
+        # join itself, as `metWith` selects a listed operand), read only by what reads each operand (the meet's identity, a hold)
+        ctorOf =
+          set: mkAfter: minPrio:
           {
-            xs = builtins.concatMap (
-              d:
+            inherit (set) check;
+            spelledRead = mkAfter set.collisions;
+          }
+          // (if minPrio then { notBool = true; } else { })
+          // (if set.verify == null then { } else { inherit (set) verify; });
+        # the operands owing the debt node `d` at a meet of `m`: `vocabularyDefect`, `m`'s one-value key (`null`: none dropped).
+        # A node holding a pending declaration is owed committed against `m` (`close`), as the fold records it (lib/modules.nix
+        # `structuring`); that view is read here, and never recorded
+        refuseUnreconciledMint =
+          meets: m: mayOwe: os: vocabularyDefect: d:
+          if isAttrs m && d.pending != [ ] then
+            metWith.anything.refuseUnreconciledMint meets m mayOwe os vocabularyDefect (
+              metWith.anything.close null m d // { pending = [ ]; }
+            )
+          else
+            let
+              keep =
+                o:
+                (meets != false || mayOwe o)
+                && (vocabularyDefect == null || vocabularyDefect != closuresFirst [ o ] o);
+              # a set every declaration of which IS the join owes nothing here, as `metWith` drops a listed operand that is: the
+              # join is then kept as it is, not met (a role meet above rebuilds only over a met role)
+              refuseParametricMerge =
+                set: minPrio:
+                if vocabularyDefect != null && builtins.all (k: k == vocabularyDefect) set.keys then
+                  [ ]
+                else
+                  [ (metWith.anything.ctorOf set (filter keep) minPrio) ];
+              readPair = meets != false || !(m ? typeMergeRel);
+              # a certified set: owed whole beside a join stating no relation, carried whole by a FRESH join (one
+              # stating a payload that is no operand's own construction: no operand of the meet, `os`, has `m`'s witness), and
+              # otherwise decided by witness: a set stating none is carried exactly by a join stating none
+              structuring =
+                set: minPrio:
+                if set.n == 0 then
+                  [ ]
+                else if readPair then
+                  refuseParametricMerge set minPrio
+                else if
+                  statesPayload m && builtins.all (p: (p._checkWitness or null) != (m._checkWitness or null)) os
+                then
+                  [ ]
+                else if set.inlineOwn == 0 then
+                  (if (m._checkWitness or null) == null then [ ] else refuseParametricMerge set minPrio)
+                else
+                  filter keep set.collisions;
+            in
+            (if d.plain.n == 0 then [ ] else refuseParametricMerge d.plain false)
+            ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
+            ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true)
+            ++ filter keep d.mkBefore;
+        # the debt node `d`, holding a pending declaration, met by the join `m`: each pending tree `m` widens is relativised
+        # there, once and for good (ADR-0039 THE MEET, "relativised once, at the join that widens it"): every one widened, the
+        # widened view, pending-free; some, the entries since the first pending one refolded with those trees' entries
+        # widened; none, `d`. `m`'s tree is the comparison `c`'s where one is read at this node (`c.b`), else walked. A step
+        # owes the node so committed (`refuseUnreconciledMint`), and the fold records it (`elemsOf`, at each node it
+        # extends), so no later join re-makes it. `==` over shape trees is the Lix-only sameness for a payload holding a
+        # function (gen-merge AGENTS.md)
+        close =
+          c: m: d:
+          let
+            sm = if c == null || c == false then metWith.anything.shapeOf importedTypeWalkFuel m else c.b;
+            w = filter (t: t != sm && metWith.anything.widensAt t sm) d.pending;
+          in
+          if w == [ ] then
+            d
+          else if length w == length d.pending then
+            d.lifted
+          else
+            builtins.foldl' (
+              n: e:
               let
-                x = f d;
+                lifted = e ? c && builtins.elem e.c.a w;
               in
-              if x == null then [ ] else [ x ]
-            ) rewrites.xs;
+              metWith.anything.elemsOf n (if lifted then e.lifted else e.x) e.raw e.defaultOrderPriority (
+                if lifted then null else e.c or null
+              ) false
+            ) d.base d.tail;
+        # each operand as the declarations it stands for
+        freeformLeaf = builtins.concatMap (o: o.spelledRead or [ o ]);
+        elementsOf =
+          p:
+          if isAttrs p && p ? elemType then
+            (
+              if isList p.elemType then
+                (if length p.elemType == 2 then p.elemType else [ ])
+              else if isAttrs p.elemType then
+                [ p.elemType ]
+              else
+                [ ]
+            )
+          else
+            [ ];
+        # a met record states its join's tree (`__shapeTree`, made once and only where read): a foreign relation asked of a
+        # carrier whose roles are met records asks each role's exported `typeMerge` (nixpkgs' `binOp` recursion), whose meet
+        # reads that role's tree; read off the record, it is walked once, not once per level above it
+        shapeOf =
+          fuel: t:
+          if t ? __shapeTree then
+            t.__shapeTree
+          else
+            let
+              f = (wrappedBase t).functor or { };
+              p = f.payload or null;
+            in
+            {
+              n = f.name or null;
+              p =
+                if isAttrs p then
+                  builtins.removeAttrs p [
+                    "elemType"
+                    "modules"
+                  ]
+                else
+                  { };
+              e =
+                if fuel == 0 then
+                  [ ]
+                else
+                  map (metWith.anything.shapeOf (fuel - 1)) (metWith.anything.elementsOf p);
+            };
+        widensAt =
+          a: b:
+          a.n == b.n
+          && length a.e == length b.e
+          && (a.p == b.p || a.p != { } && b.p != { })
+          && builtins.all (i: metWith.anything.widensAt (elemAt a.e i) (elemAt b.e i)) (
+            builtins.genList (i: i) (length a.e)
+          );
+        # two trees compared ONCE, node by node: `same` is `a == b` and `holds` is `widensAt a b`, each a node's own test over
+        # its elements' answers (`es`), so a role meet below reads its node (`below`) instead of walking its subtree again
+        node =
+          a: b:
+          let
+            n = length a.e;
+            es =
+              if n == length b.e then
+                builtins.genList (i: metWith.anything.node (elemAt a.e i) (elemAt b.e i)) n
+              else
+                [ ];
+          in
+          {
+            inherit es;
+            same = a.n == b.n && n == length b.e && a.p == b.p && builtins.all (c: c.same) es;
+            holds =
+              a.n == b.n
+              && n == length b.e
+              && (a.p == b.p || a.p != { } && b.p != { })
+              && builtins.all (c: c.holds) es;
+            # `seen`'s `structured` over `a`, read first (a tree with no parameters reads no join) and decisive only where `holds`
+            # (so `es` are all of `a`'s elements)
+            structured =
+              a.p != { } && (a.p._type or null) != "option-type"
+              || a.e != [ ] && builtins.any (c: c.structured) es;
           };
+        # `node` as the fold's debt reads it (lib/modules.nix `defineEmbedded`, `structuring`): each node keeps the two trees it
+        # compared (`a`, the declaration's; `b`, the join's), so the fold reads them at every role it descends, and the meet's
+        # own comparisons, which read neither, keep none
+        pair =
+          a: b:
+          let
+            n = length a.e;
+            es =
+              if n == length b.e then
+                builtins.genList (i: metWith.anything.pair (elemAt a.e i) (elemAt b.e i)) n
+              else
+                [ ];
+          in
+          {
+            inherit a b es;
+            same = a.n == b.n && n == length b.e && a.p == b.p && builtins.all (c: c.same) es;
+            holds =
+              a.n == b.n
+              && n == length b.e
+              && (a.p == b.p || a.p != { } && b.p != { })
+              && builtins.all (c: c.holds) es;
+            # `seen`'s `structured` over `a`, read first (a tree with no parameters reads no join) and decisive only where `holds`
+            # (so `es` are all of `a`'s elements)
+            structured =
+              a.p != { } && (a.p._type or null) != "option-type"
+              || a.e != [ ] && builtins.any (c: c.structured) es;
+          };
+        # whether the role `carriedAt` reads on `x` is the payload element `shapeOf` walks: `x` states no `wraps` (`shapeOf` reads
+        # `wrappedBase`), and a gen `carries` it states (read first by `carriedAt`) is its payload's `elemType` (a gen
+        # constructor's own; `==` answers at once on the one value)
+        direct =
+          x:
+          !(x ? wraps)
+          && (
+            !(x ? carries && !(x ? retainedRelation))
+            || (
+              let
+                e = (x.functor.payload or null).elemType or null;
+              in
+              e != null && (x.carries.element or x.carries.alternatives or null) == e
+            )
+          );
+        # the node of the comparison `c` one role down at `i`, for the operand `x` beside the join `r`: the comparison of the
+        # role trees where both read their payload element there (`direct`; a role join met or rebuilt over met roles keeps
+        # its tree: `__shapeTree`, `rebuiltOverAt`'s functor), else `null` (the meet there walks it)
+        nodeAt =
+          r: c: i: x:
+          # (`false`, a tree stating no parameter, holds for the role's tree only where that role is `x`'s payload element)
+          if c == false then
+            (if metWith.anything.direct x then false else null)
+          else if c != null && i < length c.es && metWith.anything.direct x && metWith.anything.direct r then
+            elemAt c.es i
+          else
+            null;
+        # a step thread's role thread `t` (`readers`) one role down at `i` (`f`, the role each record carries there) beside the join
+        # `r`, stating its own operands' comparisons with the role join's (`oc`, parallel to `t.own`): made once at the step's
+        # descent top (`rewrites.own` against `r`) and read node by node below it, so a debt-owing step's role meet walks no tree
+        inner =
+          rewrites: r: i: f: t:
+          if t == null || !(t ? own) then
+            t
+          else
+            t
+            // {
+              # at the descent's top the role's own trees are compared (what `widens` there would walk), below it the node read
+              oc = builtins.concatLists (
+                builtins.genList (
+                  n:
+                  let
+                    o = elemAt rewrites.own n;
+                    x = f o;
+                  in
+                  if x == null then
+                    [ ]
+                  else
+                    [
+                      (
+                        if rewrites ? oc then
+                          metWith.anything.nodeAt r (elemAt rewrites.oc n) i o
+                        else
+                          metWith.anything.node (metWith.anything.shapeOf importedTypeWalkFuel x) (
+                            metWith.anything.shapeOf importedTypeWalkFuel (f r)
+                          )
+                      )
+                    ]
+                ) (length rewrites.own)
+              );
+            };
+        # a declaration `o`'s own-step form beside the join `m`, read off the comparison `c` of `o`'s tree with `m`'s (`pair`;
+        # `false`: `o`'s tree states no parameter): relativised where `m` widens its tree; whole where `m` is its own tree, pending
+        # until a later join widens it (`elemsOf`, which reads `c.same`); else whole
+        seen =
+          c: m: o:
+          if c != false && c.structured && c.holds && !c.same then metWith.anything.witnessedCheck m o else o;
+        # the comparisons of the operands `a`, `b` with the join `r` one role down at `i`, whose role records are `a'`, `b'`, `r'`:
+        # at a descent's top (`rewrites` is `null`) the role's own trees compared, which is what the meet there would walk; below
+        # it the role above's node read (`rewrites.tag`, `nodeAt`)
+        below =
+          rewrites: r: i: a: b: r': a': b':
+          if rewrites == null then
+            let
+              tree = metWith.anything.shapeOf importedTypeWalkFuel r';
+            in
+            {
+              a = metWith.anything.node (metWith.anything.shapeOf importedTypeWalkFuel a') tree;
+              b = metWith.anything.node (metWith.anything.shapeOf importedTypeWalkFuel b') tree;
+            }
+          else
+            {
+              a = metWith.anything.nodeAt r rewrites.tag.a i a;
+              b = metWith.anything.nodeAt r rewrites.tag.b i b;
+            };
+        # `o` owed relativised to its own parameters beside the join `m`, which it reads only to ask whether that join is a
+        # container (`m.functor.payload ? elemType`); a join of `o`'s own tree answers that as `o` does, so a declaration
+        # pending since its own step is relativised against itself (`elemsOf`)
+        witnessedCheck =
+          m: o:
+          let
+            s = importedPartner ((wrappedBase o).functor or null);
+          in
+          if isAttrs s && s ? check then
+            o
+            // {
+              # an ad-hoc override's functor rebuilds the override, whose check is the debt, never its parameters:
+              # membership is its v2 merge's, `headError` and the forced merge, as `rebuildClosed.own` reads a base.
+              # (`adHocChecked`, restated inline: this is asked of every widened operand of every meet)
+              # a non-v2 container stock whose check is not its completion's witness rebuilds the operand, whose check is
+              # the debt: its own parameters are its payload, judged at every depth by its constructor as its foreign
+              # protocol names one (nixpkgs' `defaultTypeMerge` takes the functor name for constructor identity): the
+              # container `importedRehomeAt` recognises it as, over the roles it recognises (`homedAt`'s gen rebuild, one
+              # level); a stock of no recognised name keeps its own check (ADR-0039 reading 5's open defect under the
+              # parity-defect rule (3)). Asked only of a value the operand's check rejects (`meetOf`)
+              __stockCheck =
+                if
+                  ((m.functor or { }).payload or null) ? elemType
+                  && !(s ? _checkWitness && s.check == s._checkWitness)
+                  && (!(isV2 s) || s.check.isV2MergeCoherent or false)
+                  && (s.getSubModules or null) == null
+                then
+                  v:
+                  (
+                    let
+                      # the stock over the operand's functor with its roles read as declared, at every depth: a met record there
+                      # as its root join (`__meetJoin`, as `shapeOf` reads a met record's tree and a met record's `typeMerge`
+                      # asks its root). A met role's parameters are its join's; the checks it conjoins are the fold's debt,
+                      # owed by the met record itself, never its parameters. Bound here, so only an asked judge pays for it
+                      f = (wrappedBase o).functor;
+                      e = (f.payload or null).elemType or null;
+                      root = t: if t ? __meetJoin then root t.__meetJoin else t;
+                      declared =
+                        g:
+                        let
+                          inner =
+                            t:
+                            if !(isAttrs t && t ? __meetJoin) then
+                              t
+                            else
+                              let
+                                r = root t;
+                                u = (wrappedBase r).functor or null;
+                                re = if isAttrs u then (u.payload or null).elemType or null else null;
+                                q =
+                                  if isAttrs re && re ? __meetJoin || isList re && builtins.any (x: x ? __meetJoin) re then
+                                    importedPartner (declared u)
+                                  else
+                                    null;
+                              in
+                              if isAttrs q then q else r;
+                        in
+                        g
+                        // {
+                          payload = g.payload // {
+                            elemType =
+                              if isList g.payload.elemType then map inner g.payload.elemType else inner g.payload.elemType;
+                          };
+                        };
+                      d =
+                        if isAttrs e && e ? __meetJoin || isList e && builtins.any (x: x ? __meetJoin) e then
+                          importedPartner (declared f)
+                        else
+                          s;
+                      p = importedRehomeAt recognitionDoor null d;
+                      j =
+                        if p.container == "either" then
+                          constructors.either (elemAt p.alternatives 0) (elemAt p.alternatives 1)
+                        else
+                          constructors.${p.container} p.element;
+                      defs = [
+                        {
+                          file = "<stock>";
+                          value = v;
+                        }
+                      ];
+                      # a member passes its element's check at every element (nixpkgs merges only checked definitions),
+                      # so a value with an element failing it is decided without building the judge, read off the roles
+                      # the recognition reads and asked first; the recognition is then asked only where the stock's own
+                      # check (main's answer for an unrecognised name) admits the value. A check that throws, and an
+                      # element stating a property, are left to the judge
+                      roles = statedRoles d;
+                      name = (s.functor or { }).name or null;
+                      r = builtins.tryEval (
+                        if roles ? alternatives then
+                          prelude.any (a: a.check v) roles.alternatives
+                        else if !(roles ? element) then
+                          true
+                        else if name == "nullOr" then
+                          v == null || roles.element.check v
+                        else if name == "listOf" then
+                          isList v && all (x: isAttrs x && x ? _type || roles.element.check x) v
+                        else if name == "attrsWith" then
+                          isAttrs v && all (x: isAttrs x && x ? _type || roles.element.check x) (builtins.attrValues v)
+                        else
+                          true
+                      );
+                      # an element role that is a foreign leaf (no roles, no v2 merge, no `verify`) is a member exactly where its
+                      # check admits, so where every element passed it a coherent stock's head check (the head test, never a
+                      # debt) decides the value alone
+                      leaf = e: isAttrs e && !(e ? verify) && !(isV2 e) && statedRoles e == { };
+                    in
+                    if r.success && !r.value then
+                      s.check v && p == null
+                    else if p == null then
+                      s.check v
+                    else if
+                      s.check.isV2MergeCoherent or false
+                      && r.success
+                      && (roles ? element && leaf roles.element || roles ? alternatives && all leaf roles.alternatives)
+                    then
+                      # for `either`, main's coherent answer; what a met alternative conjoins is debt its record owes
+                      s.check v
+                    else
+                      (
+                        if isV2 j then
+                          (
+                            let
+                              result = j.merge.v2 {
+                                loc = [ "<stock>" ];
+                                inherit defs;
+                              };
+                              r = builtins.tryEval (builtins.deepSeq result.value true);
+                            in
+                            (j.check v) && r.success && r.value
+                          )
+                        else
+                          j.check v
+                          && (
+                            let
+                              r = builtins.tryEval (builtins.deepSeq (j.merge [ "<stock>" ] defs) true);
+                            in
+                            r.success && r.value
+                          )
+                      )
+                  )
+                else if
+                  s.check.isV2MergeCoherent or false || !((s.merge or { }) ? v2) || (s.getSubModules or null) != null
+                then
+                  s.check
+                else
+                  v:
+                  (
+                    let
+                      defs = [
+                        {
+                          file = "<stock>";
+                          value = v;
+                        }
+                      ];
+                    in
+                    (s.merge.v2 {
+                      loc = [ "<stock>" ];
+                      inherit defs;
+                    }).headError == null
+                    && (
+                      let
+                        r = builtins.tryEval (builtins.deepSeq (s.merge [ "<stock>" ] defs) true);
+                      in
+                      r.success && r.value
+                    )
+                  );
+            }
+          else
+            o;
+        # a tree stating a parameter at some node; a payload that is itself a type is the container's element (nixpkgs' `binOp`
+        # delegates to the element's `typeMerge`), never its parameters
+        stated =
+          t: t.p != { } && (t.p._type or null) != "option-type" || builtins.any metWith.anything.stated t.e;
+        functorRecord =
+          rewrites: f:
+          if rewrites == null then
+            null
+          else
+            {
+              xs = builtins.concatMap (
+                d:
+                let
+                  x = f d;
+                in
+                if x == null then [ ] else [ x ]
+              ) rewrites.xs;
+            };
+      };
     };
-  };
   # The join a RAW partner's own relation answers for `self`, the partner rebuilt from its published
   # functor as `joinInRebuiltPartner` rebuilds it, through `tryEval` (nixpkgs' default asserts); `null`
   # where it declines or renames.
@@ -8916,21 +8984,6 @@ let
       (types.stampOk or (_: true)) (t // { functor = builtins.removeAttrs t.functor [ "__declared" ]; })
     else
       (types.stampOk or (_: true)) t;
-  # whether `t` agrees with its completion at the fields `reads` holds, and nowhere else: ONE `stampOk` over
-  # the two projections, each carrying one shared completion witness, so only the domain's cells are forced
-  # and a field present on one side only changes the projection's name set
-  stampHoldsOver =
-    reads: t:
-    !(isAttrs t && t ? __typeSelf)
-    || (
-      isFunction t.__typeSelf
-      && (
-        let
-          f = _: builtins.intersectAttrs reads (t.__typeSelf null) // { __typeSelf = f; };
-        in
-        stampOk (builtins.intersectAttrs reads t // { __typeSelf = f; })
-      )
-    );
   # The tag a demoted copy's `__mint` carries; the export reads it to keep the stale witness.
   copyMint = {
     unmintable = {
@@ -9023,15 +9076,19 @@ let
   # Whether a completed record's `//` copy departs from its completion at a field its carrier still
   # reads as the completion's (`joinRenames`' `bare`): a name-carried one, which translates nothing, or
   # `verify`, which the meet owes (`replacesVerify`). One slice of all three, asked of a stamped record.
-  carrierSlice = builtins.intersectAttrs (
-    builtins.listToAttrs (
-      map (n: {
-        name = n;
-        value = null;
-      }) (exportClasses.nameCarried ++ [ "verify" ])
-    )
-  );
-  departsWithinCarrier = t: carrierSlice t != carrierSlice (t.__typeSelf null);
+  departsWithinCarrier =
+    let
+      carrierSlice = builtins.intersectAttrs (
+        builtins.listToAttrs (
+          map (n: {
+            name = n;
+            value = null;
+          }) (exportClasses.nameCarried ++ [ "verify" ])
+        )
+      );
+      departsWithinCarrier = t: carrierSlice t != carrierSlice (t.__typeSelf null);
+    in
+    departsWithinCarrier;
   # The fields at which a `//` copy may depart from its completion and still be read as it by every carrier
   # reader (`joinRenames`' `bare`, its restatement in `default.nix`, `carriedCopy`): the name-carried ones,
   # which translate nothing; `check` and `verify`, which the meet owes; and `typeMerge`, which a
@@ -9071,84 +9128,100 @@ let
   # comes first: a per-instance submodule copy (gen-aspects `entryCoerced`) states none, so its stamp is
   # never asked here.
   carriedCopy =
-    x:
-    if
-      !(
-        x ? verify
-        && x ? typeMergeRel
-        && x ? _checkWitness
-        && builtins.isFunction (x.__typeSelf or null)
-        && (rewritesCheck x || replacesVerify x)
-        && agreesOutside (doorUnread x) x
-      )
-    then
-      null
-    else
-      let
-        dom = copyDomain x;
-        # the copy's own definition check: a re-doored copy's projection carries it
-        own = x.check.__verifyProjection or x.check;
-        # one definition `v`: the copy's own check, then its `verify` on the base's merge of `v` alone, so a `verify`
-        # written for members reads a member (the base's fold supplies the defaults), never a raw definition; a refusal
-        # inside that merge or the `verify`'s reads is `false`, and a foreign union takes its next alternative
-        base = x.merge.__verifiedMerge or x.merge;
-        projection = rebuildClosed.verifiedMerge.projection own x.verify base;
-        # a copy whose check a caller rewrote since its completion, over a module set: the fixup's rebuild carries that
-        # check as the relation below carries it
-        s =
-          if
-            isList (x.getSubModules or null) && rewritesCheck x && !(departsOnlyOutside { check = null; } x)
-          then
-            s0 // { inherit (rebuildClosed.own x s0) substSubModules; }
-          else
-            s0;
-        s0 =
-          x
-          // {
-            # a record that carries a role publishes the one-definition projection for a FOREIGN reader; where its own
-            # check is its witness the projection is its witness too, so gen's readers fold it unrewritten and judge its
-            # `verify` on the merged value; an override keeps its stale witness and is read per definition by its own
-            # check (`__verifyProjection`)
-            ${if replacesVerify x then "check" else null} =
-              if x ? carries then
-                projection
+    let
+      # Whether a stamped `t` agrees with its completion at every field outside `names`, by the stamp (`stampOk`)
+      # over both records with `names` removed from each, so no field in `names` is forced: one `__typeSelf` slot
+      # serves both, so the stamp's own cell agrees by pointer.
+      agreesOutside =
+        names: t:
+        let
+          drop = names ++ [ "__typeSelf" ];
+          slot = {
+            __typeSelf = _: builtins.removeAttrs (t.__typeSelf null) drop // slot;
+          };
+        in
+        stampOk (builtins.removeAttrs t drop // slot);
+      carriedCopy =
+        x:
+        if
+          !(
+            x ? verify
+            && x ? typeMergeRel
+            && x ? _checkWitness
+            && builtins.isFunction (x.__typeSelf or null)
+            && (rewritesCheck x || replacesVerify x)
+            && agreesOutside (doorUnread x) x
+          )
+        then
+          null
+        else
+          let
+            dom = copyDomain x;
+            # the copy's own definition check: a re-doored copy's projection carries it
+            own = x.check.__verifyProjection or x.check;
+            # one definition `v`: the copy's own check, then its `verify` on the base's merge of `v` alone, so a `verify`
+            # written for members reads a member (the base's fold supplies the defaults), never a raw definition; a refusal
+            # inside that merge or the `verify`'s reads is `false`, and a foreign union takes its next alternative
+            base = x.merge.__verifiedMerge or x.merge;
+            projection = rebuildClosed.verifiedMerge.projection own x.verify base;
+            # a copy whose check a caller rewrote since its completion, over a module set: the fixup's rebuild carries that
+            # check as the relation below carries it
+            s =
+              if
+                isList (x.getSubModules or null) && rewritesCheck x && !(departsOnlyOutside { check = null; } x)
+              then
+                s0 // { inherit (rebuildClosed.own x s0) substSubModules; }
               else
-                witnessRecord dom
-                // {
-                  isV2MergeCoherent = true;
+                s0;
+            s0 =
+              x
+              // {
+                # a record that carries a role publishes the one-definition projection for a FOREIGN reader; where its own
+                # check is its witness the projection is its witness too, so gen's readers fold it unrewritten and judge its
+                # `verify` on the merged value; an override keeps its stale witness and is read per definition by its own
+                # check (`__verifyProjection`)
+                ${if replacesVerify x then "check" else null} =
+                  if x ? carries then
+                    projection
+                  else
+                    witnessRecord dom
+                    // {
+                      isV2MergeCoherent = true;
+                    };
+                ${if replacesVerify x && x ? carries && own == x._checkWitness then "_checkWitness" else null} =
+                  projection;
+                # gen's placement of the `verify` for a reader that folds through the protocol: on the merged value, a base
+                # `v2` merge keeping its protocol with the `verify` on its `headError`, and stating the copy's own check
+                # there first
+                ${if replacesVerify x && x ? carries then "merge" else null} =
+                  rebuildClosed.verifiedMerge x.verify
+                    (if base ? v2 then rebuildClosed.verifiedMerge.lifted own base else base);
+                # its completion's foreign relation, met with this record, as `meetOf`'s published rewrite
+                # answers: a foreign engine asking this record's `typeMerge` keeps its check; a completion
+                # stating none (gen-types' own records) gets none
+                ${if x ? typeMerge then "typeMerge" else null} =
+                  f:
+                  let
+                    r = x.typeMerge f;
+                  in
+                  if r == null then
+                    null
+                  # a module set's join is rebuilt again by the fixup, so the join carries the verify on its merged value
+                  else if replacesVerify x && x ? carries && isList (x.getSubModules or null) then
+                    rebuildClosed.rebuilt x.verify (metWith.core false r [ s ])
+                  else
+                    metWith.core false r [ s ];
+                # the functor names this copy as the declaration (`__declared`) beside its completion's `type`: nixpkgs hands
+                # a redeclaration's relation only the partner's functor; `type` stays the completion
+                ${if x ? functor then "functor" else null} = x.functor // {
+                  __declared = s;
                 };
-            ${if replacesVerify x && x ? carries && own == x._checkWitness then "_checkWitness" else null} =
-              projection;
-            # gen's placement of the `verify` for a reader that folds through the protocol: on the merged value, a base
-            # `v2` merge keeping its protocol with the `verify` on its `headError`, and stating the copy's own check
-            # there first
-            ${if replacesVerify x && x ? carries then "merge" else null} =
-              rebuildClosed.verifiedMerge x.verify
-                (if base ? v2 then rebuildClosed.verifiedMerge.lifted own base else base);
-            # its completion's foreign relation, met with this record, as `meetOf`'s published rewrite
-            # answers: a foreign engine asking this record's `typeMerge` keeps its check; a completion
-            # stating none (gen-types' own records) gets none
-            ${if x ? typeMerge then "typeMerge" else null} =
-              f:
-              let
-                r = x.typeMerge f;
-              in
-              if r == null then
-                null
-              # a module set's join is rebuilt again by the fixup, so the join carries the verify on its merged value
-              else if replacesVerify x && x ? carries && isList (x.getSubModules or null) then
-                rebuildClosed.rebuilt x.verify (metWith.core false r [ s ])
-              else
-                metWith.core false r [ s ];
-            # the functor names this copy as the declaration (`__declared`) beside its completion's `type`: nixpkgs hands
-            # a redeclaration's relation only the partner's functor; `type` stays the completion
-            ${if x ? functor then "functor" else null} = x.functor // {
-              __declared = s;
-            };
-          }
-          // (if replacesVerify x && x ? carries then rebuildClosed.carried x.verify x else { });
-      in
-      s;
+              }
+              // (if replacesVerify x && x ? carries then rebuildClosed.carried x.verify x else { });
+          in
+          s;
+    in
+    carriedCopy;
   # The fields the import door's admission does not compare for a stamped `t` (`carriedCopy`): the carrier's
   # tolerated ones; the identity class, whose WHNF reads the members (`__okAt`), and a copy departing there
   # keeps its stale stamp on either outcome, so every identity reader (`idOf`, `typeEq`) refuses it by name;
@@ -9169,18 +9242,6 @@ let
     ++ (if (t.merge or null) ? __verifiedMerge then [ "merge" ] else [ ])
     # and a door projection's witness is the door's, re-derived by the next door
     ++ (if (t.check or null) ? __verifyProjection then [ "_checkWitness" ] else [ ]);
-  # Whether a stamped `t` agrees with its completion at every field outside `names`, by the stamp (`stampOk`)
-  # over both records with `names` removed from each, so no field in `names` is forced: one `__typeSelf` slot
-  # serves both, so the stamp's own cell agrees by pointer.
-  agreesOutside =
-    names: t:
-    let
-      drop = names ++ [ "__typeSelf" ];
-      slot = {
-        __typeSelf = _: builtins.removeAttrs (t.__typeSelf null) drop // slot;
-      };
-    in
-    stampOk (builtins.removeAttrs t drop // slot);
   # A copy's declared domain, as the engine reads one declaration alone (`meetOf`'s `dom`): its `verify`
   # alone where its `check` is still its completion's witness, and both where it rewrote its `check`.
   copyDomain =
@@ -9195,10 +9256,29 @@ let
   # record evaluates its own roles is read off the completion, which a `//` copy cannot change; `false` for a
   # record whose completion witness is not a function.
   departsOnlyOutside =
-    reads: t:
-    stampHoldsOver (
-      if evaluatesOwnRoles (t.__typeSelf null) then builtins.removeAttrs reads ownEvaluation else reads
-    ) t;
+    let
+      # whether `t` agrees with its completion at the fields `reads` holds, and nowhere else: ONE `stampOk` over
+      # the two projections, each carrying one shared completion witness, so only the domain's cells are forced
+      # and a field present on one side only changes the projection's name set
+      stampHoldsOver =
+        reads: t:
+        !(isAttrs t && t ? __typeSelf)
+        || (
+          isFunction t.__typeSelf
+          && (
+            let
+              f = _: builtins.intersectAttrs reads (t.__typeSelf null) // { __typeSelf = f; };
+            in
+            stampOk (builtins.intersectAttrs reads t // { __typeSelf = f; })
+          )
+        );
+      departsOnlyOutside =
+        reads: t:
+        stampHoldsOver (
+          if evaluatesOwnRoles (t.__typeSelf null) then builtins.removeAttrs reads ownEvaluation else reads
+        ) t;
+    in
+    departsOnlyOutside;
   # THE PUBLISHED `defineType` DOOR: a caller's record keeps the witnesses it arrived with,
   # as the raw record holds them. A record whose stamp holds, or that departs from its completion only
   # at metadata, is re-tied; any other copy keeps its stale stamp (`__staleStamp`, read by the export),
@@ -9564,49 +9644,6 @@ let
       (t.unroledNested or { }).freeformType or null;
 
   # ── THE DOCS PHRASE ──────────────────────────────────
-  # nixpkgs describes a type by a phrase and a class saying where the phrase needs parentheses, and
-  # a container composes its element's phrase through `optionDescriptionPhrase`. The export derives
-  # the pair here, once, from what the record says about itself: a stated phrase crosses verbatim
-  # with its class (nixpkgs' `mkOptionType` defaults neither beyond `description ? name`), a
-  # freeform nesting type reads "open …", a container composes its carried element's phrase, and a
-  # nullary type answers from the vocabulary's own word for itself. Elements are read through the
-  # same function, so a foreign element answers by its own fields and a gen one by this.
-  #
-  # ★★ THE PHRASE IS RENDERED WITHIN A NODE BUDGET HANDED DOWN IN PREORDER, because a type can hold
-  # itself (`let v = nullOr (oneOf [ str (attrsOf v) (listOf v) ]); in v`). Its phrase then denotes
-  # an infinite tree, and a phrase built by reading the members' `description` needs its own value:
-  # an uncatchable black hole on every foreign read of it, a refusal's text included. So a member
-  # of a gen container is read through its own renderer (`__phraseWithin`) and never through its
-  # `description`, which is gen-types' `__nameWithin` and this file's `importedTypeWalkFuel` again:
-  # Nix has no observation that two visited nodes are one, so the walk is bounded by count.
-  #
-  # ★ THE ACCOUNTING IS COMPOSING NODES, NOT BYTES. Every container, union or freeform nest whose
-  # phrase composes a member costs one unit, and the units are threaded through the siblings
-  # (`left`), so the budget bounds the whole tree rather than its depth. A derivation stating no
-  # phrase (`types.deriveType`) costs one unit too: it is described by re-entering the renderer on
-  # the base it reads (`__derivation.read`), which is a descent. A leaf's text, a stated
-  # description and a foreign member's own fields cost nothing: they are finite data, never a
-  # descent, so they are never what diverges. Termination: each composing call, the freeform nest's
-  # included, is handed `b - 1` or less, and the budget-spent arm stops every one of them at `b <= 0`.
-  #
-  # ★ THE CEILING, STATED: a phrase composing more than `phraseBudget` nodes elides its remaining
-  # members to `…` (class `noun`, so no parentheses). nixpkgs never elides, so that is a departure,
-  # and it is placed past every real shape measured: the deepest composed phrase in nixpkgs' NixOS
-  # option tree composes 35 nodes, and no type in the gen roster or the gen-demo corpus composes more
-  # than 3. Below the ceiling the phrase is
-  # byte-identical to nixpkgs', whatever its length: a 20 KB enum costs one leaf.
-  #
-  # ★ THE PRICE IS PER LAP. On a cyclic type every lap re-emits its leaves at no cost, so the elided
-  # phrase is bounded by `phraseBudget` times the widest text one lap emits, not by a byte figure:
-  # 1 473 B for `v` above, 1 850 177 B for a cycle carrying a 1 500-member enum (whose refusal still
-  # terminates and is still caught, at about 444 MB RSS). No byte cap is placed on it: one would
-  # have to stay above the widest single leaf to keep parity, and it bounds no descent.
-  phraseBudget = 128;
-  elided = {
-    text = "…";
-    class = "noun";
-    left = 0;
-  };
   # A member's phrase within budget `b`: a gen export's own renderer, else its stated fields (cost 0).
   phraseOfMember =
     b: e:
@@ -9614,15 +9651,6 @@ let
       e.__phraseWithin b
     else
       phraseOfWithin b e;
-  memberWithin =
-    classes: b: e:
-    let
-      p = phraseOfMember b e;
-    in
-    {
-      text = if builtins.elem p.class classes then p.text else "(${p.text})";
-      inherit (p) left;
-    };
   # What a derivation keeps of its base's phrase: both halves, as nixpkgs' `base // { … }` keeps them.
   carriedPhrase =
     t:
@@ -9637,185 +9665,249 @@ let
     text = t.description;
     class = if isOptionType t then t.descriptionClass or null else t.phraseClass or null;
   };
-  noun = text: {
-    inherit text;
-    class = "noun";
-  };
-  # The leaf vocabulary's nouns, keyed by its CONSTRUCTION (`payloadOf`'s `prim` coordinate), never
-  # by name: a caller's `typedef { } "int"` is sealed, reads no payload, and is described by its name.
-  primPhrase = {
-    int = noun "signed integer";
-    string = noun "string";
-    bool = noun "boolean";
-    float = noun "floating point number";
-    number = {
-      text = "signed integer or floating point number";
-      class = "conjunction";
-    };
-    path = noun "absolute path";
-    # The vocabulary's own leaves with no nixpkgs namesake, in the same register.
-    any = noun "any value";
-    list = noun "list";
-    function = noun "function";
-    derivation = noun "derivation";
-    null = noun "null";
-    never = noun "impossible (no value)";
-    # nixpkgs' `pathWith { }`, whose description is the bare noun.
-    pathLike = noun "path";
-  };
-  showEnumMember =
-    v:
-    if builtins.isString v then
-      "\"${v}\""
-    else if builtins.isInt v then
-      toString v
-    else if builtins.isBool v then
-      (if v then "true" else "false")
-    else
-      "<${builtins.typeOf v}>";
-  payloadPhrase =
-    t:
+  phraseOf =
     let
-      r = builtins.tryEval (
-        if types ? payloadOf then
-          let
-            p = types.payloadOf t;
-          in
-          builtins.deepSeq p (if isAttrs p && p ? ctor && p ? args then p else null)
-        else
-          null
-      );
-      p = if r.success then r.value else null;
-      elems = if p != null && isAttrs p.args then p.args.elems or null else null;
+      # nixpkgs describes a type by a phrase and a class saying where the phrase needs parentheses, and
+      # a container composes its element's phrase through `optionDescriptionPhrase`. The export derives
+      # the pair here, once, from what the record says about itself: a stated phrase crosses verbatim
+      # with its class (nixpkgs' `mkOptionType` defaults neither beyond `description ? name`), a
+      # freeform nesting type reads "open …", a container composes its carried element's phrase, and a
+      # nullary type answers from the vocabulary's own word for itself. Elements are read through the
+      # same function, so a foreign element answers by its own fields and a gen one by this.
+      #
+      # ★★ THE PHRASE IS RENDERED WITHIN A NODE BUDGET HANDED DOWN IN PREORDER, because a type can hold
+      # itself (`let v = nullOr (oneOf [ str (attrsOf v) (listOf v) ]); in v`). Its phrase then denotes
+      # an infinite tree, and a phrase built by reading the members' `description` needs its own value:
+      # an uncatchable black hole on every foreign read of it, a refusal's text included. So a member
+      # of a gen container is read through its own renderer (`__phraseWithin`) and never through its
+      # `description`, which is gen-types' `__nameWithin` and this file's `importedTypeWalkFuel` again:
+      # Nix has no observation that two visited nodes are one, so the walk is bounded by count.
+      #
+      # ★ THE ACCOUNTING IS COMPOSING NODES, NOT BYTES. Every container, union or freeform nest whose
+      # phrase composes a member costs one unit, and the units are threaded through the siblings
+      # (`left`), so the budget bounds the whole tree rather than its depth. A derivation stating no
+      # phrase (`types.deriveType`) costs one unit too: it is described by re-entering the renderer on
+      # the base it reads (`__derivation.read`), which is a descent. A leaf's text, a stated
+      # description and a foreign member's own fields cost nothing: they are finite data, never a
+      # descent, so they are never what diverges. Termination: each composing call, the freeform nest's
+      # included, is handed `b - 1` or less, and the budget-spent arm stops every one of them at `b <= 0`.
+      #
+      # ★ THE CEILING, STATED: a phrase composing more than `phraseBudget` nodes elides its remaining
+      # members to `…` (class `noun`, so no parentheses). nixpkgs never elides, so that is a departure,
+      # and it is placed past every real shape measured: the deepest composed phrase in nixpkgs' NixOS
+      # option tree composes 35 nodes, and no type in the gen roster or the gen-demo corpus composes more
+      # than 3. Below the ceiling the phrase is
+      # byte-identical to nixpkgs', whatever its length: a 20 KB enum costs one leaf.
+      #
+      # ★ THE PRICE IS PER LAP. On a cyclic type every lap re-emits its leaves at no cost, so the elided
+      # phrase is bounded by `phraseBudget` times the widest text one lap emits, not by a byte figure:
+      # 1 473 B for `v` above, 1 850 177 B for a cycle carrying a 1 500-member enum (whose refusal still
+      # terminates and is still caught, at about 444 MB RSS). No byte cap is placed on it: one would
+      # have to stay above the widest single leaf to keep parity, and it bounds no descent.
+      phraseBudget = 128;
+      phraseOf = t: builtins.removeAttrs (phraseOfWithin phraseBudget t) [ "left" ];
     in
-    if p == null then
-      null
-    else if p.ctor == "prim" && builtins.isString p.args && primPhrase ? ${p.args} then
-      primPhrase.${p.args}
-    else if p.ctor == "enum" && isList elems then
-      if elems == [ ] then
-        noun "impossible (empty enum)"
-      else if length elems == 1 then
-        noun "value ${showEnumMember (head elems)} (singular enum)"
-      else
-        {
-          text = "one of ${concatStringsSep ", " (map showEnumMember elems)}";
-          class = "conjunction";
-        }
-    else
-      null;
-  phraseOf = t: builtins.removeAttrs (phraseOfWithin phraseBudget t) [ "left" ];
+    phraseOf;
   phraseOfWithin =
-    b: t:
     let
-      name = t.name or "raw";
-      ff = freeformOf t;
-      carried = t.carries or { };
-      el = carried.element or null;
-      alts = carried.alternatives or null;
-      # a phrase that spends nothing
-      flat = p: p // { left = b; };
-      # one composing node: costs a unit, then its members share what is left
-      over =
-        class: prefix: classes: e:
+      elided = {
+        text = "…";
+        class = "noun";
+        left = 0;
+      };
+      memberWithin =
+        classes: b: e:
         let
-          m = memberWithin classes (b - 1) e;
+          p = phraseOfMember b e;
         in
         {
-          inherit class;
-          text = prefix + m.text;
-          inherit (m) left;
+          text = if builtins.elem p.class classes then p.text else "(${p.text})";
+          inherit (p) left;
         };
-      leaf = payloadPhrase t;
-    in
-    if !(isAttrs t) then
-      flat {
-        text = nameOf t;
-        class = null;
-      }
-    else if t ? description then
-      flat (statedPhrase t)
-    # a derivation stating no phrase says its base's: one descent, so it costs a unit like any other
-    else if t ? __derivation then
-      if b <= 0 then elided else phraseOfMember (b - 1) t.__derivation.read
-    else if (ff != null || el != null || alts != null) && b <= 0 then
-      elided
-    else if ff != null then
-      let
-        m = memberWithin [ "noun" "composite" ] (b - 1) ff;
-      in
-      {
-        text = "open ${name} of ${m.text}";
-        class = null;
-        inherit (m) left;
-      }
-    else if el != null && name == "listOf" then
-      over "composite" "list of " [ "noun" "composite" ] el
-    else if el != null && name == "attrsOf" then
-      over "composite" "attribute set of " [ "noun" "composite" ] el
-    else if el != null && name == "lazyAttrsOf" then
-      over "composite" "lazy attribute set of " [ "noun" "composite" ] el
-    else if el != null && name == "nullOr" then
-      over "conjunction" "null or " [ "noun" "conjunction" ] el
-    # a post-fold reshape adds no phrase: it reads as its element, as nixpkgs' `t // { merge = …; }` keeps `t`'s
-    else if el != null && name == "postFold" then
-      phraseOfMember (b - 1) el
-    else if isList alts && length alts == 2 && name == "either" then
-      let
-        pa = phraseOfMember (b - 1) (head alts);
-        ta =
-          if pa.class == "nonRestrictiveClause" then
-            "${pa.text},"
-          else if
-            builtins.elem pa.class [
-              "noun"
-              "conjunction"
-            ]
-          then
-            pa.text
-          else
-            "(${pa.text})";
-        mb = memberWithin (
-          if pa.class == "nonRestrictiveClause" then
-            [
-              "noun"
-              "conjunction"
-            ]
-          else
-            [
-              "noun"
-              "conjunction"
-              "composite"
-            ]
-        ) pa.left (elemAt alts 1);
-      in
-      {
-        class = "conjunction";
-        text = "${ta} or ${mb.text}";
-        inherit (mb) left;
-      }
-    else if leaf != null then
-      flat leaf
-    else if name == "raw" then
-      flat (noun "raw value")
-    else if name == "anything" then
-      flat (noun "anything")
-    else if name == "unspecified" then
-      flat (noun "unspecified value")
-    else if name == "optionType" then
-      flat (noun "optionType")
-    else if name == "deferredModule" then
-      flat (noun "module")
-    else if name == "attrs" then
-      flat {
-        text = "attribute set";
-        class = null;
-      }
-    else
-      flat {
-        text = name;
-        class = null;
+      noun = text: {
+        inherit text;
+        class = "noun";
       };
+      payloadPhrase =
+        let
+          # The leaf vocabulary's nouns, keyed by its CONSTRUCTION (`payloadOf`'s `prim` coordinate), never
+          # by name: a caller's `typedef { } "int"` is sealed, reads no payload, and is described by its name.
+          primPhrase = {
+            int = noun "signed integer";
+            string = noun "string";
+            bool = noun "boolean";
+            float = noun "floating point number";
+            number = {
+              text = "signed integer or floating point number";
+              class = "conjunction";
+            };
+            path = noun "absolute path";
+            # The vocabulary's own leaves with no nixpkgs namesake, in the same register.
+            any = noun "any value";
+            list = noun "list";
+            function = noun "function";
+            derivation = noun "derivation";
+            null = noun "null";
+            never = noun "impossible (no value)";
+            # nixpkgs' `pathWith { }`, whose description is the bare noun.
+            pathLike = noun "path";
+          };
+          showEnumMember =
+            v:
+            if builtins.isString v then
+              "\"${v}\""
+            else if builtins.isInt v then
+              toString v
+            else if builtins.isBool v then
+              (if v then "true" else "false")
+            else
+              "<${builtins.typeOf v}>";
+          payloadPhrase =
+            t:
+            let
+              r = builtins.tryEval (
+                if types ? payloadOf then
+                  let
+                    p = types.payloadOf t;
+                  in
+                  builtins.deepSeq p (if isAttrs p && p ? ctor && p ? args then p else null)
+                else
+                  null
+              );
+              p = if r.success then r.value else null;
+              elems = if p != null && isAttrs p.args then p.args.elems or null else null;
+            in
+            if p == null then
+              null
+            else if p.ctor == "prim" && builtins.isString p.args && primPhrase ? ${p.args} then
+              primPhrase.${p.args}
+            else if p.ctor == "enum" && isList elems then
+              if elems == [ ] then
+                noun "impossible (empty enum)"
+              else if length elems == 1 then
+                noun "value ${showEnumMember (head elems)} (singular enum)"
+              else
+                {
+                  text = "one of ${concatStringsSep ", " (map showEnumMember elems)}";
+                  class = "conjunction";
+                }
+            else
+              null;
+        in
+        payloadPhrase;
+      phraseOfWithin =
+        b: t:
+        let
+          name = t.name or "raw";
+          ff = freeformOf t;
+          carried = t.carries or { };
+          el = carried.element or null;
+          alts = carried.alternatives or null;
+          # a phrase that spends nothing
+          flat = p: p // { left = b; };
+          # one composing node: costs a unit, then its members share what is left
+          over =
+            class: prefix: classes: e:
+            let
+              m = memberWithin classes (b - 1) e;
+            in
+            {
+              inherit class;
+              text = prefix + m.text;
+              inherit (m) left;
+            };
+          leaf = payloadPhrase t;
+        in
+        if !(isAttrs t) then
+          flat {
+            text = nameOf t;
+            class = null;
+          }
+        else if t ? description then
+          flat (statedPhrase t)
+        # a derivation stating no phrase says its base's: one descent, so it costs a unit like any other
+        else if t ? __derivation then
+          if b <= 0 then elided else phraseOfMember (b - 1) t.__derivation.read
+        else if (ff != null || el != null || alts != null) && b <= 0 then
+          elided
+        else if ff != null then
+          let
+            m = memberWithin [ "noun" "composite" ] (b - 1) ff;
+          in
+          {
+            text = "open ${name} of ${m.text}";
+            class = null;
+            inherit (m) left;
+          }
+        else if el != null && name == "listOf" then
+          over "composite" "list of " [ "noun" "composite" ] el
+        else if el != null && name == "attrsOf" then
+          over "composite" "attribute set of " [ "noun" "composite" ] el
+        else if el != null && name == "lazyAttrsOf" then
+          over "composite" "lazy attribute set of " [ "noun" "composite" ] el
+        else if el != null && name == "nullOr" then
+          over "conjunction" "null or " [ "noun" "conjunction" ] el
+        # a post-fold reshape adds no phrase: it reads as its element, as nixpkgs' `t // { merge = …; }` keeps `t`'s
+        else if el != null && name == "postFold" then
+          phraseOfMember (b - 1) el
+        else if isList alts && length alts == 2 && name == "either" then
+          let
+            pa = phraseOfMember (b - 1) (head alts);
+            ta =
+              if pa.class == "nonRestrictiveClause" then
+                "${pa.text},"
+              else if
+                builtins.elem pa.class [
+                  "noun"
+                  "conjunction"
+                ]
+              then
+                pa.text
+              else
+                "(${pa.text})";
+            mb = memberWithin (
+              if pa.class == "nonRestrictiveClause" then
+                [
+                  "noun"
+                  "conjunction"
+                ]
+              else
+                [
+                  "noun"
+                  "conjunction"
+                  "composite"
+                ]
+            ) pa.left (elemAt alts 1);
+          in
+          {
+            class = "conjunction";
+            text = "${ta} or ${mb.text}";
+            inherit (mb) left;
+          }
+        else if leaf != null then
+          flat leaf
+        else if name == "raw" then
+          flat (noun "raw value")
+        else if name == "anything" then
+          flat (noun "anything")
+        else if name == "unspecified" then
+          flat (noun "unspecified value")
+        else if name == "optionType" then
+          flat (noun "optionType")
+        else if name == "deferredModule" then
+          flat (noun "module")
+        else if name == "attrs" then
+          flat {
+            text = "attribute set";
+            class = null;
+          }
+        else
+          flat {
+            text = name;
+            class = null;
+          };
+    in
+    phraseOfWithin;
   freeformSubOptions =
     declares: ff: prefix:
     if ff == null then

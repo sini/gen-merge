@@ -44,7 +44,6 @@ let
     filter
     map
     mapAttrs
-    sort
     ;
 
   defaultPriority = 100;
@@ -331,21 +330,26 @@ let
   # `sort` is stable, so a marker-free def list (every key `defaultOrderPriority`) comes back in the
   # order it went in: on the fast path this pass is the identity permutation.
   sortProperties =
-    defs:
     let
-      strip =
-        def:
-        if isOrderMarker def.value then
-          def
-          // {
-            value = def.value.content;
-            orderPriority = def.value.priority;
-            orderStated = true;
-          }
-        else
-          def // { orderPriority = defaultOrderPriority; };
+      inherit (prelude) sort;
+      sortProperties =
+        defs:
+        let
+          strip =
+            def:
+            if isOrderMarker def.value then
+              def
+              // {
+                value = def.value.content;
+                orderPriority = def.value.priority;
+                orderStated = true;
+              }
+            else
+              def // { orderPriority = defaultOrderPriority; };
+        in
+        sort (a: b: a.orderPriority < b.orderPriority) (map strip defs);
     in
-    sort (a: b: a.orderPriority < b.orderPriority) (map strip defs);
+    sortProperties;
 
   # ── pushDownProperties : distribute a config-root property into its keys ──────
   # `config = mkIf c { a = 1; }` must behave as `{ a = mkIf c 1; }` (nixpkgs pushDownProperties):
