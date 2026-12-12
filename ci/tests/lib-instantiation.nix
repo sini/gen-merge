@@ -1071,11 +1071,37 @@ in
           );
           override = one gen ((Gnull.types.submodule (leaf "B")).withArgs { lib = twin.C; });
           reads = one gen (Gnull.types.submodule (leaf "B"));
+          # a child module's `_module.args.lib` is a FALLBACK below the instance, not an override: a stated null
+          # instance still refuses the value-stratum read (Artemis 01M9KT4FQM)
+          moduleArgsOnly = one gen (
+            Gnull.types.submodule [
+              { options.weft = Gnull.mkOption { type = Gnull.types.str; }; }
+              ({ lib, ... }: { config.weft = tag lib; })
+              { config._module.args.lib = twin.C; }
+            ]
+          );
+          # an ABSENT instance (a type from the engine built with none, under that engine) falls back to it
+          absentFallback =
+            read
+              (hostEval genMerge [
+                {
+                  options.h = genMerge.mkOption {
+                    type = genMerge.types.submodule [
+                      { options.weft = genMerge.mkOption { type = genMerge.types.str; }; }
+                      ({ lib, ... }: { config.weft = tag lib; })
+                      { config._module.args.lib = twin.C; }
+                    ];
+                  };
+                }
+                { config.h = { }; }
+              ]).config.h;
         };
         expected = {
           quiet.q = "served";
           override.fromB = "C";
           reads = "R";
+          moduleArgsOnly = "R";
+          absentFallback.weft = "C";
         };
       };
       # a stock host `submodule` whose module reads `lib` keeps nixpkgs' own `lib` on both gen engines (C18,
