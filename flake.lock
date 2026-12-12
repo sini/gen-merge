@@ -102,11 +102,11 @@
         "gen-prelude": "gen-prelude_2"
       },
       "locked": {
-        "lastModified": 1796997993,
-        "narHash": "sha256-pmNayc5Wo3TLvRpQE40t0++/rVfJT5hEFaYGRVE3yPs=",
+        "lastModified": 1797068099,
+        "narHash": "sha256-vmsTEDQ0FD7Jd5P5YhdYV49Yq5T5XNIHzNi9WOlSobs=",
         "owner": "sini",
         "repo": "gen-memo",
-        "rev": "9f660744c8483ba13aaf984c7cf0eb43bd3fb7a0",
+        "rev": "e0698cf664d3316c879f0c0da20f4cdc95021406",
         "type": "github"
       },
       "original": {
