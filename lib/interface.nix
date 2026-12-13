@@ -2627,12 +2627,12 @@ let
   # one nixpkgs' evaluation never reaches (ADR-0039 Not covered, read as forcing inclusion).
   frontierAt =
     let
-      statesOwed =
+      owesAtFrontier =
         fuel: x:
         isAttrs x
         && (
           if x._type or null == "option" then
-            statesOwed fuel x.type
+            owesAtFrontier fuel x.type
           else
             replacesVerify x
             || isStockSubmodule x
@@ -2640,7 +2640,7 @@ let
             ||
               fuel > 0
               && !(x ? carries || x ? verify || isNesting x)
-              && prelude.any (statesOwed (fuel - 1)) (builtins.attrValues (x.nestedTypes or { }))
+              && prelude.any (owesAtFrontier (fuel - 1)) (builtins.attrValues (x.nestedTypes or { }))
         );
     in
     p:
@@ -2656,7 +2656,7 @@ let
             && prelude.any (go (fuel - 1)) (frontierOf t)
         );
     in
-    t: statesOwed importedTypeWalkFuel t && go importedTypeWalkFuel t;
+    t: owesAtFrontier importedTypeWalkFuel t && go importedTypeWalkFuel t;
   frontierOf =
     t:
     let
