@@ -209,6 +209,10 @@ let
       _: T: T // { verify = v: if has7 v then "rejected by the declared check" else null; }
     ) (shapes copy);
     ck = mapAttrs (_: T: np.addCheck T (v: !(has7 v))) (shapes copy);
+    # (a) the copy's stock `check` throws: stock runs it through the container's closures, so both engines refuse
+    chk = shapes (copy // { check = _: throw "the copy's stock check ran"; });
+    # (b) the copy's `check` admits (int's) and its `verify` throws when forced: stock never reads it, and gen must not
+    tv = shapes (np.int // { verify = throw "a payload-only verify was forced"; });
     wit = mapAttrs (
       _: T:
       T
@@ -221,6 +225,57 @@ let
   };
   on = eng: variant: mapAttrs (s: T: atHost eng T (value s)) variants.${variant};
   refusedAll = mapAttrs (_: _: "REFUSED") (shapes copy);
+  servedAll = mapAttrs (s: _: value s) (shapes copy);
+  # one representative per mechanism beyond the stock-submodule host's frontier walk: a direct mount at a gen top
+  # option (the module-set and offer guards), `either` and `oneOf` at the host (the frontier's either arm), and gen's own
+  # `listOf` at the top (the carried-element chain); `pcA` (C3) and `pc` (C2) over the variant's element
+  placed =
+    eng: variant:
+    let
+      top =
+        T: v:
+        read (
+          if eng == "np" then
+            (lib.evalModules {
+              modules = [
+                { options.y = lib.mkOption { type = T; }; }
+                { config.y = v; }
+              ];
+            }).config.y
+          else
+            (gm.evalModuleTree { } [
+              { options.y = gm.mkOption { type = T; }; }
+              { config.y = v; }
+            ]).config.y
+        );
+      at = s: T: {
+        top = top T [ 7 ];
+        either = atHost eng (np.either np.str T) [ 7 ];
+        oneOf = atHost eng (np.oneOf [
+          np.str
+          T
+        ]) [ 7 ];
+        list = top ((if eng == "np" then np else gt).listOf T) [ [ 7 ] ];
+      };
+    in
+    {
+      pcA = at "pcA" variants.${variant}.pcA;
+      pc = at "pc" variants.${variant}.pc;
+    };
+  placedAll = x: {
+    pcA = {
+      top = x;
+      either = x;
+      oneOf = x;
+      list = x;
+    };
+    pc = {
+      top = x;
+      either = x;
+      oneOf = x;
+      list = x;
+    };
+  };
 
   # the autorandr profile declarations (autorandr.nix's profileModule / configModule, the options the read reaches)
   autorandr =
@@ -371,6 +426,76 @@ in
       expected = {
         either = identity3;
         oneOf = identity3;
+      };
+    };
+    # (a) STOCK CHECK STILL RUNS. Expected, stated before running: nixpkgs throws in the copy's check on every shape
+    # (it runs the container's closures), so it refuses; the candidate refuses alike, at the host and at each placement
+    test-a-throwing-stock-check-refuses-each-as-nixpkgs-does = {
+      expr = {
+        gen = on "gn" "chk";
+        nixpkgs = on "np" "chk";
+      };
+      expected = {
+        gen = refusedAll;
+        nixpkgs = refusedAll;
+      };
+    };
+    test-a-throwing-stock-check-refuses-at-each-placement-as-nixpkgs-does = {
+      expr = {
+        gen = placed "gn" "chk";
+        nixpkgs = placed "np" "chk";
+      };
+      expected = {
+        gen = placedAll "REFUSED";
+        nixpkgs = placedAll "REFUSED";
+      };
+    };
+    # (b) ADMITTING CHECK, THROWING VERIFY. Expected, stated before running: nixpkgs serves every shape at its value (it
+    # never reads `verify`); the candidate serves the same value with the throw unforced (a forced throw reads "REFUSED")
+    test-an-admitting-check-with-a-throwing-payload-verify-is-served-unforced = {
+      expr = {
+        gen = on "gn" "tv";
+        nixpkgs = on "np" "tv";
+      };
+      expected = {
+        gen = servedAll;
+        nixpkgs = servedAll;
+      };
+    };
+    test-an-admitting-check-with-a-throwing-payload-verify-is-served-unforced-at-each-placement = {
+      expr = {
+        gen = placed "gn" "tv";
+        nixpkgs = placed "np" "tv";
+      };
+      expected = {
+        gen = {
+          pcA = {
+            top = [ 7 ];
+            either = [ 7 ];
+            oneOf = [ 7 ];
+            list = [ [ 7 ] ];
+          };
+          pc = {
+            top = [ 7 ];
+            either = [ 7 ];
+            oneOf = [ 7 ];
+            list = [ [ 7 ] ];
+          };
+        };
+        nixpkgs = {
+          pcA = {
+            top = [ 7 ];
+            either = [ 7 ];
+            oneOf = [ 7 ];
+            list = [ [ 7 ] ];
+          };
+          pc = {
+            top = [ 7 ];
+            either = [ 7 ];
+            oneOf = [ 7 ];
+            list = [ [ 7 ] ];
+          };
+        };
       };
     };
     test-a-carried-record-below-a-threaded-foreign-record-keeps-its-functor-unread = {
