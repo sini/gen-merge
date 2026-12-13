@@ -257,6 +257,8 @@
         ./tests-error-nested-instance.nix
         # One option redeclared through the `mkOptionType` door: which check refuses, in which order, and its `verify` gate.
         ./tests-error-redeclared-door.nix
+        # Forcing inclusion: the functor read at a second typed declaration, where nixpkgs reads it too.
+        ./tests-error-forcing-inclusion.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.
