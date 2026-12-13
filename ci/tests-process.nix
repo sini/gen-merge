@@ -400,7 +400,7 @@
               if [ "$side" = gen ]; then maxCallDepth=$genDepth; else maxCallDepth=$npDepth; fi
               evalArm "$arm"
               if [ "$rc" -ne 0 ]; then
-                chainFails="$chainFails; $arm: expected exit 0 at max-call-depth $maxCallDepth (L($chainK) reading $want), got $rc: $(grep -m1 -E 'error' "$TMPDIR/err" || true)"
+                chainFails="$chainFails; $arm: expected exit 0 at max-call-depth $maxCallDepth (L($chainK) reading $want), got $rc: $(grep -m1 -oE 'max-call-depth exceeded|error: .+' "$TMPDIR/err" || true)"
               elif [ "$val" != "$want" ]; then
                 chainFails="$chainFails; $arm: expected value $want at k = $chainK, got '$val'"
               fi
