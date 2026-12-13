@@ -2537,16 +2537,15 @@ let
           # or a foreign member's own `merge.v2` `headError`, so no constructor is recognised by name.
           # The pointwise conjunct stays for a refined member (nixpkgs' `addCheck`
           # keeps the record's fold), whose `headError` is its base's or else the added check's.
+          # Each member's test is written out, not bound as a function: a binding would cost a frame on every hop of
+          # a nested union's judgement.
           choose =
             loc: defs:
-            let
-              accepts = t: all (d: isValid t d.value) defs && interface.importedHeadJudge t loc defs == null;
-            in
             if defs == [ ] then
               b
-            else if accepts a then
+            else if all (d: isValid a d.value) defs && interface.importedHeadJudge a loc defs == null then
               a
-            else if accepts b then
+            else if all (d: isValid b d.value) defs && interface.importedHeadJudge b loc defs == null then
               b
             else
               null;
@@ -2566,7 +2565,9 @@ let
             if e.type == null then
               throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
             else
-              foldE e.loc e.type e.defs;
+              # `loc`, not `e.loc`: the position adds no step, so the two are one value, and a select per link would
+              # chain k selections under the leaf's refusal, each a max-call-depth frame on Determinate.
+              foldE loc e.type e.defs;
           # Why neither member takes the definitions, member by member: the head judgement this union
           # publishes when it refuses, and the text its own fold throws. A member publishing a head
           # judgement that refuses answers with the judgement's own text, so the refusal descends
@@ -2575,24 +2576,34 @@ let
           # been chosen. Between them the leaves name every member and every definition the author has
           # to reconcile, which is more than the one pair the interpreter would have collided on. A
           # foreign member's own `headError` is read last, after the definitions it rejects one by one.
-          # Bound inside the refusal, so a union that is never refused pays nothing for it.
+          # Bound inside the refusal, so a union that is never refused pays nothing for it. Each member's judgement is
+          # a value and its text is written out, not a function applied per member: an application would cost a frame
+          # on every hop of a nested union's refusal.
           refusal =
             loc: defs:
-            let
-              member =
-                t:
-                let
-                  judged = interface.importedHeadJudge t loc defs;
-                  rejects = filter (d: !(isValid t d.value)) defs;
-                in
-                if t ? mergeDefs.headJudge && judged != null then
-                  judged
-                else if rejects != [ ] then
-                  "`${nameOf t}' rejects ${concatStringsSep ", " (map (d: toString (d.file or "<def>")) rejects)}"
-                else
-                  "`${nameOf t}' refuses them whole: ${judged}";
-            in
-            "${member a}; ${member b}";
+            "${
+              let
+                judged = interface.importedHeadJudge a loc defs;
+                rejects = filter (d: !(isValid a d.value)) defs;
+              in
+              if a ? mergeDefs.headJudge && judged != null then
+                judged
+              else if rejects != [ ] then
+                "`${nameOf a}' rejects ${concatStringsSep ", " (map (d: toString (d.file or "<def>")) rejects)}"
+              else
+                "`${nameOf a}' refuses them whole: ${judged}"
+            }; ${
+              let
+                judged = interface.importedHeadJudge b loc defs;
+                rejects = filter (d: !(isValid b d.value)) defs;
+              in
+              if b ? mergeDefs.headJudge && judged != null then
+                judged
+              else if rejects != [ ] then
+                "`${nameOf b}' rejects ${concatStringsSep ", " (map (d: toString (d.file or "<def>")) rejects)}"
+              else
+                "`${nameOf b}' refuses them whole: ${judged}"
+            }";
           called = foldWith (
             if interface.owesThroughForeign a || interface.owesThroughForeign b then homedFold else mergeDefs
           );

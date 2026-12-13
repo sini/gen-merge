@@ -1256,12 +1256,17 @@ let
   # check: a gen record states it beside its fold (`mergeDefs.headJudge`, published by the union
   # constructors), a foreign v2 type answers through its own `headError`, and any other type judges
   # no further than its definitions one by one.
+  #
+  # Staged by binding time: every arm tests the type alone, so the reader takes `t` and returns the judge. A caller's
+  # `importedHeadJudge t loc defs` then applies it in one call, and where the judge is the member's own
+  # `mergeDefs.headJudge` a nested union's judgement spends no frame per hop on the reader.
   importedHeadJudge =
-    t: loc: defs:
+    t:
     if t ? verify && (!(t ? typeMergeRel || t ? __typeSelf) || t ? carries) then
       # a `verify` copy the choice cannot ask per definition (a foreign record's, whose verify judges the merged value):
       # its own head judgement, then its verify on the merged value, which the choice asks whole as nixpkgs asks a
       # member's `headError`
+      loc: defs:
       (
         let
           r =
@@ -1284,11 +1289,11 @@ let
           t.verify r.value
       )
     else if t ? mergeDefs.headJudge then
-      t.mergeDefs.headJudge loc defs
+      t.mergeDefs.headJudge
     else if !(t ? typeMergeRel) && isV2 t then
-      (v2Result (t.merge.v2 { inherit loc defs; })).headError.message or null
+      loc: defs: (v2Result (t.merge.v2 { inherit loc defs; })).headError.message or null
     else
-      null;
+      _: _: null;
 
   # The value predicate, as a gen-shaped one. A gen leaf's own `check` is CURRIED and must never be
   # applied as `v -> bool`, which is why `verify` is preferred rather than merely tried first.

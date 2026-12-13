@@ -83,6 +83,31 @@ let
         }).config.s;
     in
     (builtins.tryEval (builtins.deepSeq v v)).success;
+  # The left-nested union chain L(chainK), L(0) = int and L(n) = either L(n − 1) int, holding `defs`: `oneOf`'s
+  # shape, where every member choice asks the nested union's head judgement.
+  eitherChainGen =
+    defs:
+    let
+      nest = n: if n == 0 then m.types.int else m.types.either (nest (n - 1)) m.types.int;
+    in
+    (eval (
+      [ { options.s = m.mkOption { type = nest (builtins.fromJSON chainK); }; } ]
+      ++ map (d: { s = d; }) defs
+    )).config.s;
+  eitherChainNixpkgs =
+    defs:
+    let
+      np = import "${nixpkgsSrc}/lib";
+      nest = n: if n == 0 then np.types.int else np.types.either (nest (n - 1)) np.types.int;
+    in
+    (np.evalModules {
+      modules = [
+        { options.s = np.mkOption { type = nest (builtins.fromJSON chainK); }; }
+      ]
+      ++ map (d: { config.s = d; }) defs;
+    }).config.s;
+  # whether a value serves: `false` is a catchable refusal
+  serves = v: (builtins.tryEval (builtins.deepSeq v v)).success;
   # k options p1 … pk at the root or under `q` (a group with no definitions), p_i's default reading p_(i-1)
   # under d held frames; each hop is a direct selection, so the chain holds only the engine's frames per hop
   valueChain =
@@ -1504,6 +1529,23 @@ let
       5
       6
     ];
+    # PER-HOP FRAME EVIDENCE: `L(k)` (`eitherChainGen`) holding 5 serves 5, and holding "s" or the conflict 5, 5, 6 is
+    # refused catchably, on gen and on nixpkgs, at the runner's k under a max-call-depth the runner sets per family
+    # and side: a depth a chain spending nixpkgs' frames per hop clears, and one more frame per hop does not.
+    either-chain-serve-gen = eitherChainGen [ 5 ];
+    either-chain-serve-nixpkgs = eitherChainNixpkgs [ 5 ];
+    either-chain-refuse-gen = serves (eitherChainGen [ "s" ]);
+    either-chain-refuse-nixpkgs = serves (eitherChainNixpkgs [ "s" ]);
+    either-chain-conflict-gen = serves (eitherChainGen [
+      5
+      5
+      6
+    ]);
+    either-chain-conflict-nixpkgs = serves (eitherChainNixpkgs [
+      5
+      5
+      6
+    ]);
     catch-group =
       let
         np = import "${nixpkgsSrc}/lib";
