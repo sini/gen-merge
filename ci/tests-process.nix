@@ -107,7 +107,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
-            graph-cost reuse-cost either-gate-cost door-cost"
+            graph-cost reuse-cost either-gate-cost door-cost either-chain"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -179,7 +179,7 @@
         ''
         + ''
           export NIX_STATE_DIR=$TMPDIR/nix-state NIX_LOG_DIR=$TMPDIR/nix-log
-          ran=0 chainK=""
+          ran=0 chainK="" maxCallDepth=""
           # The spy's trace label, generated fresh per run and never written down, so no text a cell
           # or a document carries can be mistaken for a firing.
           label="spy-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
@@ -208,10 +208,11 @@
             tpsel_blk=""
           }
           # evalArm <arm>: runs one cell in its own process; leaves rc/val set. The value variable
-          # is `val`, never `out` — `out` is the derivation's own output path.
+          # is `val`, never `out` — `out` is the derivation's own output path. A non-empty `maxCallDepth` bounds the
+          # process's call depth.
           evalArm() {
             rc=0
-            val=$(nix-instantiate ''${NIX_SHOW_STATS:+"''${SERIAL_EVAL[@]}"} --eval --strict --readonly-mode \
+            val=$(nix-instantiate ''${NIX_SHOW_STATS:+"''${SERIAL_EVAL[@]}"} ''${maxCallDepth:+--option max-call-depth "$maxCallDepth"} --eval --strict --readonly-mode \
               --argstr arm "$1" \
               --argstr libSrc "$libSrc" \
               --argstr genPreludeSrc "$genPreludeSrc" \
@@ -374,6 +375,39 @@
           done
           chainK=""
           [ -z "$chainFails" ] || die nullor-chain "$evaluatorFamily:''${chainFails#; }"
+          endblk; fi
+
+          if sel either-chain; then blk either-chain 6
+          # PER-HOP FRAME EVIDENCE: the left-nested union chain L(100) holding 5 serves 5, and holding "s" or the
+          # conflict 5, 5, 6 is refused catchably, under a max-call-depth set per evaluator family and per side. The
+          # gen depth admits a chain at nixpkgs' frames per hop (2 per hop on Nix and Lix, at most nixpkgs' 3 on
+          # Determinate) with its measured intercept, and refuses one more frame per hop on any path; the nixpkgs depth
+          # admits nixpkgs' own chain, the evidence that k is one nixpkgs serves at that bound. The two sides take
+          # separate depths because on Determinate gen's chain spends a frame per hop fewer than nixpkgs'. A chain
+          # over its depth aborts (exit non-zero, max-call-depth). At k = 100 gen's chain needs 221, 231 and 219 on Nix,
+          # Determinate and Lix, and with one frame more per hop on any path needs at least 306, 311 and 307 (on
+          # Determinate, 319 for the conflict with the leaf's `loc` selected per link); nixpkgs' needs 211, 320 and 211.
+          chainK=100
+          case $evaluatorFamily in
+            Determinate) genDepth=250 npDepth=340 ;;
+            Lix) genDepth=240 npDepth=240 ;;
+            *) genDepth=240 npDepth=240 ;;
+          esac
+          chainFails=""
+          for cell in either-chain-serve:5 either-chain-refuse:false either-chain-conflict:false; do
+            for side in gen nixpkgs; do
+              arm=''${cell%%:*}-$side want=''${cell#*:}
+              if [ "$side" = gen ]; then maxCallDepth=$genDepth; else maxCallDepth=$npDepth; fi
+              evalArm "$arm"
+              if [ "$rc" -ne 0 ]; then
+                chainFails="$chainFails; $arm: expected exit 0 at max-call-depth $maxCallDepth (L($chainK) reading $want), got $rc: $(grep -m1 -E 'error' "$TMPDIR/err" || true)"
+              elif [ "$val" != "$want" ]; then
+                chainFails="$chainFails; $arm: expected value $want at k = $chainK, got '$val'"
+              fi
+            done
+          done
+          maxCallDepth="" chainK=""
+          [ -z "$chainFails" ] || die either-chain "$evaluatorFamily:''${chainFails#; }"
           endblk; fi
 
           if sel engine-option-names; then blk engine-option-names 12
@@ -909,12 +943,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "152" ] || die runner "expected 152 evaluations, ran $ran"
-            echo "tests-process: 152 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "158" ] || die runner "expected 158 evaluations, ran $ran"
+            echo "tests-process: 158 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 152 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 158 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
