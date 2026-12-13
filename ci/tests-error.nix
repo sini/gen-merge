@@ -8041,6 +8041,64 @@ in
     flake.testsError.nesting-declaration =
       let
         np = nixpkgsLib.types;
+        # `ci/tests/nesting-declaration.nix`'s stand-in, stating no `getSubModules`, and its record offering an element
+        # by payload alone. Below a nixpkgs container the walks ask a frontier member `getSubModules` first, as
+        # nixpkgs' `fixupOptionType` does, so each read aborts as nixpkgs' own mount of the same container aborts
+        # (the `-nixpkgs-mount` twin): divergence inherited, not added
+        standIn = {
+          name = "standIn";
+          nests = { };
+          mergeDefs = {
+            __functor =
+              _: _loc: defs:
+              (builtins.head defs).value;
+            threaded =
+              _ev: _loc: defs:
+              (builtins.head defs).value;
+          };
+        };
+        handrolled = elemType: {
+          name = "handrolled";
+          functor = {
+            name = "handrolled";
+            payload = { inherit elemType; };
+          };
+        };
+        noModuleSet = {
+          type = "EvalError";
+          msg = "attribute 'getSubModules' missing";
+        };
+        mounted =
+          type: def:
+          force
+            (nixpkgsLib.evalModules {
+              modules = [
+                { options.h = nixpkgsLib.mkOption { inherit type; }; }
+                { config.h = def; }
+              ];
+            }).config.h;
+        standInReads = {
+          foreign = {
+            gen = interface.canNest (np.attrsOf standIn);
+            twin = mounted (np.attrsOf standIn) { a = 1; };
+          };
+          direct = {
+            gen = interface.declaresNesting (np.uniq standIn);
+            twin = mounted (np.uniq standIn) 1;
+          };
+          transitive = {
+            gen = interface.declaresNesting (np.uniq (np.attrsOf standIn));
+            twin = mounted (np.uniq (np.attrsOf standIn)) { a = 1; };
+          };
+          coerced = {
+            gen = interface.declaresNesting (np.coercedTo np.str (x: x) standIn);
+            twin = mounted (np.coercedTo np.str (x: x) standIn) "s";
+          };
+          below = {
+            gen = builtins.tryEval (interface.declaresNesting (np.uniq (handrolled standIn)));
+            twin = mounted (np.uniq (handrolled standIn)) 1;
+          };
+        };
         valueType = np.nullOr (
           np.oneOf [
             np.str
@@ -8049,7 +8107,25 @@ in
           ]
         );
       in
-      {
+      builtins.listToAttrs (
+        builtins.concatMap (m: [
+          {
+            name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}";
+            value = {
+              expr = force standInReads.${m}.gen;
+              expectedError = noModuleSet;
+            };
+          }
+          {
+            name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}-nixpkgs-mount";
+            value = {
+              expr = standInReads.${m}.twin;
+              expectedError = noModuleSet;
+            };
+          }
+        ]) (builtins.attrNames standInReads)
+      )
+      // {
         test-a-self-referential-element-is-refused-naming-the-fuel-and-the-remedy = {
           expr = interface.declaresNesting (np.uniq valueType);
           expectedError = {
