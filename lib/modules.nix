@@ -136,7 +136,23 @@ let
       showPart =
         part: if part == "*" || builtins.match "<(.*)>" part != null then part else escapeIdentifier part;
     in
-    loc: concatStringsSep "." (map showPart loc);
+    loc:
+    let
+      # the path's JSON text: each segment one quoted string, so a segment class that holds no quote matches the
+      # segments exactly
+      s = builtins.toJSON loc;
+    in
+    # a path whose segments are each a non-keyword identifier, `*` or a `<...>` holding no dot prints as its join,
+    # which is what `showPart` prints for each: the tests are primops applied here, so a refusal rendered under a
+    # k-deep descent spends no call below this frame
+    if
+      builtins.match "\\[\"([a-zA-Z_][a-zA-Z0-9_'-]*|\\*|<[^.\"]*>)\"(,\"([a-zA-Z_][a-zA-Z0-9_'-]*|\\*|<[^.\"]*>)\")*]" s
+      != null
+      && builtins.match ".*\"(assert|else|if|in|inherit|let|or|rec|then|with)\".*" s == null
+    then
+      concatStringsSep "." loc
+    else
+      concatStringsSep "." (map showPart loc);
 
   showDefLine = d: rest: "\n- In `${toString (d.file or "<unknown-file>")}'${rest}";
   showConflict =

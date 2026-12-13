@@ -83,6 +83,19 @@ let
         }).config.s;
     in
     (builtins.tryEval (builtins.deepSeq v v)).success;
+  # `nullOr^chainK int` holding `defs`, with the leaf type forced before the chain is read: the leaf's first force
+  # no longer sits under the chain's bottom hop, so a leaf refusal's depth over the serve is its own tail.
+  nullorTailGen =
+    defs:
+    let
+      nest = n: if n == 0 then m.types.int else m.types.nullOr (nest (n - 1));
+    in
+    (eval (
+      [
+        { options.s = m.mkOption { type = builtins.seq m.types.int (nest (builtins.fromJSON chainK)); }; }
+      ]
+      ++ map (d: { s = d; }) defs
+    )).config.s;
   # The left-nested union chain L(chainK), L(0) = int and L(n) = either L(n − 1) int, holding `defs`: `oneOf`'s
   # shape, where every member choice asks the nested union's head judgement.
   eitherChainGen =
@@ -1529,6 +1542,12 @@ let
       5
       6
     ];
+    # REFUSAL-TAIL EVIDENCE: `nullOr^k int` with its leaf pre-forced (`nullorTailGen`) holding "s" is refused
+    # catchably, and holding 5 serves 5, at the runner's k under a max-call-depth set per family: the depth admits
+    # the refusal with its option path rendered in `showOption`'s own frame, and refuses it rendered through calls
+    # below that frame (on Lix, where the refusal sat at its floor before, the depth is a no-rise pin).
+    nullor-tail-serve-gen = nullorTailGen [ 5 ];
+    nullor-tail-refuse-gen = serves (nullorTailGen [ "s" ]);
     # PER-HOP FRAME EVIDENCE: `L(k)` (`eitherChainGen`) holding 5 serves 5, and holding "s" or the conflict 5, 5, 6 is
     # refused catchably, on gen and on nixpkgs, at the runner's k under a max-call-depth the runner sets per family
     # and side: the gen depth admits gen's own landed chain and refuses one more frame per hop; the nixpkgs depth admits
