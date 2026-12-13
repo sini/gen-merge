@@ -1936,8 +1936,10 @@ let
     (t ? carries.moduleSet)
     || (
       !(t ? carries)
-      && ((t.functor or { }).payload or null) ? modules
+      # nixpkgs' own guard first (`fixupOptionType`: `getSubModules or null == null`), the field its read forces; the
+      # payload is read only of a record stating a module set (forcing inclusion)
       && (t.getSubModules or null) != null
+      && ((t.functor or { }).payload or null) ? modules
     );
 
   # ── NESTING-NESS, AND THE TWO PREDICATES THAT READ IT ─────────
@@ -1994,8 +1996,10 @@ let
         && (
           !(t.carries.element ? carries || t.carries.element ? nests || t.carries.element ? __threadedForeign)
           && (
-            ((t.carries.element.functor or { }).payload or null) ? modules
-            && (t.carries.element.getSubModules or null) != null
+            # nixpkgs' guard first (`getSubModules or null == null`), so a leaf stating no module set is answered
+            # without its functor (forcing inclusion)
+            (t.carries.element.getSubModules or null) != null
+            && ((t.carries.element.functor or { }).payload or null) ? modules
             || (t.carries.element.nestedTypes or { }) == { }
           )
           && !(t.carries.element ? elemType)
@@ -2016,7 +2020,12 @@ let
     # there is paid per instance. A record with `carries` or a non-empty `nestedTypes` answers
     # `importedWrapped` whole. Past that, the one carrying spelling `statedRoles` can still reach is
     # a top-level `elemType`, so only a record stating one pays for the reading.
-    if t ? carries || (!(evaluatesOwnRoles t) && { } != (t.nestedTypes or { })) then
+    # forcing inclusion: a record stating no module set (nixpkgs' guard, `getSubModules or null == null`) evaluates no
+    # roles of its own, answered without its functor
+    if
+      t ? carries
+      || (((t.getSubModules or null) == null || !(evaluatesOwnRoles t)) && { } != (t.nestedTypes or { }))
+    then
       importedWrapped t
     else if t ? elemType then
       [ (statedRoles t).element ]
@@ -2115,10 +2124,14 @@ let
               in
               if wrapped == [ ] then
                 # presence first, inline: the walk ends at every leaf here, and the judging is paid only
-                # where a payload offers an element at all
+                # where a payload offers an element at all. nixpkgs' guard first: an `mkOptionType` record stating
+                # `getSubModules = null` offers nothing nixpkgs' read forces (forcing inclusion); a hand-rolled one
+                # stating no `getSubModules` at all is judged as before
                 (
                   if
-                    ((t.functor or { }).payload or null) ? elemType && prelude.any (go (fuel - 1)) (payloadOffered t)
+                    (!(t ? getSubModules) || t.getSubModules != null)
+                    && ((t.functor or { }).payload or null) ? elemType
+                    && prelude.any (go (fuel - 1)) (payloadOffered t)
                   then
                     throw (nestingOfferRefusal door loc t)
                   else
@@ -2610,7 +2623,31 @@ let
   # `attrTag` asks every tag's type)? An `either` forwards nothing, so its members are not on it; a record outside
   # that vocabulary is not walked (OPEN DEFECT: a `//` copy below a hand-rolled record whose merge reads it is served,
   # inside a stock submodule, at a value the copy's `verify` rejects).
+  #
+  # FORCING INCLUSION: a foreign record's `functor` is a field nixpkgs' evaluation of one declaration never forces
+  # (`fixupOptionType` reads `getSubModules`; `typeMerge` reads the functor only from a second declaration), so the walk
+  # first asks the record's STATED structure (`nestedTypes`, an option record read as its `type`) whether anything owed
+  # at the frontier (a copy, a stock submodule, an `either`) sits below it. Where nothing does, the walk answers
+  # `false` with no functor read, as nixpkgs' read leaves it; a copy reachable only through a functor's payload is
+  # one nixpkgs' evaluation never reaches (ADR-0039 Not covered, read as forcing inclusion).
   frontierAt =
+    let
+      statesOwed =
+        fuel: x:
+        isAttrs x
+        && (
+          if x._type or null == "option" then
+            statesOwed fuel x.type
+          else
+            replacesVerify x
+            || isStockSubmodule x
+            || isEither x
+            ||
+              fuel > 0
+              && !(x ? carries || x ? verify || isNesting x)
+              && prelude.any (statesOwed (fuel - 1)) (builtins.attrValues (x.nestedTypes or { }))
+        );
+    in
     p:
     let
       go =
@@ -2624,7 +2661,7 @@ let
             && prelude.any (go (fuel - 1)) (frontierOf t)
         );
     in
-    go importedTypeWalkFuel;
+    t: statesOwed importedTypeWalkFuel t && go importedTypeWalkFuel t;
   frontierOf =
     t:
     let
@@ -4806,7 +4843,19 @@ let
   positionsOf =
     t:
     let
-      nested = if isAttrs t && !(evaluatesOwnRoles t) then t.nestedTypes or { } else { };
+      # `evaluatesOwnRoles` in its pre-guard order: `carries` first (a carried record is answered without its functor),
+      # then the payload, before `getSubModules`, which a marker rebuild (`threadsAt`) can state and fail to compute
+      nested =
+        if
+          isAttrs t
+          && !(
+            t ? carries.moduleSet
+            || !(t ? carries) && ((t.functor or { }).payload or null) ? modules && evaluatesOwnRoles t
+          )
+        then
+          t.nestedTypes or { }
+        else
+          { };
       asType = v: if isAttrs v && (v._type or null) == "option" then v.type else v;
     in
     if !(isAttrs t) then
@@ -6482,9 +6531,12 @@ let
   statesWrapped =
     t:
     t ? carries
-    || (!(evaluatesOwnRoles t) && { } != (t.nestedTypes or { }))
+    || (((t.getSubModules or null) == null || !(evaluatesOwnRoles t)) && { } != (t.nestedTypes or { }))
     || t ? elemType
-    || ((t.functor or { }).payload or null) ? elemType;
+    # the offer, behind nixpkgs' guard as `declaresNestingAt` judges it (forcing inclusion)
+    ||
+      (!(t ? getSubModules) || t.getSubModules != null)
+      && ((t.functor or { }).payload or null) ? elemType;
 
   # The import refusal's text: the door, the option where there is one, the container, what in it
   # declared the element, and the rule with the ways out that exist: one of the six, a container
