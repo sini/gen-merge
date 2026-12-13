@@ -7566,9 +7566,12 @@ let
     in
     # a `verify` no completion's check states: a foreign operand's, or a gen `//` copy's that replaced its completion's
     # (`replacesVerify`). A definition alone is not the value it refines. The test is spelled inline
-    # here and in `vf`, which only the verified record binds: a binding in this `let` is paid by every meet (ADR-0032)
+    # here and in `vf`, which only the verified record binds: a binding in this `let` is paid by every meet (ADR-0032).
+    # An operand stating no `verify` owes none, so where none states one (`catAttrs`, a primop) the operands are not
+    # walked: a fold's debt of forms stating none (a door over a nixpkgs type) costs no lambda per form at every step
     if
-      !(builtins.any (o: o ? verify && (!(o ? typeMergeRel) || o ? carries || replacesVerify o)) os)
+      builtins.catAttrs "verify" os == [ ]
+      || !(builtins.any (o: o ? verify && (!(o ? typeMergeRel) || o ? carries || replacesVerify o)) os)
     then
       met
     else
@@ -7818,7 +7821,8 @@ let
               if rewrites != null && rewrites ? bNames then
                 !(builtins.elem completeExport rewrites.bNames.completedLeaves)
                 && !(builtins.elem completeExport rewrites.keys)
-                && builtins.all (o: completeExport != closuresFirst [ o ] o) rewrites.bNames.mkBefore
+                # each listed form's one-value key, stored at its one append (`metWith.anything.elemsOf`)
+                && !(builtins.elem completeExport (rewrites.bNames.keys or [ ]))
 
               else if rewrites != null && rewrites ? exports then
                 builtins.all (k: completeExport != k) rewrites.exports
@@ -7869,7 +7873,9 @@ let
               else if rewrites == null || !(rewrites ? own) then
                 rel notM
               else if rewrites ? bNames then
-                metWith.anything.refuseUnreconciledMint meets m mayOwe os completeExport rewrites.bNames
+                metWith.anything.refuseUnreconciledMint meets m mayOwe (
+                  rewrites != null && !(m ? typeMergeRel)
+                ) os completeExport rewrites.bNames
                 # the step's own operands relativised off their handed-down comparisons (`rewrites.oc`, one role down), else walked
                 ++ builtins.concatLists (
                   builtins.genList (
@@ -8357,7 +8363,13 @@ let
             d
             // (
               if k == "mkBefore" then
-                { mkBefore = d.mkBefore ++ [ x ]; }
+                # beside each listed form, its one-value key, the expression the meet compares, computed once here rather
+                # than at every later step (`keys`, parallel to `mkBefore` as a set's `keys` to its `collisions`; absent on a node with no
+                # listed form, read as `or [ ]`)
+                {
+                  mkBefore = d.mkBefore ++ [ x ];
+                  keys = (d.keys or [ ]) ++ [ (closuresFirst [ x ] x) ];
+                }
               else
                 {
                   ${k} = metWith.anything.shorthandMeta d.${k} x definitionOf;
@@ -8383,9 +8395,9 @@ let
         # A node holding a pending declaration is owed committed against `m` (`close`), as the fold records it (lib/modules.nix
         # `structuring`); that view is read here, and never recorded
         refuseUnreconciledMint =
-          meets: m: mayOwe: os: vocabularyDefect: d:
+          meets: m: mayOwe: whole: os: vocabularyDefect: d:
           if isAttrs m && d.pending != [ ] then
-            metWith.anything.refuseUnreconciledMint meets m mayOwe os vocabularyDefect (
+            metWith.anything.refuseUnreconciledMint meets m mayOwe whole os vocabularyDefect (
               metWith.anything.close null m d // { pending = [ ]; }
             )
           else
@@ -8424,7 +8436,18 @@ let
             (if d.plain.n == 0 then [ ] else refuseParametricMerge d.plain false)
             ++ (if d.exact.n == 0 then [ ] else structuring d.exact false)
             ++ (if d.minPrio.n == 0 then [ ] else structuring d.minPrio true)
-            ++ filter keep d.mkBefore;
+            # the listed forms owed whole where the join's own facts decide `keep` for every one: each is owed (a relation's
+            # own word, or `whole`: the thread is non-null and the join states no relation, so `mayOwe` holds of every
+            # operand) and none has the join's one-value key. That is `filter keep d.mkBefore`, the same list in the same order
+            ++ (
+              if
+                (meets != false || whole)
+                && (vocabularyDefect == null || !(builtins.elem vocabularyDefect (d.keys or [ ])))
+              then
+                d.mkBefore
+              else
+                filter keep d.mkBefore
+            );
         # the debt node `d`, holding a pending declaration, met by the join `m`: each pending tree `m` widens is relativised
         # there, once and for good (ADR-0039 THE MEET, "relativised once, at the join that widens it"): every one widened, the
         # widened view, pending-free; some, the entries since the first pending one refolded with those trees' entries
