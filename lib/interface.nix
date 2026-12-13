@@ -583,7 +583,7 @@ let
   # check dropped. Every row is handed to the export (`types.nix` `defineEmbedded`) and to the
   # type's own relation by the gen-merge constructor that builds the type: the three container rows
   # by `attrsOf`/`lazyAttrsOf`/`deferredModule`, and the four leaf rows by the completion of the
-  # leaf vocabulary (`default.nix` `completeExport`), which selects one by the MINT of the gen-types
+  # leaf vocabulary (`default.nix` `completedLeaves`), which selects one by the MINT of the gen-types
   # leaf it completes (`embedsOf`; ADR-0034: a minted identity is consumable as a key). The
   # published `defineType` and `mkOptionType` hand none, so no caller-written record reaches a row:
   # a type of no row publishes under its own name, as before.
@@ -681,7 +681,7 @@ let
   # COMPLETED: a `//` copy keeps its base's mark while changing what that mark stands for, so it
   # reaches none (gen-types' completion stamp, `stampOk`, which `restamp` re-ties at the import door).
   # The stamp is asked only of a record whose mint IS a leaf's. Read by the leaf completion
-  # (`default.nix` `completeExport`) and by the join witness (`joinRenames`).
+  # (`default.nix` `completedLeaves`) and by the join witness (`joinRenames`).
   embedsOf =
     let
       # The leaf rows by the digest of the leaf each stands for, bound once. A vocabulary lacking a leaf
@@ -9571,7 +9571,9 @@ let
           inherit rehomed;
         }
       )
-    else if carrierRefusal t roles != null then
+    # `carrierRefusal`'s own first test, read here, so a record stating no element and no module set (a
+    # leaf) reaches the next arm without a call: the same answer, one frame shallower.
+    else if (roles ? element || roles ? moduleSet) && carrierRefusal t roles != null then
       { refused = carrierRefusal t roles; }
     else if functorRefusal t != null then
       { refused = functorRefusal t; }
