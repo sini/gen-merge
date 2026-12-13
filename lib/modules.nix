@@ -5261,26 +5261,18 @@ let
     };
 
   # ── A NESTED POSITION, AND THE REPORT MODE IT CARRIES ─────
-  # One record per nested tree a declared option's value holds: its `key` (the position path within
-  # the option), the `address` of its seed definitions, the `loc` the placing fold receives, and its
-  # `mode`. The mode is a property of the SITE, decided from the fact the rich fold dispatches on: a
+  # One record per nested tree a declared option's value holds (`nestedGroups`' `positionsOf`, and a
+  # container node's own `container` group): its `key` (the position path within the option), the
+  # `address` of its seed definitions, the `loc` the placing fold receives, and its `mode`. The mode is
+  # a property of the SITE, decided from the fact the rich fold dispatches on: a position whose walk
+  # record is a container step is `"container"`. Otherwise `positionMode` decides it: a
   # tree typed directly on the option (`key == [ ]`) whose type states `.reported`, in an evaluation
   # whose report is carried, evaluates REPORTED, inheriting the host's strictness —
   # `mergeDefsRichWith`'s `mode.carried && type ? mergeDefs.reported` arm. Everywhere else (every
   # container element, every freeform-plane position) it is `"called"`: the child evaluates in the
-  # CALLED mode of the member it evaluates under (`nests.calledMode`), as each nesting type's called
-  # form does. So each position is reached in exactly one mode, and it is the mode its fold reads.
-  nestedPosition =
-    hostMode: type:
-    {
-      key,
-      address,
-      loc,
-    }:
-    {
-      inherit key address loc;
-      mode = positionMode hostMode type key;
-    };
+  # CALLED mode of the member it evaluates under (`nests.calledMode`, read where `childTree` drives
+  # the child), as each nesting type's called form does. So each position is reached in exactly one
+  # mode, and it is the mode its fold reads.
   positionMode =
     hostMode: type: key:
     if key == [ ] && hostMode.carried && type ? mergeDefs.reported then
@@ -5290,10 +5282,6 @@ let
       }
     else
       "called";
-  # The `{ carried; inherited; }` pair a position's child evaluates in, under the member it
-  # evaluates as (at a union position, the member the union's choice returns).
-  positionChildMode =
-    member: position: if position.mode == "called" then member.nests.calledMode else position.mode;
 
   # ── THE CALLED FOLD REFUSES ─────────────────────────────────────────────
   # A nesting type declares its tree; it does not evaluate it. Every evaluating field is a named
@@ -6599,7 +6587,7 @@ let
 
   # The `nested` NTA's groups for one tree: per group its `definitions` (`nestedDefinitions` reads
   # them into the host attribute every seed addresses, one list per group, by group ordinal) and its
-  # position records (`nestedPosition`, which decides each position's report mode), from which the
+  # position records (`positionsOf` below, whose `mode` is each position's report mode), from which the
   # builder's key → seed map is read where it is asked. A group is an option path, `toJSON`-encoded,
   # and the freeform plane's reserved `freeform` (never a JSON list). An option group's definitions
   # are the fold's: the routed definitions and the option's default, discharged, priority-resolved
@@ -6687,7 +6675,7 @@ let
             if emptyRun >= interface.importedTypeWalkFuel && r.defs == [ ] then
               throw (emptyRunRefusal "nested tree" r.loc)
             else
-              # `nestedPosition`'s record, and what the child's own evaluation reads besides (the v10
+              # The position record, and what the child's own evaluation reads besides (the v10
               # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
               # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
               # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
@@ -11257,10 +11245,6 @@ in
     # `mergeElemTypes`): an operand there is a sub-tree of one the entry already walked.
     mergeTypesWithin
     mergeTypesReasonWithin
-    # A nested tree's position record and the report mode its child evaluates in,
-    # on the internal seam for the key walk that mints the children.
-    nestedPosition
-    positionChildMode
     # The nested tree's door and the engine's threaded twin: the
     # containers in `./types.nix` fold each element through the twin, and the suites read the door.
     nestedTreeAt

@@ -10,6 +10,7 @@
 {
   genMerge,
   genMergeCore,
+  genScope,
   interface,
   nixpkgsLib,
   prelude,
@@ -159,32 +160,42 @@ let
       )
     );
 
-  hostLax = {
-    carried = true;
-    strict = false;
-  };
-  hostStrict = {
-    carried = true;
-    strict = true;
-  };
-  hostUncarried = {
-    carried = false;
-    strict = false;
-  };
-  position =
-    host: ty: key:
-    genMergeCore.nestedPosition host ty {
-      inherit key;
-      address = {
-        attr = "definitions";
-        def = 0;
-        at = [
-          0
-          "value"
-        ];
-      };
-      loc = [ "o" ] ++ key;
+  # A position record as the evaluation builds it: option `o` of `type`, defined once as `def`, in
+  # an evaluation of `check` (`false` is a carried lax host, `true` a carried strict one). `id` is
+  # the node whose positions are read: the root, or `childOf key`, the tree at `o`'s `key`.
+  exposed =
+    check: type: def:
+    genMergeCore.evalModuleTreeExposed {
+      inherit check;
+      modules = [
+        { options.o = gm.mkOption { inherit type; }; }
+        { config.o = def; }
+      ];
     };
+  positionAt =
+    r: id: group: key:
+    (r._evaluation.get id "positions").nested.${group}.${key};
+  childOf =
+    key:
+    genScope.mintNtaId {
+      host = "module-tree";
+      name = "nested";
+      group = "[\"o\"]";
+      inherit key;
+    };
+  siteMode =
+    check: type: def: key:
+    (positionAt (exposed check type def) "module-tree" "[\"o\"]" key).mode;
+  # The mode the child at `o`'s `key` evaluates in, read off its own position `t` (typed directly by
+  # the reported `tree`): a carried child's `t` carries `{ carried; inherited; }` with the child's
+  # strictness, and an uncarried child's `t` is `"called"`. `probe` states `check = false`, so its
+  # child's strictness is the inherited one; a submodule's child is strict by its own `check`.
+  childMode =
+    check: type: def: key:
+    (positionAt (exposed check type def) (childOf key) "[\"t\"]" "[]").mode;
+  probe =
+    (gm.evalModuleTree { check = false; } [ { options.t = gm.mkOption { type = tree; }; } ]).type;
+  subProbe = t.submodule [ { options.t = gm.mkOption { type = tree; }; } ];
 in
 {
   # ── U2-j: the discharge twin ──────────────────────────────────────────────────────────────────
@@ -772,61 +783,99 @@ in
   # ── the report mode a position carries ────────────────────────────────────────────────────────
   flake.tests.nesting-declaration-position-mode = {
     # One tree type, three sites: typed directly under a carried lax host, as a container element,
-    # typed directly under a carried strict host.
+    # typed directly under a carried strict host; an uncarried host's direct site; a submodule as an
+    # element and directly. `site` is the mode on each position record; `child` is the mode each
+    # site's child evaluates in: the site's pair where it is reported, else the member's called mode.
+    # Every expected value is a literal, read off the fixture by the rule, never off the engine.
     test-the-site-decides-the-mode = {
       expr = {
-        carried = genMergeCore.positionChildMode tree (position hostLax tree [ ]);
-        element = genMergeCore.positionChildMode tree (position hostLax tree [ "a" ]);
-        inherited = genMergeCore.positionChildMode tree (position hostStrict tree [ ]);
-        uncarried = genMergeCore.positionChildMode tree (position hostUncarried tree [ ]);
-        subElement = genMergeCore.positionChildMode sub (position hostLax sub [ "a" ]);
-        subDirect = genMergeCore.positionChildMode sub (position hostLax sub [ ]);
+        site = {
+          carried = siteMode false tree { x = 1; } "[]";
+          element = siteMode false (t.attrsOf tree) { a.x = 1; } "[\"a\"]";
+          inherited = siteMode true tree { x = 1; } "[]";
+          # `t` inside an element child of `probe`, which evaluates uncarried (its called mode)
+          uncarried = childMode false (t.attrsOf probe) { a.t.x = 1; } "[\"a\"]";
+          subElement = siteMode false (t.attrsOf sub) { a.x = 1; } "[\"a\"]";
+          subDirect = siteMode false sub { x = 1; } "[]";
+        };
+        child = {
+          carried = childMode false probe { t.x = 1; } "[]";
+          inherited = childMode true probe { t.x = 1; } "[]";
+          subElement = childMode false (t.attrsOf subProbe) { a.t.x = 1; } "[\"a\"]";
+          subDirect = childMode false subProbe { t.x = 1; } "[]";
+        };
       };
       expected = {
-        carried = {
-          carried = true;
-          inherited = false;
+        site = {
+          carried = {
+            carried = true;
+            inherited = false;
+          };
+          element = "called";
+          inherited = {
+            carried = true;
+            inherited = true;
+          };
+          uncarried = "called";
+          subElement = "called";
+          subDirect = "called";
         };
-        element = {
-          carried = false;
-          inherited = false;
-        };
-        inherited = {
-          carried = true;
-          inherited = true;
-        };
-        uncarried = {
-          carried = false;
-          inherited = false;
-        };
-        subElement = {
-          carried = true;
-          inherited = false;
-        };
-        subDirect = {
-          carried = true;
-          inherited = false;
+        child = {
+          carried = {
+            carried = true;
+            inherited = false;
+          };
+          inherited = {
+            carried = true;
+            inherited = true;
+          };
+          subElement = {
+            carried = true;
+            inherited = true;
+          };
+          subDirect = {
+            carried = true;
+            inherited = true;
+          };
         };
       };
     };
-    test-the-record-carries-key-address-and-loc = {
-      expr = builtins.removeAttrs (position hostLax tree [ "a" ]) [ "mode" ];
-      expected = {
-        key = [ "a" ];
-        address = {
-          attr = "definitions";
-          def = 0;
-          at = [
-            0
-            "value"
+    # A position whose walk record is a container step is a CONTAINER NODE, whatever `positionMode`
+    # would say of its key: `foo` holds a second container step (`attrsOf sub`) below `lazyAttrsOf`, so
+    # the root's position `[ "foo" ]` is `"container"`, while its key alone (not `[ ]`) reads `"called"`.
+    test-a-container-step-decides-the-mode-before-the-key = {
+      expr = siteMode false (t.lazyAttrsOf (t.attrsOf sub)) { foo.a.x = 1; } "[\"foo\"]";
+      expected = "container";
+    };
+    # The record's key, its loc, and one address per seed definition, into its group's `definitions`.
+    # The group ordinal (`def`) is not pinned: the engine's own `_module` options are groups too.
+    test-the-record-carries-key-address-and-loc =
+      let
+        p = positionAt (exposed false tree { x = 1; }) "module-tree" "[\"o\"]" "[]";
+      in
+      {
+        expr = {
+          inherit (p) key loc;
+          group = p.group.name;
+          address = map (a: builtins.removeAttrs a [ "def" ]) p.address;
+          def = p.address != [ ] && builtins.all (a: builtins.isInt a.def) p.address;
+        };
+        expected = {
+          key = [ ];
+          group = "[\"o\"]";
+          address = [
+            {
+              attr = "definitions";
+              at = [
+                0
+                "value"
+              ];
+            }
           ];
+          def = true;
+          loc = [ "o" ];
         };
-        loc = [
-          "o"
-          "a"
-        ];
       };
-    };
   };
 
   # ── re-homing: which stock foreign container a record is ───────────────────────────────────────
