@@ -1531,7 +1531,8 @@ let
     ];
     # PER-HOP FRAME EVIDENCE: `L(k)` (`eitherChainGen`) holding 5 serves 5, and holding "s" or the conflict 5, 5, 6 is
     # refused catchably, on gen and on nixpkgs, at the runner's k under a max-call-depth the runner sets per family
-    # and side: a depth a chain spending nixpkgs' frames per hop clears, and one more frame per hop does not.
+    # and side: the gen depth admits gen's own landed chain and refuses one more frame per hop; the nixpkgs depth admits
+    # nixpkgs' own chain.
     either-chain-serve-gen = eitherChainGen [ 5 ];
     either-chain-serve-nixpkgs = eitherChainNixpkgs [ 5 ];
     either-chain-refuse-gen = serves (eitherChainGen [ "s" ]);

@@ -380,9 +380,9 @@
           if sel either-chain; then blk either-chain 6
           # PER-HOP FRAME EVIDENCE: the left-nested union chain L(100) holding 5 serves 5, and holding "s" or the
           # conflict 5, 5, 6 is refused catchably, under a max-call-depth set per evaluator family and per side. The
-          # gen depth admits a chain at nixpkgs' frames per hop (2 per hop on Nix and Lix, at most nixpkgs' 3 on
-          # Determinate) with its measured intercept, and refuses one more frame per hop on any path; the nixpkgs depth
-          # admits nixpkgs' own chain, the evidence that k is one nixpkgs serves at that bound. The two sides take
+          # gen depth admits gen's own landed chain (2 frames per hop on every family, at its measured intercept) and
+          # refuses one more frame per hop on any path, so a slope rise to nixpkgs' 3 on Determinate reds too; the
+          # nixpkgs depth admits nixpkgs' own chain, the evidence that k is one nixpkgs serves at that bound. The two sides take
           # separate depths because on Determinate gen's chain spends a frame per hop fewer than nixpkgs'. A chain
           # over its depth aborts (exit non-zero, max-call-depth). At k = 100 gen's chain needs 221, 231 and 219 on Nix,
           # Determinate and Lix, and with one frame more per hop on any path needs at least 306, 311 and 307 (on
