@@ -677,24 +677,6 @@ let
       exported
     else
       v;
-  # A NULLARY leaf keeps the default relation: it has no parameters, so a same-named partner really is
-  # the same type, and `str` merged with `str` must stay non-null.
-  completeExport =
-    v:
-    if builtins.isFunction v then
-      completeParametric null v
-    else if builtins.isAttrs v && (v ? verify || v ? name) then
-      let
-        leaf = importLeaf v;
-      in
-      # a gen-types leaf an `interface.embeddings` row stands for is completed under that row, chosen
-      # by its mint (`interface.embedsOf`), never by the name it is exported at; a
-      # row whose parameters are types states them as the completed leaves the export publishes
-      strategies.defineEmbedded (core.interface.rowOver completedLeaves (
-        core.interface.embedsOf leaf
-      )) leaf
-    else
-      v;
   # The completed vocabulary, one binding: the `types` export and a members row's parameters
   # (`interface.rowOver`) read the same records. The vocabulary's `enum` binding is completed under its
   # instance's row (`interface.embeddings.enum` at its own members).
@@ -703,8 +685,26 @@ let
     if k == "enum" && builtins.isFunction v then
       name: elems:
       completeParametric (core.interface.embeddings.enum // { params.values = elems; }) (v name elems)
+    else if builtins.isFunction v then
+      completeParametric null v
+    # A NULLARY leaf keeps the default relation: it has no parameters, so a same-named partner really is
+    # the same type, and `str` merged with `str` must stay non-null. Written out here (no function of its
+    # own), so no call frame stands between the vocabulary and the leaf's first force.
+    else if builtins.isAttrs v && (v ? verify || v ? name) then
+      let
+        leaf = importLeaf v;
+        # a gen-types leaf an `interface.embeddings` row stands for is completed under that row, chosen
+        # by its mint (`interface.embedsOf`), never by the name it is exported at; a
+        # row whose parameters are types states them as the completed leaves the export publishes
+        exported = strategies.defineEmbedded (core.interface.rowOver completedLeaves (core.interface.embedsOf leaf)) leaf;
+      in
+      # Forced at this lambda's own level by a has-attr test, which costs no call frame (`seq` would
+      # force one frame deeper). Value-equal: the test is `strategies.defineEmbedded`'s own head
+      # (`t ? typeMergeRel`, lib/types.nix), so the leaf's weak head is taken at the demand that takes
+      # it without this test, and a refused leaf throws at that same demand.
+      if leaf ? typeMergeRel then exported else exported
     else
-      completeExport v
+      v
   ) checkedTypes;
 in
 {
@@ -985,7 +985,7 @@ in
 
   # The unified `types` namespace — gen-types leaf CHECKERS ⊎ gen-merge structural strategies.
   # This is the `lib.types` drop-in the re-host (C2/C3) points at: `lib.types.X` → `genMerge.types.X`.
-  # The injected gen-types leaf checkers are PROTOCOL-COMPLETED (`completeExport`: `importLeaf`, under
+  # The injected gen-types leaf checkers are PROTOCOL-COMPLETED (`completedLeaves`: `importLeaf`, under
   # its `interface.embeddings` row) so they too mount inside a real nixpkgs `lib.evalModules` —
   # mkIdentityModule's `id_hash` uses `types.str`,
   # which the corpus's `mkInstanceRegistry` mounts in flake-parts. gen-merge's own strategies are already

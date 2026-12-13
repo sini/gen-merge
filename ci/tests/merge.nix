@@ -1318,7 +1318,7 @@ in
 
   # A PARAMETRIC gen-types checker — a different sub-population from the nullary leaves above,
   # because the export completion has to descend THROUGH the application to reach a type at all
-  # (lib/default.nix `completeExport`), and a constructor whose result reached a consumer bare is
+  # (lib/default.nix `completedLeaves`), and a constructor whose result reached a consumer bare is
   # the crash that completion exists for. Its result rides the same fold.
   flake.tests.leafFold.test-parametric-leaf-enum-equal-winners-collapse = {
     expr = cfg {

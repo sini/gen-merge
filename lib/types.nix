@@ -334,7 +334,7 @@ let
       exported;
   # The same crossing for a type an `interface.embeddings` row stands for, the row stated by the
   # gen-merge constructor building it (`attrsOf`, `lazyAttrsOf`, `deferredModule`, and the leaf
-  # vocabulary's completion, `default.nix` `completeExport`). The published `defineType` states none,
+  # vocabulary's completion, `default.nix` `completedLeaves`). The published `defineType` states none,
   # so no caller-written record reaches a row. It is `defineType`'s twin rather than
   # its general case because `defineType` runs per instance (gen-schema's per-instance
   # `mkOptionType`), and threading a `null` row through it costs every instance an environment;

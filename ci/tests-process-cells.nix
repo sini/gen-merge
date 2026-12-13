@@ -1479,6 +1479,16 @@ let
         { options.s = m.mkOption { type = nest (builtins.fromJSON chainK); }; }
         { s = 5; }
       ]).config.s;
+    # THE LEAF'S FIRST FORCE: `nullOr^chainK int` holding 5, `int` first demanded at the chain's bottom (the runner's
+    # `nullor-first-force` block bounds its max-call-depth).
+    nullor-first-force-serve-gen =
+      let
+        nest = n: if n == 0 then m.types.int else m.types.nullOr (nest (n - 1));
+      in
+      (eval [
+        { options.s = m.mkOption { type = nest (builtins.fromJSON chainK); }; }
+        { s = 5; }
+      ]).config.s;
     nullor-chain-nixpkgs =
       let
         np = import "${nixpkgsSrc}/lib";

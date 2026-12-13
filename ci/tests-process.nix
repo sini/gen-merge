@@ -107,7 +107,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
-            graph-cost reuse-cost either-gate-cost door-cost either-chain"
+            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-first-force"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -408,6 +408,28 @@
           done
           maxCallDepth="" chainK=""
           [ -z "$chainFails" ] || die either-chain "$evaluatorFamily:''${chainFails#; }"
+          endblk; fi
+
+          if sel nullor-first-force; then blk nullor-first-force 1
+          # THE LEAF'S FIRST FORCE (den-hoag-t93en a-L): `nullOr^100 int` holding 5, with `int` first demanded at the
+          # chain's bottom (not pre-forced), serves 5 under a max-call-depth set per evaluator family at the least depth
+          # gen's chain needs today: 208, 215 and 209 on Nix, Determinate and Lix. The leaf's completion is reached
+          # with no call frame between the vocabulary and the import door's decision, so one more frame on that path
+          # aborts here (exit non-zero, max-call-depth). Before that (gexna FI alone) the chain needed 211, 217 and 211,
+          # and on gen-merge 67c6e31 210, 218 and 211.
+          chainK=100
+          case $evaluatorFamily in
+            Determinate) maxCallDepth=215 ;;
+            Lix) maxCallDepth=209 ;;
+            *) maxCallDepth=208 ;;
+          esac
+          evalArm nullor-first-force-serve-gen
+          if [ "$rc" -ne 0 ]; then
+            die nullor-first-force "$evaluatorFamily: expected exit 0 at max-call-depth $maxCallDepth (nullOr^$chainK int holding 5), got $rc: $(grep -m1 -oE 'max-call-depth exceeded|error: .+' "$TMPDIR/err" || true)"
+          elif [ "$val" != 5 ]; then
+            die nullor-first-force "$evaluatorFamily: expected value 5 at k = $chainK, got '$val'"
+          fi
+          maxCallDepth="" chainK=""
           endblk; fi
 
           if sel engine-option-names; then blk engine-option-names 12
@@ -943,12 +965,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "158" ] || die runner "expected 158 evaluations, ran $ran"
-            echo "tests-process: 158 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "159" ] || die runner "expected 159 evaluations, ran $ran"
+            echo "tests-process: 159 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 158 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 159 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
