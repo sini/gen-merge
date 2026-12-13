@@ -92,6 +92,13 @@ let
   copied = standIn // {
     mergeDefs = _loc: defs: (builtins.head defs).value;
   };
+  # The stand-in stating a module set as every gen nesting construction does (a list `getSubModules`). Below a
+  # nixpkgs container the walks ask a frontier member `getSubModules` first, as nixpkgs' `fixupOptionType` does, so
+  # the bare stand-in aborts there as nixpkgs' own mount of the same container aborts: those reads are pinned in
+  # `ci/tests-error.nix`'s `nesting-declaration` suite beside their nixpkgs twins, and the `true` arms are read here.
+  standInF = standIn // {
+    getSubModules = [ ];
+  };
   # A chain of `n` gen containers over `x`.
   deep = n: x: if n == 0 then x else t.attrsOf (deep (n - 1) x);
 
@@ -584,7 +591,7 @@ in
       expr = {
         attrs = interface.canNest (t.attrsOf standIn);
         union = interface.canNest (t.either t.str (t.listOf standIn));
-        foreign = interface.canNest (np.attrsOf standIn);
+        foreign = interface.canNest (np.attrsOf standInF);
         flat = interface.canNest (t.attrsOf t.str);
         leaf = interface.canNest t.str;
         exhausted = interface.canNest (deep 33 t.str);
@@ -608,10 +615,10 @@ in
     # a nesting type declares it one level down.
     test-declares-nesting-is-transitive = {
       expr = {
-        direct = interface.declaresNesting (np.uniq standIn);
-        transitive = interface.declaresNesting (np.uniq (np.attrsOf standIn));
+        direct = interface.declaresNesting (np.uniq standInF);
+        transitive = interface.declaresNesting (np.uniq (np.attrsOf standInF));
         flat = interface.declaresNesting (np.uniq (np.attrsOf np.str));
-        coerced = interface.declaresNesting (np.coercedTo np.str (x: x) standIn);
+        coerced = interface.declaresNesting (np.coercedTo np.str (x: x) standInF);
       };
       expected = {
         direct = true;
@@ -637,7 +644,9 @@ in
         in
         {
           offered = refused (interface.declaresNesting (handrolled standIn));
-          below = refused (interface.declaresNesting (np.uniq (handrolled standIn)));
+          below = refused (
+            interface.declaresNesting (np.uniq (handrolled standIn // { getSubModules = [ ]; }))
+          );
           members = refused (
             interface.declaresNesting (handrolled [
               np.str
