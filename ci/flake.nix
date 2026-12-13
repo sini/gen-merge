@@ -255,6 +255,8 @@
         ./tests-error-foreign-depth-attribution.nix
         # A null instance's type evaluated inside another instance's evaluation: its `lib` read refused by name.
         ./tests-error-nested-instance.nix
+        # One option redeclared through the `mkOptionType` door: which check refuses, in which order, and its `verify` gate.
+        ./tests-error-redeclared-door.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.
