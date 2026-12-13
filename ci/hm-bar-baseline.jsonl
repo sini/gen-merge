@@ -1786,6 +1786,13 @@
 {"key":{"kind":"doc","set":"hm","name":"programs.helix.package","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.helix.settings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.helix.themes","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.herdr.core.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.herdr.core.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.herdr.core.settings","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.herdr.desktop.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.herdr.desktop.mutableSettings","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.herdr.desktop.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.herdr.desktop.settings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.herdr.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.herdr.mutableSettings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.herdr.package","n":0},"verdict":"PASS"}
@@ -5323,15 +5330,15 @@
 {"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.niri.systemd.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.niri.systemd.variables","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.niri.xwaylandSatellitePackage","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.enable","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.extraConfig","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.extraSessionVariables","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.package","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.settings","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.systemd.enable","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.systemd.extraCommands","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.systemd.variables","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river.xwayland.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.extraConfig","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.extraSessionVariables","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.settings","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.systemd.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.systemd.extraCommands","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.systemd.variables","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.river-classic.xwayland.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.sway.checkConfig","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.sway.config","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"wayland.windowManager.sway.config.assigns","n":0},"verdict":"PASS"}
@@ -5738,7 +5745,7 @@
 {"key":{"kind":"doc","set":"nixos","name":"home-manager.users","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"nixos","name":"home-manager.verbose","n":0},"verdict":"PASS"}
 {"key":{"kind":"docs-walk","set":"darwin"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":109384,"bytes":33158737,"ms":174},"ref":{"thunks":106398,"bytes":33027185,"ms":115}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":110230,"bytes":31036754,"ms":124},"ref":{"thunks":107244,"bytes":30892322,"ms":112}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":110230,"bytes":32253960,"ms":131},"ref":{"thunks":107244,"bytes":32051008,"ms":118}}}}
-{"key":{"kind":"docs-walk","set":"hm"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":3237662,"bytes":157721488,"ms":1001},"ref":{"thunks":1943730,"bytes":104994767,"ms":826}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":3237354,"bytes":213280513,"ms":830},"ref":{"thunks":1944753,"bytes":130739648,"ms":1119}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":3238282,"bytes":215500920,"ms":1403},"ref":{"thunks":1944753,"bytes":132421624,"ms":865}}}}
+{"key":{"kind":"docs-walk","set":"hm"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":3250452,"bytes":158271244,"ms":947},"ref":{"thunks":1947613,"bytes":105139496,"ms":565}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":3250072,"bytes":214126429,"ms":1509},"ref":{"thunks":1948636,"bytes":130956761,"ms":901}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":3251054,"bytes":216353904,"ms":1571},"ref":{"thunks":1948636,"bytes":132639240,"ms":944}}}}
 {"key":{"kind":"docs-walk","set":"nixos"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":109619,"bytes":33169417,"ms":174},"ref":{"thunks":106576,"bytes":33034441,"ms":154}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":110465,"bytes":31052282,"ms":155},"ref":{"thunks":107422,"bytes":30901802,"ms":153}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":110465,"bytes":32269936,"ms":181},"ref":{"thunks":107422,"bytes":32060904,"ms":128}}}}
 {"key":{"kind":"test","name":"abaddon-example-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"abook-no-settings"},"verdict":"PASS"}
@@ -6460,6 +6467,15 @@
 {"key":{"kind":"test","name":"herbstluftwm-alias-disabled"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"herbstluftwm-no-tags"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"herbstluftwm-simple-config"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-core-disabled"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-core-enable"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-core-null-package"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-core-settings"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-desktop-core"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-desktop-enable"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-desktop-immutable-settings"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-desktop-null-core"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"herdr-desktop-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"herdr-disabled"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"herdr-enable"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"herdr-mutable-empty"},"verdict":"PASS"}
@@ -7206,7 +7222,8 @@
 {"key":{"kind":"test","name":"ripgrep-all-default-arguments"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ripgrep-custom-arguments"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ripgrep-default-arguments"},"verdict":"PASS"}
-{"key":{"kind":"test","name":"river-configuration"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"river-classic-configuration"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"river-classic-renamed-options"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"rizin-basic-configuration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"rizin-disabled-configuration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"rizin-settings-configuration"},"verdict":"PASS"}
@@ -7688,4 +7705,4 @@
 {"key":{"kind":"test","name":"zsh-xdg-disabled"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"zsh-zprof"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"zshrc-contents-priorities"},"verdict":"PASS"}
-{"key":{"kind":"tests"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":1439698364,"bytes":66479955037,"ms":463759,"set":{"processes":36,"sha":"9b80369b94a985aee6d7fe68d1157c6089e24367eff987efaec0eb35b8dba877"}},"ref":{"thunks":436234077,"bytes":21595772312,"ms":142145,"set":{"processes":36,"sha":"9b80369b94a985aee6d7fe68d1157c6089e24367eff987efaec0eb35b8dba877"}}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":1438389895,"bytes":101729769481,"ms":531588,"set":{"processes":36,"sha":"9b80369b94a985aee6d7fe68d1157c6089e24367eff987efaec0eb35b8dba877"}},"ref":{"thunks":436270472,"bytes":32412945124,"ms":152145,"set":{"processes":36,"sha":"9b80369b94a985aee6d7fe68d1157c6089e24367eff987efaec0eb35b8dba877"}}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":1438991343,"bytes":101895277384,"ms":513073,"set":{"processes":36,"sha":"9b80369b94a985aee6d7fe68d1157c6089e24367eff987efaec0eb35b8dba877"}},"ref":{"thunks":436270472,"bytes":32505382248,"ms":127558,"set":{"processes":36,"sha":"9b80369b94a985aee6d7fe68d1157c6089e24367eff987efaec0eb35b8dba877"}}}}}
+{"key":{"kind":"tests"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":1460248219,"bytes":67468056735,"ms":683077,"set":{"processes":37,"sha":"9389b5d9f20b0c56a9c6ecbdcb1c19110c2cdfe648435229a532a073c9cc5847"}},"ref":{"thunks":444134686,"bytes":21993047827,"ms":212846,"set":{"processes":37,"sha":"9389b5d9f20b0c56a9c6ecbdcb1c19110c2cdfe648435229a532a073c9cc5847"}}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":1458867442,"bytes":103224369084,"ms":1159078,"set":{"processes":37,"sha":"9389b5d9f20b0c56a9c6ecbdcb1c19110c2cdfe648435229a532a073c9cc5847"}},"ref":{"thunks":444173233,"bytes":32984818856,"ms":306166,"set":{"processes":37,"sha":"9389b5d9f20b0c56a9c6ecbdcb1c19110c2cdfe648435229a532a073c9cc5847"}}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":1459521409,"bytes":103401729360,"ms":1180965,"set":{"processes":37,"sha":"9389b5d9f20b0c56a9c6ecbdcb1c19110c2cdfe648435229a532a073c9cc5847"}},"ref":{"thunks":444173233,"bytes":33082757848,"ms":302545,"set":{"processes":37,"sha":"9389b5d9f20b0c56a9c6ecbdcb1c19110c2cdfe648435229a532a073c9cc5847"}}}}}
