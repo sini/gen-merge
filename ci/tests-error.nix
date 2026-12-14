@@ -5291,30 +5291,132 @@ in
     # The published module set locates the type's own modules by the evaluation's `root` and places the name
     # modules around them (`typeOver`), which needs the evaluation to be positioned or closed by the name
     # placeholder. Every `root` the engine passes is such a child; an evaluation located by a root and neither
-    # refuses by name when its set is read, where it would publish its modules unlocated. Reached through the
-    # core seam, the one door that takes a `root`. Control: the same evaluation with no root publishes its set.
+    # refuses by name when its set is read, where it would publish its modules unlocated. The engine's rule record
+    # is reached through the published `scope` formal (`_fixtures/scope-probe.nix`), with every child's `result`
+    # reporting its knot as neither positioned nor closed. A `submodule` option's closed child is the located
+    # evaluation production builds (a non-null group `root`); its module arguments read the guard at both of its
+    # sites: `moduleType` through `typeOver`, `extendModules` through the extension's own set.
     # RED before the landing: the set was served, one module long.
     flake.testsError.located-evaluation-is-named =
       let
-        over =
-          root:
-          (genMergeCore.evalModuleTreeUnchecked {
-            modules = [ { _file = "m.nix"; } ];
-            inherit root;
-          }).type.substructure.modules;
+        probe = import ./tests/_fixtures/scope-probe.nix { inherit genScope genMergeWithScope; };
+        unheld =
+          attributes:
+          attributes
+          // {
+            result =
+              self: id:
+              let
+                v = attributes.result self id;
+              in
+              if id != "module-tree" && builtins.isAttrs v && v ? _own then
+                v
+                // {
+                  _own = v._own // {
+                    holds = false;
+                  };
+                }
+              else
+                v;
+          };
+        located =
+          wrap:
+          let
+            pm = probe.probeWith wrap;
+          in
+          (pm.evalModuleTree { } [
+            {
+              options.s = pm.mkOption {
+                type = pm.types.submodule (
+                  { moduleType, extendModules, ... }:
+                  {
+                    options.typeSet = pm.mkOption { default = builtins.length moduleType.getSubModules; };
+                    options.extended = pm.mkOption { default = builtins.attrNames (extendModules { }).config; };
+                  }
+                );
+              };
+            }
+          ]).config.s;
+        unnamed = {
+          type = "ThrownError";
+          msg = "^gen-merge: an evaluation located by its importer \\(`root'\\) is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published$";
+        };
       in
       {
-        test-a-located-unnamed-evaluation-refuses-to-publish-its-set = {
-          expr = withControl (builtins.length (over null)) 1 (
-            builtins.length (over {
-              _file = "r.nix";
-              key = "r";
-            })
-          );
-          expectedError = {
-            type = "ThrownError";
-            msg = "^gen-merge: an evaluation located by its importer \\(`root'\\) is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published$";
+        # Control: the held child publishes its set (two modules) and extends.
+        test-a-located-child-not-held-refuses-its-module-type = {
+          expr = withControl (located (a: a)).typeSet 2 (located unheld).typeSet;
+          expectedError = unnamed;
+        };
+        test-a-located-child-not-held-refuses-its-extension = {
+          expr = withControl (located (a: a)).extended [ "extended" "typeSet" ] (located unheld).extended;
+          expectedError = unnamed;
+        };
+      };
+
+    # ── THE TWO COLLECTIONS OF ONE MODULE SET AGREE, NODE BY NODE ──────────────────────────
+    # A graph reader pairs the merge path's entries with the identity-keyed closure by index (`alignedGraph`), so
+    # every index is checked first. The `positions` rule is handed a collection whose nodes 1 and 2 are swapped,
+    # through the published `scope` formal: an anonymous pair isolates the shape comparison, a pair of `key`-stated
+    # modules the key comparison. Control: the identity permutation refuses nothing.
+    flake.testsError.module-family-agreement =
+      let
+        probe = import ./tests/_fixtures/scope-probe.nix { inherit genScope genMergeWithScope; };
+        permuted =
+          perm: attributes:
+          attributes
+          // {
+            positions =
+              self: id:
+              attributes.positions (
+                self
+                // {
+                  get =
+                    i: a:
+                    let
+                      v = self.get i a;
+                    in
+                    if i == id && a == "result" && v ? _flat then v // { _flat = perm v._flat; } else v;
+                }
+              ) id;
           };
+        swap12 = xs: [
+          (builtins.elemAt xs 0)
+          (builtins.elemAt xs 2)
+          (builtins.elemAt xs 1)
+        ];
+        family =
+          perm: mods:
+          builtins.deepSeq
+            ((probe.evaluationWith (permuted perm) { } mods).get "module-tree" "positions").modules
+            true;
+        anon = [
+          { config = { }; }
+          { options = { }; }
+        ];
+        keyed = [
+          {
+            key = "x";
+            config = { };
+          }
+          {
+            key = "y";
+            config = { };
+          }
+        ];
+        disagree = {
+          type = "ThrownError";
+          msg = "^gen-merge: the module family of `module-tree' pairs module node 1 with a different module than the tree collected there; the two collections of one module set disagree$";
+        };
+      in
+      {
+        test-the-family-refuses-a-collection-whose-shapes-disagree = {
+          expr = withControl (family (xs: xs) anon) true (family swap12 anon);
+          expectedError = disagree;
+        };
+        test-the-family-refuses-a-collection-whose-keys-disagree = {
+          expr = withControl (family (xs: xs) keyed) true (family swap12 keyed);
+          expectedError = disagree;
         };
       };
 
@@ -8082,57 +8184,42 @@ in
             gen = interface.canNest (np.attrsOf standIn);
             twin = mounted (np.attrsOf standIn) { a = 1; };
           };
-          direct = {
-            gen = interface.declaresNesting (np.uniq standIn);
-            twin = mounted (np.uniq standIn) 1;
-          };
-          transitive = {
-            gen = interface.declaresNesting (np.uniq (np.attrsOf standIn));
-            twin = mounted (np.uniq (np.attrsOf standIn)) { a = 1; };
-          };
-          coerced = {
-            gen = interface.declaresNesting (np.coercedTo np.str (x: x) standIn);
-            twin = mounted (np.coercedTo np.str (x: x) standIn) "s";
-          };
-          below = {
-            gen = builtins.tryEval (interface.declaresNesting (np.uniq (handrolled standIn)));
-            twin = mounted (np.uniq (handrolled standIn)) 1;
-          };
+          # the gen arms of these four are read at the doors (`nesting-declaration-at-the-door`)
+          direct.twin = mounted (np.uniq standIn) 1;
+          transitive.twin = mounted (np.uniq (np.attrsOf standIn)) { a = 1; };
+          coerced.twin = mounted (np.coercedTo np.str (x: x) standIn) "s";
+          below.twin = mounted (np.uniq (handrolled standIn)) 1;
         };
-        valueType = np.nullOr (
-          np.oneOf [
-            np.str
-            (np.attrsOf valueType)
-            (np.listOf valueType)
-          ]
-        );
       in
       builtins.listToAttrs (
-        builtins.concatMap (m: [
-          {
-            name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}";
-            value = {
-              expr = force standInReads.${m}.gen;
-              expectedError = noModuleSet;
-            };
-          }
-          {
-            name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}-nixpkgs-mount";
-            value = {
-              expr = standInReads.${m}.twin;
-              expectedError = noModuleSet;
-            };
-          }
-        ]) (builtins.attrNames standInReads)
+        builtins.concatMap (
+          m:
+          (
+            if standInReads.${m} ? gen then
+              [
+                {
+                  name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}";
+                  value = {
+                    expr = force standInReads.${m}.gen;
+                    expectedError = noModuleSet;
+                  };
+                }
+              ]
+            else
+              [ ]
+          )
+          ++ [
+            {
+              name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}-nixpkgs-mount";
+              value = {
+                expr = standInReads.${m}.twin;
+                expectedError = noModuleSet;
+              };
+            }
+          ]
+        ) (builtins.attrNames standInReads)
       )
       // {
-        test-a-self-referential-element-is-refused-naming-the-fuel-and-the-remedy = {
-          expr = interface.declaresNesting (np.uniq valueType);
-          expectedError = {
-            type = "ThrownError";
-            msg = "^gen-merge: cannot decide whether the option type `unique' declares a gen nesting type as an element: its type structure nests deeper than the walk's fuel [(]32[)], as a self-referential element does[.] Wrap the element in a recognised container [(]attrsOf, lazyAttrsOf, listOf, nullOr, either, oneOf[)], declare no gen nesting element, or state the answer with `declaresNesting = false' on the type$";
-          };
-        };
         test-a-true-marker-is-refused-at-mk-option-type = {
           expr = force (
             gm.mkOptionType {
@@ -8158,6 +8245,187 @@ in
           };
         };
       };
+
+    # What a foreign type declares, read at the doors that read it. `mkOptionType` refuses a type
+    # declaring a gen nesting element it cannot thread, a payload offering one, a walk past its fuel and
+    # a marker other than `false`, each by name. Below a nixpkgs container a stand-in stating no module
+    # set aborts at `mkOptionType` and at an option alike, as nixpkgs' own mount of the same container
+    # does (`nesting-declaration`'s `-nixpkgs-mount` twins); each abort cell's control serves the same
+    # container over a stock element and over an opted-out gen `submodule`, at the same door.
+    flake.testsError.nesting-declaration-at-the-door =
+      let
+        np = nixpkgsLib.types;
+        standIn = {
+          name = "standIn";
+          nests = { };
+          mergeDefs = {
+            __functor =
+              _: _loc: defs:
+              (builtins.head defs).value;
+            threaded =
+              _ev: _loc: defs:
+              (builtins.head defs).value;
+          };
+        };
+        standInF = standIn // {
+          getSubModules = [ ];
+        };
+        handrolled = elemType: {
+          name = "handrolled";
+          functor = {
+            name = "handrolled";
+            payload = { inherit elemType; };
+          };
+        };
+        valueType = np.nullOr (
+          np.oneOf [
+            np.str
+            (np.attrsOf valueType)
+            (np.listOf valueType)
+          ]
+        );
+        imported = x: builtins.seq (gm.mkOptionType x) true;
+        atOption =
+          type: def:
+          force
+            (gm.evalModuleTree { } [
+              { options.o = gm.mkOption { inherit type; }; }
+              { config.o = def; }
+            ]).config.o;
+        door = "^gen-merge: `mkOptionType': ";
+        declares =
+          name: role:
+          door
+          + "the option type `${name}' declares a gen nesting type as an element [(]its `nestedTypes[.]${role}'[)], and it cannot thread the evaluation to that nested tree here.*";
+        offers =
+          door + "the option type `handrolled' offers a type declaring a gen nesting type to merge on .*";
+        refusal = msg: {
+          type = "ThrownError";
+          inherit msg;
+        };
+        noModuleSet = {
+          type = "EvalError";
+          msg = "attribute 'getSubModules' missing";
+        };
+        optedOut = t.submodule { } // {
+          declaresNesting = false;
+        };
+        # each variant: its container over an element, and a definition for each element (`str`, the opted-out
+        # `submodule`, the stand-in)
+        variants = {
+          direct = {
+            over = np.uniq;
+            str = "s";
+            sub = { };
+            standIn = 1;
+          };
+          transitive = {
+            over = e: np.uniq (np.attrsOf e);
+            str.a = "s";
+            sub.a = { };
+            standIn.a = 1;
+          };
+          coerced = {
+            over = np.coercedTo np.str (x: x);
+            str = "s";
+            sub = { };
+            standIn = "s";
+          };
+          below = {
+            over = e: np.uniq (handrolled e);
+            str = "s";
+            sub = { };
+            standIn = 1;
+          };
+        };
+      in
+      {
+        test-a-type-declaring-a-nesting-element-is-refused-by-name = {
+          expr = imported (np.uniq standInF);
+          expectedError = refusal (declares "unique" "elemType");
+        };
+        test-a-type-declaring-a-nesting-element-transitively-is-refused-by-name = {
+          expr = imported (np.uniq (np.attrsOf standInF));
+          expectedError = refusal (declares "unique" "elemType");
+        };
+        test-a-coerced-type-declaring-a-nesting-element-is-refused-by-name = {
+          expr = imported (np.coercedTo np.str (x: x) standInF);
+          expectedError = refusal (declares "coercedTo" "finalType");
+        };
+        test-a-payload-offering-a-nesting-element-is-refused-by-name = {
+          expr = imported (handrolled standIn);
+          expectedError = refusal offers;
+        };
+        test-a-payload-offering-a-nesting-element-below-is-refused-by-name = {
+          expr = imported (np.uniq (handrolled standIn // { getSubModules = [ ]; }));
+          expectedError = refusal offers;
+        };
+        test-a-payload-offering-a-nesting-member-is-refused-by-name = {
+          expr = imported (handrolled [
+            np.str
+            standIn
+          ]);
+          expectedError = refusal offers;
+        };
+        test-a-self-referential-element-is-refused-naming-the-fuel-and-the-remedy = {
+          expr = imported (np.uniq valueType);
+          expectedError = refusal "^gen-merge: cannot decide whether the option type `unique' declares a gen nesting type as an element: its type structure nests deeper than the walk's fuel [(]32[)], as a self-referential element does[.] Wrap the element in a recognised container [(]attrsOf, lazyAttrsOf, listOf, nullOr, either, oneOf[)], declare no gen nesting element, or state the answer with `declaresNesting = false' on the type$";
+        };
+        test-a-true-marker-on-a-type-is-refused = {
+          expr = imported (np.uniq np.str // { declaresNesting = true; });
+          expectedError = refusal "^gen-merge: the option type `unique' states `declaresNesting' as `true'.*";
+        };
+        test-a-string-marker-on-a-type-is-refused = {
+          expr = imported (np.uniq np.str // { declaresNesting = "no"; });
+          expectedError = refusal "^gen-merge: the option type `unique' states `declaresNesting' as a string.*";
+        };
+        test-a-true-marker-on-an-element-is-refused-where-the-walk-meets-it = {
+          expr = imported (np.uniq (np.str // { declaresNesting = true; }));
+          expectedError = refusal "^gen-merge: the option type `str' states `declaresNesting' as `true'.*";
+        };
+        test-a-string-marker-on-an-element-is-refused-where-the-walk-meets-it = {
+          expr = imported (np.uniq (np.str // { declaresNesting = "no"; }));
+          expectedError = refusal "^gen-merge: the option type `str' states `declaresNesting' as a string.*";
+        };
+      }
+      // builtins.listToAttrs (
+        builtins.concatMap (
+          m:
+          let
+            v = variants.${m};
+          in
+          [
+            {
+              name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}-at-mk-option-type";
+              value = {
+                expr =
+                  withControl
+                    [
+                      (imported (v.over np.str))
+                      (imported (v.over optedOut))
+                    ]
+                    [ true true ]
+                    (imported (v.over standIn));
+                expectedError = noModuleSet;
+              };
+            }
+            {
+              name = "test-a-stand-in-stating-no-module-set-aborts-below-a-nixpkgs-container-${m}-at-an-option";
+              value = {
+                expr =
+                  withControl
+                    [
+                      (atOption (v.over np.str) v.str)
+                      (atOption (v.over optedOut) v.sub)
+                    ]
+                    [ null null ]
+                    (atOption (v.over standIn) v.standIn);
+                expectedError = noModuleSet;
+              };
+            }
+          ]
+        ) (builtins.attrNames variants)
+      );
 
     # The import refusal at both of its doors, and the fuel
     # refusal at the engine's. The engine's names `evalModuleTree` and the option; `mkOptionType`'s

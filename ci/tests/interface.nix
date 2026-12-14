@@ -344,6 +344,64 @@ in
       };
     };
 
+    # THE BOUNDARY'S FIELD LIST IS NIXPKGS' CONSTRUCTOR'S: `exportFields` equals the field set
+    # nixpkgs' own `mkOptionType` mints, so a field added to it, dropped from it or renamed reds here.
+    test-the-export-fields-are-nixpkgs-constructor-fields = {
+      expr = builtins.sort builtins.lessThan fourteen;
+      expected = builtins.attrNames (nixpkgsLib.mkOptionType { name = "x"; });
+    };
+    # THE BOUNDARY READS EVERY PROTOCOL FIELD: each field nixpkgs' constructor mints, stated alone, is a foreign type, at
+    # an option and at the import door, and a record stating only the non-field `notAField` is not.
+    # A field the boundary stopped reading would leave its record unrecognised.
+    test-each-protocol-field-alone-is-a-type-at-both-doors =
+      let
+        nixpkgsFields = builtins.attrNames (nixpkgsLib.mkOptionType { name = "x"; });
+        sample = {
+          _type = "option-type";
+          name = "n";
+          description = "d";
+          descriptionClass = "noun";
+          deprecationMessage = null;
+          check = _: true;
+          merge = _loc: _defs: "merged";
+          emptyValue = { };
+          getSubOptions = _: { };
+          getSubModules = null;
+          substSubModules = _: null;
+          typeMerge = _: null;
+          nestedTypes = { };
+          functor = { };
+          notAField = 1;
+        };
+        served =
+          f:
+          (builtins.tryEval
+            (genMerge.evalModuleTree { } [
+              {
+                options.o = genMerge.mkOption {
+                  type = {
+                    ${f} = sample.${f};
+                  };
+                };
+              }
+              { config.o = 1; }
+            ]).config.o
+          ).success;
+        imported =
+          f: (builtins.tryEval (builtins.seq (genMerge.mkOptionType { ${f} = sample.${f}; }) true)).success;
+      in
+      {
+        expr = {
+          option = builtins.filter (f: !(served f)) nixpkgsFields ++ builtins.filter served [ "notAField" ];
+          import =
+            builtins.filter (f: !(imported f)) nixpkgsFields ++ builtins.filter imported [ "notAField" ];
+        };
+        expected = {
+          option = [ ];
+          import = [ ];
+        };
+      };
+
     # ── C-1: the unit only forwards ───────────────────────────────────────────────────────────────
     # The partition must be TOTAL and DISJOINT over the fourteen — a field in two classes or in none
     # makes the count below unreadable — and DERIVED must exceed FOREIGN CONSTANT. There is no

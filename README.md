@@ -2450,7 +2450,7 @@ A foreign container outside the six gen-merge recognises (`attrsOf`, `lazyAttrsO
 `nullOr`, `either`, `oneOf`) passes the evaluation down to a nested tree only through its own
 `substSubModules` rebuild (below). So gen-merge asks
 whether such a type DECLARES a gen nesting type as an element, at any depth, through the carrying
-spellings: its `nestedTypes` or a top-level `elemType` (`interface.declaresNesting`). A functor
+spellings: its `nestedTypes` or a top-level `elemType` (the import walk, `declaresNestingAt`). A functor
 payload says what a type MERGES on, not what it carries, so it declares nothing (ruled 2026-09-25).
 That walk has a fuel of 32 (the
 same `importedTypeWalkFuel` as the type-merge guard). A self-referential element, such as nixpkgs'

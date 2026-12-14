@@ -354,7 +354,7 @@ substructure; covered by `test-substSubModules-rebuilds`), `coalesceUnmatched`'s
 
 ## The declared opt-out `declaresNesting = false`
 
-The import walk `interface.declaresNesting` asks whether a foreign type declares a gen nesting type
+The import walk (`declaresNestingAt` in `lib/interface.nix`) asks whether a foreign type declares a gen nesting type
 as an element, at any depth, in its carrying spellings and never its functor payload. It is bounded by `importedTypeWalkFuel` (32). At exhaustion it
 **refuses by name**, which is what happens to a self-referential element
 such as nixpkgs' `types.json` shape. The message names three remedies:

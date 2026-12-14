@@ -2152,7 +2152,6 @@ let
         go importedTypeWalkFuel root;
     in
     declaresNestingAt;
-  declaresNesting = declaresNestingAt null null;
 
   # ── RE-HOMING: A STOCK FOREIGN CONTAINER, RECOGNISED (F2 elaboration, RULED "take (i)") ───────
   # Which of gen's own containers a foreign record IS, as `{ container; element; }` (or `{ container
@@ -10523,7 +10522,6 @@ in
     moduleSetPayload
     canNest
     chainEndsAtLeaf
-    declaresNesting
     homedAt
     owesThroughForeign
     homedRootAt

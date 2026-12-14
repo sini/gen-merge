@@ -8,11 +8,11 @@
 # either site's sort read both suites green. Each order cell below reds exactly its own site.
 #
 # RED: `validateDeclSubtree` returning a group whose children are all leaves without copying it
-# forces the stratum-1 fold's throwing sibling (`declared-lazy-…`), and on `testsError` changes
-# which of two throwing declarations refuses. That fold is `declarationsOf`, read through the core:
-# the public door reads the value path's declarations, whose guard forces the sibling as nixpkgs'
-# `.options` does.
-{ genMerge, genMergeCore, ... }:
+# changes, on `testsError`, which of two throwing declarations refuses. The stratum-1 fold is read on
+# its one production route, a gen `submodule` typing a `_module` leaf (`declared-lazy-…`): the public
+# door reads the value path's declarations, whose guard forces a throwing sibling as nixpkgs'
+# `.options` does, so the fold's own laziness is read on a declaration's `example`.
+{ genMerge, ... }:
 let
   gm = genMerge;
   t = gm.types;
@@ -43,20 +43,47 @@ in
         "b"
       ];
     };
-    test-declared-lazy-fold-does-not-force-a-throwing-sibling = {
-      expr =
-        (genMergeCore.declarationsOf {
-          modules = [
-            {
-              options.a = gm.mkOption {
-                type = t.int;
-                default = 0;
-              };
-              options.b = throw "LAZY";
-            }
+    # The stratum-1 fold's one production route: a `_module` leaf typed by a gen `submodule` folds its
+    # declarations without forcing a declaration's `example`. The public stratum-1 door
+    # (`declaredOptions`) does not reach that fold; its reads are the control.
+    test-declared-lazy-fold-does-not-force-a-throwing-example =
+      let
+        sub = t.submodule {
+          options.a = gm.mkOption {
+            type = t.int;
+            default = 0;
+            example = throw "LAZY";
+          };
+        };
+        leaf = {
+          options._module = gm.mkOption { type = sub; };
+        };
+        x = gm.mkOption { type = t.int; };
+      in
+      {
+        expr = {
+          config =
+            (gm.evalModuleTree { } [
+              leaf
+              {
+                config.x = 1;
+                options.x = x;
+              }
+            ]).config;
+          declared = builtins.attrNames (
+            gm.declaredOptions { } [
+              leaf
+              { options.x = x; }
+            ]
+          );
+        };
+        expected = {
+          config.x = 1;
+          declared = [
+            "_module"
+            "x"
           ];
-        }).a.loc;
-      expected = [ "a" ];
-    };
+        };
+      };
   };
 }

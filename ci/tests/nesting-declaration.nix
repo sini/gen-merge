@@ -609,111 +609,112 @@ in
     };
   };
 
-  # ── U2-q's declaration half: `declaresNesting`, S2 RULED (i), and the declared opt-out ─────────
-  flake.tests.nesting-declaration-declares = {
-    # Transitive over what a type declares: an unrecognised container over a stock container over
-    # a nesting type declares it one level down.
-    test-declares-nesting-is-transitive = {
-      expr = {
-        direct = interface.declaresNesting (np.uniq standInF);
-        transitive = interface.declaresNesting (np.uniq (np.attrsOf standInF));
-        flat = interface.declaresNesting (np.uniq (np.attrsOf np.str));
-        coerced = interface.declaresNesting (np.coercedTo np.str (x: x) standInF);
-      };
-      expected = {
-        direct = true;
-        transitive = true;
-        flat = false;
-        coerced = true;
-      };
-    };
-    # A payload answers only what a type merges on, so a payload stating an element where no carrying
-    # spelling does declares nothing. Where the element it OFFERS declares a nesting type, the walk
-    # refuses the record by name (OQ1 arm (ii-a)), at the top and one level down; a flat offer is
-    # `false`. `ci/tests-error.nix` pins the text.
-    test-a-payload-offering-a-nesting-element-is-refused = {
-      expr =
-        let
-          handrolled = elemType: {
-            name = "handrolled";
-            functor = {
-              name = "handrolled";
-              payload = { inherit elemType; };
-            };
-          };
-        in
-        {
-          offered = refused (interface.declaresNesting (handrolled standIn));
-          below = refused (
-            interface.declaresNesting (np.uniq (handrolled standIn // { getSubModules = [ ]; }))
-          );
-          members = refused (
-            interface.declaresNesting (handrolled [
-              np.str
-              standIn
-            ])
-          );
-          flat = interface.declaresNesting (handrolled np.str);
+  # ── U2-q's declaration half, S2 RULED (i), and the declared opt-out, read at the door ─────────────
+  # `mkOptionType` serves a type declaring no gen nesting element and refuses one that declares it (its
+  # text: `ci/tests-error.nix`, `nesting-declaration-at-the-door`).
+  flake.tests.nesting-declaration-door =
+    let
+      served = x: (builtins.tryEval (builtins.seq (gm.mkOptionType x) true)).success;
+      handrolled = elemType: {
+        name = "handrolled";
+        functor = {
+          name = "handrolled";
+          payload = { inherit elemType; };
         };
-      expected = {
-        offered = true;
-        below = true;
-        members = true;
-        flat = false;
+      };
+    in
+    {
+      # Transitive over what a type declares: an unrecognised container over a stock container over a
+      # nesting type declares it one level down, and the door refuses it; a flat one is served.
+      test-a-type-declaring-a-nesting-element-is-refused-transitively = {
+        expr = {
+          direct = served (np.uniq standInF);
+          transitive = served (np.uniq (np.attrsOf standInF));
+          flat = served (np.uniq (np.attrsOf np.str));
+          coerced = served (np.coercedTo np.str (x: x) standInF);
+        };
+        expected = {
+          direct = false;
+          transitive = false;
+          flat = true;
+          coerced = false;
+        };
+      };
+      # A payload offering a nesting element states none it carries: refused at the top, one level
+      # down and among members; a flat offer is served.
+      test-a-payload-offering-a-nesting-element-is-refused = {
+        expr = {
+          offered = served (handrolled standIn);
+          below = served (np.uniq (handrolled standIn // { getSubModules = [ ]; }));
+          members = served (handrolled [
+            np.str
+            standIn
+          ]);
+          flat = served (handrolled np.str);
+        };
+        expected = {
+          offered = false;
+          below = false;
+          members = false;
+          flat = true;
+        };
+      };
+      # At exhaustion the walk refuses; within the fuel a flat chain is served.
+      test-a-self-referential-element-is-refused-at-exhaustion = {
+        expr = {
+          json = served (np.uniq valueType);
+          deep = served (np.uniq (deep 40 t.str));
+          withinFuel = served (np.uniq (deep 30 t.str));
+        };
+        expected = {
+          json = false;
+          deep = false;
+          withinFuel = true;
+        };
+      };
+      # The declared opt-out serves with no walk: on the container, on the self-referential element,
+      # and over a gen nesting element.
+      test-the-declared-opt-out-is-served-without-a-walk = {
+        expr = {
+          container = served (np.uniq valueType // { declaresNesting = false; });
+          element = served (np.uniq (valueType // { declaresNesting = false; }));
+          nesting = served (np.uniq (t.submodule { }) // { declaresNesting = false; });
+        };
+        expected = {
+          container = true;
+          element = true;
+          nesting = true;
+        };
+      };
+      # Any other marker is refused, on the type and where the walk meets it on an element.
+      test-a-marker-other-than-false-is-refused = {
+        expr = {
+          markedTrue = served (np.uniq np.str // { declaresNesting = true; });
+          markedString = served (np.uniq np.str // { declaresNesting = "no"; });
+          elementTrue = served (np.uniq (np.str // { declaresNesting = true; }));
+          elementString = served (np.uniq (np.str // { declaresNesting = "no"; }));
+          importTrue = refused (
+            gm.mkOptionType {
+              name = "marked";
+              declaresNesting = true;
+            }
+          );
+          importFalse =
+            (gm.mkOptionType {
+              name = "marked";
+              declaresNesting = false;
+            }).declaresNesting;
+        };
+        expected = {
+          markedTrue = false;
+          markedString = false;
+          elementTrue = false;
+          elementString = false;
+          importTrue = true;
+          importFalse = false;
+        };
       };
     };
-    # At exhaustion the walk REFUSES (S2 (i)): `types.json`'s shape cannot be told from a deep one.
-    test-a-self-referential-element-is-refused-at-exhaustion = {
-      expr = {
-        json = refused (interface.declaresNesting (np.uniq valueType));
-        deep = refused (interface.declaresNesting (np.uniq (deep 40 t.str)));
-        withinFuel = interface.declaresNesting (np.uniq (deep 30 t.str));
-      };
-      expected = {
-        json = true;
-        deep = true;
-        withinFuel = false;
-      };
-    };
-    # The declared opt-out: `false` on the container or on the self-referential element answers
-    # `false` with no walk. Control: the unmarked arm above refuses.
-    test-the-declared-opt-out-answers-false-without-a-walk = {
-      expr = {
-        container = interface.declaresNesting (np.uniq valueType // { declaresNesting = false; });
-        element = interface.declaresNesting (np.uniq (valueType // { declaresNesting = false; }));
-        nesting = interface.declaresNesting (np.uniq standIn // { declaresNesting = false; });
-      };
-      expected = {
-        container = false;
-        element = false;
-        nesting = false;
-      };
-    };
-    # Any other value is refused, where the walk meets it and at `mkOptionType`.
-    test-a-marker-other-than-false-is-refused = {
-      expr = {
-        walkTrue = refused (interface.declaresNesting (np.uniq np.str // { declaresNesting = true; }));
-        walkString = refused (interface.declaresNesting (np.uniq np.str // { declaresNesting = "no"; }));
-        importTrue = refused (
-          gm.mkOptionType {
-            name = "marked";
-            declaresNesting = true;
-          }
-        );
-        importFalse =
-          (gm.mkOptionType {
-            name = "marked";
-            declaresNesting = false;
-          }).declaresNesting;
-      };
-      expected = {
-        walkTrue = true;
-        walkString = true;
-        importTrue = true;
-        importFalse = false;
-      };
-    };
-  };
 
   # ── the nesting types state their tree as data ────────────────────────────────────────────────
   flake.tests.nesting-declaration-nests = {

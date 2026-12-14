@@ -1,5 +1,5 @@
 # Source-class classification + `pureModule` (design spec §§0.3/3/5) — the srcClass substrate the warm
-# re-eval path consumes. Nothing consumes it yet beyond these tests.
+# re-eval path consumes, read as each collected module's `srcClass` on its module family's positions.
 #
 # The load-bearing WHY (spec §0.3): `builtins.functionArgs` cannot prove a function module clean —
 # `args@{ genSchema, ... }: args.config` shows only `genSchema`, a bare lambda shows `{ }`, yet the
@@ -7,8 +7,37 @@
 # so any function module can reach `config`. Hence attrsets classify clean UNCONDITIONALLY, function
 # modules are DIRTY BY DEFAULT, and `pureModule` is the author's explicit clean assertion. The
 # adversarial pair below (formals-only + `@`-capture, both UNMARKED → dirty) pins dirty-by-default.
-{ genMerge, genMergeCore, ... }:
+{
+  genMerge,
+  genScope,
+  genMergeWithScope,
+  ...
+}:
 let
+  probe = import ./_fixtures/scope-probe.nix { inherit genScope genMergeWithScope; };
+  # The source class of each module an evaluation of `m` collects, as its module family states it on
+  # each module node's position (`srcClass`), in node order, the probe's sentinel left out. The two
+  # arguments are the formals `formalsOnlyFn` and `markedFn` read.
+  classesOf =
+    m:
+    let
+      inherit
+        (
+          (probe.evaluationOf {
+            specialArgs = {
+              genSchema = null;
+              unit = null;
+            };
+          } [ m ]).get
+            "module-tree"
+            "positions"
+        )
+        modules
+        ;
+    in
+    builtins.concatMap (x: if x._file == probe.sentinel then [ ] else [ x.srcClass ]) (
+      builtins.attrValues modules.anon ++ builtins.attrValues modules.key
+    );
   gm = genMerge;
   # The shipped public API — `pureModule` is the module-author surface; `evalModuleTree` drives the
   # end-to-end teeth.
@@ -17,9 +46,6 @@ let
     evalModuleTree
     mkOption
     ;
-  # `classifyModule` is NOT on the public surface (lib/default.nix) — it rides the internal core seam
-  # (lib/modules.nix), reached here through the ci flake's test-only `genMergeCore` handle.
-  inherit (genMergeCore) classifyModule;
   t = gm.types;
 
   # ── one fixture per class ─────────────────────────────────────────────────
@@ -45,7 +71,7 @@ let
   markedFn = pureModule ({ unit, ... }: { config.foo = unit; });
 
   # a marked wrapper WITH imports: the wrapper is marked-pure; the imported plain function classifies
-  # INDEPENDENTLY (classifyModule tags the wrapper as a whole and does NOT descend its imports).
+  # INDEPENDENTLY (the wrapper is tagged as a whole, and its imports are classed as their own nodes).
   importedPlainFn = { config, ... }: { };
   markedWithImports = pureModule (
     { ... }:
@@ -97,50 +123,53 @@ in
   flake.tests.classify = {
     # CLEAN core — attrsets and path-to-attrset, unconditionally.
     test-attrset-is-clean = {
-      expr = classifyModule attrsetMod;
-      expected = "attrset";
+      expr = classesOf attrsetMod;
+      expected = [ "attrset" ];
     };
     test-path-to-attrset-is-clean = {
-      expr = classifyModule pathToAttrset;
-      expected = "attrset";
+      expr = classesOf pathToAttrset;
+      expected = [ "attrset" ];
     };
 
     # DIRTY — every function shape, incl. the two statically-invisible config escapes.
     test-path-to-function-is-dirty = {
-      expr = classifyModule pathToFunction;
-      expected = "dirty";
+      expr = classesOf pathToFunction;
+      expected = [ "dirty" ];
     };
     test-formals-only-fn-unmarked-is-dirty = {
-      expr = classifyModule formalsOnlyFn;
-      expected = "dirty";
+      expr = classesOf formalsOnlyFn;
+      expected = [ "dirty" ];
     };
     test-at-capture-fn-unmarked-is-dirty = {
-      expr = classifyModule captureFn;
-      expected = "dirty";
+      expr = classesOf captureFn;
+      expected = [ "dirty" ];
     };
     test-bare-lambda-is-dirty = {
-      expr = classifyModule bareLambda;
-      expected = "dirty";
+      expr = classesOf bareLambda;
+      expected = [ "dirty" ];
     };
     test-functor-without-marker-is-dirty = {
-      expr = classifyModule functorNoMarker;
-      expected = "dirty";
+      expr = classesOf functorNoMarker;
+      expected = [ "dirty" ];
     };
 
     # MARKED-PURE — the author's clean assertion.
     test-pure-module-is-marked-pure = {
-      expr = classifyModule markedFn;
-      expected = "marked-pure";
+      expr = classesOf markedFn;
+      expected = [ "marked-pure" ];
     };
 
     # IMPORTS classify INDEPENDENTLY — the wrapper is marked-pure; its imported plain fn is dirty.
     test-marked-wrapper-with-imports-is-marked-pure = {
-      expr = classifyModule markedWithImports;
-      expected = "marked-pure";
+      expr = classesOf markedWithImports;
+      expected = [
+        "marked-pure"
+        "dirty"
+      ];
     };
     test-imported-plain-fn-classifies-independently = {
-      expr = classifyModule importedPlainFn;
-      expected = "dirty";
+      expr = classesOf importedPlainFn;
+      expected = [ "dirty" ];
     };
 
     # END-TO-END — the wrapped clean module applies via `callM` and contributes config (marker consumed

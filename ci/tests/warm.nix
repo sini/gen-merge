@@ -28,7 +28,6 @@ let
     ;
   inherit (genMergeCore)
     warmDecide
-    moduleClosure
     ;
   t = gm.types;
 
@@ -57,9 +56,6 @@ let
     inherit content;
     srcClass = "dirty";
   };
-
-  # identity callM — the `warmDecide`/`moduleClosure` fixtures are all plain attrset modules.
-  idCallM = m: m;
 
   # ── the byte oracle (design spec §6 / the standing A2 tooth) ─────────────────────────────────────
   # `warmOf base edited` = re-eval of `base ++ edited` warm-started from cold(`base`), with `edited` the
@@ -689,45 +685,47 @@ in
     # EDITED entries by ORIGIN: the module closure is breadth-first, so an appended
     # module's imports follow the whole level before them and are NOT a tail of the full closure; the
     # engine takes the edited entries as the closure of the edited roots instead. Re-pinned from the
-    # depth-first flatten, which read `[ "base1" "imp" "edit" ]` and `[ "imp" "edit" ]`.
-    test-edited-tail-identity-with-imports = {
-      expr =
-        let
-          imp = {
-            _file = "imp";
-            config.b = 2;
-          };
-          base = [
-            {
-              _file = "base1";
-              config.a = 1;
-            }
-          ];
-          edited = [
-            {
-              _file = "edit";
-              imports = [ imp ];
-              config.c = 3;
-            }
-          ];
-          files = ms: map (e: e._file) (moduleClosure { } idCallM null ms);
-        in
-        {
+    # depth-first flatten, which read `[ "base1" "imp" "edit" ]` and `[ "imp" "edit" ]`. Read off a
+    # cold evaluation's own collection: every module here is an attrset, so each is clean, and
+    # `warmDecision.modules.clean` lists the collection in closure order.
+    test-a-cold-collection-lists-imports-after-their-level =
+      let
+        imp = {
+          _file = "imp";
+          config.b = 2;
+        };
+        base = [
+          {
+            _file = "base1";
+            config.a = 1;
+          }
+        ];
+        edited = [
+          {
+            _file = "edit";
+            imports = [ imp ];
+            config.c = 3;
+          }
+        ];
+        files = ms: (evalModuleTree { } ms).warmDecision.modules.clean;
+      in
+      {
+        expr = {
           full = files (base ++ edited);
           editedFlat = files edited;
         };
-      expected = {
-        full = [
-          "base1"
-          "edit"
-          "imp"
-        ];
-        editedFlat = [
-          "edit"
-          "imp"
-        ];
+        expected = {
+          full = [
+            "base1"
+            "edit"
+            "imp"
+          ];
+          editedFlat = [
+            "edit"
+            "imp"
+          ];
+        };
       };
-    };
 
     # ══ 2b — SPLICE EXECUTION + the byte oracle ═══════════════════════════════════════════════════
 
