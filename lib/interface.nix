@@ -10490,6 +10490,7 @@ in
     carriedPhrase
     deriveClasses
     exportClasses
+    exportFields
     exportType
     exportTypeWith
     importDescriptor

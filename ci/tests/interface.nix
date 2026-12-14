@@ -29,9 +29,7 @@
 let
   ifc = interface;
   V = genMergeVocab;
-  # The nixpkgs optionType protocol's field set, read off nixpkgs' own constructor: the domain the
-  # boundary mints, stated outside the library that mints it.
-  fourteen = builtins.attrNames (nixpkgsLib.mkOptionType { name = "x"; });
+  fourteen = ifc.exportFields;
   classes = ifc.exportClasses;
   derivedFields = builtins.attrNames classes.derived;
 
@@ -346,12 +344,18 @@ in
       };
     };
 
-    # THE BOUNDARY READS EVERY PROTOCOL FIELD, AND ONLY THOSE: each of the fourteen stated alone is a
-    # foreign type, at an option and at the import door, and a record stating only a non-field is not.
-    # A field the boundary stopped reading would leave its record unrecognised, so this is the half
-    # that holds the library's own field list to nixpkgs' constructor.
+    # THE BOUNDARY'S FIELD LIST IS NIXPKGS' CONSTRUCTOR'S: `exportFields` equals the field set
+    # nixpkgs' own `mkOptionType` mints, so a field added to it, dropped from it or renamed reds here.
+    test-the-export-fields-are-nixpkgs-constructor-fields = {
+      expr = builtins.sort builtins.lessThan fourteen;
+      expected = builtins.attrNames (nixpkgsLib.mkOptionType { name = "x"; });
+    };
+    # THE BOUNDARY READS EVERY PROTOCOL FIELD: each field nixpkgs' constructor mints, stated alone, is a foreign type, at
+    # an option and at the import door, and a record stating only the non-field `notAField` is not.
+    # A field the boundary stopped reading would leave its record unrecognised.
     test-each-protocol-field-alone-is-a-type-at-both-doors =
       let
+        nixpkgsFields = builtins.attrNames (nixpkgsLib.mkOptionType { name = "x"; });
         sample = {
           _type = "option-type";
           name = "n";
@@ -388,8 +392,9 @@ in
       in
       {
         expr = {
-          option = builtins.filter (f: !(served f)) fourteen ++ builtins.filter served [ "notAField" ];
-          import = builtins.filter (f: !(imported f)) fourteen ++ builtins.filter imported [ "notAField" ];
+          option = builtins.filter (f: !(served f)) nixpkgsFields ++ builtins.filter served [ "notAField" ];
+          import =
+            builtins.filter (f: !(imported f)) nixpkgsFields ++ builtins.filter imported [ "notAField" ];
         };
         expected = {
           option = [ ];
