@@ -213,6 +213,7 @@ let
       emptyTreeAt
       types
       mergeDefsThreaded
+      addressedDefs
       ;
     constructors = strategies;
   };

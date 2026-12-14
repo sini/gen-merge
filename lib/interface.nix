@@ -65,6 +65,9 @@
   nestedTreeAt,
   emptyTreeAt,
   mergeDefsThreaded,
+  # The engine's path-carrying discharge, priority and order passes (modules `addressedDefs`), which
+  # the foreign chain's keyed levels run on each key's definitions.
+  addressedDefs,
   constructors,
   # gen-types' library, for the check-witness protocol it owns (`witnessRecord`, `rewritesCheck`):
   # this unit builds and reads the witness through it and defines neither.
@@ -6000,26 +6003,7 @@ let
                 builtins.listToAttrs (
                   map (x: {
                     name = head x.step;
-                    value =
-                      (
-                        let
-                          priority = import ./priority.nix { inherit prelude; };
-                        in
-                        defs:
-                        if all (d: !(isAttrs d.value && d.value ? _type)) defs then
-                          defs
-                        else
-                          let
-                            winners = priority.filterOverrides (builtins.concatMap priority.dischargeDefAt defs);
-                          in
-                          if builtins.any (w: priority.isOrderMarker w.value) winners then
-                            priority.sortProperties (
-                              map (w: if priority.isOrderMarker w.value then w // { at = w.at ++ [ "content" ]; } else w) winners
-                            )
-                          else
-                            winners
-                      )
-                        (map (d: d // { at = [ ]; }) x.defs);
+                    value = addressedDefs (map (d: d // { at = [ ]; }) x.defs);
                   }) ((constructors.lazyAttrsOf lv.node).split base ds)
                 )
               else
@@ -6289,26 +6273,7 @@ let
                             builtins.listToAttrs (
                               map (x: {
                                 name = head x.step;
-                                value =
-                                  (
-                                    let
-                                      priority = import ./priority.nix { inherit prelude; };
-                                    in
-                                    defs:
-                                    if all (d: !(isAttrs d.value && d.value ? _type)) defs then
-                                      defs
-                                    else
-                                      let
-                                        winners = priority.filterOverrides (builtins.concatMap priority.dischargeDefAt defs);
-                                      in
-                                      if builtins.any (w: priority.isOrderMarker w.value) winners then
-                                        priority.sortProperties (
-                                          map (w: if priority.isOrderMarker w.value then w // { at = w.at ++ [ "content" ]; } else w) winners
-                                        )
-                                      else
-                                        winners
-                                  )
-                                    (map (d: d // { at = [ ]; }) x.defs);
+                                value = addressedDefs (map (d: d // { at = [ ]; }) x.defs);
                               }) ((constructors.lazyAttrsOf lv.node).split base ds)
                             )
                           else
