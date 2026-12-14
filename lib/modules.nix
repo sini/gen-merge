@@ -5854,6 +5854,7 @@ let
   # child at this position with an empty seed, never the type's own `whenEmpty`, which for a
   # free-standing type is the bridge's root evaluation (item 1).
   threadedAs = threadedAsWith 0;
+  threadedAsStep = threadedAsWith 2;
   # `carry`: 0; 1, a position a carrying chain reaches (`mergeDefsThreadedCarrying`); 2, an option's step. A `nullOr`
   # bound with carry > 0 folds its element through the carrying fold, so the element's refusal is handed up as its
   # value, as nixpkgs' `nullOr` hands its element's `headError` up; at the step it is thrown, where nixpkgs'
@@ -6002,8 +6003,10 @@ let
           }
         else
           threadedAs ev t;
+      # `bound` is `threadedAs` or a carrying binding, applied once where the fold is named, so a position pays the
+      # environment of `threadedAs` alone
       threadedWith =
-        carry: fold: ev: loc: type:
+        bound: fold: ev: loc: type:
         let
           t = interface.homedAt "evalModuleTree" loc type;
         in
@@ -6011,15 +6014,15 @@ let
           if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
             threadedUnder ev loc t
           else
-            threadedAsWith carry ev t
+            bound ev t
         );
     in
     threadedWith;
-  mergeDefsThreaded = threadedWith 0 mergeDefs;
+  mergeDefsThreaded = threadedWith threadedAs mergeDefs;
   # The threaded twin of `mergeDefsCarrying`.
-  mergeDefsThreadedCarrying = threadedWith 1 mergeDefsCarrying;
+  mergeDefsThreadedCarrying = threadedWith (threadedAsWith 1) mergeDefsCarrying;
   # The threaded twin of `mergeDefsPartial`: the same accessor rule, folding partially.
-  mergeDefsThreadedPartial = threadedWith 0 mergeDefsPartial;
+  mergeDefsThreadedPartial = threadedWith threadedAs mergeDefsPartial;
   # The fold's half of the walk's container-node rule (`keyWalk`): a container `containerAt` holds
   # at an exact container's element (`exactAt`, never the walk's own root), other than an
   # attribute-keyed one (`keyedOverAt`), is read off its node.
@@ -6250,7 +6253,7 @@ let
   # no reader, so a nesting type there folds CALLED, and refuses.
   threadedIn =
     mode: group: type:
-    if mode ? reader && interface.canNest type then threadedAsWith 2 (evAt mode group) type else type;
+    if mode ? reader && interface.canNest type then threadedAsStep (evAt mode group) type else type;
 
   # ── THE KEY WALK (S1 RULED (ii) for class (b), (iii) for (a)) ──
   # Which positions of an option's value are nested trees, each with the ADDRESSES of the
