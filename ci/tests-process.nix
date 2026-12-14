@@ -107,7 +107,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
-            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail"
+            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -437,6 +437,35 @@
           done
           maxCallDepth="" chainK=""
           [ -z "$chainFails" ] || die nullor-tail "$evaluatorFamily:''${chainFails#; }"
+          endblk; fi
+
+          if sel nullor-first-force; then blk nullor-first-force 2
+          # THE LEAF'S FIRST FORCE (den-hoag-t93en a-L): `nullOr^100 int` with `int` first demanded at the chain's bottom
+          # (not pre-forced) serves 5, and holding "s" is refused catchably, each under a max-call-depth set per evaluator
+          # family at the least depth gen's chain needs today. Serve: 208, 215 and 209 on Nix, Determinate and Lix;
+          # refuse: 212, 220 and 212. The leaf's completion is reached with no call frame between the vocabulary and
+          # the import door's decision, so one more frame on that path aborts here (exit non-zero, max-call-depth). With
+          # forcing inclusion alone the chain needed 211, 217 and 211 to serve and 215, 222 and 214 to
+          # refuse; on its base, 210, 218 and 211, and 214, 223 and 214.
+          chainK=100
+          case $evaluatorFamily in
+            Determinate) serveDepth=215 refuseDepth=220 ;;
+            Lix) serveDepth=209 refuseDepth=212 ;;
+            *) serveDepth=208 refuseDepth=212 ;;
+          esac
+          chainFails=""
+          for cell in nullor-first-force-serve-gen:5:$serveDepth nullor-first-force-refuse-gen:false:$refuseDepth; do
+            arm=''${cell%%:*} rest=''${cell#*:}
+            want=''${rest%%:*} maxCallDepth=''${rest#*:}
+            evalArm "$arm"
+            if [ "$rc" -ne 0 ]; then
+              chainFails="$chainFails; $arm: expected exit 0 at max-call-depth $maxCallDepth (nullOr^$chainK int reading $want), got $rc: $(grep -m1 -oE 'max-call-depth exceeded|error: .+' "$TMPDIR/err" || true)"
+            elif [ "$val" != "$want" ]; then
+              chainFails="$chainFails; $arm: expected value $want at k = $chainK, got '$val'"
+            fi
+          done
+          maxCallDepth="" chainK=""
+          [ -z "$chainFails" ] || die nullor-first-force "$evaluatorFamily:''${chainFails#; }"
           endblk; fi
 
           if sel engine-option-names; then blk engine-option-names 12
@@ -972,12 +1001,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "160" ] || die runner "expected 160 evaluations, ran $ran"
-            echo "tests-process: 160 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "162" ] || die runner "expected 162 evaluations, ran $ran"
+            echo "tests-process: 162 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 160 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 162 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
