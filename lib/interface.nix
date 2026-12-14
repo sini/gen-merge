@@ -4752,7 +4752,8 @@ let
                 else
                   r
                   // {
-                    headError.message = e;
+                    # nixpkgs' protocol states `headError.message` a string; `verify`'s reason may be a lazy record
+                    headError.message = e.message or e;
                     value = guardedVerify args.loc e r.value;
                   };
             }
@@ -10495,6 +10496,8 @@ in
     exportTypeWith
     importDescriptor
     importType
+    importType0
+    restamp
     importedAdmits
     importedRehome
     isNesting

@@ -436,7 +436,7 @@ in
     # G3: a leaf's own `verify` is unchanged
     test-a-leaf-verify-is-unchanged = {
       expr = {
-        bad = t.int.verify "x";
+        bad = "${t.int.verify "x"}";
         good = t.int.verify 1;
       };
       expected = {

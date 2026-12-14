@@ -4678,7 +4678,13 @@ let
   #   • core def + ANY other def   → conservative fall-through: unwrap each core marker to its
   #     `values` as a plain def and run the normal spine (correctness over the skip). Byte-identical
   #     to a config that had supplied `values` in place of the marker.
-  mergeDefs = mergeDefsWith false;
+  mergeDefs = mergeDefsWith false false;
+  # The CARRYING twin: nixpkgs' `merge.v2` beside its throwing `merge`. A leaf's refusal is returned as
+  # `{ __genHeadError.message; }`, unthrown, and a fold that states a carrying twin (`mergeDefs.carrying`,
+  # `nullOr`'s) is entered through it, so a chain of them hands the refusal up as its value to the option's
+  # step (`mergeDefsRichWith`), which throws it there. Every other caller folds through `mergeDefs`, whose
+  # leaf throws where it judges, so no container, door or caller's fold ever holds the refusal value.
+  mergeDefsCarrying = mergeDefsWith true false;
   # The value fold as published: a caller's definition records are projected to `{ file; value; }`, the shape the
   # spine hands a fold, before they reach it. The spine reads only those two fields of an input record, so the
   # projection is the identity on its answer, and `mergeDefsWith`'s property-free fast path, which hands the engine's
@@ -4729,7 +4735,7 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
         # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -4804,9 +4810,12 @@ let
   # container's element fold reaches this spine, so a judgement made in a function of its own would hold
   # one more evaluator call frame at every level a nested fold descends, and a chain of step-free
   # containers would meet the evaluator's call-depth limit well short of the length nixpkgs serves. The
-  # two copies are one text with `mergeDefsPartial`'s and `mergeDefsRichWith`'s `checked`.
+  # two copies are one text with `mergeDefsPartial`'s and `mergeDefsRichWith`'s `checked`, except that a
+  # carrying fold (`carry`, `mergeDefsCarrying`) returns a leaf's refusal where they throw it. `verify`'s
+  # refusal is a reason: a string, or a vocabulary primitive's lazy `{ message; __toString; }`, so its
+  # text is read as `e.message or e`, and is built only where the refusal is thrown.
   mergeDefsWith =
-    coreShortCircuit: loc: type: rawDefs:
+    carry: coreShortCircuit: loc: type: rawDefs:
     if !coreShortCircuit && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs then
       let
         sorted = rawDefs;
@@ -4816,7 +4825,7 @@ let
           if sorted == [ ] then
             emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
           else if fold != null then
-            fold loc typeDefs
+            (if carry && !(type ? verify) then fold.carrying or fold else fold) loc typeDefs
           # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
           # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
           # `null`, so null is judged with the rest.
@@ -4832,8 +4841,12 @@ let
           in
           if e == null then
             result
+          else if carry then
+            {
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}";
+            }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
       # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -4904,7 +4917,7 @@ let
           if sorted == [ ] then
             emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
           else if fold != null then
-            fold loc typeDefs
+            (if carry && !(type ? verify) then fold.carrying or fold else fold) loc typeDefs
           # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
           # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
           # `null`, so null is judged with the rest.
@@ -4922,8 +4935,12 @@ let
           in
           if e == null then
             result
+          else if carry then
+            {
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}";
+            }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
       # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -5104,7 +5121,7 @@ let
         else if winners == [ ] then
           emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
         else if fold != null then
-          fold loc typeDefs
+          (if type ? verify then fold else fold.carrying or fold) loc typeDefs
         # The untyped option with several definitions (`mergeUntyped`, below). One definition is
         # its own value under both folds, so the single-definition case stays on the leaf fold's
         # fast path and pays one length test.
@@ -5181,7 +5198,7 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
         # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -5217,6 +5234,10 @@ let
           && !(all (d: type.admits d.value) typeDefs)
         then
           refusingOutside (interface.nameOf type) type.admits null loc typeDefs
+        # the refusal value a carrying fold handed up (`mergeDefsCarrying`), thrown at the option, where nixpkgs'
+        # `mergeDefinitions` throws its `headError`; asked only of a fold that states a carrying twin
+        else if (fold ? carrying || type ? __genCarrying) && result ? __genHeadError then
+          throw result.__genHeadError.message
         else
           result;
       prov =
@@ -5837,8 +5858,13 @@ let
   # fold over no definitions through its accessor's empty view (`interface.emptyAccessor`): the
   # child at this position with an empty seed, never the type's own `whenEmpty`, which for a
   # free-standing type is the bridge's root evaluation (item 1).
-  threadedAs =
-    ev: type:
+  threadedAs = threadedAsWith false;
+  # `carry`: the position is entered through its carrying fold (`mergeDefsCarrying`), so a fold stating a
+  # carrying threaded twin (`mergeDefs.threadedCarrying`) is bound through it, and the record says so
+  # (`__genCarrying`) for the option's step, which throws the refusal value it hands up. A record stating
+  # `verify` judges the fold's value itself, so it is never bound through the twin.
+  threadedAsWith =
+    carry: ev: type:
     if isAttrs type && type ? mergeDefs.threaded then
       let
         mergeDefs =
@@ -5915,6 +5941,8 @@ let
                 interface.checkedFold type
             )
               (type.mergeDefs.threaded ev)
+          else if carry && !(type ? verify) then
+            (type.mergeDefs.threadedCarrying or type.mergeDefs.threaded) ev
           else
             type.mergeDefs.threaded ev;
         # the record nixpkgs keeps at this position: below a root its fix-up does not rebuild, the one written
@@ -5941,6 +5969,11 @@ let
           inherit mergeDefs whenEmpty;
           inherit (type) verify;
         }
+      else if carry && type.mergeDefs ? threadedCarrying then
+        {
+          inherit mergeDefs whenEmpty;
+          __genCarrying = true;
+        }
       else
         { inherit mergeDefs whenEmpty; }
     else
@@ -5964,7 +5997,7 @@ let
         else
           threadedAs ev t;
       threadedWith =
-        fold: ev: loc: type:
+        carry: fold: ev: loc: type:
         let
           t = interface.homedAt "evalModuleTree" loc type;
         in
@@ -5972,13 +6005,15 @@ let
           if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
             threadedUnder ev loc t
           else
-            threadedAs ev t
+            threadedAsWith carry ev t
         );
     in
     threadedWith;
-  mergeDefsThreaded = threadedWith mergeDefs;
+  mergeDefsThreaded = threadedWith false mergeDefs;
+  # The threaded twin of `mergeDefsCarrying`.
+  mergeDefsThreadedCarrying = threadedWith true mergeDefsCarrying;
   # The threaded twin of `mergeDefsPartial`: the same accessor rule, folding partially.
-  mergeDefsThreadedPartial = threadedWith mergeDefsPartial;
+  mergeDefsThreadedPartial = threadedWith false mergeDefsPartial;
   # The fold's half of the walk's container-node rule (`keyWalk`): a container `containerAt` holds
   # at an exact container's element (`exactAt`, never the walk's own root), other than an
   # attribute-keyed one (`keyedOverAt`), is read off its node.
@@ -6209,7 +6244,10 @@ let
   # no reader, so a nesting type there folds CALLED, and refuses.
   threadedIn =
     mode: group: type:
-    if mode ? reader && interface.canNest type then threadedAs (evAt mode group) type else type;
+    if mode ? reader && interface.canNest type then
+      threadedAsWith true (evAt mode group) type
+    else
+      type;
 
   # ── THE KEY WALK (S1 RULED (ii) for class (b), (iii) for (a)) ──
   # Which positions of an option's value are nested trees, each with the ADDRESSES of the
@@ -11178,6 +11216,7 @@ in
     # options a module set declares. Public (see lib/default.nix).
     declaredOptions
     mergeDefs
+    mergeDefsCarrying
     mergeDefsPublished
     mergeDefsPartial
     # The passes alone, whether a type has a value with no definition, and the freeform definitions as the
@@ -11266,6 +11305,7 @@ in
     nestedTreeAt
     emptyTreeAt
     mergeDefsThreaded
+    mergeDefsThreadedCarrying
     mergeDefsThreadedPartial
     readsMintedNode
     calledNestingRefusal

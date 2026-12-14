@@ -1,4 +1,4 @@
-# The right side of the `types` link: gen-merge's own strategies, less the six that are not types.
+# The right side of the `types` link: gen-merge's own strategies, less the eight that are not types.
 { strategies }:
 {
   library = "gen-merge";
@@ -9,5 +9,7 @@
     "completeType"
     "verifyValue"
     "checkedMembership"
+    "mkTypeIn"
+    "subFormals"
   ];
 }

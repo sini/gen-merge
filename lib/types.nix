@@ -43,7 +43,9 @@ let
     noCheckForDocsModule
     calledNestingRefusal
     mergeDefs
+    mergeDefsCarrying
     mergeDefsThreaded
+    mergeDefsThreadedCarrying
     slotsDiffer
     isDefinedBy
     showOption
@@ -2459,8 +2461,12 @@ let
             # null), null beside a value is refused, and a set with no null is the element's to judge.
             mergeDefs = {
               __functor = _: called;
+              # the fold as a carrying chain enters it (`core.mergeDefsCarrying`): an element's refusal is
+              # this fold's value, handed up unthrown; an element homed through a foreign fold throws as `called` does
+              carrying = if interface.owesThroughForeign element then called else foldWith mergeDefsCarrying;
               container = "nullOr";
               threaded = ev: foldWith (mergeDefsThreaded ev);
+              threadedCarrying = ev: foldWith (mergeDefsThreadedCarrying ev);
               headJudge =
                 loc: defs:
                 let
@@ -3035,6 +3041,8 @@ in
     # constructor above builds, and the library's single crossing site).
     mkType
     defineEmbedded
+    mkTypeIn
+    subFormals
     # A type derived from a completed one, re-completed rather than overridden. Also
     # published at the library's top level, as the same value.
     deriveType

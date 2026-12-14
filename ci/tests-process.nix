@@ -412,18 +412,16 @@
 
           if sel nullor-tail; then blk nullor-tail 2
           # REFUSAL-TAIL EVIDENCE: `nullOr^100 int` with its leaf pre-forced holding "s" is refused catchably, and holding
-          # 5 serves 5, under one max-call-depth per evaluator family. The refusal renders its option path in
-          # `showOption`'s own frame; a rendering that spends calls below it again reds the refuse cell, while the serve
-          # cell, which needs 208 (Nix, Lix) or 211 (Determinate), stays green. At k = 100 the refuse cell needs 213 on
-          # Nix and 217 on Determinate, 215 and 219 with every segment rendered through `showPart`, and 216 and 220 with
-          # 3 calls between `showOption` and its tests. On Lix the refusal already sat at its floor (one frame over the
-          # serve) before the rendering moved, so its depth, 212, is a no-rise pin that does not discriminate that move
-          # (the 3-call rendering needs 213 there).
+          # 5 serves 5, under one max-call-depth per evaluator family. The leaf's refusal is decided by `verify`'s
+          # `null` test and its text carried unbuilt up the carrying chain to the option's step, which throws it there
+          # (`mergeDefsCarrying`), so the refusal spends over its serve what nixpkgs' spends over nixpkgs' serve: 4, 5
+          # and 3 frames on Nix, Determinate and Lix, the serve needing 208, 211 and 208. At k = 100 the refuse cell
+          # needs 212, 216 and 211; with the text built at the leaf (a string `verify`), 213, 217 and 212.
           chainK=100
           case $evaluatorFamily in
-            Determinate) maxCallDepth=217 ;;
-            Lix) maxCallDepth=212 ;;
-            *) maxCallDepth=213 ;;
+            Determinate) maxCallDepth=216 ;;
+            Lix) maxCallDepth=211 ;;
+            *) maxCallDepth=212 ;;
           esac
           chainFails=""
           for cell in nullor-tail-refuse-gen:false nullor-tail-serve-gen:5; do
@@ -440,18 +438,20 @@
           endblk; fi
 
           if sel nullor-first-force; then blk nullor-first-force 2
-          # THE LEAF'S FIRST FORCE (den-hoag-t93en a-L): `nullOr^100 int` with `int` first demanded at the chain's bottom
-          # (not pre-forced) serves 5, and holding "s" is refused catchably, each under a max-call-depth set per evaluator
-          # family at the least depth gen's chain needs today. Serve: 208, 215 and 209 on Nix, Determinate and Lix;
-          # refuse: 212, 220 and 212. The leaf's completion is reached with no call frame between the vocabulary and
-          # the import door's decision, so one more frame on that path aborts here (exit non-zero, max-call-depth). With
-          # forcing inclusion alone the chain needed 211, 217 and 211 to serve and 215, 222 and 214 to
-          # refuse; on its base, 210, 218 and 211, and 214, 223 and 214.
+          # THE LEAF'S FIRST FORCE (den-hoag-t93en a-L, Q2): `nullOr^100 int` with `int` first demanded at the chain's
+          # bottom (not pre-forced) serves 5, and holding "s" is refused catchably, each under a max-call-depth set per
+          # evaluator family at the least depth gen's chain needs today. Serve: 207, 213 and 207 on Nix, Determinate and
+          # Lix; refuse: 211, 218 and 210. The vocabulary writes out the import door's two steps and the export's
+          # `defineEmbedded`, and gen-types its primitive's record, so on Nix and Lix the first force costs one frame
+          # under the pre-forced serve, nixpkgs' own relation. On Determinate it costs two more (the import's fold
+          # decision under `restamp` binds there): an open remainder, the pin a no-rise pin at the reached figure. Before
+          # this the chain needed 208, 215 and 209 to serve and 212, 220 and 212 to refuse; with forcing inclusion alone
+          # 211, 217 and 211, and 215, 222 and 214; on its base, 210, 218 and 211, and 214, 223 and 214.
           chainK=100
           case $evaluatorFamily in
-            Determinate) serveDepth=215 refuseDepth=220 ;;
-            Lix) serveDepth=209 refuseDepth=212 ;;
-            *) serveDepth=208 refuseDepth=212 ;;
+            Determinate) serveDepth=213 refuseDepth=218 ;;
+            Lix) serveDepth=207 refuseDepth=210 ;;
+            *) serveDepth=207 refuseDepth=211 ;;
           esac
           chainFails=""
           for cell in nullor-first-force-serve-gen:5:$serveDepth nullor-first-force-refuse-gen:false:$refuseDepth; do

@@ -689,20 +689,40 @@ let
       completeParametric null v
     # A NULLARY leaf keeps the default relation: it has no parameters, so a same-named partner really is
     # the same type, and `str` merged with `str` must stay non-null. Written out here (no function of its
-    # own), so no call frame stands between the vocabulary and the leaf's first force.
+    # own), so no call frame stands between the vocabulary and the leaf's first force, and so are the
+    # import door's two steps (`importLeaf` over `importType`: `importType0`, refused or restamped) and
+    # `strategies.defineEmbedded`'s body: the leaf's first force is taken at the bottom of whatever chain
+    # demands it, and each function between this lambda and the record's weak head is a call frame there.
     else if builtins.isAttrs v && (v ? verify || v ? name) then
       let
-        leaf = importLeaf v;
+        answer = core.interface.importType0 v;
+        leaf = if answer ? refused then throw answer.refused else core.interface.restamp v answer.imported;
         # a gen-types leaf an `interface.embeddings` row stands for is completed under that row, chosen
         # by its mint (`interface.embedsOf`), never by the name it is exported at; a
         # row whose parameters are types states them as the completed leaves the export publishes
-        exported = strategies.defineEmbedded (core.interface.rowOver completedLeaves (core.interface.embedsOf leaf)) leaf;
+        row = core.interface.rowOver completedLeaves (core.interface.embedsOf leaf);
       in
-      # Forced at this lambda's own level by a has-attr test, which costs no call frame (`seq` would
-      # force one frame deeper). Value-equal: the test is `strategies.defineEmbedded`'s own head
-      # (`t ? typeMergeRel`, lib/types.nix), so the leaf's weak head is taken at the demand that takes
-      # it without this test, and a refused leaf throws at that same demand.
-      if leaf ? typeMergeRel then exported else exported
+      # `strategies.defineEmbedded row leaf`, its head first: the has-attr test forces the leaf at this
+      # lambda's own level, so a refused leaf throws at the demand that takes it
+      let
+        exported =
+          if
+            leaf ? typeMergeRel
+            && !(
+              (leaf ? carries || ((leaf.substructure or { }).modules or null) != null)
+              && !(
+                builtins.all (f: (leaf.substructure or { }) ? ${f}) strategies.subFormals
+                && (!(leaf ? carries) || leaf ? recarry || leaf ? retainedRelation)
+              )
+            )
+          then
+            core.interface.exportTypeWith row (core.readsMintedNode exported leaf)
+          else
+            core.interface.exportTypeWith row (
+              strategies.mkTypeIn row exported (core.readsMintedNode exported leaf)
+            );
+      in
+      exported
     else
       v
   ) checkedTypes;

@@ -167,14 +167,17 @@ in
         "threaded"
       ];
     };
+    # its carrying twins (`carrying`, `threadedCarrying`) are folds, not a membership field
     test-nullOr-carries-no-membership-field = {
       expr = builtins.attrNames (t.nullOr ae).mergeDefs;
       expected = [
         "__functor"
+        "carrying"
         "completed"
         "container"
         "headJudge"
         "threaded"
+        "threadedCarrying"
       ];
     };
   };

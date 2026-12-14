@@ -259,6 +259,8 @@
         ./tests-error-redeclared-door.nix
         # Forcing inclusion: the functor read at a second typed declaration, where nixpkgs reads it too.
         ./tests-error-forcing-inclusion.nix
+        # `tests/refusal-carry.nix`'s refusal texts: one text wherever a leaf's refusal is thrown, both `verify` forms.
+        ./tests-error-refusal-carry.nix
         # The per-process cells: verdicts that are PROCESS EXITS (uncatchable aborts), one
         # fixture per evaluator process. Exposed as `apps.<system>.tests-process` and run by
         # `ci --tests-process` under the column's evaluator, never as a sandboxed check.

@@ -1600,7 +1600,7 @@ its `{ }` over `listOf`'s `[ ]`, and an option of it that nothing defined refuse
 ### `check` — and the types whose default was wrong
 
 `check` is nixpkgs' definition-level predicate, and gen-merge never states it directly: a leaf brings
-a `verify` (`v -> null | err`, gen-types' contract) and a structural type brings an `admits`
+a `verify` (`v -> null | reason`, gen-types' contract: a reason is a string, or a primitive's lazy `{ message; __toString; }`) and a structural type brings an `admits`
 (`v -> bool`, its own domain), and the boundary derives `check` from what it finds: their conjunction
 where a record states both, and otherwise whichever it states. A leaf's own `check` is CURRIED and must
 never be applied as `v -> bool`, which is why `verify` is read in place of it; that reason never bore on
