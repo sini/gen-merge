@@ -29,7 +29,9 @@
 let
   ifc = interface;
   V = genMergeVocab;
-  fourteen = ifc.exportFields;
+  # The nixpkgs optionType protocol's field set, read off nixpkgs' own constructor: the domain the
+  # boundary mints, stated outside the library that mints it.
+  fourteen = builtins.attrNames (nixpkgsLib.mkOptionType { name = "x"; });
   classes = ifc.exportClasses;
   derivedFields = builtins.attrNames classes.derived;
 
@@ -343,6 +345,57 @@ in
         missingFromTheExport = [ ];
       };
     };
+
+    # THE BOUNDARY READS EVERY PROTOCOL FIELD, AND ONLY THOSE: each of the fourteen stated alone is a
+    # foreign type, at an option and at the import door, and a record stating only a non-field is not.
+    # A field the boundary stopped reading would leave its record unrecognised, so this is the half
+    # that holds the library's own field list to nixpkgs' constructor.
+    test-each-protocol-field-alone-is-a-type-at-both-doors =
+      let
+        sample = {
+          _type = "option-type";
+          name = "n";
+          description = "d";
+          descriptionClass = "noun";
+          deprecationMessage = null;
+          check = _: true;
+          merge = _loc: _defs: "merged";
+          emptyValue = { };
+          getSubOptions = _: { };
+          getSubModules = null;
+          substSubModules = _: null;
+          typeMerge = _: null;
+          nestedTypes = { };
+          functor = { };
+          notAField = 1;
+        };
+        served =
+          f:
+          (builtins.tryEval
+            (genMerge.evalModuleTree { } [
+              {
+                options.o = genMerge.mkOption {
+                  type = {
+                    ${f} = sample.${f};
+                  };
+                };
+              }
+              { config.o = 1; }
+            ]).config.o
+          ).success;
+        imported =
+          f: (builtins.tryEval (builtins.seq (genMerge.mkOptionType { ${f} = sample.${f}; }) true)).success;
+      in
+      {
+        expr = {
+          option = builtins.filter (f: !(served f)) fourteen ++ builtins.filter served [ "notAField" ];
+          import = builtins.filter (f: !(imported f)) fourteen ++ builtins.filter imported [ "notAField" ];
+        };
+        expected = {
+          option = [ ];
+          import = [ ];
+        };
+      };
 
     # ── C-1: the unit only forwards ───────────────────────────────────────────────────────────────
     # The partition must be TOTAL and DISJOINT over the fourteen — a field in two classes or in none

@@ -827,9 +827,8 @@ in
     # Fixed-input kernel marker (spec §2.5) — pairs with `evalModuleTree { coreShortCircuit = true; } modules`.
     mkCoreValue
     # Source-class substrate (design spec §3): the author's `pureModule` clean-module marker. Its
-    # companion `classifyModule` predicate stays on the INTERNAL core seam (lib/modules.nix) — the
-    # lint-predicate export precedent: additive to core, public surface unchanged. The warm re-eval path
-    # and the classify suite read it through core, not this public surface.
+    # companion `classifyModule` predicate is internal to lib/modules.nix, which states each collected
+    # module's class on its module family's positions (`srcClass`) and reads it in the warm re-eval path.
     pureModule
     ;
 

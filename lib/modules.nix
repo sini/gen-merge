@@ -11207,16 +11207,11 @@ in
   instanceKey = if engine ? lib then { instance = lib; } else { };
   inherit
     evalModuleTree
-    # The engine behind the door (a root evaluation), and the nested evaluation a nesting type's
-    # called fold makes (lib/types.nix): each builds its record literally, so the door's caller check
-    # has nothing to decide. Not published.
-    evalModuleTreeUnchecked
+    # The nested evaluation a nesting type's called fold makes (lib/types.nix): it builds its record
+    # literally, so the door's caller check has nothing to decide. Not published.
     evalModuleTreeClosed
     evalModuleTreeNestedClosed
     evalModuleTreeExposed
-    # The stratum-1 fold alone, stamped: the value path's judge of what a gen `submodule` leaf
-    # declares, which the door no longer is. Not published (this library's suites).
-    declarationsOf
     # The declared option records alone, without values: the evaluation's own declarations, read
     # off the same knot `evalModuleTree` drives, so the two can never answer differently about which
     # options a module set declares. Public (see lib/default.nix).
@@ -11313,24 +11308,16 @@ in
     mergeDefsThreadedPartial
     readsMintedNode
     calledNestingRefusal
-    namePlaceholder
     noCheckForDocsModule
     # The nixpkgs `optionType` PROTOCOL BOUNDARY (lib/interface.nix), reached through this seam by
     # everything above it — the type vocabulary exports through it, this engine reads foreign types
     # through it, and the public surface stamps through it. ONE binding, so the library cannot hold
     # two views of what the foreign protocol says.
     interface
-    # `classifyModule` (design spec §3) — the source-class predicate threaded onto every collected
-    # entry as `srcClass`; shared with the warm re-eval path and the classify suite.
-    classifyModule
-    # Warm re-eval decision layer (design spec §§1-2) — `moduleClosure` (the merge path's module
-    # collection; the warm path partitions it by origin over the identity-keyed closure) + the pure `warmDecide` predicate and its footprint
+    # Warm re-eval decision layer (design spec §§1-2) — the pure `warmDecide` predicate and its footprint
     # helpers, and `moduleKeyOf`, the identity rule the lint shares. On the internal core seam only;
     # the splice EXECUTION rides `evalModuleTree`.
-    moduleClosure
     moduleKeyOf
-    # the graph-read path's node-by-node agreement check, for its own cell (`module-graph.nix`)
-    alignedGraph
     warmDecide
     moduleDefFootprint
     ;

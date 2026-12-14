@@ -70,10 +70,10 @@ let
   # carries everything else across untouched) and out again on the export. A gen-types field appearing
   # here is the passthrough working, not a leak — so it belongs beside the other substrate fields in
   # `substrateKeys.leaf`, not folded into the foreign base. With the four moved, `completedKeysBefore`
-  # is `interface.exportFields` UNCHANGED, per class, and is derived as exactly that below rather than
-  # restated as a ~250-line table: the base was never fourteen-per-class BY COINCIDENCE, it is
-  # fourteen BY DEFINITION, and a table that duplicated the same fourteen names thirteen times could
-  # drift from `exportFields` without either side noticing.
+  # is the protocol's fourteen (`protocolFields`) UNCHANGED, per class, and is derived as exactly that
+  # below rather than restated as a ~250-line table: the base was never fourteen-per-class BY
+  # COINCIDENCE, it is fourteen BY DEFINITION, and a table that duplicated the same fourteen names
+  # thirteen times could drift from `protocolFields` without either side noticing.
   #
   # ★ THE HAZARD THIS PARTITION CARRIES: `completedKeysBefore` and `substrateKeys` are complementary in
   # `test-completed-attrnames-exact` below — a key wrongly left on one side and also claimed on the
@@ -294,12 +294,12 @@ let
     };
   };
 
-  # THE COLLAPSED TABLE: `completedKeysBefore` is `interface.exportFields` — the boundary's own
-  # fourteen-name list, not a copy of it — for every class `completedByClass` names. Anchoring both the
-  # VALUE (`exportFields`) and the CLASS SET (`completedByClass`'s own keys) to landed data means a
-  # class silently added, dropped, or a foreign field silently added or renamed at the boundary shows
-  # up here without this table being touched — there is no per-class copy left to drift.
-  completedKeysBefore = builtins.mapAttrs (_class: _t: interface.exportFields) completedByClass;
+  # THE COLLAPSED TABLE: `completedKeysBefore` is `protocolFields` — the protocol's fourteen names,
+  # stated outside the library that mints them — for every class `completedByClass` names. Anchoring
+  # both the VALUE (`protocolFields`) and the CLASS SET (`completedByClass`'s own keys) means a class
+  # silently added, dropped, or a foreign field silently added, dropped or renamed at the boundary
+  # shows up here without this table being touched — there is no per-class copy left to drift.
+  completedKeysBefore = builtins.mapAttrs (_class: _t: protocolFields) completedByClass;
 
   strMod = {
     options.y = nixpkgsLib.mkOption { type = gmT.str; };
@@ -591,8 +591,7 @@ in
     # landing.
     test-control-mispartitioned-substrate-key-reddens = {
       expr =
-        (without (keysOf completedByClass.str) (interface.exportFields ++ [ "verify" ]))
-        == substrateKeys.str;
+        (without (keysOf completedByClass.str) (protocolFields ++ [ "verify" ])) == substrateKeys.str;
       expected = false;
       # `expected = false` is the assertion that the WRONG partition (built inline, above) and the
       # CORRECT one (`substrateKeys.str`) disagree. A change that made them agree — `verify` dropped

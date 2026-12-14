@@ -458,28 +458,56 @@ in
         sub = false;
       };
     };
-    # The name is the engine's, not a nesting type's: no nesting type states a `name` channel, and
-    # the placeholder every nested tree over no definitions reads is nixpkgs' `mkOptionDefault "‹name›"`
-    # (an exported merge over none is at its `loc` instead: `nesting-threaded-export`).
+    # The name is the engine's, not a nesting type's: no nesting type states a `name` channel (the
+    # placeholder a nested tree over no definitions reads is the next cell's; an exported merge over none
+    # is at its `loc` instead: `nesting-threaded-export`).
     test-the-name-is-the-engines-not-a-nesting-types = {
       expr = {
         typeStates = builtins.filter (k: sub.nests ? ${k} || tree.nests ? ${k}) [
           "named"
           "namesByModule"
         ];
-        placeholder = {
-          inherit (genMergeCore.namePlaceholder._module.args.name) _type priority content;
-        };
       };
       expected = {
         typeStates = [ ];
-        placeholder = {
-          _type = "override";
-          priority = 1500;
-          content = "‹name›";
-        };
       };
     };
+    # The placeholder as a tree reads it: an option defaulting to its `name` argument reads `‹name›`
+    # where no definition names it, and a plain or `mkDefault` `_module.args.name` wins over it, so it
+    # sits at `mkOptionDefault`'s priority (one at either other priority would collide with that definition).
+    test-the-name-placeholder-is-a-default-a-plain-name-overrides =
+      let
+        named =
+          extra:
+          (gm.evalModuleTree { } [
+            {
+              options.s = gm.mkOption {
+                type = t.submodule (
+                  { name, ... }:
+                  {
+                    options.n = gm.mkOption {
+                      type = t.str;
+                      default = name;
+                    };
+                  }
+                  // extra
+                );
+              };
+            }
+          ]).config.s.n;
+      in
+      {
+        expr = {
+          unnamed = named { };
+          plain = named { config._module.args.name = "x"; };
+          defaulted = named { config._module.args.name = gm.mkDefault "d"; };
+        };
+        expected = {
+          unnamed = "‹name›";
+          plain = "x";
+          defaulted = "d";
+        };
+      };
   };
 
   # U2-o: the report mode is the site's. The three sites' answers, unchanged, and the tree record's

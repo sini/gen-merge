@@ -102,10 +102,9 @@
       # through the protocol boundary, and never as the `types` vocabulary: that slot is gen-types',
       # and `../lib` stays nixpkgs-free (purity.nix).
       nixpkgsLib = import "${inputs.nixpkgs}/lib";
-      # Internal core seam (lib/modules.nix) — exposes `classifyModule` + the collection predicates that
-      # are NOT on the public `lib/default.nix` surface (the lint-predicate export precedent: additive to
-      # core, public surface unchanged). The classify suite unit-asserts `classifyModule` directly through
-      # this test-only handle; the shipped API (`pureModule`, `evalModuleTree`) is exercised via `genMerge`.
+      # Internal core seam (lib/modules.nix) — the collection predicates that are NOT on the public
+      # `lib/default.nix` surface (the lint-predicate export precedent: additive to core, public surface
+      # unchanged). The shipped API (`pureModule`, `evalModuleTree`) is exercised via `genMerge`.
       genLinkset = import ../lib/linkset.nix { inherit prelude; };
       genMergeCore = import ../lib/modules.nix {
         inherit prelude;
