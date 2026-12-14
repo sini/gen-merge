@@ -1,15 +1,15 @@
-# A leaf's refusal is decided by `verify` and carried, unthrown, only up a chain of CARRYING folds (`nullOr`'s,
-# called and threaded) to the option's step, which throws it there, as nixpkgs' `mergeDefinitions` throws the
-# `headError` its `nullOr` hands up. Every other fold a refusal can reach (each container's element fold, the
-# published `mergeDefs` door, a type's own `mergeDefs` and protocol `merge`, a caller's fold through
-# `mkOptionType`, the `defineType` and `mkOptionType` doors over a carrying type, a submodule's option, the
-# freeform plane, `partialAttrsOf`, a definition under a property) throws where it judges, so no served value
+# A leaf's refusal is decided by `verify` and, on a `nullOr` chain an option binds on the threaded path (every chain
+# deeper than the import walk's fuel), carried unthrown up the chain to the option's step, which throws it there, as
+# nixpkgs' `mergeDefinitions` throws the `headError` its `nullOr` hands up. Every other fold a refusal can reach (the
+# called path, each container's element fold, the published `mergeDefs` door, a type's own `mergeDefs` and protocol
+# `merge`, a caller's fold through `mkOptionType`, the `defineType` and `mkOptionType` doors, a submodule's option,
+# the freeform plane, `partialAttrsOf`, a definition under a property) throws where it judges, so no served value
 # holds the refusal value. Each cell refuses where nixpkgs' twin refuses, and its serve twin serves.
 #
 # The reach control (`test-no-constructor-serves-the-refusal-value`) applies every constructor gen-merge's side
-# of `types` publishes to a carrying chain, at both fold paths (a chain of 3 folds called, one of 40 threaded),
-# holding a refusing datum of each shape, and reads that nothing served holds the refusal value. A container
-# whose element fold carried the refusal through would serve it.
+# of `types` publishes to a leaf and to a chain at both fold paths (3 folds, called; 40, threaded), holding a
+# refusing datum of each shape, and reads that nothing served holds the refusal value. A fold that carried the
+# refusal through would serve it.
 {
   genMerge,
   genTypes,
@@ -121,6 +121,7 @@ let
         }) datums
       )
       [
+        0
         3
         40
       ]
@@ -146,6 +147,7 @@ in
         lazyAttrsOf-threaded-chain = try (gen (t.lazyAttrsOf (nest 40)) [ { a = "s"; } ]).a;
         either-container = try (gen (t.either (t.listOf (nest 3)) genTypes.str) [ [ "s" ] ]);
         mergeDefs-door = try (gm.mergeDefs [ "x" ] (t.nullOr genTypes.int) (def "s"));
+        mergeDefs-door-leaf = try (gm.mergeDefs [ "x" ] genTypes.int (def "s"));
         mergeDefs-door-threaded-chain = try (gm.mergeDefs [ "x" ] (nest 40) (def "s"));
         type-own-fold = try ((t.nullOr genTypes.int).mergeDefs [ "x" ] (def "s"));
         type-own-fold-chain = try ((nest 40).mergeDefs [ "x" ] (def "s"));
@@ -186,6 +188,7 @@ in
         lazyAttrsOf-threaded-chain = false;
         either-container = false;
         mergeDefs-door = false;
+        mergeDefs-door-leaf = false;
         mergeDefs-door-threaded-chain = false;
         type-own-fold = false;
         type-own-fold-chain = false;
@@ -293,7 +296,7 @@ in
     # and it reads served values: a served chain is read, and its value holds no refusal value
     test-the-reach-control-reads-served-values = {
       expr = builtins.length (builtins.filter (r: r.ctor == "listOf") reach);
-      expected = 10;
+      expected = 15;
     };
   };
 }

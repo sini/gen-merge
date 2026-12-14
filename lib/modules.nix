@@ -4679,11 +4679,10 @@ let
   #     `values` as a plain def and run the normal spine (correctness over the skip). Byte-identical
   #     to a config that had supplied `values` in place of the marker.
   mergeDefs = mergeDefsWith false false;
-  # The CARRYING twin: nixpkgs' `merge.v2` beside its throwing `merge`. A leaf's refusal is returned as
-  # `{ __genHeadError.message; }`, unthrown, and a fold that states a carrying twin (`mergeDefs.carrying`,
-  # `nullOr`'s) is entered through it, so a chain of them hands the refusal up as its value to the option's
-  # step (`mergeDefsRichWith`), which throws it there. Every other caller folds through `mergeDefs`, whose
-  # leaf throws where it judges, so no container, door or caller's fold ever holds the refusal value.
+  # The CARRYING fold, nixpkgs' `merge.v2` beside its throwing `merge`: a leaf's refusal is returned as
+  # `{ __genHeadError.message; }`, unthrown. Only a `nullOr` chain bound at an option's threaded step enters it
+  # (`threadedAsWith`, whose step throws what the chain hands up); every other caller folds through `mergeDefs`,
+  # whose leaf throws where it judges, so no container, door or caller's fold ever holds the refusal value.
   mergeDefsCarrying = mergeDefsWith true false;
   # The value fold as published: a caller's definition records are projected to `{ file; value; }`, the shape the
   # spine hands a fold, before they reach it. The spine reads only those two fields of an input record, so the
@@ -4825,7 +4824,7 @@ let
           if sorted == [ ] then
             emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
           else if fold != null then
-            (if carry && !(type ? verify) then fold.carrying or fold else fold) loc typeDefs
+            fold loc typeDefs
           # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
           # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
           # `null`, so null is judged with the rest.
@@ -4917,7 +4916,7 @@ let
           if sorted == [ ] then
             emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
           else if fold != null then
-            (if carry && !(type ? verify) then fold.carrying or fold else fold) loc typeDefs
+            fold loc typeDefs
           # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
           # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
           # `null`, so null is judged with the rest.
@@ -5121,7 +5120,7 @@ let
         else if winners == [ ] then
           emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
         else if fold != null then
-          (if type ? verify then fold else fold.carrying or fold) loc typeDefs
+          fold loc typeDefs
         # The untyped option with several definitions (`mergeUntyped`, below). One definition is
         # its own value under both folds, so the single-definition case stays on the leaf fold's
         # fast path and pays one length test.
@@ -5234,10 +5233,6 @@ let
           && !(all (d: type.admits d.value) typeDefs)
         then
           refusingOutside (interface.nameOf type) type.admits null loc typeDefs
-        # the refusal value a carrying fold handed up (`mergeDefsCarrying`), thrown at the option, where nixpkgs'
-        # `mergeDefinitions` throws its `headError`; asked only of a fold that states a carrying twin
-        else if (fold ? carrying || type ? __genCarrying) && result ? __genHeadError then
-          throw result.__genHeadError.message
         else
           result;
       prov =
@@ -5858,11 +5853,13 @@ let
   # fold over no definitions through its accessor's empty view (`interface.emptyAccessor`): the
   # child at this position with an empty seed, never the type's own `whenEmpty`, which for a
   # free-standing type is the bridge's root evaluation (item 1).
-  threadedAs = threadedAsWith false;
-  # `carry`: the position is entered through its carrying fold (`mergeDefsCarrying`), so a fold stating a
-  # carrying threaded twin (`mergeDefs.threadedCarrying`) is bound through it, and the record says so
-  # (`__genCarrying`) for the option's step, which throws the refusal value it hands up. A record stating
-  # `verify` judges the fold's value itself, so it is never bound through the twin.
+  threadedAs = threadedAsWith 0;
+  # `carry`: 0; 1, a position a carrying chain reaches (`mergeDefsThreadedCarrying`); 2, an option's step. A `nullOr`
+  # bound with carry > 0 folds its element through the carrying fold, so the element's refusal is handed up as its
+  # value, as nixpkgs' `nullOr` hands its element's `headError` up; at the step it is thrown, where nixpkgs'
+  # `mergeDefinitions` throws it. The fold is `nullOr`'s threaded one written from its record's own `split`, so a
+  # construction carries nothing for it; null, and null beside a value, are the record's own fold's. A record
+  # stating `verify` judges the fold's value itself, so it is never bound through it.
   threadedAsWith =
     carry: ev: type:
     if isAttrs type && type ? mergeDefs.threaded then
@@ -5941,8 +5938,22 @@ let
                 interface.checkedFold type
             )
               (type.mergeDefs.threaded ev)
-          else if carry && !(type ? verify) then
-            (type.mergeDefs.threadedCarrying or type.mergeDefs.threaded) ev
+          else if carry > 0 && !(type ? verify) && (type.mergeDefs.container or null) == "nullOr" then
+            (
+              loc: defs:
+              let
+                elements = type.split loc defs;
+                e = head elements;
+                # `loc`, not `e.loc`: the position adds no step (`types.nix` `nullOr`)
+                r = mergeDefsThreadedCarrying ev loc e.type e.defs;
+              in
+              if elements == [ ] || e.type == null then
+                type.mergeDefs.threaded ev loc defs
+              else if carry == 2 && r ? __genHeadError then
+                throw r.__genHeadError.message
+              else
+                r
+            )
           else
             type.mergeDefs.threaded ev;
         # the record nixpkgs keeps at this position: below a root its fix-up does not rebuild, the one written
@@ -5968,11 +5979,6 @@ let
         {
           inherit mergeDefs whenEmpty;
           inherit (type) verify;
-        }
-      else if carry && type.mergeDefs ? threadedCarrying then
-        {
-          inherit mergeDefs whenEmpty;
-          __genCarrying = true;
         }
       else
         { inherit mergeDefs whenEmpty; }
@@ -6009,11 +6015,11 @@ let
         );
     in
     threadedWith;
-  mergeDefsThreaded = threadedWith false mergeDefs;
+  mergeDefsThreaded = threadedWith 0 mergeDefs;
   # The threaded twin of `mergeDefsCarrying`.
-  mergeDefsThreadedCarrying = threadedWith true mergeDefsCarrying;
+  mergeDefsThreadedCarrying = threadedWith 1 mergeDefsCarrying;
   # The threaded twin of `mergeDefsPartial`: the same accessor rule, folding partially.
-  mergeDefsThreadedPartial = threadedWith false mergeDefsPartial;
+  mergeDefsThreadedPartial = threadedWith 0 mergeDefsPartial;
   # The fold's half of the walk's container-node rule (`keyWalk`): a container `containerAt` holds
   # at an exact container's element (`exactAt`, never the walk's own root), other than an
   # attribute-keyed one (`keyedOverAt`), is read off its node.
@@ -6244,10 +6250,7 @@ let
   # no reader, so a nesting type there folds CALLED, and refuses.
   threadedIn =
     mode: group: type:
-    if mode ? reader && interface.canNest type then
-      threadedAsWith true (evAt mode group) type
-    else
-      type;
+    if mode ? reader && interface.canNest type then threadedAsWith 2 (evAt mode group) type else type;
 
   # ── THE KEY WALK (S1 RULED (ii) for class (b), (iii) for (a)) ──
   # Which positions of an option's value are nested trees, each with the ADDRESSES of the
@@ -11216,7 +11219,6 @@ in
     # options a module set declares. Public (see lib/default.nix).
     declaredOptions
     mergeDefs
-    mergeDefsCarrying
     mergeDefsPublished
     mergeDefsPartial
     # The passes alone, whether a type has a value with no definition, and the freeform definitions as the
@@ -11305,7 +11307,6 @@ in
     nestedTreeAt
     emptyTreeAt
     mergeDefsThreaded
-    mergeDefsThreadedCarrying
     mergeDefsThreadedPartial
     readsMintedNode
     calledNestingRefusal
