@@ -268,6 +268,15 @@
         ./bar-fold.nix
         # hm-bar's and fp-bar's memory budget over planted cgroup trees: a sandboxed check (`checks.bar-budget`).
         ./bar-budget.nix
+        # Verbatim `gen-types` namespaces re-handed on `lib.types`; each is a foreign eval's surface,
+        # so `checks.root-surface` forces the re-export site to WHNF and stops without descending.
+        {
+          gen.ci.rootSurface.foreign = {
+            "types.mkValidator" = "gen-types lib.mkValidator";
+            "types.refinements" = "gen-types lib.refinements";
+            "types.typeWitness" = "gen-types lib.typeWitness";
+          };
+        }
       ];
     };
 }
