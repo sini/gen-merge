@@ -213,6 +213,7 @@
       # gate rather than failing a cell. They are therefore outside this tree by construction, on
       # their own output: `./tests-error.nix`, read by `ci --tests-error` and `checks.tests-error`.
       testModules = ./tests;
+      readRoots = [ ./tests-error ];
       specialArgs = {
         inherit
           genMerge
