@@ -2814,7 +2814,7 @@ let
                   headError = {
                     __genHeadError = bad;
                     message = "${bad}. Definition values: ${
-                      import ./definition-values.nix prelude showOption args.loc args.defs
+                      import ./definition-values.nix prelude showOption args.loc { merged = args.defs; }
                     }";
                   };
                 }
@@ -2907,7 +2907,7 @@ let
         if defs == null then
           ""
         else
-          ". Definition values:${import ./definition-values.nix prelude showOption l defs}"
+          ". Definition values:${import ./definition-values.nix prelude showOption l { merged = defs; }}"
       }";
   # a value through the metadata nixpkgs' merge built for it: a submodule's configuration, a container's elements
   guardedMeta =
@@ -3125,7 +3125,7 @@ let
                   headError = {
                     __genHeadError = message;
                     message = "${message}. Definition values: ${
-                      import ./definition-values.nix prelude showOption args.loc args.defs
+                      import ./definition-values.nix prelude showOption args.loc { merged = args.defs; }
                     }";
                   };
                 };
@@ -3137,7 +3137,7 @@ let
           in
           if refuses defs v then
             throw "gen-merge: option `${showOption loc}': ${message}. Definition values:${
-              import ./definition-values.nix prelude showOption loc defs
+              import ./definition-values.nix prelude showOption loc { merged = defs; }
             }"
           else
             v;
@@ -3847,7 +3847,7 @@ let
                               headError = {
                                 __genHeadError = e;
                                 message = "${e}. Definition values: ${
-                                  import ./definition-values.nix prelude showOption args.loc args.defs
+                                  import ./definition-values.nix prelude showOption args.loc { merged = args.defs; }
                                 }";
                               };
                             };
@@ -3867,7 +3867,7 @@ let
                           v
                         else
                           throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe c}'. TypeError: ${e}. Definition values: ${
-                            import ./definition-values.nix prelude showOption loc defs
+                            import ./definition-values.nix prelude showOption loc { merged = defs; }
                           }";
                     };
               } r
@@ -4828,7 +4828,7 @@ let
                     headError = {
                       __genHeadError = e.message or e;
                       message = "${e.message or e}. Definition values: ${
-                        import ./definition-values.nix prelude showOption args.loc args.defs
+                        import ./definition-values.nix prelude showOption args.loc { merged = args.defs; }
                       }";
                     };
                     value = guardedVerify args.loc args.defs e r.value;
@@ -10426,7 +10426,9 @@ let
                           if (t.mergeDefs.container or null) == "nullOr" && prelude.any (d: d.value == null) defs then
                             judged
                           else
-                            "${judged}. Definition values: ${import ./definition-values.nix prelude showOption loc defs}";
+                            "${judged}. Definition values: ${
+                              import ./definition-values.nix prelude showOption loc { merged = defs; }
+                            }";
                       }
                     else
                       null;

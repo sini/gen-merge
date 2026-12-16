@@ -1644,7 +1644,10 @@ export. It tests the surviving definitions, where nixpkgs' `checkedAndMerged` te
 refuses `` gen-merge: option `<loc>' has definitions `<type>' cannot consume (<files>). Definition values: ``
 (`ci/tests-error.nix` `structural-domain`), then one `` - In `<file>': <value> `` line per rejected
 definition. Every refusal of definitions their type rejects ends in that list, the values printed as
-nixpkgs' `showDefs` prints them, so a value that throws is omitted and one that aborts aborts the refusal
+nixpkgs' `showDefs` prints them, so a value that throws is omitted and one that aborts aborts the refusal.
+Where the type judges the merged value (a `verify` over a fold, a union no member of which takes the set
+whole), the verdict does not say which of several definitions was at fault, and a set or a list among them is
+named by its file alone, so that printing never forces a definition the type accepts
 (`ci/tests-error/definition-values.nix`). The tree type states no `admits` and keeps the module
 reader's refusal.
 
@@ -1754,10 +1757,7 @@ path and, per member, the files whose definitions that member rejected.
 gen-merge: option `x' has definitions no single `either' member accepts
   (`listOf' rejects str.nix; `string' rejects list.nix). Definition values:
 - In `str.nix': "b"
-- In `list.nix':
-    [
-      "a"
-    ]
+- In `list.nix'
 ```
 
 Picking from the first definition instead handed the rest to a member that could not consume them.
