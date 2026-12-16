@@ -284,7 +284,9 @@ let
     else
       throw "gen-merge: option `${showOption loc}' has definitions `${tyName}' cannot consume (${
         concatStringsSep ", " (map (d: toString (d.file or "<def>")) (filter (d: !(inDomain d.value)) defs))
-      })";
+      }). Definition values:${
+        import ./definition-values.nix prelude showOption loc (filter (d: !(inDomain d.value)) defs)
+      }";
 
   # The door's quantifier as the key walk's over-approximated arm (`keyWalk`) reads it: it keys a
   # position only where the door above would let its fold run. The door spells the same quantifier
@@ -938,7 +940,18 @@ let
                           v = c.merge.v2 args;
                           e = verdict v.value;
                         in
-                        if v.headError != null || e == null then v else v // { headError.message = e; };
+                        if v.headError != null || e == null then
+                          v
+                        else
+                          v
+                          // {
+                            headError = {
+                              __reason = e;
+                              message = "${e}. Definition values: ${
+                                import ./definition-values.nix prelude showOption args.loc args.defs
+                              }";
+                            };
+                          };
                     };
                   }
                 else
@@ -955,7 +968,9 @@ let
                       else
                         throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
                           if builtins.isString (c.description or null) then c.description else interface.nameOf c
-                        }'. TypeError: ${e}";
+                        }'. TypeError: ${e}. Definition values: ${
+                          import ./definition-values.nix prelude showOption loc defs
+                        }";
                   }
               else
                 o.type;
@@ -4734,7 +4749,9 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude showOption loc typeDefs
+              }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
         # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -4842,10 +4859,14 @@ let
             result
           else if carry then
             {
-              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}";
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude showOption loc typeDefs
+              }";
             }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+              import ./definition-values.nix prelude showOption loc typeDefs
+            }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
       # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -4936,10 +4957,14 @@ let
             result
           else if carry then
             {
-              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}";
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude showOption loc typeDefs
+              }";
             }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+              import ./definition-values.nix prelude showOption loc typeDefs
+            }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
       # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -5197,7 +5222,9 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude showOption loc typeDefs
+              }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
         # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -5280,7 +5307,9 @@ let
           # itself cannot read this branch without costing a thunk on every verified leaf.
           (
             if type ? verify && type.verify result.value != null then
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}. Definition values:${
+                import ./definition-values.nix prelude showOption loc typeDefs
+              }"
             else
               result.value
           )

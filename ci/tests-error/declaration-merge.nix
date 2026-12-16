@@ -114,7 +114,7 @@ in
         ];
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `o' is not of type `tally', in `a\\.nix': expected type 'tally' but value \"a\" is of type 'string'$";
+          msg = "^gen-merge: a definition for option `o' is not of type `tally'\\. Definition values:\n- In `a\\.nix': \"a\"\nexpected type 'tally' but value \"a\" is of type 'string'$";
         };
       };
       test-a-merge-whose-location-application-is-no-function-is-refused = {
@@ -413,7 +413,7 @@ in
       };
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions `attrs' cannot consume \\(a\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions `attrs' cannot consume \\(a\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # THE SAME INPUT ONE TYPE OVER REFUSES THE SAME WAY. `attrsOf` once indexed the definition by
@@ -433,7 +433,7 @@ in
       };
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions `attrsOf' cannot consume \\(a\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions `attrsOf' cannot consume \\(a\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # A SURVIVING SAME-KEY DISAGREEMENT IS AN UNRESOLVED AMBIGUITY, NOT AN OVERRIDE (ADR-0029): the
@@ -603,7 +603,7 @@ in
       };
       refuses = files: {
         type = "ThrownError";
-        msg = "^gen-merge: option `users.u0' has definitions `submodule' cannot consume \\(${files}\\)$";
+        msg = "^gen-merge: option `users.u0' has definitions `submodule' cannot consume \\(${files}\\)[.] Definition values:\n- In `";
       };
     in
     {
@@ -655,7 +655,7 @@ in
       };
       refuses = o: ty: file: {
         type = "ThrownError";
-        msg = "^gen-merge: option `${o}' has definitions `${ty}' cannot consume \\(${file}\\)$";
+        msg = "^gen-merge: option `${o}' has definitions `${ty}' cannot consume \\(${file}\\)[.] Definition values:\n- In `";
       };
       sub = t.submodule {
         options.a = gm.mkOption {

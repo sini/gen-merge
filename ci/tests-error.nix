@@ -28,6 +28,7 @@
     ./tests-error/carriage-and-verify.nix
     ./tests-error/declaration-merge.nix
     ./tests-error/default-merge-and-redeclaration.nix
+    ./tests-error/definition-values.nix
     ./tests-error/doors.nix
     ./tests-error/eval-and-submodules.nix
     ./tests-error/foreign-checks.nix

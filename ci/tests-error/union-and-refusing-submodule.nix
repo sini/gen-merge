@@ -77,7 +77,7 @@ in
       ) null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`listOf' rejects str\\.nix; `string' rejects list\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`listOf' rejects str\\.nix; `string' rejects list\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # `nullOr` over null BESIDE a value refuses by name, as nixpkgs' `nullOr` head-errors for it,
@@ -130,7 +130,7 @@ in
           null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`int' rejects b\\.nix; `string' rejects a\\.nix; `bool' rejects b\\.nix, a\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`int' rejects b\\.nix; `string' rejects a\\.nix; `bool' rejects b\\.nix, a\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # A member whose HEAD JUDGEMENT refuses is walked into through its judgement,
@@ -153,7 +153,7 @@ in
           null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`int' rejects b\\.nix; `string' rejects a\\.nix; `bool' rejects b\\.nix, a\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`int' rejects b\\.nix; `string' rejects a\\.nix; `bool' rejects b\\.nix, a\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # Null beside a value: the `nullOr` member's own judgement is the text.
@@ -174,7 +174,7 @@ in
           null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`nullOr' takes null beside a value \\(b\\.nix, a\\.nix\\); `bool' rejects b\\.nix, a\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`nullOr' takes null beside a value \\(b\\.nix, a\\.nix\\); `bool' rejects b\\.nix, a\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # A refined `either` (nixpkgs' `addCheck`, which keeps the key and `choose`) whose own choice
@@ -197,7 +197,7 @@ in
           null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`either' rejects a\\.nix; `bool' rejects a\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`either' rejects a\\.nix; `bool' rejects a\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # EVERY offending definition is named, not the pair a dispatch happened to be holding. Two
@@ -231,7 +231,7 @@ in
       ) null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`listOf' rejects three\\.nix; `string' rejects two\\.nix, one\\.nix\\)$";
+        msg = "^gen-merge: option `x' has definitions no single `either' member accepts \\(`listOf' rejects three\\.nix; `string' rejects two\\.nix, one\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # The path is the FULL option path. A union sitting under a nested option is where a message
@@ -253,7 +253,7 @@ in
       ) null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: option `rack\\.slot' has definitions no single `either' member accepts \\(`listOf' rejects str\\.nix; `string' rejects list\\.nix\\)$";
+        msg = "^gen-merge: option `rack\\.slot' has definitions no single `either' member accepts \\(`listOf' rejects str\\.nix; `string' rejects list\\.nix\\)[.] Definition values:\n- In `";
       };
     };
     # LIVE CONTROLS, same run, same skeleton — and a run in which these do not pass says nothing
