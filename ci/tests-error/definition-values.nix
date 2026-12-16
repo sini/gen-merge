@@ -99,14 +99,20 @@ in
             (at "b.nix" "y")
           ])
           "gen-merge: a definition for option `o' is not of the expected type: never. Definition values:\n- In `b.nix'\n- In `a.nix'";
-      # a gen leaf merges by agreement, so each of several equals the value it rejects, and each prints
-      test-a-gen-leaf-rejecting-agreed-scalars-prints-each =
+      test-a-gen-leaf-rejecting-agreed-scalars-names-the-files =
         refused
           (inGen t.str [
             (at "a.nix" 3)
             (at "b.nix" 3)
           ])
-          "gen-merge: a definition for option `o' is not of the expected type: expected type 'string' but value 3 is of type 'int'. Definition values:\n- In `b.nix': 3\n- In `a.nix': 3";
+          "gen-merge: a definition for option `o' is not of the expected type: expected type 'string' but value 3 is of type 'int'. Definition values:\n- In `b.nix'\n- In `a.nix'";
+      # a string is quoted as `toJSON` quotes it
+      test-a-string-prints-escaped =
+        refused
+          (inGen nixpkgsLib.types.int [
+            (at "a.nix" "q\" b\\ n\n t\t e${builtins.fromJSON ''"\u001b"''} \${x} é")
+          ])
+          "gen-merge: a definition for option `o' is not of type `signed integer'. Definition values:\n- In `a.nix': \"q\\\" b\\\\ n\\n t\\t e\\u001b \${x} é\"";
       # a union names each of several, and prints a sole one
       test-a-union-never-prints-a-definition-a-member-takes =
         refused

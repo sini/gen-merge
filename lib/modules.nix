@@ -4729,7 +4729,7 @@ let
               result
             else
               throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+                import ./definition-values.nix prelude { merged = typeDefs; }
               }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
@@ -4839,12 +4839,12 @@ let
           else if carry then
             {
               __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+                import ./definition-values.nix prelude { merged = typeDefs; }
               }";
             }
           else
             throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-              import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+              import ./definition-values.nix prelude { merged = typeDefs; }
             }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
@@ -4937,12 +4937,12 @@ let
           else if carry then
             {
               __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+                import ./definition-values.nix prelude { merged = typeDefs; }
               }";
             }
           else
             throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-              import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+              import ./definition-values.nix prelude { merged = typeDefs; }
             }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
@@ -5202,7 +5202,7 @@ let
               result
             else
               throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+                import ./definition-values.nix prelude { merged = typeDefs; }
               }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a

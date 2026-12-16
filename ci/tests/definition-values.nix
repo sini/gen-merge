@@ -25,6 +25,8 @@ let
     name = "whole";
     merge = _: _: "whole";
   };
+  # the first byte of a two-byte character
+  notUtf8 = builtins.substring 0 1 "é";
   # each definition passes the inner union alone and the two together do not, so the choice moves on to `whole`
   unprintable = [
     { v = abort "printed"; }
@@ -54,6 +56,54 @@ in
         expected = c.good;
       };
     }) cases
+    # nor is a string that is not UTF-8 a reason to abort, which `toJSON` does on one
+    //
+      lib.mapAttrs'
+        (name: c: {
+          name = "test-${name}-refusal-is-caught";
+          value = {
+            expr = (builtins.tryEval (read c.type c.defs)).success;
+            expected = false;
+          };
+        })
+        {
+          non-utf8-at-a-nixpkgs-leaf = {
+            type = n.int;
+            defs = [ notUtf8 ];
+          };
+          non-utf8-at-a-gen-leaf = {
+            type = t.int;
+            defs = [ notUtf8 ];
+          };
+          non-utf8-at-a-container = {
+            type = t.listOf t.int;
+            defs = [ notUtf8 ];
+          };
+          non-utf8-conflict = {
+            type = t.str;
+            defs = [
+              notUtf8
+              "x"
+            ];
+          };
+          # the merged value is refused unread, so the agreement test never read the definitions either
+          always-rejecting-verify-beside-an-unread-definition = {
+            type = t.typedef' "never" (_: "never");
+            defs = [
+              (nixpkgsLib.mkBefore 1)
+              (nixpkgsLib.mkAfter (abort "read"))
+            ];
+          };
+          file-that-is-no-string = {
+            type = t.str;
+            defs = [
+              (nixpkgsLib.mkDefinition {
+                file = { };
+                value = 3;
+              })
+            ];
+          };
+        }
     # a caller catching the refusal of a merged value reads a refusal, though an accepted definition aborts when printed
     //
       lib.mapAttrs'

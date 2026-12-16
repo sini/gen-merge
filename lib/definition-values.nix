@@ -3,7 +3,9 @@
 #
 # BUILDING THE TEXT NEVER READS A VALUE FURTHER THAN THE REFUSAL HAD: an abort in it could not be caught, where the
 # refusal can (ADR-0025 item 1). So a scalar prints and anything holding more is named by its kind. A LIST is named
-# here and never handed to the shared renderer, whose string-list arm reads every element.
+# here and never handed to the shared renderer, whose string-list arm reads every element, and a STRING is quoted here
+# as `toJSON` quotes it, which aborts on one that is not UTF-8. A file name is any value a module states, so one
+# `toString` would abort on is named by its kind too.
 #
 # `listed` is the definitions the refusal read and found at fault, or `{ merged; rejects ?; }` where its verdict was
 # over all of `merged` together: it may have read none of them, and no one of several is known to be at fault, so
@@ -14,9 +16,43 @@
 prelude: listed:
 let
   defs = listed.merged or listed;
-  named = d: "\n- In `${toString (d.file or "<unknown-file>")}'";
-  valued =
-    d: "${named d}: ${if builtins.isList d.value then "<a list>" else prelude.renderValue d.value}";
+  # `toJSON`'s escapes, the short forms first, for `"`, `\` and U+0001 to U+001F
+  escapes =
+    map (c: "\\${c}") [
+      "\""
+      "\\"
+      "b"
+      "f"
+      "n"
+      "r"
+      "t"
+    ]
+    ++ prelude.genList (
+      i:
+      "\\u00${toString ((i + 1) / 16)}${
+        builtins.substring ((i + 1) - (i + 1) / 16 * 16) 1 "0123456789abcdef"
+      }"
+    ) 31;
+  quoted =
+    s: "\"${builtins.replaceStrings (map (e: builtins.fromJSON "\"${e}\"") escapes) escapes s}\"";
+  value =
+    v:
+    if builtins.isString v then
+      quoted v
+    else if builtins.isList v then
+      "<a list>"
+    else
+      prelude.renderValue v;
+  file =
+    f:
+    if
+      builtins.isList f || builtins.isFunction f || builtins.isAttrs f && !(f ? outPath || f ? __toString)
+    then
+      value f
+    else
+      toString f;
+  named = d: "\n- In `${file (d.file or "<unknown-file>")}'";
+  valued = d: "${named d}: ${value d.value}";
   fromRejected =
     ds:
     if listed.rejects (builtins.head ds) then
