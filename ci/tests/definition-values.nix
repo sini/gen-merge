@@ -29,6 +29,20 @@ let
     { v = abort "printed"; }
     "s"
   ];
+  # nixpkgs' union asks a `verify` copy for membership, which folds the definition under a made-up path and file and
+  # catches the refusal: what leaf `a` rejects is not printed there, and the last member serves the definition
+  asked =
+    definition:
+    read (n.oneOf [
+      (t.defineType (
+        t.submodule { options.a = gm.mkOption { type = t.int; }; }
+        // {
+          verify = v: if v.a == 20 then "a must not be 20" else null;
+        }
+      ))
+      n.int
+      whole
+    ]) [ definition ];
 in
 {
   flake.tests.definition-values =
@@ -44,24 +58,38 @@ in
         expr = read (t.either (n.nullOr (t.either (t.attrsOf t.raw) t.str)) whole) unprintable;
         expected = "whole";
       };
-      # nixpkgs' union asks a `verify` copy for membership, which folds the definition under a made-up file and catches
-      # the refusal: the value `a` rejects is not printed there, and the last member serves the definition
       test-a-membership-test-never-prints-the-definition = {
-        expr =
-          let
-            copy = t.defineType (
-              t.submodule { options.a = gm.mkOption { type = t.int; }; }
-              // {
-                verify = v: if v.a == 20 then "a must not be 20" else null;
-              }
-            );
-          in
-          read (n.oneOf [
-            copy
-            n.int
-            whole
-          ]) [ { a.v = abort "printed"; } ];
+        expr = asked { a.v = abort "printed"; };
         expected = "whole";
+      };
+      # a path or function definition files its contents under the module's real name, below the made-up option path
+      test-a-membership-test-never-prints-a-path-definition = {
+        expr = asked ./_fixtures/definition-values-unprintable.nix;
+        expected = "whole";
+      };
+      test-a-membership-test-never-prints-a-definition-naming-its-file = {
+        expr = asked (_: {
+          _file = "real.nix";
+          a.v = abort "printed";
+        });
+        expected = "whole";
+      };
+      test-a-membership-test-never-prints-an-imported-definition = {
+        expr = asked (_: {
+          imports = [
+            {
+              _file = "real.nix";
+              a.v = abort "printed";
+            }
+          ];
+        });
+        expected = "whole";
+      };
+      test-control-a-path-definition-the-copy-takes-is-served-by-it = {
+        expr = asked ./_fixtures/definition-values-printable.nix;
+        expected = {
+          a = 1;
+        };
       };
       test-nixpkgs-union-choosing-past-a-member-never-prints-the-definitions = {
         expr =

@@ -17,8 +17,9 @@ let
       else
         showOption [ s ];
   };
-  # A membership test folds a definition it makes up under one of these files and catches the refusal: no
-  # reader sees that text, and printing the value could abort the test.
+  # A membership test folds a definition it makes up, at one of these names as both option path and file, and
+  # catches the refusal: no reader sees that text, and printing the value could abort the test. The path is
+  # read too, since a path or function definition files its own contents under the module's real name.
   synthetic = [
     "<base>"
     "<stock>"
@@ -31,8 +32,8 @@ builtins.addErrorContext
     builtins.concatStringsSep "" (
       map (
         d:
-        if builtins.elem (d.file or null) synthetic then
-          "\n- In `${d.file}'"
+        if builtins.any (n: builtins.elem n synthetic) (loc ++ [ (d.file or null) ]) then
+          "\n- In `${toString (d.file or "<unknown-file>")}'"
         else
           builtins.addErrorContext "while evaluating a definition from `${toString (d.file or "<unknown-file>")}'" (
             text.showDef d
