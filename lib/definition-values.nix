@@ -9,6 +9,8 @@
 # over all of `merged` together: it may have read none of them, and no one of several is known to be at fault, so
 # each is named by its file alone. `rejects` is a check the refusal asked of each in turn, stopping at the first
 # rejected: that one prints, those before it were accepted and are left out, and those after it were never asked.
+# A sole definition is the one at fault and prints, the one value the text may be first to read: where the type's own
+# merge never read it (a `merge` ignoring its definitions), one that aborts when read aborts the refusal.
 prelude: listed:
 let
   defs = listed.merged or listed;
