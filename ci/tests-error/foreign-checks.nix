@@ -237,14 +237,14 @@ in
             expr = beside vInt (bad "x");
             expectedError = {
               type = "ThrownError";
-              msg = "^gen-merge: a definition for option `p' is not of type `signed integer'[.] TypeError: Definition values: \n- In `bad[.]nix': \"x\"$";
+              msg = "^gen-merge: a definition for option `p' is not of type `signed integer'[.] TypeError: Definition values: ?\n- In `bad[.]nix': \"x\"$";
             };
           };
           test-a-verify-copy-beside-its-base-names-its-reason-in-its-domain = {
             expr = beside vInt (bad 5);
             expectedError = {
               type = "ThrownError";
-              msg = "^gen-merge: a definition for option `p' is not of type `signed integer'[.] TypeError: greater than 3[.] Definition values: \n- In `bad[.]nix':[^`]*$";
+              msg = "^gen-merge: a definition for option `p' is not of type `signed integer'[.] TypeError: greater than 3[.] Definition values: ?\n- In `bad[.]nix':[^`]*$";
             };
           };
           test-a-verify-copy-names-its-reason-in-its-domain = {
