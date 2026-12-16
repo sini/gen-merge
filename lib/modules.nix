@@ -926,7 +926,6 @@ let
                           v
                           // {
                             headError = {
-                              __genHeadError = e;
                               message = "${e}. Definition values: ${
                                 import ./definition-values.nix prelude { merged = args.defs; }
                               }";

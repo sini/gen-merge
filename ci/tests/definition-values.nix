@@ -131,6 +131,11 @@ in
           a = 1;
         };
       };
+      # nixpkgs' own `headError` text prints the definitions whole, so a choice asks only whether there is one
+      test-a-union-choosing-past-a-nixpkgs-member-never-reads-its-text = {
+        expr = read (t.either (n.nullOr (n.either (n.attrsOf n.raw) n.str)) whole) unprintable;
+        expected = "whole";
+      };
       test-nixpkgs-union-choosing-past-a-member-never-prints-the-definitions = {
         expr =
           (nixpkgsLib.evalModules {

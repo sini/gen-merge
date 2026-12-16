@@ -2589,22 +2589,22 @@ let
                 rejects = filter (d: !(isValid a d.value)) defs;
               in
               if a ? mergeDefs.headJudge && judged != null then
-                judged
+                judged.message or judged
               else if rejects != [ ] then
                 "`${nameOf a}' rejects ${concatStringsSep ", " (map (d: toString (d.file or "<def>")) rejects)}"
               else
-                "`${nameOf a}' refuses them whole: ${judged}"
+                "`${nameOf a}' refuses them whole: ${judged.message or judged}"
             }; ${
               let
                 judged = interface.importedHeadJudge b loc defs;
                 rejects = filter (d: !(isValid b d.value)) defs;
               in
               if b ? mergeDefs.headJudge && judged != null then
-                judged
+                judged.message or judged
               else if rejects != [ ] then
                 "`${nameOf b}' rejects ${concatStringsSep ", " (map (d: toString (d.file or "<def>")) rejects)}"
               else
-                "`${nameOf b}' refuses them whole: ${judged}"
+                "`${nameOf b}' refuses them whole: ${judged.message or judged}"
             }";
           called = foldWith (
             if interface.owesThroughForeign a || interface.owesThroughForeign b then homedFold else mergeDefs
@@ -2979,7 +2979,7 @@ let
                 else if !(all (d: isValid type d.value) defs) then
                   refusalAt loc (outsideOf type (head (filter (d: !(isValid type d.value)) defs)))
                 else if interface.importedHeadJudge type loc defs != null then
-                  refusalAt loc (interface.importedHeadJudge type loc defs)
+                  refusalAt loc ((j: j.message or j) (interface.importedHeadJudge type loc defs))
                 else if type ? split then
                   firstRefusal (
                     map (

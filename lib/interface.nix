@@ -1261,8 +1261,9 @@ let
   # constructors), a foreign v2 type answers through its own `headError`, and any other type judges
   # no further than its definitions one by one.
   #
-  # A `headError` over a merged value carries its reason apart from the listed definitions (`__genHeadError`): a union
-  # reads it to move on to the next member, so a served definition would pay for the list.
+  # A `headError` answers as the record it is, its `message` unread: a union only asks whether a member refuses, on a
+  # path that may serve, and the text is built where a refusal interpolates it (`judged.message or judged`, a judgement
+  # being otherwise a string or a `verify`'s lazy record).
   #
   # Staged by binding time: every arm tests the type alone, so the reader takes `t` and returns the judge. A caller's
   # `importedHeadJudge t loc defs` then applies it in one call, and where the judge is the member's own
@@ -1291,7 +1292,7 @@ let
         if t ? mergeDefs.headJudge && t.mergeDefs.headJudge loc defs != null then
           t.mergeDefs.headJudge loc defs
         else if r.headError != null then
-          r.headError.__genHeadError or r.headError.message or "a definition is not of the member's type"
+          (if r.headError ? message then r.headError else "a definition is not of the member's type")
         else
           t.verify r.value
       )
@@ -1306,7 +1307,7 @@ let
           value,
           valueMeta,
         }:
-        headError.__genHeadError or headError.message or null
+        if headError ? message then headError else null
       )
         (t.merge.v2 { inherit loc defs; })
     else
@@ -2814,7 +2815,6 @@ let
                 r
                 // {
                   headError = {
-                    __genHeadError = bad;
                     message = "${bad}. Definition values: ${
                       import ./definition-values.nix prelude { merged = args.defs; }
                     }";
@@ -3125,7 +3125,6 @@ let
                 v
                 // {
                   headError = {
-                    __genHeadError = message;
                     message = "${message}. Definition values: ${
                       import ./definition-values.nix prelude { merged = args.defs; }
                     }";
@@ -3851,7 +3850,6 @@ let
                             v
                             // {
                               headError = {
-                                __genHeadError = e;
                                 message = "${e}. Definition values: ${
                                   import ./definition-values.nix prelude { merged = args.defs; }
                                 }";
@@ -4832,7 +4830,6 @@ let
                   // {
                     # nixpkgs' protocol states `headError.message` a string; `verify`'s reason may be a lazy record
                     headError = {
-                      __genHeadError = e;
                       message = "${e.message or e}. Definition values: ${
                         import ./definition-values.nix prelude { merged = args.defs; }
                       }";
@@ -10426,6 +10423,8 @@ let
                       {
                         message = "Definition values: ${import ./definition-values.nix prelude bad}";
                       }
+                    else if judged ? message then
+                      judged
                     else if t ? mergeDefs.headJudge && judged != null then
                       { message = judged; }
                     else
