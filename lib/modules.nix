@@ -162,7 +162,17 @@ let
   showConflict =
     loc: defs:
     "gen-merge: the option `${showOption loc}' has conflicting definitions:"
-    + import ./definition-values.nix prelude defs;
+    + (
+      # inside a membership test, what the refusal read before it shared the printer (`interface.importedHeadJudge`)
+      if loc != [ ] && head loc == "<definition>" then
+        concatStringsSep "" (
+          map (
+            d: showDefLine d ": ${(v: if isList v then "<a list>" else prelude.renderValue v) d.value}"
+          ) defs
+        )
+      else
+        import ./definition-values.nix prelude defs
+    );
 
   # The definition the undeclared-option refusal names: nixpkgs takes `head merged.unmatchedDefns`
   # (modules.nix), which is NAME-SORTED per level across a level's own undeclared keys and its
@@ -264,8 +274,13 @@ let
     else
       throw "gen-merge: option `${showOption loc}' has definitions `${tyName}' cannot consume (${
         concatStringsSep ", " (map (d: toString (d.file or "<def>")) (filter (d: !(inDomain d.value)) defs))
-      }). Definition values:${
-        import ./definition-values.nix prelude (filter (d: !(inDomain d.value)) defs)
+      })${
+        if loc != [ ] && head loc == "<definition>" then
+          ""
+        else
+          ". Definition values:${
+            import ./definition-values.nix prelude (filter (d: !(inDomain d.value)) defs)
+          }"
       }";
 
   # The door's quantifier as the key walk's over-approximated arm (`keyWalk`) reads it: it keys a
@@ -925,11 +940,15 @@ let
                         else
                           v
                           // {
-                            headError = {
-                              message = "${e}. Definition values: ${
-                                import ./definition-values.nix prelude { merged = args.defs; }
-                              }";
-                            };
+                            headError =
+                              if args.loc != [ ] && head args.loc == "<definition>" then
+                                { message = e; }
+                              else
+                                {
+                                  message = "${e}. Definition values: ${
+                                    import ./definition-values.nix prelude { merged = args.defs; }
+                                  }";
+                                };
                           };
                     };
                   }
@@ -947,8 +966,11 @@ let
                       else
                         throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
                           if builtins.isString (c.description or null) then c.description else interface.nameOf c
-                        }'. TypeError: ${e}. Definition values: ${
-                          import ./definition-values.nix prelude { merged = defs; }
+                        }'. TypeError: ${e}${
+                          if loc != [ ] && head loc == "<definition>" then
+                            ""
+                          else
+                            ". Definition values: ${import ./definition-values.nix prelude { merged = defs; }}"
                         }";
                   }
               else
@@ -4728,8 +4750,11 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude { merged = typeDefs; }
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}${
+                if loc != [ ] && head loc == "<definition>" then
+                  ""
+                else
+                  ". Definition values:${import ./definition-values.nix prelude { merged = typeDefs; }}"
               }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
@@ -4838,13 +4863,19 @@ let
             result
           else if carry then
             {
-              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude { merged = typeDefs; }
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}${
+                if loc != [ ] && head loc == "<definition>" then
+                  ""
+                else
+                  ". Definition values:${import ./definition-values.nix prelude { merged = typeDefs; }}"
               }";
             }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-              import ./definition-values.nix prelude { merged = typeDefs; }
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}${
+              if loc != [ ] && head loc == "<definition>" then
+                ""
+              else
+                ". Definition values:${import ./definition-values.nix prelude { merged = typeDefs; }}"
             }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
@@ -4936,13 +4967,19 @@ let
             result
           else if carry then
             {
-              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude { merged = typeDefs; }
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}${
+                if loc != [ ] && head loc == "<definition>" then
+                  ""
+                else
+                  ". Definition values:${import ./definition-values.nix prelude { merged = typeDefs; }}"
               }";
             }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-              import ./definition-values.nix prelude { merged = typeDefs; }
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}${
+              if loc != [ ] && head loc == "<definition>" then
+                ""
+              else
+                ". Definition values:${import ./definition-values.nix prelude { merged = typeDefs; }}"
             }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
@@ -5201,8 +5238,11 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
-                import ./definition-values.nix prelude { merged = typeDefs; }
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}${
+                if loc != [ ] && head loc == "<definition>" then
+                  ""
+                else
+                  ". Definition values:${import ./definition-values.nix prelude { merged = typeDefs; }}"
               }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
@@ -5286,8 +5326,11 @@ let
           # itself cannot read this branch without costing a thunk on every verified leaf.
           (
             if type ? verify && type.verify result.value != null then
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}. Definition values:${
-                import ./definition-values.nix prelude { merged = typeDefs; }
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}${
+                if loc != [ ] && head loc == "<definition>" then
+                  ""
+                else
+                  ". Definition values:${import ./definition-values.nix prelude { merged = typeDefs; }}"
               }"
             else
               result.value

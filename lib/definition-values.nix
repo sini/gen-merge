@@ -13,9 +13,7 @@
 # rejected: that one prints, those before it were accepted and are left out, and those after it were never asked.
 # A sole definition is the one at fault and prints, the one value the text may be first to read: where the type's own
 # merge never read it (a `merge` ignoring its definitions), one that aborts when read aborts the refusal.
-prelude: listed:
 let
-  defs = listed.merged or listed;
   # `toJSON`'s escapes, the short forms first, for `"`, `\` and U+0001 to U+001F
   escapes =
     map (c: "\\${c}") [
@@ -27,14 +25,18 @@ let
       "r"
       "t"
     ]
-    ++ prelude.genList (
+    ++ builtins.genList (
       i:
       "\\u00${toString ((i + 1) / 16)}${
         builtins.substring ((i + 1) - (i + 1) / 16 * 16) 1 "0123456789abcdef"
       }"
     ) 31;
-  quoted =
-    s: "\"${builtins.replaceStrings (map (e: builtins.fromJSON "\"${e}\"") escapes) escapes s}\"";
+  characters = map (e: builtins.fromJSON "\"${e}\"") escapes;
+in
+prelude: listed:
+let
+  defs = listed.merged or listed;
+  quoted = s: "\"${builtins.replaceStrings characters escapes s}\"";
   value =
     v:
     if builtins.isString v then

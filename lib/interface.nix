@@ -913,9 +913,12 @@ let
           e = t.verify v;
         in
         if bad != [ ] then
-          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. Definition values:${
-            import ./definition-values.nix prelude bad
-          }\n${t.verify (head bad).value}"
+          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'${
+            if loc != [ ] && head loc == "<definition>" then
+              ", in `${(head bad).file}': "
+            else
+              ". Definition values:${import ./definition-values.nix prelude bad}\n"
+          }${t.verify (head bad).value}"
         # a functor is a function here: a caller's fold is called, never classified (gen-prelude's reader)
         else if !(prelude.isFunction m) then
           throw "gen-merge: the option `${showOption loc}' has a type `${describe t}' whose `merge', applied to the location, is of type `${builtins.typeOf m}', not a function of the definitions"
@@ -1187,12 +1190,18 @@ let
       && t.__meetJoin.check == t.__meetJoin._checkWitness
       && t.__meetJoin.verify (head bad).value != null
     then
-      throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}. Definition values:${
-        import ./definition-values.nix prelude bad
+      throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}${
+        if loc != [ ] && head loc == "<definition>" then
+          ""
+        else
+          ". Definition values:${import ./definition-values.nix prelude bad}"
       }"
     else
-      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. Definition values:${
-        import ./definition-values.nix prelude bad
+      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'${
+        if loc != [ ] && head loc == "<definition>" then
+          ", in ${concatStringsSep ", " (map (d: "`${d.file}'") bad)}"
+        else
+          ". Definition values:${import ./definition-values.nix prelude bad}"
       }";
 
   # ── A CHECK A FOREIGN WRAPPER STATED OVER A GEN RECORD ─────────────────────────
@@ -1260,6 +1269,10 @@ let
   # check: a gen record states it beside its fold (`mergeDefs.headJudge`, published by the union
   # constructors), a foreign v2 type answers through its own `headError`, and any other type judges
   # no further than its definitions one by one.
+  #
+  # A MEMBERSHIP TEST folds a definition it makes up at the option path `[ "<definition>" ]` and catches the refusal, on a
+  # path that may serve. Its text would be the first to read a value or a file name, so inside one a refusal says its
+  # sentence and lists nothing: each site tests the path's head, spelled inline since a call there is paid per refusal.
   #
   # A `headError` answers as the record it is, its `message` unread: a union only asks whether a member refuses, on a
   # path that may serve, and the text is built where a refusal interpolates it (`judged.message or judged`, a judgement
@@ -2731,11 +2744,16 @@ let
     else if prelude.all (d: c.check d.value) defs then
       c.merge l defs
     else
-      throw "gen-merge: a definition for option `${showOption l}' is not of the expected type `${nameOf ty}'. Definition values:${
-        import ./definition-values.nix prelude {
-          merged = defs;
-          rejects = d: !(c.check d.value);
-        }
+      throw "gen-merge: a definition for option `${showOption l}' is not of the expected type `${nameOf ty}'${
+        if l != [ ] && head l == "<definition>" then
+          ""
+        else
+          ". Definition values:${
+            import ./definition-values.nix prelude {
+              merged = defs;
+              rejects = d: !(c.check d.value);
+            }
+          }"
       }";
   # A type completed along its frontier only, lazily: a copy completed (`completedElement`'s copy arm, which walks
   # nothing), a stock submodule guarded, an `either` and a `coercedTo` kept and their value guarded through the member
@@ -2814,11 +2832,15 @@ let
               if r.headError == null && bad != null then
                 r
                 // {
-                  headError = {
-                    message = "${bad}. Definition values: ${
-                      import ./definition-values.nix prelude { merged = args.defs; }
-                    }";
-                  };
+                  headError =
+                    if args.loc != [ ] && head args.loc == "<definition>" then
+                      { message = bad; }
+                    else
+                      {
+                        message = "${bad}. Definition values: ${
+                          import ./definition-values.nix prelude { merged = args.defs; }
+                        }";
+                      };
                 }
               else
                 r;
@@ -2906,7 +2928,7 @@ let
       v
     else
       throw "gen-merge: a definition for option `${showOption l}' is not of the expected type: ${e}${
-        if defs == null then
+        if defs == null || l != [ ] && head l == "<definition>" then
           ""
         else
           ". Definition values:${import ./definition-values.nix prelude { merged = defs; }}"
@@ -3124,11 +3146,15 @@ let
               else
                 v
                 // {
-                  headError = {
-                    message = "${message}. Definition values: ${
-                      import ./definition-values.nix prelude { merged = args.defs; }
-                    }";
-                  };
+                  headError =
+                    if args.loc != [ ] && head args.loc == "<definition>" then
+                      { message = message; }
+                    else
+                      {
+                        message = "${message}. Definition values: ${
+                          import ./definition-values.nix prelude { merged = args.defs; }
+                        }";
+                      };
                 };
           }
         else
@@ -3137,8 +3163,11 @@ let
             v = r.merge loc defs;
           in
           if refuses defs v then
-            throw "gen-merge: option `${showOption loc}': ${message}. Definition values:${
-              import ./definition-values.nix prelude { merged = defs; }
+            throw "gen-merge: option `${showOption loc}': ${message}${
+              if loc != [ ] && head loc == "<definition>" then
+                ""
+              else
+                ". Definition values:${import ./definition-values.nix prelude { merged = defs; }}"
             }"
           else
             v;
@@ -3572,14 +3601,18 @@ let
               else
                 v
                 // {
-                  headError = {
-                    message = "a definition is rejected by the check of a declaration of this option. Definition values: ${
-                      import ./definition-values.nix prelude {
-                        merged = args.defs;
-                        rejects = d: !(holds d.value);
-                      }
-                    }";
-                  };
+                  headError =
+                    if args.loc != [ ] && head args.loc == "<definition>" then
+                      { message = "a definition is rejected by the check of a declaration of this option"; }
+                    else
+                      {
+                        message = "a definition is rejected by the check of a declaration of this option. Definition values: ${
+                          import ./definition-values.nix prelude {
+                            merged = args.defs;
+                            rejects = d: !(holds d.value);
+                          }
+                        }";
+                      };
                 };
           };
         }
@@ -3632,14 +3665,18 @@ let
                     else
                       v
                       // {
-                        headError = {
-                          message = "a definition is rejected by the check of a declaration of this option. Definition values: ${
-                            import ./definition-values.nix prelude {
-                              merged = args.defs;
-                              rejects = d: !(holds d.value);
-                            }
-                          }";
-                        };
+                        headError =
+                          if args.loc != [ ] && head args.loc == "<definition>" then
+                            { message = "a definition is rejected by the check of a declaration of this option"; }
+                          else
+                            {
+                              message = "a definition is rejected by the check of a declaration of this option. Definition values: ${
+                                import ./definition-values.nix prelude {
+                                  merged = args.defs;
+                                  rejects = d: !(holds d.value);
+                                }
+                              }";
+                            };
                       };
                 };
               in
@@ -3849,11 +3886,15 @@ let
                           else
                             v
                             // {
-                              headError = {
-                                message = "${e}. Definition values: ${
-                                  import ./definition-values.nix prelude { merged = args.defs; }
-                                }";
-                              };
+                              headError =
+                                if args.loc != [ ] && head args.loc == "<definition>" then
+                                  { message = e; }
+                                else
+                                  {
+                                    message = "${e}. Definition values: ${
+                                      import ./definition-values.nix prelude { merged = args.defs; }
+                                    }";
+                                  };
                             };
                       };
                     }
@@ -3870,8 +3911,11 @@ let
                         if e == null then
                           v
                         else
-                          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe c}'. TypeError: ${e}. Definition values: ${
-                            import ./definition-values.nix prelude { merged = defs; }
+                          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe c}'. TypeError: ${e}${
+                            if loc != [ ] && head loc == "<definition>" then
+                              ""
+                            else
+                              ". Definition values: ${import ./definition-values.nix prelude { merged = defs; }}"
                           }";
                     };
               } r
@@ -4348,10 +4392,10 @@ let
                       (
                         if adHocChecked b then
                           (b.merge.v2 {
-                            loc = [ "<base>" ];
+                            loc = [ "<definition>" ];
                             defs = [
                               {
-                                file = "<base>";
+                                file = "<definition>";
                                 value = v;
                               }
                             ];
@@ -4365,10 +4409,10 @@ let
                           let
                             r = builtins.tryEval (
                               builtins.deepSeq (b.merge
-                                [ "<base>" ]
+                                [ "<definition>" ]
                                 [
                                   {
-                                    file = "<base>";
+                                    file = "<definition>";
                                     value = v;
                                   }
                                 ]
@@ -4386,7 +4430,7 @@ let
                         p = importedRehomeAt recognitionDoor null b;
                         defs = [
                           {
-                            file = "<base>";
+                            file = "<definition>";
                             value = v;
                           }
                         ];
@@ -4424,7 +4468,7 @@ let
                               (
                                 let
                                   result = j.merge.v2 {
-                                    loc = [ "<base>" ];
+                                    loc = [ "<definition>" ];
                                     inherit defs;
                                   };
                                   x = builtins.tryEval (builtins.deepSeq result.value true);
@@ -4435,7 +4479,7 @@ let
                               j.check v
                               && (
                                 let
-                                  x = builtins.tryEval (builtins.deepSeq (j.merge [ "<base>" ] defs) true);
+                                  x = builtins.tryEval (builtins.deepSeq (j.merge [ "<definition>" ] defs) true);
                                 in
                                 x.success && x.value
                               );
@@ -4829,11 +4873,15 @@ let
                   r
                   // {
                     # nixpkgs' protocol states `headError.message` a string; `verify`'s reason may be a lazy record
-                    headError = {
-                      message = "${e.message or e}. Definition values: ${
-                        import ./definition-values.nix prelude { merged = args.defs; }
-                      }";
-                    };
+                    headError =
+                      if args.loc != [ ] && head args.loc == "<definition>" then
+                        { message = e.message or e; }
+                      else
+                        {
+                          message = "${e.message or e}. Definition values: ${
+                            import ./definition-values.nix prelude { merged = args.defs; }
+                          }";
+                        };
                     value = guardedVerify args.loc args.defs e r.value;
                   };
             }
@@ -4890,9 +4938,19 @@ let
                 r.headError
               else
                 {
-                  message = "Definition values: ${
-                    import ./definition-values.nix prelude (filter (d: !(c0 d.value)) args.defs)
-                  }";
+                  message =
+                    if args.loc != [ ] && head args.loc == "<definition>" then
+                      "Definition values:${
+                        concatStringsSep "" (
+                          map (d: "\n- In `${toString (d.file or "<unknown-file>")}': ${prelude.renderValue d.value}") (
+                            filter (d: !(c0 d.value)) args.defs
+                          )
+                        )
+                      }"
+                    else
+                      "Definition values: ${
+                        import ./definition-values.nix prelude (filter (d: !(c0 d.value)) args.defs)
+                      }";
                 };
           };
       };
@@ -7643,19 +7701,23 @@ let
                   else
                     r
                     // {
-                      headError = {
-                        message = "a definition is rejected by the check of another declaration of this option. Definition values: ${
-                          import ./definition-values.nix prelude {
-                            merged = defs;
-                            # `jc` is asked only where every owed check held
-                            rejects =
-                              if owedHold (builtins.catAttrs "value" defs) then
-                                (d: !(jc d.value))
-                              else
-                                (d: !(owedHold [ d.value ]));
-                          }
-                        }";
-                      };
+                      headError =
+                        if loc != [ ] && head loc == "<definition>" then
+                          { message = "a definition is rejected by the check of another declaration of this option"; }
+                        else
+                          {
+                            message = "a definition is rejected by the check of another declaration of this option. Definition values: ${
+                              import ./definition-values.nix prelude {
+                                merged = defs;
+                                # `jc` is asked only where every owed check held
+                                rejects =
+                                  if owedHold (builtins.catAttrs "value" defs) then
+                                    (d: !(jc d.value))
+                                  else
+                                    (d: !(owedHold [ d.value ]));
+                              }
+                            }";
+                          };
                     };
               }
             else
@@ -8854,7 +8916,7 @@ let
                           constructors.${p.container} p.element;
                       defs = [
                         {
-                          file = "<stock>";
+                          file = "<definition>";
                           value = v;
                         }
                       ];
@@ -8901,7 +8963,7 @@ let
                           (
                             let
                               result = j.merge.v2 {
-                                loc = [ "<stock>" ];
+                                loc = [ "<definition>" ];
                                 inherit defs;
                               };
                               r = builtins.tryEval (builtins.deepSeq result.value true);
@@ -8912,7 +8974,7 @@ let
                           j.check v
                           && (
                             let
-                              r = builtins.tryEval (builtins.deepSeq (j.merge [ "<stock>" ] defs) true);
+                              r = builtins.tryEval (builtins.deepSeq (j.merge [ "<definition>" ] defs) true);
                             in
                             r.success && r.value
                           )
@@ -8928,18 +8990,18 @@ let
                     let
                       defs = [
                         {
-                          file = "<stock>";
+                          file = "<definition>";
                           value = v;
                         }
                       ];
                     in
                     (s.merge.v2 {
-                      loc = [ "<stock>" ];
+                      loc = [ "<definition>" ];
                       inherit defs;
                     }).headError == null
                     && (
                       let
-                        r = builtins.tryEval (builtins.deepSeq (s.merge [ "<stock>" ] defs) true);
+                        r = builtins.tryEval (builtins.deepSeq (s.merge [ "<definition>" ] defs) true);
                       in
                       r.success && r.value
                     )
@@ -10421,7 +10483,12 @@ let
                     in
                     if bad != [ ] then
                       {
-                        message = "Definition values: ${import ./definition-values.nix prelude bad}";
+                        message = "Definition values: ${
+                          if loc != [ ] && head loc == "<definition>" then
+                            concatStringsSep ", " (map (d: "`${toString (d.file or "<def>")}'") bad)
+                          else
+                            import ./definition-values.nix prelude bad
+                        }";
                       }
                     else if judged ? message then
                       judged

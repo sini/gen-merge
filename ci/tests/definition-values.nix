@@ -25,6 +25,10 @@ let
     name = "whole";
     merge = _: _: "whole";
   };
+  membership = import ./_fixtures/membership-text.nix {
+    inherit gm;
+    nl = nixpkgsLib;
+  };
   # the first byte of a two-byte character
   notUtf8 = builtins.substring 0 1 "é";
   # each definition passes the inner union alone and the two together do not, so the choice moves on to `whole`
@@ -104,6 +108,18 @@ in
             ];
           };
         }
+    # inside a membership test, whichever site refuses, the text reads nothing the refusal had not
+    // lib.mapAttrs' (name: kind: {
+      name = "test-${name}-refused-inside-a-membership-test-is-served-by-the-next-member";
+      value = {
+        expr = membership.served kind;
+        expected = lib.genAttrs kind.passes (_: [
+          "whole"
+          "whole"
+          "whole"
+        ]);
+      };
+    }) membership.kinds
     # a caller catching the refusal of a merged value reads a refusal, though an accepted definition aborts when printed
     //
       lib.mapAttrs'

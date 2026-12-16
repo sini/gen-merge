@@ -69,7 +69,7 @@
               pkgs.python3
             ]
           }:$PATH
-          export cells=${./tests-process-cells.nix} libSrc=${../lib}
+          export cells=${./tests-process-cells.nix} libSrc=${../lib} membershipText=${./tests/_fixtures/membership-text.nix}
           export genPreludeSrc=${inputs.gen-prelude} genIdentitySrc=${inputs.gen-scope.inputs.gen-identity}
           export genGraphSrc=${inputs.gen-scope.inputs.gen-graph} genTypesSrc=${inputs.gen-types}
           export genAlgebraSrc=${inputs.gen-types.inputs.gen-algebra}
@@ -107,7 +107,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
-            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force"
+            graph-cost reuse-cost either-gate-cost member-refusal-cost door-cost either-chain nullor-tail nullor-first-force"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -225,6 +225,7 @@
               --argstr label "$label" \
               --argstr nixpkgsSrc "$nixpkgsSrc" \
               --argstr chainK "$chainK" \
+              --argstr membershipText "$membershipText" \
               "$cells" 2> "$TMPDIR/err") || rc=$?
             ran=$((ran + 1))
           }
@@ -948,6 +949,21 @@
           echo "either-gate-cost: $per thunks per option (bound 1266)"
           endblk; fi
 
+          if sel member-refusal-cost; then blk member-refusal-cost 2
+          # ADR-0032: a union's membership test catches its member's refusal and serves the next one, so the refusal's text is on
+          # a served path. Every refusal site, as calls and thunks per served element between 4 and 8 elements of each kind.
+          # The bounds are the figures of refusals that list no definitions, but for one thunk per refusal at a restricted
+          # `coercedTo` (3 of the thunks); an optimization lowers them in the same change.
+          statsOf member-refusal-4
+          m4="$val" c4=$calls t4=$thunks
+          statsOf member-refusal-8
+          [ "$m4" = "96" ] && [ "$val" = "192" ] || die member-refusal-8 "expected 96 and 192 elements served, got '$m4' and '$val'"
+          perCalls=$(((calls - c4) / 4)) perThunks=$(((thunks - t4) / 4))
+          [ "$perCalls" -le "40575" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perCalls calls, over its bound 40575"
+          [ "$perThunks" -le "41202" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perThunks thunks, over its bound 41202"
+          echo "member-refusal-cost: $perCalls calls (bound 40575), $perThunks thunks (bound 41202) per element of every kind"
+          endblk; fi
+
           if sel door-cost; then blk door-cost 16
           # One option redeclared n times through the `mkOptionType` door, each declaration a distinct value (ADR-0039 THE
           # MEET). Every declared check is asked as main asks it: n + 1 times for n distinct declarations (one is asked twice,
@@ -1001,12 +1017,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "162" ] || die runner "expected 162 evaluations, ran $ran"
-            echo "tests-process: 162 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "164" ] || die runner "expected 164 evaluations, ran $ran"
+            echo "tests-process: 164 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 162 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 164 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
