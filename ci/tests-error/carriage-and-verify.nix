@@ -61,7 +61,7 @@ in
       phrase = ref: nixpkgsLib.escapeRegex ref.description;
       carriedAt = loc: ref: {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `${loc}' is not of type `${phrase ref}', in `def[.]nix'$";
+        msg = "^gen-merge: a definition for option `${loc}' is not of type `${phrase ref}'[.] Definition values:\n- In `def[.]nix':[^`]*$";
       };
       carried = carriedAt "s";
       adHoc = T: T // { check = v: T.check v && v != { a = 7; } && v != 7; };
@@ -142,7 +142,7 @@ in
         expr = opt (t.listOf (np.addCheck (t.either tree t.str) no)) [ { a = 5; } ];
         expectedError = {
           type = "ThrownError";
-          msg = ''^gen-merge: a definition for option `s[.]"\[definition 1-entry 1\]"' is not of type `${phrase (np.either npSub np.str)}', in `def[.]nix'$'';
+          msg = ''^gen-merge: a definition for option `s[.]"\[definition 1-entry 1\]"' is not of type `${phrase (np.either npSub np.str)}'[.] Definition values:''\n- In `def[.]nix':[^`]*$'';
         };
       };
       # An ad-hoc `// { check }` over a stock `either`/`oneOf` holding a gen nesting element states no
@@ -198,7 +198,7 @@ in
         }) { y = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s[.]y' is not of the expected type: rejected by the copy$";
+          msg = "^gen-merge: a definition for option `s[.]y' is not of the expected type: rejected by the copy[.] Definition values:\n- In `";
         };
       };
       # The same over a gen container: the copy's own `verify` text, at the nested option's path.
@@ -212,7 +212,7 @@ in
         }) { y = [ 7 ]; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s[.]y' is not of the expected type: rejected by the copy$";
+          msg = "^gen-merge: a definition for option `s[.]y' is not of the expected type: rejected by the copy[.] Definition values:\n- In `";
         };
       };
       # An ad-hoc `// { check }` on a stock submodule's own option is judged as gen's root judges the same
@@ -384,14 +384,14 @@ in
         ] { a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s' is not of type `submodule', in `def[.]nix'$";
+          msg = "^gen-merge: a definition for option `s' is not of type `submodule'[.] Definition values:\n- In `def[.]nix':[^`]*$";
         };
       };
       test-a-foreign-wrapper-over-a-submodule-element-refuses-by-its-carried-check = {
         expr = opt [ (np.attrsOf W) ] { k.a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option$";
+          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option[.] Definition values: \n- In `def[.]nix':[^`]*$";
         };
       };
       test-an-ad-hoc-override-beside-a-gen-submodule-refuses-what-it-rejects = {
@@ -401,14 +401,14 @@ in
         ] { a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s' is not of type `submodule', in `def[.]nix'$";
+          msg = "^gen-merge: a definition for option `s' is not of type `submodule'[.] Definition values:\n- In `def[.]nix':[^`]*$";
         };
       };
       test-an-ad-hoc-override-as-an-element-refuses-what-it-rejects = {
         expr = opt [ (np.attrsOf Ah) ] { k.a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option$";
+          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option[.] Definition values: \n- In `def[.]nix':[^`]*$";
         };
       };
       # through `mkOptionType`, redeclared beside the plain submodule: the same checked fold
@@ -424,7 +424,7 @@ in
           ] { a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s' is not of type `submodule', in `def[.]nix'$";
+          msg = "^gen-merge: a definition for option `s' is not of type `submodule'[.] Definition values:\n- In `def[.]nix':[^`]*$";
         };
       };
       # as a member of gen's `either`, declared twice: the union refuses as it does declared once
@@ -440,7 +440,7 @@ in
           ] { a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: option `s' has definitions no single `either' member accepts [(]`submodule' rejects def[.]nix; `string' rejects def[.]nix[)]$";
+          msg = "^gen-merge: option `s' has definitions no single `either' member accepts [(]`submodule' rejects def[.]nix; `string' rejects def[.]nix[)][.] Definition values:\n- In `";
         };
       };
     };
@@ -465,7 +465,7 @@ in
         };
       rejects = loc: ty: {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `${loc}' is not of type `${ty}', in `<unknown-file>'$";
+        msg = "^gen-merge: a definition for option `${loc}' is not of type `${ty}'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
       };
     in
     {
@@ -580,7 +580,7 @@ in
           { options.x = gm.mkOption { type = ty; }; }
           { x = v; }
         ]).config.x;
-      msg = "^gen-merge: a definition for option `x' is not of the expected type: rejected by p$";
+      msg = "^gen-merge: a definition for option `x' is not of the expected type: rejected by p[.] Definition values:\n- In `";
     in
     {
       test-a-verify-copy-of-a-gen-submodule-refuses-a-defaulted-field-by-name = {
@@ -623,7 +623,7 @@ in
       A = mk: v: opt [ (gm.mkOptionType (mk copy)) ] v;
       verified = at: {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `${at}' is not of the expected type: the copy rejects 20$";
+        msg = "^gen-merge: a definition for option `${at}' is not of the expected type: the copy rejects 20[.] Definition values:\n- In `";
       };
     in
     {
@@ -735,12 +735,13 @@ in
       };
       byVerify =
         at:
-        "^gen-merge: a definition for option `${at}' is not of the expected type: the verify rejects a = 2$";
+        "^gen-merge: a definition for option `${at}' is not of the expected type: the verify rejects a = 2[.] Definition values:\n- In `";
       byMember =
         at:
-        "^gen-merge: a definition for option `${at}' is not of the expected type: the verify rejects b = 5$";
+        "^gen-merge: a definition for option `${at}' is not of the expected type: the verify rejects b = 5[.] Definition values:\n- In `";
       byUnique =
-        at: "^gen-merge: a definition for option `${at}' is not of type `unique', in `<unknown-file>'";
+        at:
+        "^gen-merge: a definition for option `${at}' is not of type `unique'[.] Definition values:\n- In `<unknown-file>':";
       byEither =
         prefix: at: tail:
         "^${prefix}definition for option `${at}' is not of type `\\(submodule\\) or string'\\. TypeError: ${tail}";
@@ -760,7 +761,7 @@ in
       );
       test-a-both-copy-declared-last-refuses-by-its-check =
         refused "gen" "doorBothLast"
-          "^gen-merge: a definition for option `x\\.k' is not of type `\\(submodule\\) or string', in `<unknown-file>'";
+          "^gen-merge: a definition for option `x\\.k' is not of type `\\(submodule\\) or string'[.] Definition values:\n- In `<unknown-file>':";
       test-a-both-copy-declared-last-refuses-by-its-check-in-nixpkgs = refused "np" "doorBothLast" (
         byEither "A " "x\\.k" "a definition is rejected by the check of a declaration"
       );

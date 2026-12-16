@@ -22,7 +22,7 @@ let
     expr = builtins.deepSeq cell null;
     expectedError = {
       type = "ThrownError";
-      msg = "^gen-merge: a definition for option `${p}' is not of type `submodule', in `def\\.nix'";
+      msg = "^gen-merge: a definition for option `${p}' is not of type `submodule'[.] Definition values:\n- In `def\\.nix':";
     };
   };
   # `functionTo`'s exposure refusal at option path `p`

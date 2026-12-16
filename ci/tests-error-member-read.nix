@@ -52,7 +52,7 @@ let
   adHoc = thrown "^gen-merge: the option `p' has a type `[^']*' that uses an ad-hoc `type // \\{ check = \\.\\.\\.; \\}' override, which the v2 merge protocol refuses; state the check with `addCheck' instead$";
   notOfType =
     desc:
-    thrown "^gen-merge: a definition for option `p' is not of type `${desc}', in `<unknown-file>'$";
+    thrown "^gen-merge: a definition for option `p' is not of type `${desc}'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
 in
 {
   flake.testsError.member-read = {
