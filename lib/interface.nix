@@ -1261,8 +1261,9 @@ let
   # constructors), a foreign v2 type answers through its own `headError`, and any other type judges
   # no further than its definitions one by one.
   #
-  # A `headError` gen states carries its reason apart (`__reason`): a choice between members reads the
-  # judgement on a path that may serve, so it reads the reason and never prints a definition's value.
+  # A `headError` gen states carries its reason apart (`__genHeadError`, a name the load already interns, so it
+  # costs none): a choice between members reads the judgement on a path that may serve, so it reads the reason
+  # and never prints a definition's value.
   #
   # Staged by binding time: every arm tests the type alone, so the reader takes `t` and returns the judge. A caller's
   # `importedHeadJudge t loc defs` then applies it in one call, and where the judge is the member's own
@@ -1291,7 +1292,7 @@ let
         if t ? mergeDefs.headJudge && t.mergeDefs.headJudge loc defs != null then
           t.mergeDefs.headJudge loc defs
         else if r.headError != null then
-          r.headError.__reason or r.headError.message or "a definition is not of the member's type"
+          r.headError.__genHeadError or r.headError.message or "a definition is not of the member's type"
         else
           t.verify r.value
       )
@@ -1299,7 +1300,16 @@ let
       t.mergeDefs.headJudge
     else if !(t ? typeMergeRel) && isV2 t then
       loc: defs:
-      (h: h.__reason or h.message or null) (v2Result (t.merge.v2 { inherit loc defs; })).headError
+      # `v2Result`'s closed pattern, read in the same call: a binding for the answer costs the choice a thunk
+      (
+        {
+          headError,
+          value,
+          valueMeta,
+        }:
+        headError.__genHeadError or headError.message or null
+      )
+        (t.merge.v2 { inherit loc defs; })
     else
       _: _: null;
 
@@ -2802,7 +2812,7 @@ let
                 r
                 // {
                   headError = {
-                    __reason = bad;
+                    __genHeadError = bad;
                     message = "${bad}. Definition values: ${
                       import ./definition-values.nix prelude showOption args.loc args.defs
                     }";
@@ -3113,7 +3123,7 @@ let
                 v
                 // {
                   headError = {
-                    __reason = message;
+                    __genHeadError = message;
                     message = "${message}. Definition values: ${
                       import ./definition-values.nix prelude showOption args.loc args.defs
                     }";
@@ -3562,8 +3572,8 @@ let
                 v
                 // {
                   headError = rec {
-                    __reason = "a definition is rejected by the check of a declaration of this option";
-                    message = "${__reason}. Definition values: ${
+                    __genHeadError = "a definition is rejected by the check of a declaration of this option";
+                    message = "${__genHeadError}. Definition values: ${
                       import ./definition-values.nix prelude showOption args.loc (filter (d: !(holds d.value)) args.defs)
                     }";
                   };
@@ -3620,8 +3630,8 @@ let
                       v
                       // {
                         headError = rec {
-                          __reason = "a definition is rejected by the check of a declaration of this option";
-                          message = "${__reason}. Definition values: ${
+                          __genHeadError = "a definition is rejected by the check of a declaration of this option";
+                          message = "${__genHeadError}. Definition values: ${
                             import ./definition-values.nix prelude showOption args.loc (filter (d: !(holds d.value)) args.defs)
                           }";
                         };
@@ -3835,7 +3845,7 @@ let
                             v
                             // {
                               headError = {
-                                __reason = e;
+                                __genHeadError = e;
                                 message = "${e}. Definition values: ${
                                   import ./definition-values.nix prelude showOption args.loc args.defs
                                 }";
@@ -4816,7 +4826,7 @@ let
                   // {
                     # nixpkgs' protocol states `headError.message` a string; `verify`'s reason may be a lazy record
                     headError = {
-                      __reason = e.message or e;
+                      __genHeadError = e.message or e;
                       message = "${e.message or e}. Definition values: ${
                         import ./definition-values.nix prelude showOption args.loc args.defs
                       }";
@@ -4877,7 +4887,7 @@ let
                 r.headError
               else
                 {
-                  __reason = "a definition is rejected by the check stated on this type";
+                  __genHeadError = "a definition is rejected by the check stated on this type";
                   message = "Definition values: ${
                     import ./definition-values.nix prelude showOption args.loc (filter (d: !(c0 d.value)) args.defs)
                   }";
@@ -7632,8 +7642,8 @@ let
                     r
                     // {
                       headError = rec {
-                        __reason = "a definition is rejected by the check of another declaration of this option";
-                        message = "${__reason}. Definition values: ${
+                        __genHeadError = "a definition is rejected by the check of another declaration of this option";
+                        message = "${__genHeadError}. Definition values: ${
                           import ./definition-values.nix prelude showOption loc (
                             filter (d: !(owedHold [ d.value ] && (j.check.isV2MergeCoherent or false || jc d.value))) defs
                           )
@@ -10399,17 +10409,18 @@ let
                 {
                   headError =
                     let
-                      bad = filter (d: !(check d.value)) defs;
                       judged = t.mergeDefs.headJudge loc defs;
                     in
-                    if bad != [ ] then
+                    if !(builtins.all (d: check d.value) defs) then
                       {
-                        __reason = "a definition is rejected by the type's check";
-                        message = "Definition values: ${import ./definition-values.nix prelude showOption loc bad}";
+                        __genHeadError = "a definition is rejected by the type's check";
+                        message = "Definition values: ${
+                          import ./definition-values.nix prelude showOption loc (filter (d: !(check d.value)) defs)
+                        }";
                       }
-                    else if t ? mergeDefs.headJudge && judged != null then
+                    else if judged != null then
                       {
-                        __reason = judged;
+                        __genHeadError = judged;
                         # null beside a value is refused by its files, as nixpkgs' `nullOr` refuses it
                         message =
                           if (t.mergeDefs.container or null) == "nullOr" && prelude.any (d: d.value == null) defs then

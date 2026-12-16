@@ -104,7 +104,7 @@
           # or a cell group (named below, each with its own controls). Unset, every block runs and the plane is
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
-          cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
+          cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort mismatch-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
             graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force"
@@ -340,6 +340,16 @@
           evalArm undeclared-gen-diverges
           [ "$rc" -ne 0 ] || die undeclared-gen-diverges "expected a death, got exit 0 with '$val'"
           grep -q 'infinite recursion encountered' "$TMPDIR/err" || die undeclared-gen-diverges "death is not the infinite-recursion channel"
+          endblk; fi
+
+          if sel mismatch-abort; then blk mismatch-abort 1
+          # A rejected value that aborts while the refusal prints it aborts the refusal, as nixpkgs' does, and the
+          # trace names the option and the file.
+          evalArm mismatch-value-aborts
+          [ "$rc" -ne 0 ] || die mismatch-value-aborts "expected a death, got exit 0 with '$val'"
+          for want in 'printing aborted' "definitions for \`x'" "a definition from \`a.nix'"; do
+            grep -qF "$want" "$TMPDIR/err" || die mismatch-value-aborts "the trace lacks: $want"
+          done
           endblk; fi
 
           if sel nullor-chain; then blk nullor-chain 8
@@ -1001,12 +1011,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "162" ] || die runner "expected 162 evaluations, ran $ran"
-            echo "tests-process: 162 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "163" ] || die runner "expected 163 evaluations, ran $ran"
+            echo "tests-process: 163 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 162 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 163 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

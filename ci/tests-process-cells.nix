@@ -1414,6 +1414,15 @@ let
           };
         }
       ]).config.y;
+    # a definition its type rejects whose value aborts when it is printed
+    mismatch-value-aborts =
+      (eval [
+        { options.x = opt; }
+        {
+          _file = "a.nix";
+          config.x.v = abort "printing aborted";
+        }
+      ]).config.x;
     # a gen-typed declaration whose presence reads an ordinary option whose value is nixpkgs' own cycle
     undeclared-gen-diverges =
       let

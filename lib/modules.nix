@@ -946,7 +946,7 @@ let
                           v
                           // {
                             headError = {
-                              __reason = e;
+                              __genHeadError = e;
                               message = "${e}. Definition values: ${
                                 import ./definition-values.nix prelude showOption args.loc args.defs
                               }";
