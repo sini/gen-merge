@@ -4,8 +4,20 @@
 #
 # A value that aborts uncatchably while it prints aborts the refusal, as in nixpkgs; the two contexts
 # name its option and file in the trace.
-prelude: showOption: loc: defs:
+#
+# `listed` is the rejected definitions, or `{ merged; rejects ? }` where the verdict is over all of `merged`
+# taken together. No verdict then says which of several was at fault, and an accepted one must not be forced by
+# printing it: a definition holding a set or a list is named by its file alone, unless it is the only one or
+# `rejects` answers that the type refuses it by itself.
+prelude: showOption: loc: listed:
 let
+  defs = listed.merged or listed;
+  unjudged =
+    d:
+    listed ? merged
+    && builtins.length defs > 1
+    && (builtins.isAttrs d.value || builtins.isList d.value)
+    && !(listed ? rejects && listed.rejects d);
   text = import ./undeclared-text.nix {
     inherit prelude;
     showDefLine = d: rest: "\n- In `${toString (d.file or "<unknown-file>")}'${rest}";
@@ -32,7 +44,7 @@ builtins.addErrorContext
     builtins.concatStringsSep "" (
       map (
         d:
-        if builtins.any (n: builtins.elem n synthetic) (loc ++ [ (d.file or null) ]) then
+        if builtins.any (n: builtins.elem n synthetic) (loc ++ [ (d.file or null) ]) || unjudged d then
           "\n- In `${toString (d.file or "<unknown-file>")}'"
         else
           builtins.addErrorContext "while evaluating a definition from `${toString (d.file or "<unknown-file>")}'" (

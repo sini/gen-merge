@@ -12,6 +12,7 @@ let
     gm = genMerge;
     nl = nixpkgsLib;
   };
+  merged = import ../tests/_fixtures/definition-values-merged.nix { gm = genMerge; };
   modules =
     mkOption: type: defs:
     [ { options.o = mkOption { inherit type; }; } ]
@@ -21,6 +22,7 @@ let
     }) defs;
   t = genMerge.types;
   at = file: value: { inherit file value; };
+  inGen = type: defs: (genMerge.evalModuleTree { } (modules genMerge.mkOption type defs)).config;
   inNixpkgs =
     type: defs: (nixpkgsLib.evalModules { modules = modules nixpkgsLib.mkOption type defs; }).config;
   refused = config: text: {
@@ -44,7 +46,45 @@ in
         refused (nixpkgsLib.evalModules { modules = modules nixpkgsLib.mkOption c.np c.defs; }).config
           "${c.npHead} Definition values:${lib.optionalString (lib.hasInfix "TypeError" c.npHead) " "}${c.values}";
     }) cases
+    # a merged value is at fault: the accepted definition is named and never printed
+    // lib.mapAttrs' (name: c: {
+      name = "test-${name}-merged-value-names-both-files-and-prints-neither";
+      value =
+        refused
+          (inGen c.type [
+            (at "a.nix" (builtins.head c.defs))
+            (at "b.nix" (lib.last c.defs))
+          ])
+          "gen-merge: a definition for option `o' is not of the expected type: ${c.reason}. Definition values:\n- In `b.nix'\n- In `a.nix'";
+    }) merged
     // {
+      # the only definition is the one at fault, a compound one included
+      test-a-merged-value-from-one-definition-prints-it =
+        refused (inGen merged.attrs-of-raw.type [ (at "a.nix" { bad = 1; }) ])
+          "gen-merge: a definition for option `o' is not of the expected type: no bad. Definition values:\n- In `a.nix':\n    {\n      bad = 1;\n    }";
+      # a scalar holds nothing to force, so each is printed
+      test-a-merged-value-from-scalars-prints-each =
+        refused
+          (inGen (genMerge.types.defineType (nixpkgsLib.types.commas // { verify = _: "never"; })) [
+            (at "a.nix" "x")
+            (at "b.nix" "y")
+          ])
+          "gen-merge: a definition for option `o' is not of the expected type: never. Definition values:\n- In `b.nix': \"y\"\n- In `a.nix': \"x\"";
+      # a union names a set one member takes, and prints one that no member takes
+      test-a-union-never-prints-a-definition-a-member-takes =
+        refused
+          (inGen (t.either (t.attrsOf t.raw) t.str) [
+            (at "a.nix" { v = abort "printed"; })
+            (at "b.nix" "s")
+          ])
+          "gen-merge: option `o' has definitions no single `either' member accepts (`attrsOf' rejects b.nix; `string' rejects a.nix). Definition values:\n- In `b.nix': \"s\"\n- In `a.nix'";
+      test-a-union-prints-a-definition-no-member-takes =
+        refused
+          (inGen (t.either t.str t.bool) [
+            (at "a.nix" { x = 1; })
+            (at "b.nix" "s")
+          ])
+          "gen-merge: option `o' has definitions no single `either' member accepts (`string' rejects a.nix; `bool' rejects b.nix, a.nix). Definition values:\n- In `b.nix': \"s\"\n- In `a.nix':\n    {\n      x = 1;\n    }";
       # gen types read by nixpkgs' engine, through the `headError` gen publishes
       test-a-gen-union-in-nixpkgs-lists-the-rejected-values =
         refused (inNixpkgs (t.either t.str t.bool) [ (at "a.nix" 3) ])
