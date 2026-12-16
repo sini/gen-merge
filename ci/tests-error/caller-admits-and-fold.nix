@@ -61,7 +61,7 @@ in
         expr = builtins.deepSeq (read ty v) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: option `x' has definitions `${name}' cannot consume \\(a\\.nix\\)$";
+          msg = "^gen-merge: option `x' has definitions `${name}' cannot consume \\(a\\.nix\\)[.] Definition values:\n- In `";
         };
       };
       served = ty: v: {
@@ -228,7 +228,7 @@ in
         expr = builtins.deepSeq (read ty v) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `x' is not of type `submodule', in `a\\.nix'$";
+          msg = "^gen-merge: a definition for option `x' is not of type `submodule'[.] Definition values:\n- In `a\\.nix':[^`]*$";
         };
       };
       refusedElement = ty: v: {
@@ -309,7 +309,7 @@ in
         expr = builtins.deepSeq (read ty v) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `x' is not of type `evenT', in `a\\.nix'$";
+          msg = "^gen-merge: a definition for option `x' is not of type `evenT'[.] Definition values:\n- In `a\\.nix':[^`]*$";
         };
       };
       # where no fold the door builds judges the copy's check, the engine reads its `admits`, and refuses as raw
@@ -394,7 +394,7 @@ in
         inherit expr;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `${at}' is not of type `${name}', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `${at}' is not of type `${name}'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
       };
       attrsAsList = foldOf (t.attrsOf sub) (t.listOf sub);
@@ -492,7 +492,7 @@ in
         )) { a = 1; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `x' is not of the expected type: needs a and b$";
+          msg = "^gen-merge: a definition for option `x' is not of the expected type: needs a and b[.] Definition values:\n- In `";
         };
       };
     };
@@ -615,7 +615,7 @@ in
           inherit (gm) mkOption;
           msg =
             T:
-            "^gen-merge: a definition for option `x' is not of type `${nixpkgsLib.escapeRegex T.description}', in `<unknown-file>'$";
+            "^gen-merge: a definition for option `x' is not of type `${nixpkgsLib.escapeRegex T.description}'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
         nixpkgs = {
           read = mods: (nixpkgsLib.evalModules { modules = mods; }).config.x;
