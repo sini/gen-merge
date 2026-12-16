@@ -80,7 +80,7 @@ in
           refused
             "test-verifies-at-${builtins.concatStringsSep "-" (map toString ks)}-of-${toString n}-name-rej-${toString (builtins.elemAt c 2)}"
             (realize (verified ks) n)
-            "TypeError: rej-${toString (builtins.elemAt c 2)}[.] Definition values: \n- In `"
+            "TypeError: rej-${toString (builtins.elemAt c 2)}[.] Definition values: ?\n- In `"
         )
         [
           [
@@ -185,7 +185,7 @@ in
           in
           refused "test-a-verify-at-${toString k}-of-${toString n}-refused" (realize (verified [
             k
-          ]) n) "TypeError: rej-${toString k}[.] Definition values: \n- In `"
+          ]) n) "TypeError: rej-${toString k}[.] Definition values: ?\n- In `"
         )
         [
           [

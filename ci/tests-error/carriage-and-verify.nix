@@ -391,7 +391,7 @@ in
         expr = opt [ (np.attrsOf W) ] { k.a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option[.] Definition values: \n- In `def[.]nix':[^`]*$";
+          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option[.] Definition values: ?\n- In `def[.]nix':[^`]*$";
         };
       };
       test-an-ad-hoc-override-beside-a-gen-submodule-refuses-what-it-rejects = {
@@ -408,7 +408,7 @@ in
         expr = opt [ (np.attrsOf Ah) ] { k.a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option[.] Definition values: \n- In `def[.]nix':[^`]*$";
+          msg = "^A definition for option `s[.]k' is not of type `submodule'[.] TypeError: a definition is rejected by the check of a declaration of this option[.] Definition values: ?\n- In `def[.]nix':[^`]*$";
         };
       };
       # through `mkOptionType`, redeclared beside the plain submodule: the same checked fold

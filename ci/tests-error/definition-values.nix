@@ -27,7 +27,10 @@ let
     expr = builtins.deepSeq config.o null;
     expectedError = {
       type = "ThrownError";
-      msg = "^${nixpkgsLib.escapeRegex text}$";
+      # an evaluator printing the error drops a line's trailing space, and nixpkgs' `TypeError` form has one
+      msg = "^${
+        builtins.replaceStrings [ "values: \n" ] [ "values: ?\n" ] (nixpkgsLib.escapeRegex text)
+      }$";
     };
   };
 in
