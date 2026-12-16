@@ -1,0 +1,149 @@
+# The accepted half of `tests-error/definition-values.nix`, and the choice no printed value may reach: a
+# union reads a member's `headError` to pick its member, on a path that may serve, so a definition that
+# aborts when printed is never printed there.
+{
+  genMerge,
+  lib,
+  nixpkgsLib,
+  ...
+}:
+let
+  gm = genMerge;
+  t = gm.types;
+  n = nixpkgsLib.types;
+  cases = import ./_fixtures/definition-values.nix {
+    inherit gm;
+    nl = nixpkgsLib;
+  };
+  read =
+    type: values:
+    (gm.evalModuleTree { } (
+      map (type: { options.o = gm.mkOption { inherit type; }; }) (lib.toList type)
+      ++ map (v: { config.o = v; }) values
+    )).config.o;
+  whole = nixpkgsLib.mkOptionType {
+    name = "whole";
+    merge = _: _: "whole";
+  };
+  # each definition passes the inner union alone and the two together do not, so the choice moves on to `whole`
+  unprintable = [
+    { v = abort "printed"; }
+    "s"
+  ];
+  # nixpkgs' union asks a `verify` copy for membership, which folds the definition under a made-up path and file and
+  # catches the refusal: what leaf `a` rejects is not printed there, and the last member serves the definition
+  asked =
+    definition:
+    read (n.oneOf [
+      (t.defineType (
+        t.submodule { options.a = gm.mkOption { type = t.int; }; }
+        // {
+          verify = v: if v.a == 20 then "a must not be 20" else null;
+        }
+      ))
+      n.int
+      whole
+    ]) [ definition ];
+in
+{
+  flake.tests.definition-values =
+    lib.mapAttrs' (name: c: {
+      name = "test-${name}-accepted-twin-serves";
+      value = {
+        expr = read c.gen [ c.good ];
+        expected = c.good;
+      };
+    }) cases
+    # a caller catching the refusal of a merged value reads a refusal, though an accepted definition aborts when printed
+    //
+      lib.mapAttrs'
+        (name: c: {
+          name = "test-${name}-merged-value-refusal-is-caught-beside-an-unprintable-definition";
+          value = {
+            expr = (builtins.tryEval (read c.type c.defs)).success;
+            expected = false;
+          };
+        })
+        (
+          import ./_fixtures/definition-values-merged.nix { inherit gm; }
+          // import ./_fixtures/definition-values-unread.nix {
+            inherit gm;
+            nl = nixpkgsLib;
+          }
+        )
+    # the rejected definition itself is read no further than the refusal read it, so a caller catches the refusal
+    //
+      lib.mapAttrs'
+        (name: type: {
+          name = "test-${name}-refusal-of-an-unprintable-definition-is-caught";
+          value = {
+            expr = (builtins.tryEval (read type [ { v = abort "printed"; } ])).success;
+            expected = false;
+          };
+        })
+        {
+          gen-leaf = t.str;
+          nixpkgs-leaf = n.str;
+          gen-container = t.listOf t.str;
+          gen-union = t.either t.str t.bool;
+          gen-checked = n.addCheck (t.attrsOf t.raw) (_: false);
+          nixpkgs-checked-redeclared = [
+            (n.addCheck (n.lazyAttrsOf n.raw) (_: false))
+            (n.lazyAttrsOf n.raw)
+          ];
+          verify-copy = t.defineType (t.attrsOf t.raw // { verify = _: "never"; });
+        }
+    // {
+      test-a-union-choosing-past-a-member-never-prints-the-definitions = {
+        expr = read (t.either (n.nullOr (t.either (t.attrsOf t.raw) t.str)) whole) unprintable;
+        expected = "whole";
+      };
+      test-a-membership-test-never-prints-the-definition = {
+        expr = asked { a.v = abort "printed"; };
+        expected = "whole";
+      };
+      # a path or function definition files its contents under the module's real name, below the made-up option path
+      test-a-membership-test-never-prints-a-path-definition = {
+        expr = asked ./_fixtures/definition-values-unprintable.nix;
+        expected = "whole";
+      };
+      test-a-membership-test-never-prints-a-definition-naming-its-file = {
+        expr = asked (_: {
+          _file = "real.nix";
+          a.v = abort "printed";
+        });
+        expected = "whole";
+      };
+      test-a-membership-test-never-prints-an-imported-definition = {
+        expr = asked (_: {
+          imports = [
+            {
+              _file = "real.nix";
+              a.v = abort "printed";
+            }
+          ];
+        });
+        expected = "whole";
+      };
+      test-control-a-path-definition-the-copy-takes-is-served-by-it = {
+        expr = asked ./_fixtures/definition-values-printable.nix;
+        expected = {
+          a = 1;
+        };
+      };
+      test-nixpkgs-union-choosing-past-a-member-never-prints-the-definitions = {
+        expr =
+          (nixpkgsLib.evalModules {
+            modules = [
+              {
+                options.o = nixpkgsLib.mkOption {
+                  type = n.either (n.nullOr (n.either (n.attrsOf n.raw) n.str)) whole;
+                };
+              }
+            ]
+            ++ map (v: { config.o = v; }) unprintable;
+          }).config.o;
+        expected = "whole";
+      };
+    };
+}

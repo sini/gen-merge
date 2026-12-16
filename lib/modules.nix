@@ -155,34 +155,14 @@ let
       concatStringsSep "." (map showPart loc);
 
   showDefLine = d: rest: "\n- In `${toString (d.file or "<unknown-file>")}'${rest}";
+  # The conflict refusal, ONE text for both leaf folds (`mergeLeaf` below and the boundary's `leafFold`), so the engine
+  # and what it publishes outward cannot drift apart. A refusal names what a reader acts on (ADR-0025 item 1), and for a
+  # conflict that is every contributing definition: the fold's agreement test has read each value, so each is listed
+  # (`lib/definition-values.nix`, which the type-mismatch refusals share).
   showConflict =
-    let
-      showDefs =
-        let
-          # The conflict refusal, ONE text for both leaf folds (`mergeLeaf` below and the boundary's
-          # `leafFold`), so the engine and what it publishes outward cannot drift apart. ADR-0025 item 1:
-          # a refusal names what a reader acts on, and for a conflict that is every contributing
-          # definition's FILE, listed with its value where a scalar prints — the information nixpkgs'
-          # `mergeEqualOption` lists. It is built only on the refusal path, where the fold's agreement test
-          # has already forced every value to WHNF, and it renders through gen-prelude's shared `renderValue`.
-          #
-          # A LIST is named by its type here and never handed to the shared renderer, whose string-list arm
-          # forces every element. The agreement test does not force them — list `==` decides unequal lengths
-          # before it reads an element — so an element that aborts at WHNF (`({ }).nope`, a missing config
-          # attribute) would first be forced INSIDE the refusal, turning this catchable, named refusal into
-          # an uncatchable abort (ADR-0025 item 1). Forcing no element keeps the refusal total on every list.
-          #
-          # `showDefLine` is the "- In `file'" line, shared with the undeclared-option refusal (`_orphanCheck`,
-          # `lib/undeclared-text.nix`), which names ONE definition as nixpkgs' `showDefs [ firstDef ]` does and
-          # renders its value as nixpkgs' `showDefs` does, not through `showValue`.
-          showValue = v: if builtins.isList v then "<a list>" else prelude.renderValue v;
-          showDefs = defs: concatStringsSep "" (map (d: showDefLine d ": ${showValue d.value}") defs);
-        in
-        showDefs;
-      showConflict =
-        loc: defs: "gen-merge: the option `${showOption loc}' has conflicting definitions:" + showDefs defs;
-    in
-    showConflict;
+    loc: defs:
+    "gen-merge: the option `${showOption loc}' has conflicting definitions:"
+    + import ./definition-values.nix prelude defs;
 
   # The definition the undeclared-option refusal names: nixpkgs takes `head merged.unmatchedDefns`
   # (modules.nix), which is NAME-SORTED per level across a level's own undeclared keys and its
@@ -284,7 +264,9 @@ let
     else
       throw "gen-merge: option `${showOption loc}' has definitions `${tyName}' cannot consume (${
         concatStringsSep ", " (map (d: toString (d.file or "<def>")) (filter (d: !(inDomain d.value)) defs))
-      })";
+      }). Definition values:${
+        import ./definition-values.nix prelude (filter (d: !(inDomain d.value)) defs)
+      }";
 
   # The door's quantifier as the key walk's over-approximated arm (`keyWalk`) reads it: it keys a
   # position only where the door above would let its fold run. The door spells the same quantifier
@@ -938,7 +920,17 @@ let
                           v = c.merge.v2 args;
                           e = verdict v.value;
                         in
-                        if v.headError != null || e == null then v else v // { headError.message = e; };
+                        if v.headError != null || e == null then
+                          v
+                        else
+                          v
+                          // {
+                            headError = {
+                              message = "${e}. Definition values: ${
+                                import ./definition-values.nix prelude { merged = args.defs; }
+                              }";
+                            };
+                          };
                     };
                   }
                 else
@@ -955,7 +947,9 @@ let
                       else
                         throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
                           if builtins.isString (c.description or null) then c.description else interface.nameOf c
-                        }'. TypeError: ${e}";
+                        }'. TypeError: ${e}. Definition values: ${
+                          import ./definition-values.nix prelude { merged = defs; }
+                        }";
                   }
               else
                 o.type;
@@ -4734,7 +4728,9 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+              }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
         # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -4842,10 +4838,14 @@ let
             result
           else if carry then
             {
-              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}";
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+              }";
             }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+              import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+            }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
       # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -4936,10 +4936,14 @@ let
             result
           else if carry then
             {
-              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}";
+              __genHeadError.message = "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+              }";
             }
           else
-            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+            throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+              import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+            }"
         )
       # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
       # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -5197,7 +5201,9 @@ let
             if e == null then
               result
             else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}. Definition values:${
+                import ./definition-values.nix prelude (if fold == null then typeDefs else { merged = typeDefs; })
+              }"
           )
         # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
         # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
@@ -5280,7 +5286,9 @@ let
           # itself cannot read this branch without costing a thunk on every verified leaf.
           (
             if type ? verify && type.verify result.value != null then
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}"
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}. Definition values:${
+                import ./definition-values.nix prelude { merged = typeDefs; }
+              }"
             else
               result.value
           )

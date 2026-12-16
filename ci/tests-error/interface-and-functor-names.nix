@@ -747,7 +747,7 @@ in
             { config.x = "no"; }
           ];
         };
-        expectedError = thrown "^gen-merge: option `x' has definitions no single `either' member accepts \\(`<a name of type int>' rejects <unknown-file>; `int' rejects <unknown-file>\\)$";
+        expectedError = thrown "^gen-merge: option `x' has definitions no single `either' member accepts \\(`<a name of type int>' rejects <unknown-file>; `int' rejects <unknown-file>\\)[.] Definition values:\n- In `";
       };
       test-stated-foreign-relation-names-its-own-name-type = {
         expr = declaredTwice (gm.mkOptionType {
@@ -792,7 +792,7 @@ in
             { config.x = 1; }
           ];
         };
-        expectedError = thrown "^gen-merge: a definition for option `x' is not of type `<a name of type int>', in `<unknown-file>'$";
+        expectedError = thrown "^gen-merge: a definition for option `x' is not of type `<a name of type int>'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
       };
       test-two-carried-roles-names-its-name-type = {
         expr =

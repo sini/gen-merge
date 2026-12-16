@@ -913,7 +913,9 @@ let
           e = t.verify v;
         in
         if bad != [ ] then
-          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}', in `${(head bad).file}': ${t.verify (head bad).value}"
+          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. Definition values:${
+            import ./definition-values.nix prelude bad
+          }\n${t.verify (head bad).value}"
         # a functor is a function here: a caller's fold is called, never classified (gen-prelude's reader)
         else if !(prelude.isFunction m) then
           throw "gen-merge: the option `${showOption loc}' has a type `${describe t}' whose `merge', applied to the location, is of type `${builtins.typeOf m}', not a function of the definitions"
@@ -1185,10 +1187,12 @@ let
       && t.__meetJoin.check == t.__meetJoin._checkWitness
       && t.__meetJoin.verify (head bad).value != null
     then
-      throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}"
+      throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}. Definition values:${
+        import ./definition-values.nix prelude bad
+      }"
     else
-      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}', in ${
-        concatStringsSep ", " (map (d: "`${d.file}'") bad)
+      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. Definition values:${
+        import ./definition-values.nix prelude bad
       }";
 
   # ── A CHECK A FOREIGN WRAPPER STATED OVER A GEN RECORD ─────────────────────────
@@ -2566,7 +2570,7 @@ let
               v
             # the copy itself: its `verify` over its own fold, as gen's engine applies one declared bare; nixpkgs' value kept
             else if replacesVerify t then
-              guardedVerify o.loc (t.verify (t.merge o.loc defs)) v
+              guardedVerify o.loc defs (t.verify (t.merge o.loc defs)) v
             # an owed copy, a module set or an `either` on the frontier: the option folded again over nixpkgs' final
             # definitions by its type completed along that frontier (`frontierCompleted`), then its `apply`. That fold
             # reads no option-level `check`, so an ad-hoc override (`adHocChecked`) is first judged as gen's root judges
@@ -2713,7 +2717,12 @@ let
     else if prelude.all (d: c.check d.value) defs then
       c.merge l defs
     else
-      throw "gen-merge: a definition for option `${showOption l}' is not of the expected type `${nameOf ty}'";
+      throw "gen-merge: a definition for option `${showOption l}' is not of the expected type `${nameOf ty}'. Definition values:${
+        import ./definition-values.nix prelude {
+          merged = defs;
+          rejects = d: !(c.check d.value);
+        }
+      }";
   # A type completed along its frontier only, lazily: a copy completed (`completedElement`'s copy arm, which walks
   # nothing), a stock submodule guarded, an `either` and a `coercedTo` kept and their value guarded through the member
   # nixpkgs' fold chose (`metaGuarded`), a `coercedTo` whose final member holds a copy below it judged along that
@@ -2733,7 +2742,7 @@ let
               x = head (frontierOf e);
             in
             if replacesVerify e then
-              guardedVerify l (e.verify v) v
+              guardedVerify l null (e.verify v) v
             else if isEither e then
               (
                 let
@@ -2788,7 +2797,17 @@ let
                     prelude.foldl' (a: k: if a != null then a else judged e el.${k}) null (attrNames el)
                 ) null (if isList r.value then r.value else [ ]);
               in
-              if r.headError == null && bad != null then r // { headError.message = bad; } else r;
+              if r.headError == null && bad != null then
+                r
+                // {
+                  headError = {
+                    message = "${bad}. Definition values: ${
+                      import ./definition-values.nix prelude { merged = args.defs; }
+                    }";
+                  };
+                }
+              else
+                r;
           };
         };
       frontierCompleted =
@@ -2865,13 +2884,19 @@ let
           t;
     in
     frontierCompleted;
-  # gen's own refusal of a value its declared `verify` rejects (`modules.nix`, the spine's)
+  # gen's own refusal of a value its declared `verify` rejects (`modules.nix`, the spine's); `defs` is `null` where the
+  # reader holds the merged value alone
   guardedVerify =
-    l: e: v:
+    l: defs: e: v:
     if e == null then
       v
     else
-      throw "gen-merge: a definition for option `${showOption l}' is not of the expected type: ${e}";
+      throw "gen-merge: a definition for option `${showOption l}' is not of the expected type: ${e}${
+        if defs == null then
+          ""
+        else
+          ". Definition values:${import ./definition-values.nix prelude { merged = defs; }}"
+      }";
   # a value through the metadata nixpkgs' merge built for it: a submodule's configuration, a container's elements
   guardedMeta =
     m: v:
@@ -2980,7 +3005,7 @@ let
                     let
                       m = e.merge.v2 args;
                     in
-                    m // { value = guardedVerify args.loc (e.verify m.value) m.value; };
+                    m // { value = guardedVerify args.loc args.defs (e.verify m.value) m.value; };
                 };
               }
             else if e ? merge then
@@ -2990,7 +3015,7 @@ let
                   let
                     m = e.merge l defs;
                   in
-                  guardedVerify l (e.verify m) m;
+                  guardedVerify l defs (e.verify m) m;
               }
             else
               { }
@@ -3036,7 +3061,7 @@ let
           // {
             value =
               if c != null && replacesVerify c then
-                guardedVerify args.loc (c.verify (c.merge args.loc args.defs)) r.value
+                guardedVerify args.loc args.defs (c.verify (c.merge args.loc args.defs)) r.value
               # the chosen member holds a copy or an `either` on its frontier: folded again by that member completed
               else if c != null && frontierAt judgedAt c then
                 foldCompleted args.loc c args.defs
@@ -3083,14 +3108,26 @@ let
               if v.headError != null || !(refuses args.defs v.value) then
                 v
               else
-                v // { headError.message = message; };
+                v
+                // {
+                  headError = {
+                    message = "${message}. Definition values: ${
+                      import ./definition-values.nix prelude { merged = args.defs; }
+                    }";
+                  };
+                };
           }
         else
           loc: defs:
           let
             v = r.merge loc defs;
           in
-          if refuses defs v then throw "gen-merge: option `${showOption loc}': ${message}" else v;
+          if refuses defs v then
+            throw "gen-merge: option `${showOption loc}': ${message}. Definition values:${
+              import ./definition-values.nix prelude { merged = defs; }
+            }"
+          else
+            v;
     };
 
   # MAY this type be a CONTAINER NODE at an exact container's element, at its own position or
@@ -3521,7 +3558,14 @@ let
               else
                 v
                 // {
-                  headError.message = "a definition is rejected by the check of a declaration of this option";
+                  headError = {
+                    message = "a definition is rejected by the check of a declaration of this option. Definition values: ${
+                      import ./definition-values.nix prelude {
+                        merged = args.defs;
+                        rejects = d: !(holds d.value);
+                      }
+                    }";
+                  };
                 };
           };
         }
@@ -3574,7 +3618,14 @@ let
                     else
                       v
                       // {
-                        headError.message = "a definition is rejected by the check of a declaration of this option";
+                        headError = {
+                          message = "a definition is rejected by the check of a declaration of this option. Definition values: ${
+                            import ./definition-values.nix prelude {
+                              merged = args.defs;
+                              rejects = d: !(holds d.value);
+                            }
+                          }";
+                        };
                       };
                 };
               in
@@ -3779,7 +3830,17 @@ let
                             v = c.merge.v2 args;
                             e = verdict v.value;
                           in
-                          if v.headError != null || e == null then v else v // { headError.message = e; };
+                          if v.headError != null || e == null then
+                            v
+                          else
+                            v
+                            // {
+                              headError = {
+                                message = "${e}. Definition values: ${
+                                  import ./definition-values.nix prelude { merged = args.defs; }
+                                }";
+                              };
+                            };
                       };
                     }
                   else
@@ -3795,7 +3856,9 @@ let
                         if e == null then
                           v
                         else
-                          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe c}'. TypeError: ${e}";
+                          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe c}'. TypeError: ${e}. Definition values: ${
+                            import ./definition-values.nix prelude { merged = defs; }
+                          }";
                     };
               } r
             );
@@ -4735,7 +4798,7 @@ let
             let
               v = m loc defs;
             in
-            guardedVerify loc (vf v) v;
+            guardedVerify loc defs (vf v) v;
         }
         // (
           if m ? v2 then
@@ -4752,8 +4815,12 @@ let
                   r
                   // {
                     # nixpkgs' protocol states `headError.message` a string; `verify`'s reason may be a lazy record
-                    headError.message = e.message or e;
-                    value = guardedVerify args.loc e r.value;
+                    headError = {
+                      message = "${e.message or e}. Definition values: ${
+                        import ./definition-values.nix prelude { merged = args.defs; }
+                      }";
+                    };
+                    value = guardedVerify args.loc args.defs e r.value;
                   };
             }
           else
@@ -4804,18 +4871,13 @@ let
           r
           // {
             headError =
-              # the rejected definitions are listed only on a rejection; `modules.nix`'s `showDefs` line, spelled here:
-              # taking it as an argument costs the library's load
+              # the rejected definitions are listed only on a rejection
               if r.headError != null || builtins.all (d: c0 d.value) args.defs then
                 r.headError
               else
                 {
-                  message = "Definition values:${
-                    concatStringsSep "" (
-                      map (d: "\n- In `${toString (d.file or "<unknown-file>")}': ${prelude.renderValue d.value}") (
-                        filter (d: !(c0 d.value)) args.defs
-                      )
-                    )
+                  message = "Definition values: ${
+                    import ./definition-values.nix prelude (filter (d: !(c0 d.value)) args.defs)
                   }";
                 };
           };
@@ -7567,7 +7629,19 @@ let
                   else
                     r
                     // {
-                      headError.message = "a definition is rejected by the check of another declaration of this option";
+                      headError = {
+                        message = "a definition is rejected by the check of another declaration of this option. Definition values: ${
+                          import ./definition-values.nix prelude {
+                            merged = defs;
+                            # `jc` is asked only where every owed check held
+                            rejects =
+                              if owedHold (builtins.catAttrs "value" defs) then
+                                (d: !(jc d.value))
+                              else
+                                (d: !(owedHold [ d.value ]));
+                          }
+                        }";
+                      };
                     };
               }
             else
@@ -10333,9 +10407,7 @@ let
                     in
                     if bad != [ ] then
                       {
-                        message = "Definition values: ${
-                          concatStringsSep ", " (map (d: "`${toString (d.file or "<def>")}'") bad)
-                        }";
+                        message = "Definition values: ${import ./definition-values.nix prelude bad}";
                       }
                     else if t ? mergeDefs.headJudge && judged != null then
                       { message = judged; }

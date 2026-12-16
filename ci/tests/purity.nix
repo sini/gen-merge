@@ -183,6 +183,7 @@ in
     expected = [
       "lib/carries-text.nix"
       "lib/default.nix"
+      "lib/definition-values.nix"
       "lib/interface.nix"
       "lib/linkset.nix"
       "lib/lint.nix"

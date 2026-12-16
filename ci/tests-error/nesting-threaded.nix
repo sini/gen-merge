@@ -108,7 +108,7 @@ in
       # The verdict on a refined gen element under a threaded container and under its sibling.
       refinedElement = {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `h[.]a' is not of type `submodule', in `<unknown-file>'$";
+        msg = "^gen-merge: a definition for option `h[.]a' is not of type `submodule'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
       };
       # A hand-rolled forwarding container: its rebuild is `drop` where given, and otherwise
       # forwards the module list to its element, as nixpkgs' own containers do.
@@ -473,7 +473,7 @@ in
         ) { x = 2; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `h' is not of type `submodule', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `h' is not of type `submodule'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
       };
       # A door record stating `verify` is a gen leaf, never mounted: a refinement over a gen
@@ -561,7 +561,7 @@ in
         )) { a.x = 2; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `h[.]a' is not of the expected type: x must exceed 5$";
+          msg = "^gen-merge: a definition for option `h[.]a' is not of the expected type: x must exceed 5[.] Definition values:\n- In `";
         };
       };
       # The same stale mark under an ad-hoc `// { check }` over a crossed door record: under a
@@ -768,14 +768,14 @@ in
         }) (_: false)) { a.x = 1; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `h' is not of type `attrsOf', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `h' is not of type `attrsOf'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
       };
       test-a-unique-refinement-is-enforced-on-the-threaded-fold = {
         expr = opt (np.addCheck (np.uniq sub) (_: false)) { x = 1; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `h' is not of type `unique', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `h' is not of type `unique'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
       };
       # A rewrite over `unique` whose check reads the tree is evaluated on the value (the tree's
@@ -802,7 +802,7 @@ in
         };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `h' is not of type `unique', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `h' is not of type `unique'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
       };
       # A `coercedTo` over a union holding the tree is served: the union's check reads only the value.
@@ -846,7 +846,7 @@ in
           type = "ThrownError";
           msg = "^gen-merge: a definition for option `h[.]a' is not of type `${
             nixpkgsLib.escapeRegex (np.either (np.submodule { }) np.str).description
-          }', in `<unknown-file>'$";
+          }'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
       };
       test-a-hand-rolled-container-declaring-by-nested-types-is-refused-at-construction = {

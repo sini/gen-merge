@@ -2563,7 +2563,9 @@ let
               e = head (split loc defs);
             in
             if e.type == null then
-              throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
+              throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs}). Definition values:${
+                import ./definition-values.nix prelude { merged = defs; }
+              }"
             else
               # `loc`, not `e.loc`: the position adds no step, so the two are one value, and a select per link would
               # chain k selections under the leaf's refusal, each a max-call-depth frame on Determinate.

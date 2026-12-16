@@ -47,7 +47,8 @@ in
       T = family.T;
       table = builtins.fromJSON (builtins.readFile ../tests/_fixtures/tree-union-mount-table.json);
       riderRefusal =
-        loc: file: "^gen-merge: option `${loc}' has definitions `submodule' cannot consume \\(${file}\\)$";
+        loc: file:
+        "^gen-merge: option `${loc}' has definitions `submodule' cannot consume \\(${file}\\)[.] Definition values:\n- In `";
       calledFoldRefusal = "^gen-merge: `submodule' at option `s': its called `mergeDefs' does not evaluate the nested tree: a nested tree is a child of the one evaluation that holds it [(]`evalModuleTree'[)], read through its fold's threaded sibling, and no second evaluation is made for it$";
       # A caller composite over `el`, its `recarry` rebuilding through `rec_`: `good` rebuilds
       # itself, `bad` rebuilds a `listOf`.

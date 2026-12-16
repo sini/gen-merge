@@ -739,7 +739,7 @@ in
       };
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `_module\\.specialArgs\\.s' is not of the expected type: expected type 'int' but value \"S\" is of type 'string'$";
+        msg = "^gen-merge: a definition for option `_module\\.specialArgs\\.s' is not of the expected type: expected type 'int' but value \"S\" is of type 'string'[.] Definition values:\n- In `";
       };
     };
     # The lint refuses what the engine refuses before merging. An unknown `_module.<x>` is no lint

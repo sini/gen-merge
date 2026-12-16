@@ -114,7 +114,7 @@ in
         ]) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: option `t' has definitions `optionType' cannot consume \\(A\\)$";
+          msg = "^gen-merge: option `t' has definitions `optionType' cannot consume \\(A\\)[.] Definition values:\n- In `";
         };
       };
       test-published-record-valueMeta = {

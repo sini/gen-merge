@@ -31,7 +31,7 @@ let
     v: if builtins.isInt v && v / 2 * 2 == v then null else "must be even"
   );
   intLeaf = genTypes.typedef' "intish" (v: genTypes.int.verify v);
-  int = "expected type 'int' but value \"s\" is of type 'string'$";
+  int = "expected type 'int' but value \"s\" is of type 'string'[.] Definition values:\n- In `(f|<unknown-file>)': \"s\"$";
   refused = msg: {
     type = "ThrownError";
     inherit msg;
@@ -77,7 +77,7 @@ in
     };
     test-caller-string-verify = {
       expr = builtins.deepSeq (gen (t.nullOr evenLeaf) [ 3 ]) null;
-      expectedError = refused "^gen-merge: a definition for option `x' is not of the expected type: must be even$";
+      expectedError = refused "^gen-merge: a definition for option `x' is not of the expected type: must be even[.] Definition values:\n- In `";
     };
     test-caller-verify-composing-a-primitive = {
       expr = builtins.deepSeq (gen (t.nullOr intLeaf) [ "s" ]) null;
@@ -87,7 +87,7 @@ in
       expr = builtins.deepSeq (gen (nest 3 // { verify = v: if v == 7 then "seven" else null; }) [
         7
       ]) null;
-      expectedError = refused "^gen-merge: a definition for option `x' is not of the expected type: seven$";
+      expectedError = refused "^gen-merge: a definition for option `x' is not of the expected type: seven[.] Definition values:\n- In `";
     };
   };
 }
