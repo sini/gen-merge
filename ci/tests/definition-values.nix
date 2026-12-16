@@ -44,6 +44,25 @@ in
         expr = read (t.either (n.nullOr (t.either (t.attrsOf t.raw) t.str)) whole) unprintable;
         expected = "whole";
       };
+      # nixpkgs' union asks a `verify` copy for membership, which folds the definition under a made-up file and catches
+      # the refusal: the value `a` rejects is not printed there, and the last member serves the definition
+      test-a-membership-test-never-prints-the-definition = {
+        expr =
+          let
+            copy = t.defineType (
+              t.submodule { options.a = gm.mkOption { type = t.int; }; }
+              // {
+                verify = v: if v.a == 20 then "a must not be 20" else null;
+              }
+            );
+          in
+          read (n.oneOf [
+            copy
+            n.int
+            whole
+          ]) [ { a.v = abort "printed"; } ];
+        expected = "whole";
+      };
       test-nixpkgs-union-choosing-past-a-member-never-prints-the-definitions = {
         expr =
           (nixpkgsLib.evalModules {
