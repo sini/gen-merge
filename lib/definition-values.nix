@@ -5,10 +5,13 @@
 # A value that aborts uncatchably while it prints aborts the refusal, as in nixpkgs; the two contexts
 # name its option and file in the trace.
 #
-# `listed` is the rejected definitions, or `{ merged; rejects ? }` where the verdict is over all of `merged`
-# taken together. No verdict then says which of several was at fault, and an accepted one must not be forced by
-# printing it: a definition holding a set or a list is named by its file alone, unless it is the only one or
-# `rejects` answers that the type refuses it by itself.
+# `listed` is the rejected definitions, or `{ merged; discharged ?; rejects ? }` where the verdict is over all of
+# `merged` taken together. No verdict then says which of several was at fault, and printing must not force an
+# accepted one further than the refusal did. A caller handing its definitions over may have read none of them
+# (nixpkgs' `coercedTo` maps them lazily), so each is named by its file alone, unless it is the only one or
+# `rejects` answers that the type refuses it by itself. `discharged` states that the passes read every value but an
+# ordered one, which the sort unwraps unread and marks with its `priority`: what they read prints if it holds
+# nothing more to force, so not a set or a list.
 prelude: showOption: loc: listed:
 let
   defs = listed.merged or listed;
@@ -16,8 +19,8 @@ let
     d:
     listed ? merged
     && builtins.length defs > 1
-    && (builtins.isAttrs d.value || builtins.isList d.value)
-    && !(listed ? rejects && listed.rejects d);
+    && !(listed ? rejects && listed.rejects d)
+    && (!(listed ? discharged) || d ? priority || builtins.isAttrs d.value || builtins.isList d.value);
   text = import ./undeclared-text.nix {
     inherit prelude;
     showDefLine = d: rest: "\n- In `${toString (d.file or "<unknown-file>")}'${rest}";

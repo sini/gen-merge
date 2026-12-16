@@ -1646,8 +1646,9 @@ refuses `` gen-merge: option `<loc>' has definitions `<type>' cannot consume (<f
 definition. Every refusal of definitions their type rejects ends in that list, the values printed as
 nixpkgs' `showDefs` prints them, so a value that throws is omitted and one that aborts aborts the refusal.
 Where the type judges the merged value (a `verify` over a fold, a union no member of which takes the set
-whole), the verdict does not say which of several definitions was at fault, and a set or a list among them is
-named by its file alone, so that printing never forces a definition the type accepts
+whole), the verdict does not say which of several definitions was at fault, and printing never forces one the
+type accepts: a definition is then named by its file alone, unless every member of the union rejects it or the
+engine's own passes have read it and it is a scalar
 (`ci/tests-error/definition-values.nix`). The tree type states no `admits` and keeps the module
 reader's refusal.
 
@@ -1756,7 +1757,7 @@ path and, per member, the files whose definitions that member rejected.
 ```
 gen-merge: option `x' has definitions no single `either' member accepts
   (`listOf' rejects str.nix; `string' rejects list.nix). Definition values:
-- In `str.nix': "b"
+- In `str.nix'
 - In `list.nix'
 ```
 

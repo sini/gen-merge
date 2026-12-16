@@ -13,6 +13,10 @@ let
     nl = nixpkgsLib;
   };
   merged = import ../tests/_fixtures/definition-values-merged.nix { gm = genMerge; };
+  unread = import ../tests/_fixtures/definition-values-unread.nix {
+    gm = genMerge;
+    nl = nixpkgsLib;
+  };
   modules =
     mkOption: type: defs:
     [ { options.o = mkOption { inherit type; }; } ]
@@ -57,7 +61,25 @@ in
           ])
           "gen-merge: a definition for option `o' is not of the expected type: ${c.reason}. Definition values:\n- In `b.nix'\n- In `a.nix'";
     }) merged
+    # nor read, where nothing had read it before the refusal
+    //
+      lib.mapAttrs'
+        (name: head: {
+          name = "test-${name}-merged-value-names-both-files-and-reads-neither";
+          value = refused (inGen unread.${name}.type [
+            (at "a.nix" (builtins.head unread.${name}.defs))
+            (at "b.nix" (lib.last unread.${name}.defs))
+          ]) "gen-merge: a definition for option `o' is not of ${head}\n- In `a.nix'\n- In `b.nix'";
+        })
+        {
+          ordered = "the expected type: not one. Definition values:";
+          ordered-published = "type `first'. TypeError: not one. Definition values: ";
+          coerced = "type `(first) or (attribute set) convertible to it'. TypeError: not one. Definition values: ";
+        }
     // {
+      test-an-ordered-sole-definition-prints =
+        refused (inGen unread.ordered.type [ (at "a.nix" (nixpkgsLib.mkAfter 1)) ])
+          "gen-merge: a definition for option `o' is not of the expected type: not one. Definition values:\n- In `a.nix': 1";
       # the only definition is the one at fault, a compound one included
       test-a-merged-value-from-one-definition-prints-it =
         refused (inGen merged.attrs-of-raw.type [ (at "a.nix" { bad = 1; }) ])
@@ -77,14 +99,14 @@ in
             (at "a.nix" { v = abort "printed"; })
             (at "b.nix" "s")
           ])
-          "gen-merge: option `o' has definitions no single `either' member accepts (`attrsOf' rejects b.nix; `string' rejects a.nix). Definition values:\n- In `b.nix': \"s\"\n- In `a.nix'";
+          "gen-merge: option `o' has definitions no single `either' member accepts (`attrsOf' rejects b.nix; `string' rejects a.nix). Definition values:\n- In `b.nix'\n- In `a.nix'";
       test-a-union-prints-a-definition-no-member-takes =
         refused
           (inGen (t.either t.str t.bool) [
             (at "a.nix" { x = 1; })
             (at "b.nix" "s")
           ])
-          "gen-merge: option `o' has definitions no single `either' member accepts (`string' rejects a.nix; `bool' rejects b.nix, a.nix). Definition values:\n- In `b.nix': \"s\"\n- In `a.nix':\n    {\n      x = 1;\n    }";
+          "gen-merge: option `o' has definitions no single `either' member accepts (`string' rejects a.nix; `bool' rejects b.nix, a.nix). Definition values:\n- In `b.nix'\n- In `a.nix':\n    {\n      x = 1;\n    }";
       # gen types read by nixpkgs' engine, through the `headError` gen publishes
       test-a-gen-union-in-nixpkgs-lists-the-rejected-values =
         refused (inNixpkgs (t.either t.str t.bool) [ (at "a.nix" 3) ])
@@ -96,7 +118,7 @@ in
             (at "a.nix" "s")
             (at "b.nix" true)
           ])
-          "A definition for option `o' is not of type `string or boolean'. TypeError: `string' rejects b.nix; `bool' rejects a.nix. Definition values: \n- In `b.nix': true\n- In `a.nix': \"s\"";
+          "A definition for option `o' is not of type `string or boolean'. TypeError: `string' rejects b.nix; `bool' rejects a.nix. Definition values: \n- In `b.nix'\n- In `a.nix'";
       # null beside a value is refused by its files, as nixpkgs' `nullOr` refuses it
       test-a-gen-nullor-mixed-in-nixpkgs-names-the-files =
         refused

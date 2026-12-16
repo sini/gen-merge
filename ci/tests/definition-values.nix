@@ -54,13 +54,22 @@ in
       };
     }) cases
     # a caller catching the refusal of a merged value reads a refusal, though an accepted definition aborts when printed
-    // lib.mapAttrs' (name: c: {
-      name = "test-${name}-merged-value-refusal-is-caught-beside-an-unprintable-definition";
-      value = {
-        expr = (builtins.tryEval (read c.type c.defs)).success;
-        expected = false;
-      };
-    }) (import ./_fixtures/definition-values-merged.nix { inherit gm; })
+    //
+      lib.mapAttrs'
+        (name: c: {
+          name = "test-${name}-merged-value-refusal-is-caught-beside-an-unprintable-definition";
+          value = {
+            expr = (builtins.tryEval (read c.type c.defs)).success;
+            expected = false;
+          };
+        })
+        (
+          import ./_fixtures/definition-values-merged.nix { inherit gm; }
+          // import ./_fixtures/definition-values-unread.nix {
+            inherit gm;
+            nl = nixpkgsLib;
+          }
+        )
     // {
       test-a-union-choosing-past-a-member-never-prints-the-definitions = {
         expr = read (t.either (n.nullOr (t.either (t.attrsOf t.raw) t.str)) whole) unprintable;
