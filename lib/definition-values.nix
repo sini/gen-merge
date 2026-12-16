@@ -1,0 +1,32 @@
+# The definitions a refusal lists: one "- In `file': value" line each, in the layout of nixpkgs' `showDefs`. Every
+# reader imports it inside its refusal, so nothing here is read on a success path.
+#
+# BUILDING THE TEXT NEVER READS A VALUE FURTHER THAN THE REFUSAL HAD: an abort in it could not be caught, where the
+# refusal can (ADR-0025 item 1). So a scalar prints and anything holding more is named by its kind. A LIST is named
+# here and never handed to the shared renderer, whose string-list arm reads every element.
+#
+# `listed` is the definitions the refusal read and found at fault, or `{ merged; rejects ?; }` where its verdict was
+# over all of `merged` together: it may have read none of them, and no one of several is known to be at fault, so
+# each is named by its file alone. `rejects` is a check the refusal asked of each in turn, stopping at the first
+# rejected: that one prints, those before it were accepted and are left out, and those after it were never asked.
+# A sole definition is the one at fault and prints, the one value the text may be first to read: where the type's own
+# merge never read it (a `merge` ignoring its definitions), one that aborts when read aborts the refusal.
+prelude: listed:
+let
+  defs = listed.merged or listed;
+  named = d: "\n- In `${toString (d.file or "<unknown-file>")}'";
+  valued =
+    d: "${named d}: ${if builtins.isList d.value then "<a list>" else prelude.renderValue d.value}";
+  fromRejected =
+    ds:
+    if listed.rejects (builtins.head ds) then
+      valued (builtins.head ds) + prelude.concatMapStrings named (builtins.tail ds)
+    else
+      fromRejected (builtins.tail ds);
+in
+if !(listed ? merged) || builtins.length defs == 1 then
+  prelude.concatMapStrings valued defs
+else if listed ? rejects then
+  fromRejected defs
+else
+  prelude.concatMapStrings named defs

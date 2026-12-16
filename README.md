@@ -1641,8 +1641,14 @@ fail wherever it was imported. `listOf`, `attrsOf`, `lazyAttrsOf`, `attrs`, `def
 `submodule` now wrap their folds in one binding, `refusingOutside` (`lib/types.nix`), passing the
 same binding they state as `admits`, so their domain check cannot disagree with the `check` they
 export. It tests the surviving definitions, where nixpkgs' `checkedAndMerged` tests `defsFinal`, and
-refuses `` gen-merge: option `<loc>' has definitions `<type>' cannot consume (<files>) ``
-(`ci/tests-error.nix` `structural-domain`). The tree type states no `admits` and keeps the module
+refuses `` gen-merge: option `<loc>' has definitions `<type>' cannot consume (<files>). Definition values: ``
+(`ci/tests-error.nix` `structural-domain`), then one `` - In `<file>': <value> `` line per rejected
+definition. Every refusal of definitions their type rejects ends in that list, laid out as nixpkgs' `showDefs`
+lays it out. Building it never reads a value further than the refusal had, since an abort in it could not be
+caught: a scalar prints, and a set, a list or a function is named by its kind (`<a set>`) where nixpkgs prints
+it whole. Where the type judges the merged value (a `verify` over a fold, a union no member of which takes the
+set whole), no one of several definitions is known to be at fault, and each is named by its file alone
+(`ci/tests-error/definition-values.nix`). The tree type states no `admits` and keeps the module
 reader's refusal.
 
 **A record's `admits` is refused outside wherever the fold the engine runs carries no witness of a
@@ -1678,7 +1684,8 @@ completion, or none once the fold is rebuilt without it, so its `admits` is read
 A nesting record's fold is its own only while it is the fold the record was completed with. A `//`
 copy of a `submodule`, or of an evaluation's own `type`, that rewrites `mergeDefs.threaded` or
 replaces the fold whole is refused by the record's own `check` per definition, at the top and as a
-container's element (`` gen-merge: a definition for option `x' is not of type `submodule', in `a.nix' ``),
+container's element (`` gen-merge: a definition for option `x' is not of type `submodule'. Definition values: `` and
+`` - In `a.nix': <value> ``),
 and a door does not tie such a copy's fold to it (`ci/tests-error.nix` `caller-admits`). Inside the
 record's domain the copy's own fold still runs.
 
@@ -1727,7 +1734,7 @@ and a v2 `merge` would make nixpkgs refuse the ad-hoc `type // { check = …; }`
 type; so `gen.int // { check = …; }` mounts under `lib.evalModules` as nixpkgs'
 `int // { check = …; }` does.
 The `headError` is the published `check` over each definition (nixpkgs' `Definition values:` form,
-naming files), then the type's head judgement. So a nixpkgs union holding a gen type takes its next
+each file with its value), then the type's head judgement. So a nixpkgs union holding a gen type takes its next
 member where gen's own fold would refuse the definitions whole: `lib.types.either (either int str) x`
 over `1` and `"s"` gives `x`'s value under `lib.evalModules`, as the all-nixpkgs composition does
 (`ci/tests/nixpkgs-protocol.nix`). Under v2 nixpkgs applies only the `headError`, so
@@ -1748,7 +1755,9 @@ path and, per member, the files whose definitions that member rejected.
 
 ```
 gen-merge: option `x' has definitions no single `either' member accepts
-  (`listOf' rejects str.nix; `string' rejects list.nix)
+  (`listOf' rejects str.nix; `string' rejects list.nix). Definition values:
+- In `str.nix'
+- In `list.nix'
 ```
 
 Picking from the first definition instead handed the rest to a member that could not consume them.
