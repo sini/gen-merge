@@ -1,7 +1,8 @@
 # The undeclared-option refusal's text beyond its head: nixpkgs' `Did you mean` suggestion and the
 # pretty-printed definition value (`checkUnmatched` in nixpkgs `lib/modules.nix`, `showDefs` in
-# `lib/options.nix`). Every binding here is read only inside the refusal's `throw`, so none is forced
-# on a success path.
+# `lib/options.nix`). The type-mismatch refusals print their definitions through the same `showDef`
+# (`lib/definition-values.nix`). Every binding here is read only inside a refusal's `throw`, so none is
+# forced on a success path.
 #
 # The bindings marked "nixpkgs, verbatim" are ported from nixpkgs `lib/` (a7868a7), with `lib.*`
 # helpers spelled as builtins:
