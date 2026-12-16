@@ -4873,15 +4873,13 @@ let
                   r
                   // {
                     # nixpkgs' protocol states `headError.message` a string; `verify`'s reason may be a lazy record
-                    headError =
+                    # the path is tested inside the text: a union reads this record while it chooses
+                    headError.message = "${e.message or e}${
                       if args.loc != [ ] && head args.loc == "<definition>" then
-                        { message = e.message or e; }
+                        ""
                       else
-                        {
-                          message = "${e.message or e}. Definition values: ${
-                            import ./definition-values.nix prelude { merged = args.defs; }
-                          }";
-                        };
+                        ". Definition values: ${import ./definition-values.nix prelude { merged = args.defs; }}"
+                    }";
                     value = guardedVerify args.loc args.defs e r.value;
                   };
             }

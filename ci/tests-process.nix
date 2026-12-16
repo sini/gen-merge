@@ -951,17 +951,17 @@
 
           if sel member-refusal-cost; then blk member-refusal-cost 2
           # ADR-0032: a union's membership test catches its member's refusal and serves the next one, so the refusal's text is on
-          # a served path. Every refusal site, as calls and thunks per served element between 4 and 8 elements of each kind.
+          # a served path; so is the record a gen union reads to move past a member. Every refusal site, as calls and thunks per served element between 4 and 8 elements of each kind.
           # The bounds are the figures of refusals that list no definitions, but for one thunk per refusal at a restricted
           # `coercedTo` (3 of the thunks); an optimization lowers them in the same change.
           statsOf member-refusal-4
           m4="$val" c4=$calls t4=$thunks
           statsOf member-refusal-8
-          [ "$m4" = "96" ] && [ "$val" = "192" ] || die member-refusal-8 "expected 96 and 192 elements served, got '$m4' and '$val'"
+          [ "$m4" = "100" ] && [ "$val" = "200" ] || die member-refusal-8 "expected 100 and 200 elements served, got '$m4' and '$val'"
           perCalls=$(((calls - c4) / 4)) perThunks=$(((thunks - t4) / 4))
-          [ "$perCalls" -le "40575" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perCalls calls, over its bound 40575"
-          [ "$perThunks" -le "41202" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perThunks thunks, over its bound 41202"
-          echo "member-refusal-cost: $perCalls calls (bound 40575), $perThunks thunks (bound 41202) per element of every kind"
+          [ "$perCalls" -le "40643" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perCalls calls, over its bound 40643"
+          [ "$perThunks" -le "41254" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perThunks thunks, over its bound 41254"
+          echo "member-refusal-cost: $perCalls calls (bound 40643), $perThunks thunks (bound 41254) per element of every kind"
           endblk; fi
 
           if sel door-cost; then blk door-cost 16

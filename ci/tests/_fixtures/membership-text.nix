@@ -574,6 +574,18 @@ let
         config.o = value;
       }
     ]).config.o;
+  chosenPast =
+    count:
+    read (t.attrsOf (t.either (t.defineType (ver never (n.attrsOf n.int))) t.raw)) (
+      builtins.listToAttrs (
+        builtins.genList (i: {
+          name = "k${toString i}";
+          value = {
+            a = i;
+          };
+        }) count
+      )
+    );
 in
 {
   inherit kinds;
@@ -591,7 +603,8 @@ in
         (read (n.attrsOf (union kind)) { k = definition; }).k
       ]
     );
-  # `count` elements of every kind whose plain value passes, each served past the refusal
+  # `count` elements of every kind whose plain value passes, each served past the refusal; and of a gen union that moves
+  # past a member whose merged value its `verify` refuses, reading the refusal's record and not its text
   servedMany =
     count:
     builtins.foldl' (
@@ -616,5 +629,6 @@ in
         )
       else
         total
-    ) 0 (builtins.attrValues kinds);
+    ) 0 (builtins.attrValues kinds)
+    + builtins.length (builtins.attrNames ((v: builtins.deepSeq v v) (chosenPast count)));
 }
