@@ -1647,8 +1647,9 @@ definition. Every refusal of definitions their type rejects ends in that list, t
 nixpkgs' `showDefs` prints them, so a value that throws is omitted and one that aborts aborts the refusal.
 Where the type judges the merged value (a `verify` over a fold, a union no member of which takes the set
 whole), the verdict does not say which of several definitions was at fault, and printing never forces one the
-type accepts: a definition is then named by its file alone, unless every member of the union rejects it or the
-engine's own passes have read it and it is a scalar
+type accepts, nor one the refusal had not read: several definitions are then named by file alone, but for a
+scalar the engine's own passes have read. A refusal that stops at the first definition a check rejects prints that
+one and names those after it by file. A sole definition always prints
 (`ci/tests-error/definition-values.nix`). The tree type states no `admits` and keeps the module
 reader's refusal.
 

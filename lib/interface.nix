@@ -2732,7 +2732,10 @@ let
       c.merge l defs
     else
       throw "gen-merge: a definition for option `${showOption l}' is not of the expected type `${nameOf ty}'. Definition values:${
-        import ./definition-values.nix prelude showOption l (filter (d: !(c.check d.value)) defs)
+        import ./definition-values.nix prelude showOption l {
+          merged = defs;
+          refuses = d: !(c.check d.value);
+        }
       }";
   # A type completed along its frontier only, lazily: a copy completed (`completedElement`'s copy arm, which walks
   # nothing), a stock submodule guarded, an `either` and a `coercedTo` kept and their value guarded through the member
@@ -3574,7 +3577,10 @@ let
                   headError = rec {
                     __genHeadError = "a definition is rejected by the check of a declaration of this option";
                     message = "${__genHeadError}. Definition values: ${
-                      import ./definition-values.nix prelude showOption args.loc (filter (d: !(holds d.value)) args.defs)
+                      import ./definition-values.nix prelude showOption args.loc {
+                        merged = args.defs;
+                        refuses = d: !(holds d.value);
+                      }
                     }";
                   };
                 };
@@ -3632,7 +3638,10 @@ let
                         headError = rec {
                           __genHeadError = "a definition is rejected by the check of a declaration of this option";
                           message = "${__genHeadError}. Definition values: ${
-                            import ./definition-values.nix prelude showOption args.loc (filter (d: !(holds d.value)) args.defs)
+                            import ./definition-values.nix prelude showOption args.loc {
+                              merged = args.defs;
+                              refuses = d: !(holds d.value);
+                            }
                           }";
                         };
                       };
@@ -7644,9 +7653,15 @@ let
                       headError = rec {
                         __genHeadError = "a definition is rejected by the check of another declaration of this option";
                         message = "${__genHeadError}. Definition values: ${
-                          import ./definition-values.nix prelude showOption loc (
-                            filter (d: !(owedHold [ d.value ] && (j.check.isV2MergeCoherent or false || jc d.value))) defs
-                          )
+                          import ./definition-values.nix prelude showOption loc {
+                            merged = defs;
+                            # `jc` is asked only where every owed check held
+                            refuses =
+                              if owedHold (builtins.catAttrs "value" defs) then
+                                (d: !(jc d.value))
+                              else
+                                (d: !(owedHold [ d.value ]));
+                          }
                         }";
                       };
                     };

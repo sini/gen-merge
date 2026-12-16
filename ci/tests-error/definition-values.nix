@@ -26,6 +26,13 @@ let
     }) defs;
   t = genMerge.types;
   at = file: value: { inherit file value; };
+  # an option declared once by each of `types`
+  inGenAll =
+    types: defs:
+    (genMerge.evalModuleTree { } (
+      map (type: { options.o = genMerge.mkOption { inherit type; }; }) types
+      ++ builtins.tail (modules genMerge.mkOption null defs)
+    )).config;
   inGen = type: defs: (genMerge.evalModuleTree { } (modules genMerge.mkOption type defs)).config;
   inNixpkgs =
     type: defs: (nixpkgsLib.evalModules { modules = modules nixpkgsLib.mkOption type defs; }).config;
@@ -100,13 +107,29 @@ in
             (at "b.nix" "s")
           ])
           "gen-merge: option `o' has definitions no single `either' member accepts (`attrsOf' rejects b.nix; `string' rejects a.nix). Definition values:\n- In `b.nix'\n- In `a.nix'";
-      test-a-union-prints-a-definition-no-member-takes =
+      test-a-sole-definition-no-member-takes-prints =
+        refused (inGen (t.either t.str t.bool) [ (at "a.nix" { x = 1; }) ])
+          "gen-merge: option `o' has definitions no single `either' member accepts (`string' rejects a.nix; `bool' rejects a.nix). Definition values:\n- In `a.nix':\n    {\n      x = 1;\n    }";
+      test-a-union-reads-no-definition-its-members-did-not =
         refused
-          (inGen (t.either t.str t.bool) [
-            (at "a.nix" { x = 1; })
-            (at "b.nix" "s")
+          (inGen unread.union.type (
+            lib.zipListsWith at [
+              "a.nix"
+              "b.nix"
+              "c.nix"
+            ] unread.union.defs
+          ))
+          "gen-merge: option `o' has definitions no single `either' member accepts (`nullOr' takes null beside a value (c.nix, b.nix, a.nix); `string' rejects c.nix, b.nix, a.nix). Definition values:\n- In `c.nix'\n- In `b.nix'\n- In `a.nix'";
+      # a check asked in turn stops at the first it rejects: that one prints, a later one is named and never asked,
+      # and one accepted before it is left out
+      test-a-stopped-check-prints-the-first-rejected-and-names-the-rest =
+        refused
+          (inGenAll unread.stopped.type [
+            (at "c.nix" (builtins.head unread.stopped.defs))
+            (at "b.nix" (lib.last unread.stopped.defs))
+            (at "a.nix" { ok = 1; })
           ])
-          "gen-merge: option `o' has definitions no single `either' member accepts (`string' rejects a.nix; `bool' rejects b.nix, a.nix). Definition values:\n- In `b.nix'\n- In `a.nix':\n    {\n      x = 1;\n    }";
+          "gen-merge: a definition for option `o' is not of type `lazy attribute set of raw value'. TypeError: a definition is rejected by the check of another declaration of this option. Definition values: \n- In `b.nix':\n    {\n      bad = 1;\n    }\n- In `c.nix'";
       # gen types read by nixpkgs' engine, through the `headError` gen publishes
       test-a-gen-union-in-nixpkgs-lists-the-rejected-values =
         refused (inNixpkgs (t.either t.str t.bool) [ (at "a.nix" 3) ])

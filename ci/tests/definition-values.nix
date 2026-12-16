@@ -18,7 +18,8 @@ let
   read =
     type: values:
     (gm.evalModuleTree { } (
-      [ { options.o = gm.mkOption { inherit type; }; } ] ++ map (v: { config.o = v; }) values
+      map (type: { options.o = gm.mkOption { inherit type; }; }) (lib.toList type)
+      ++ map (v: { config.o = v; }) values
     )).config.o;
   whole = nixpkgsLib.mkOptionType {
     name = "whole";

@@ -2564,10 +2564,7 @@ let
             in
             if e.type == null then
               throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs}). Definition values:${
-                import ./definition-values.nix prelude showOption loc {
-                  merged = defs;
-                  rejects = d: !(isValid a d.value || isValid b d.value);
-                }
+                import ./definition-values.nix prelude showOption loc { merged = defs; }
               }"
             else
               # `loc`, not `e.loc`: the position adds no step, so the two are one value, and a select per link would
