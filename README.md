@@ -326,7 +326,11 @@ caller's set is the right operand of the base arguments; a `_module.args` entry 
 readable as `config._module.args.<name>` but does not bind the formal. Under a caller's
 `specialArgs.config`, a formal that `specialArgs` and the base arguments do not supply, `name`,
 `extendModules` and `moduleType` among them, is looked up in that set's `_module.args` alone, as in
-nixpkgs, whether a config value, an option key or `imports` reads it; one it lacks is refused by name.
+nixpkgs, whether a config value, an option key or `imports` reads it. One that set lacks is refused by
+name, even where the evaluation's own modules or its position could supply it: nixpkgs aborts there, and
+serving a value it never serves would be a silent divergence, so gen takes the named refusal, a step up
+from the abort. This is the only case it refuses. With no caller `config` the lookup is the evaluation's
+own, and a value stated in `specialArgs` outranks both sets.
 Inside a module, `config._module` carries
 `args`, `check`, `freeformType` and `specialArgs`, as nixpkgs' does. `specialArgs` reads through a
 re-declared `type` or `apply`, while the arguments a module receives stay the caller's set. A nested

@@ -115,6 +115,19 @@ let
           own
           reader
         ]).x;
+      # the refusal's boundary: a caller config lacking the argument refuses only a read nothing else
+      # explicit supplies; a `specialArgs` value, and an unread formal, take no refusal
+      lackingExplicit =
+        (top (caller { } // { arg = "EXPLICIT"; }) [
+          own
+          reader
+        ]).x;
+      lackingUnread =
+        (top (caller { }) [
+          own
+          ({ arg, ... }: { options.x = E.L.mkOption { default = 1; }; })
+        ]).x;
+      lackingNameExplicit = (nested { } (a: parentConfig a // { name = "EXPLICIT"; }) [ named ]).x;
       functor =
         (top (caller { arg = "CALLER"; }) [
           own
