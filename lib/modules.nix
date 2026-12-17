@@ -4614,17 +4614,17 @@ let
         || type ? verify && type ? __typeSelf
         || type ? __threadedForeign
       then
-        type.mergeDefs
+        type.mergeDefs.__functor.read or type.mergeDefs
       else
         (
           if type ? admits then
-            interface.checkedFold (type // { check = v: type.check v && type.admits v; })
+            interface.checkedFoldRead (type // { check = v: type.check v && type.admits v; })
           else
-            interface.checkedFold type
+            interface.checkedFoldRead type
         )
-          type.mergeDefs
+          (type.mergeDefs.__functor.read or type.mergeDefs)
     else
-      interface.importedFold type;
+      interface.importedFoldRead type;
 
   # The fold a type merges by WITHOUT a definition check: nixpkgs' raw `merge`, which it calls only at
   # the freeformType site. A gen type's own fold is the same at every site; a foreign one is checked

@@ -87,7 +87,10 @@ in
     {
       test-a-rewritten-leaf-check-refuses-as-the-checked-fold = {
         expr = opt (np.addCheck t.int no) 5;
-        expectedError = carried (np.addCheck np.int no);
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: a definition for option `s' is not of type `signed integer'[.] Definition values:\n- In `def[.]nix': 5$";
+        };
       };
       # A `//` copy's `verify` under a foreign container whose functor rebuilds no element:
       # `coercedTo` over a `listOf` holding the copy is refused whole, naming the door, the option and the
@@ -384,7 +387,7 @@ in
         ] { a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s' is not of type `submodule', in `def[.]nix'$";
+          msg = "^gen-merge: a definition for option `s' is not of type `submodule'[.] Definition values:\n- In `def[.]nix':[^`]*$";
         };
       };
       test-a-foreign-wrapper-over-a-submodule-element-refuses-by-its-carried-check = {
@@ -401,7 +404,7 @@ in
         ] { a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s' is not of type `submodule', in `def[.]nix'$";
+          msg = "^gen-merge: a definition for option `s' is not of type `submodule'[.] Definition values:\n- In `def[.]nix':[^`]*$";
         };
       };
       test-an-ad-hoc-override-as-an-element-refuses-what-it-rejects = {
@@ -424,7 +427,7 @@ in
           ] { a = 7; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `s' is not of type `submodule', in `def[.]nix'$";
+          msg = "^gen-merge: a definition for option `s' is not of type `submodule'[.] Definition values:\n- In `def[.]nix':[^`]*$";
         };
       };
       # as a member of gen's `either`, declared twice: the union refuses as it does declared once
@@ -465,7 +468,7 @@ in
         };
       rejects = loc: ty: {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `${loc}' is not of type `${ty}', in `<unknown-file>'$";
+        msg = "^gen-merge: a definition for option `${loc}' is not of type `${ty}'[.] Definition values:\n- In `<unknown-file>': -1$";
       };
     in
     {

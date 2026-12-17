@@ -45,7 +45,7 @@ in
         expr = read nixpkgsLib.types.str (bad 1);
         expectedError = {
           type = "ThrownError";
-          msg = "option `p'.*not of type `string'.*`bad\\.nix'";
+          msg = "option `p'.*not of type `string'[.] Definition values:\n- In `bad\\.nix'";
         };
       };
       test-hybrid-descriptor-checks-before-its-own-mergeDefs = {
@@ -56,7 +56,7 @@ in
         }) (bad 1);
         expectedError = {
           type = "ThrownError";
-          msg = "option `p'.*not of type `h'.*`bad\\.nix'";
+          msg = "option `p'.*not of type `h'[.] Definition values:\n- In `bad\\.nix'";
         };
       };
       test-v2-headError-refusal-names-its-reason = {
@@ -126,7 +126,7 @@ in
             });
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `p' is not of type `submodule', in `bad[.]nix'$";
+          msg = "^gen-merge: a definition for option `p' is not of type `submodule'[.] Definition values:\n- In `bad[.]nix':[^`]*$";
         };
       };
       test-v2-adhoc-check-override-refused-by-name = {
@@ -142,7 +142,7 @@ in
         expr = read (gm.mkOptionType (t.listOf t.int)) (bad 1);
         expectedError = {
           type = "ThrownError";
-          msg = "option `p'.*not of type `.*`bad\\.nix'";
+          msg = "option `p'.*not of type `.*'[.] Definition values:\n- In `bad\\.nix'";
         };
       };
     }
@@ -156,7 +156,7 @@ in
         copy = T: T // { verify = _: null; };
         refusedAt = loc: T: {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `${loc}' is not of type `${nixpkgsLib.escapeRegex T.description}', in `bad[.]nix'$";
+          msg = "^gen-merge: a definition for option `${loc}' is not of type `${nixpkgsLib.escapeRegex T.description}'[.] Definition values:\n- In `bad[.]nix':[^`]*$";
         };
         bases = {
           attrs = np.attrs;
@@ -444,14 +444,14 @@ in
         expr = read ts v;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `x' is not of type `${ty}'.*$";
+          msg = "^gen-merge: a definition for option `x' is not of type `${ty}'";
         };
       };
       refusedEntry = ts: v: {
         expr = read ts v;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `x\\.\"\\[definition 1-entry 1\\]\"' is not of type `signed integer'.*$";
+          msg = "^gen-merge: a definition for option `x\\.\"\\[definition 1-entry 1\\]\"' is not of type `signed integer'";
         };
       };
       isInt = builtins.isInt;
@@ -695,7 +695,7 @@ in
         gen = {
           read = mods: (gm.evalModuleTree { } mods).config.x;
           inherit (gm) mkOption;
-          msg = "^gen-merge: a definition for option `x' is not of type `evenT', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `x' is not of type `evenT'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
         nixpkgs = {
           read = mods: (nixpkgsLib.evalModules { modules = mods; }).config.x;
@@ -820,7 +820,7 @@ in
             expr = force (read T (P.v 3));
             expectedError = {
               type = "ThrownError";
-              msg = "^gen-merge: a definition for option `x[^']*' is not of type `evenT', in `<unknown-file>'$";
+              msg = "^gen-merge: a definition for option `x[^']*' is not of type `evenT'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
             };
           };
           "test-a-foreign-check-on-${rn}-beside-its-fold-${dn}-at-${pn}-serves-inside" = {
@@ -882,14 +882,14 @@ in
           expr = force (read (hybrid (v: v != 3)) 3);
           expectedError = {
             type = "ThrownError";
-            msg = "^gen-merge: a definition for option `x' is not of type `hybT', in `<unknown-file>'$";
+            msg = "^gen-merge: a definition for option `x' is not of type `hybT'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
           };
         };
         test-a-hybrid-record-with-a-rejecting-check-refuses-by-name-in-a-list = {
           expr = force (read (t.listOf (hybrid (v: v != 3))) [ 3 ]);
           expectedError = {
             type = "ThrownError";
-            msg = "^gen-merge: a definition for option `x[^']*' is not of type `hybT', in `<unknown-file>'$";
+            msg = "^gen-merge: a definition for option `x[^']*' is not of type `hybT'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
           };
         };
         test-a-v2-type-given-a-mergeDefs-folds-by-it = {

@@ -484,7 +484,7 @@ in
             .config.x;
         in
         builtins.deepSeq x x;
-      notOfType = ty: "^gen-merge: a definition for option `x' is not of type `${ty}'.*$";
+      notOfType = ty: "^gen-merge: a definition for option `x' is not of type `${ty}'";
       checkedStr = np.addCheck np.str (s: s != "bad");
       checkedEnum = np.addCheck (np.enum [
         "a"
@@ -552,7 +552,7 @@ in
             .config.x;
         in
         builtins.deepSeq x x;
-      notOfType = ty: "^gen-merge: a definition for option `x' is not of type `${ty}'.*$";
+      notOfType = ty: "^gen-merge: a definition for option `x' is not of type `${ty}'";
       door = gm.mkOptionType;
       str = {
         C = door (np.addCheck np.str (s: s != "bad"));
@@ -744,7 +744,7 @@ in
         builtins.deepSeq r r;
       notOf = at: {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `${at}' is not of type `submodule', in `<unknown-file>'$";
+        msg = "^gen-merge: a definition for option `${at}' is not of type `submodule'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
       };
       undeclared = why: {
         type = "ThrownError";

@@ -473,7 +473,7 @@ in
         ) { x = 2; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `h' is not of type `submodule', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `h' is not of type `submodule'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
         };
       };
       # A door record stating `verify` is a gen leaf, never mounted: a refinement over a gen

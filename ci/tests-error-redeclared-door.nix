@@ -51,7 +51,7 @@ in
         bad:
         refused "test-checks-at-${builtins.concatStringsSep "-" (map toString bad)}-of-8-refused"
           (realize (checked bad) 8)
-          "^gen-merge: a definition for option `o' is not of type `signed integer', in `<unknown-file>'"
+          "^gen-merge: a definition for option `o' is not of type `signed integer'[.] Definition values:\n- In `<unknown-file>':"
       )
       [
         [

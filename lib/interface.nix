@@ -869,8 +869,11 @@ let
   # an ad-hoc `check` included, which is enforced as any `check` is: nixpkgs rebuilds such a type at
   # declaration (`substSubModules`), which erases the override silently, and a silent erasure is the
   # one answer this side does not reproduce (owner-ruled 2026-10-09).
-  importedFold =
-    t:
+  importedFold = importedFoldWith checkedFold "called";
+  importedFoldRead = importedFoldWith checkedFoldRead "read";
+  # `entry` names the entry a rewritten check takes of the fold it wraps: only `read` is a field, and the call is the other
+  importedFoldWith =
+    checkedFold: entry: t:
     # gen-types' `rewritesCheck`, restated inline for cost: a call here is an environment on every
     # leaf fold. The construction door holds this spelling to the protocol (`lib/default.nix`).
     # a met record over a v2 join judges its own definitions (`meetOf`)
@@ -889,9 +892,11 @@ let
     then
       (
         if t.check ? __verifyProjection then
-          checkedFold (t // { check = t.check.__verifyProjection; }) (t.mergeDefs or leafFold)
+          checkedFold (t // { check = t.check.__verifyProjection; }) (
+            t.mergeDefs.__functor.${entry} or (t.mergeDefs or leafFold)
+          )
         else
-          checkedFold t (t.mergeDefs or leafFold)
+          checkedFold t (t.mergeDefs.__functor.${entry} or (t.mergeDefs or leafFold))
       )
     else if t._protoLeafMerge or false then
       null
@@ -1143,8 +1148,15 @@ let
         };
   };
 
-  checkedFold =
-    t: fold: loc: defs:
+  # TWO ENTRIES, told by who calls. A refusal prints a value only where one is known to be read: it can be caught, an
+  # abort in its text could not (ADR-0025 item 1). This engine's spine (`modules.nix` `mergeDefsWith` and its twins) reads
+  # each definition's value before it folds, but for the content of an order marker, which it hands on with a
+  # `priority`. So `read` is the spine's entry alone (`ownFold`), and `checkedFold` is every other caller's, whose
+  # definitions nothing may have read (a wrapper's, `coercedTo`'s, another engine's): it names the files.
+  checkedFold = checkedFoldWith false;
+  checkedFoldRead = checkedFoldWith true;
+  checkedFoldWith =
+    read: t: fold: loc: defs:
     let
       # a union's own check is its checked membership; this fold names the option, so it reads membership (a defect
       # is the fold's), and through a rewritten check it defers a defect to the fold the same way
@@ -1186,9 +1198,30 @@ let
       && t.__meetJoin.verify (head bad).value != null
     then
       throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}"
-    else
+    # a membership test asks at a path made up for it, and drops the text
+    else if
+      !read
+      || loc != [ ] && (head loc == "<definition>" || head loc == "<stock>" || head loc == "<base>")
+      || builtins.any (d: d ? priority) bad
+    then
       throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}', in ${
         concatStringsSep ", " (map (d: "`${d.file}'") bad)
+      }"
+    else
+      let
+        # read no further: a list never goes to the shared renderer, whose string-list arm reads every element, nor a
+        # string to `toJSON`, which aborts on one that is not UTF-8
+        shown =
+          v:
+          if builtins.isString v then
+            "\"${builtins.replaceStrings [ "\\" "\"" "\n" "\r" "\t" ] [ "\\\\" "\\\"" "\\n" "\\r" "\\t" ] v}\""
+          else if isList v then
+            "<a list>"
+          else
+            prelude.renderValue v;
+      in
+      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. Definition values:${
+        prelude.concatMapStrings (d: "\n- In `${d.file}': ${shown d.value}") bad
       }";
 
   # ── A CHECK A FOREIGN WRAPPER STATED OVER A GEN RECORD ─────────────────────────
@@ -8198,8 +8231,13 @@ let
                     {
                       mergeDefs = (if isAttrs met.mergeDefs then met.mergeDefs else { }) // {
                         __functor =
-                          _: loc: defs:
-                          demand loc defs (met.mergeDefs loc defs);
+                          # the hold folds what it is handed, so each entry is the carrier's own
+                          {
+                            __functor =
+                              _: _: loc: defs:
+                              demand loc defs (met.mergeDefs loc defs);
+                            read = loc: defs: demand loc defs ((met.mergeDefs.__functor.read or met.mergeDefs) loc defs);
+                          };
                       };
                     }
                 );
@@ -9590,7 +9628,7 @@ let
         imported =
           let
             name = t.name or "raw";
-            fold = importedFold t;
+            fold = importedFoldRead t;
             # Where the fold is CHECKED, the unchecked one it guards rides ON it, for the one site that
             # merges without checking (the freeformType); a caller replacing `mergeDefs` whole replaces
             # both at once, as with `mergeDefs.reported`.
@@ -9654,7 +9692,12 @@ let
             else if checked then
               {
                 mergeDefs = {
-                  __functor = _: fold;
+                  # calling it is the published entry; the spine takes its own (`checkedFold`) by name, and a copy that
+                  # rewrites the functor drops both
+                  __functor = {
+                    __functor = _: _: importedFold t;
+                    read = fold;
+                  };
                   unchecked = importedRawFold t;
                 }
                 # the fold this import builds over `t`'s check is completed by the door that completes the import
@@ -10316,7 +10359,14 @@ let
         # judgement, and the judgement is written inside `v2`, so a type nothing asks pays nothing.
         merge =
           let
-            fold = if !(t ? mergeDefs) then leafFold else bridged t.mergeDefs;
+            fold =
+              if !(t ? mergeDefs) then
+                leafFold
+              # the published entry, taken once
+              else if t ? mergeDefs.__functor.read then
+                t.mergeDefs.__functor t
+              else
+                bridged t.mergeDefs;
           in
           if !(t ? mergeDefs.headJudge) then
             fold
@@ -10485,6 +10535,7 @@ in
     importedHeadJudge
     admitsCarried
     checkedFold
+    checkedFoldRead
     closuresFirst
     sameValue
     carriedPhrase
@@ -10540,6 +10591,7 @@ in
     rebuildsRecord
     foreignValueMeta
     importedFold
+    importedFoldRead
     importedHeldAt
     importedWalkDeclares
     importedMerge

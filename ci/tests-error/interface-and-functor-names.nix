@@ -792,7 +792,7 @@ in
             { config.x = 1; }
           ];
         };
-        expectedError = thrown "^gen-merge: a definition for option `x' is not of type `<a name of type int>', in `<unknown-file>'$";
+        expectedError = thrown "^gen-merge: a definition for option `x' is not of type `<a name of type int>'[.] Definition values:\n- In `<unknown-file>':[^`]*$";
       };
       test-two-carried-roles-names-its-name-type = {
         expr =

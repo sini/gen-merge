@@ -309,7 +309,7 @@ in
         expr = builtins.deepSeq (read ty v) null;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `x' is not of type `evenT', in `a\\.nix'$";
+          msg = "^gen-merge: a definition for option `x' is not of type `evenT'[.] Definition values:\n- In `a\\.nix':[^`]*$";
         };
       };
       # where no fold the door builds judges the copy's check, the engine reads its `admits`, and refuses as raw
@@ -390,13 +390,16 @@ in
             { options.x = gm.mkOption { type = ty; }; }
             { x = v; }
           ]).config.x;
-      refused = expr: at: name: {
+      refusedAs = tail: expr: at: name: {
         inherit expr;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `${at}' is not of type `${name}', in `<unknown-file>'$";
+          msg = "^gen-merge: a definition for option `${at}' is not of type `${name}'${tail}$";
         };
       };
+      # a threaded fold's check names the file alone, a called one's prints the value the engine read
+      refused = refusedAs ", in `<unknown-file>'";
+      printed = refusedAs "[.] Definition values:\n- In `<unknown-file>':[^`]*";
       attrsAsList = foldOf (t.attrsOf sub) (t.listOf sub);
       strsOverListFold = {
         name = "strs";
@@ -436,7 +439,7 @@ in
         t.attrsOf sub
       )) { j.a = 1; }) "x" "list of \\(submodule\\)";
       # A container's fold stating no witness (a hand-written fold, gen `attrs`' bare fold) owes the check too.
-      test-an-attrs-with-a-hand-written-fold-is-refused-by-its-own-check = refused (gen (
+      test-an-attrs-with-a-hand-written-fold-is-refused-by-its-own-check = printed (gen (
         t.attrsOf sub // { mergeDefs = _loc: defs: map (d: d.value) defs; }
       ) [ 1 ]) "x" "attribute set of \\(submodule\\)";
       test-an-attrs-with-a-hand-written-threaded-fold-through-define-type-is-refused-by-its-own-check =
@@ -456,7 +459,7 @@ in
           )) [ 1 ])
           "x"
           "attribute set of \\(submodule\\)";
-      test-a-list-with-the-attrs-fold-is-refused-by-its-own-check = refused (gen (
+      test-a-list-with-the-attrs-fold-is-refused-by-its-own-check = printed (gen (
         t.listOf sub // { inherit (t.attrs) mergeDefs; }
       ) { a = 1; }) "x" "list of \\(submodule\\)";
       # ADR-0039 (b′)'s CHECK oracle over a copy served beyond nixpkgs: `null` is inside the `nullOr` fold's
@@ -468,10 +471,10 @@ in
       # complete that fold: no door re-ties it, so the record's own `check` is owed (`admits`, a list of
       # strings, rejects the `[ 1 ]` the `listOf int` fold accepts).
       test-a-witness-less-record-around-a-completed-fold-through-define-type-is-refused-by-its-own-check =
-        refused (gen (t.defineType strsOverListFold) [ 1 ]) "x"
+        printed (gen (t.defineType strsOverListFold) [ 1 ]) "x"
           "strs";
       test-a-witness-less-record-around-a-completed-fold-through-mk-option-type-is-refused-by-its-own-check =
-        refused (gen (gm.mkOptionType strsOverListFold) [ 1 ]) "x"
+        printed (gen (gm.mkOptionType strsOverListFold) [ 1 ]) "x"
           "strs";
       # A record stating `verify` is refused by its verify's reason, never by its base's name: the verify is
       # its declared domain (`ci/tests/fold-witness-verify.nix` serves the split).
@@ -615,7 +618,14 @@ in
           inherit (gm) mkOption;
           msg =
             T:
-            "^gen-merge: a definition for option `x' is not of type `${nixpkgsLib.escapeRegex T.description}', in `<unknown-file>'$";
+            "^gen-merge: a definition for option `x' is not of type `${nixpkgsLib.escapeRegex T.description}'"
+            # a module set is folded threaded, whose check names the file alone
+            + (
+              if T.description == "submodule" then
+                ", in `<unknown-file>'$"
+              else
+                "[.] Definition values:\n- In `<unknown-file>':[^`]*$"
+            );
         };
         nixpkgs = {
           read = mods: (nixpkgsLib.evalModules { modules = mods; }).config.x;
