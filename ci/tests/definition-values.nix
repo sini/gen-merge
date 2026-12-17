@@ -120,6 +120,49 @@ in
         ]);
       };
     }) membership.kinds
+    # the same where a widened join is asked whether it already holds a value one declaration's check rejects:
+    # the leaf's refusal decides nothing, whatever its text could not read
+    //
+      lib.mapAttrs'
+        (name: served: {
+          name = "test-a-widened-join-checked-by-${name}-holds-a-value-whose-leaf-is-refused";
+          value = {
+            expr = membership.servedWidened.${name};
+            expected = lib.genAttrs [
+              "file-null"
+              "unread"
+              "nothing-admitted"
+              "plain"
+            ] (_: served);
+          };
+        })
+        {
+          # a nixpkgs `attrsOf` under gen's engine and nixpkgs', then gen's `attrsOf` under each
+          add-check = [
+            true
+            true
+            false
+            true
+          ];
+          define-type = [
+            true
+            true
+            false
+            false
+          ];
+          mk-option-type = [
+            false
+            true
+            false
+            true
+          ];
+          types-mk-option-type = [
+            false
+            true
+            false
+            true
+          ];
+        }
     # a caller catching the refusal of a merged value reads a refusal, though an accepted definition aborts when printed
     //
       lib.mapAttrs'

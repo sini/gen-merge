@@ -586,9 +586,73 @@ let
         }) count
       )
     );
+  # One option declared twice, its element an enum each declaration widens beside a submodule, and a check stated over one of
+  # them. The join is asked whether it already holds the value, at a path made up for that: a value it holds is served past
+  # the check, whatever its leaf `a` then refuses.
+  statedBy = {
+    add-check = type: n.addCheck type never;
+    define-type = type: t.defineType (type // { check = never; });
+    mk-option-type = type: gm.mkOptionType (type // { check = never; });
+    types-mk-option-type = type: t.mkOptionType (type // { check = never; });
+  };
+  widened =
+    stating: attrs: leaf:
+    let
+      member =
+        name:
+        attrs (n.either (n.enum [ name ]) (t.submodule { options.a = gm.mkOption { type = leaf; }; }));
+    in
+    [
+      (stating (member "a"))
+      (member "b")
+    ];
+  unheld = {
+    file-null = {
+      leaf = t.str;
+      value = definitions.file-null 3;
+    };
+    unread = {
+      leaf = ver never t.str;
+      value = definitions.unread null;
+    };
+    nothing-admitted = {
+      leaf = n.enum [ ];
+      value = definitions.unread null;
+    };
+    plain = {
+      leaf = t.str;
+      value = definitions.plain 3;
+    };
+  };
 in
 {
   inherit kinds;
+  # for each way to state the check, whether the option is served under gen's engine and under nixpkgs'
+  servedWidened = builtins.mapAttrs (
+    _: stating:
+    builtins.mapAttrs (
+      _:
+      { leaf, value }:
+      builtins.concatMap
+        (
+          attrs:
+          let
+            modules =
+              mkOption:
+              map (type: { options.o = mkOption { inherit type; }; }) (widened stating attrs leaf)
+              ++ [ { config.o.k = value; } ];
+          in
+          map (config: (builtins.tryEval (builtins.seq config.o true)).success) [
+            (gm.evalModuleTree { } (modules gm.mkOption)).config
+            (nl.evalModules { modules = modules nl.mkOption; }).config
+          ]
+        )
+        [
+          n.attrsOf
+          t.attrsOf
+        ]
+    ) unheld
+  ) statedBy;
   # each passing definition, at the union, inside a `nullOr` and as an element
   served =
     kind:
