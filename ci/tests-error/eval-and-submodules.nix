@@ -629,6 +629,16 @@ in
         expr = (top np { config = { }; } [ (reader np) ]).x;
         expectedError = aborts "_module";
       };
+      # nixpkgs' failure is an evaluation error `tryEval` does not catch; gen's is a named, catchable refusal
+      # (`tests/specialargs-config-lookup.nix` reads `tryEval` on gen's side)
+      test-np-a-caller-config-without-module-escapes-tryEval = {
+        expr = builtins.tryEval (top np { config = { }; } [ (reader np) ]).x;
+        expectedError = aborts "_module";
+      };
+      test-np-a-caller-config-lacking-the-argument-escapes-tryEval = {
+        expr = builtins.tryEval (top np empty [ (reader np) ]).x;
+        expectedError = aborts "arg";
+      };
       test-gen-a-caller-config-without-module = {
         expr = (top gm { config = { }; } [ (reader gm) ]).x;
         expectedError = refuses "arg";
