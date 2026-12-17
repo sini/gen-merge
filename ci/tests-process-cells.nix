@@ -29,6 +29,8 @@
   nixpkgsSrc ? null,
   # The value-chain cells' length, set by the runner per evaluator family; unset, those cells throw.
   chainK ? "",
+  # `tests/_fixtures/membership-text.nix`, which this file cannot reach beside itself in the store.
+  membershipText ? null,
 }:
 let
   prelude = import "${genPreludeSrc}/lib";
@@ -1414,6 +1416,19 @@ let
           };
         }
       ]).config.y;
+    # elements a union serves past a member that refuses them, at every refusal site
+    member-refusal-4 =
+      (import membershipText {
+        gm = m;
+        nl = import "${nixpkgsSrc}/lib";
+      }).servedMany
+        4;
+    member-refusal-8 =
+      (import membershipText {
+        gm = m;
+        nl = import "${nixpkgsSrc}/lib";
+      }).servedMany
+        8;
     # a gen-typed declaration whose presence reads an ordinary option whose value is nixpkgs' own cycle
     undeclared-gen-diverges =
       let
