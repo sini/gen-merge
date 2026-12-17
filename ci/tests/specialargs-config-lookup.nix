@@ -231,5 +231,33 @@ let
     );
 in
 {
-  flake.tests.specialargs-config-lookup = column "gen" // column "bridge";
+  # A caller's `config` without `_module`, or lacking the argument: nixpkgs aborts with an evaluation error
+  # `tryEval` does not catch (`tests-error/eval-and-submodules.nix`); gen refuses by name, catchably, a
+  # step up the parity-defect rule's severity ladder.
+  flake.tests.specialargs-config-lookup =
+    column "gen"
+    // column "bridge"
+    // {
+      test-gen-a-caller-config-without-module-or-the-argument-is-refused-catchably = {
+        expr =
+          map
+            (
+              specialArgs:
+              (builtins.tryEval
+                (engines.gen.ev {
+                  inherit specialArgs;
+                  modules = [ ({ arg, ... }: { options.x = genMerge.mkOption { default = arg; }; }) ];
+                }).config.x
+              ).success
+            )
+            [
+              { config = { }; }
+              { config._module.args = { }; }
+            ];
+        expected = [
+          false
+          false
+        ];
+      };
+    };
 }
