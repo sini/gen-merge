@@ -29,6 +29,26 @@ let
     inherit gm;
     nl = nixpkgsLib;
   };
+  # options refused where the refusal had read neither the value nor the file name, and reading it aborts
+  unread = {
+    file-nothing-can-name = {
+      type = t.str;
+      value = nixpkgsLib.mkDefinition {
+        file = (builtins.unsafeGetAttrPos "absent" { }).file;
+        value = 3;
+      };
+    };
+    sole-definition-of-an-always-rejecting-verify = {
+      type = t.str // {
+        verify = _: "never";
+      };
+      value = abort "read";
+    };
+    definition-of-an-empty-enum = {
+      type = n.enum [ ];
+      value = nixpkgsLib.mkAfter (abort "read");
+    };
+  };
   # the first byte of a two-byte character
   notUtf8 = builtins.substring 0 1 "é";
   # each definition passes the inner union alone and the two together do not, so the choice moves on to `whole`
@@ -101,6 +121,41 @@ in
             ];
           };
         }
+    # an option refused at its own path is read by another's membership test, which catches the refusal and serves the
+    # next member: the text reads nothing the refusal had not there either
+    // lib.mapAttrs' (name: x: {
+      name = "test-${name}-refused-at-its-own-path-inside-a-membership-test-is-served-past";
+      value = {
+        expr =
+          (gm.evalModuleTree { } [
+            { options.x = gm.mkOption { inherit (x) type; }; }
+            { config.x = x.value; }
+            {
+              options.o = gm.mkOption {
+                type = n.oneOf [
+                  (t.defineType (
+                    t.submodule { options.a = gm.mkOption { type = t.str; }; }
+                    // {
+                      verify = v: if v.a == "no" then "no" else null;
+                    }
+                  ))
+                  n.int
+                  whole
+                ];
+              };
+            }
+            (
+              { config, ... }:
+              {
+                config.o = {
+                  a = config.x;
+                };
+              }
+            )
+          ]).config.o;
+        expected = "whole";
+      };
+    }) unread
     # inside a membership test, whichever site refuses, the text reads nothing the refusal had not
     // lib.mapAttrs' (name: kind: {
       name = "test-${name}-refused-inside-a-membership-test-is-served-by-the-next-member";
