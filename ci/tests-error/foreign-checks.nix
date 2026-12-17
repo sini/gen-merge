@@ -45,7 +45,7 @@ in
         expr = read nixpkgsLib.types.str (bad 1);
         expectedError = {
           type = "ThrownError";
-          msg = "option `p'.*not of type `string'.*`bad\\.nix'";
+          msg = "^gen-merge: a definition for option `p' is not of type `string'[.] Definition values:\n- In `bad[.]nix': 1$";
         };
       };
       test-hybrid-descriptor-checks-before-its-own-mergeDefs = {
@@ -148,7 +148,7 @@ in
     }
     # A foreign base carrying a `// { verify }` copy keeps its own `check` over each definition. At
     # both doors a value outside the base is refused with the base's own message, the no-copy
-    # control's; the last two cells pin gen-merge's own wording, which is not nixpkgs'. Without the
+    # control's but for the value; the last two cells pin gen-merge's own wording, which is not nixpkgs'. Without the
     # check these bases' raw merges abort uncatchably (`{ } // 5`, `concatStrings`).
     // (
       let
@@ -157,6 +157,10 @@ in
         refusedAt = loc: T: {
           type = "ThrownError";
           msg = "^gen-merge: a definition for option `${loc}' is not of type `${nixpkgsLib.escapeRegex T.description}', in `bad[.]nix'$";
+        };
+        printedAt = loc: T: value: {
+          type = "ThrownError";
+          msg = "^gen-merge: a definition for option `${loc}' is not of type `${nixpkgsLib.escapeRegex T.description}'[.] Definition values:\n- In `bad[.]nix': ${value}$";
         };
         bases = {
           attrs = np.attrs;
@@ -177,7 +181,9 @@ in
               name = "test-a-foreign-${bn}-control-refuses-by-name";
               value = {
                 expr = read bases.${bn} (bad 5);
-                expectedError = refusedAt "p" bases.${bn};
+                # the engine folds these three by their own check and prints the value; a module set is mounted
+                expectedError =
+                  if bn == "submodule" then refusedAt "p" bases.${bn} else printedAt "p" bases.${bn} "5";
               };
             }
           ]
@@ -444,7 +450,7 @@ in
         expr = read ts v;
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: a definition for option `x' is not of type `${ty}'.*$";
+          msg = "^gen-merge: a definition for option `x' is not of type `${ty}'";
         };
       };
       refusedEntry = ts: v: {

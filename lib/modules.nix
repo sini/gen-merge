@@ -4623,6 +4623,61 @@ let
             interface.checkedFold type
         )
           type.mergeDefs
+    # A FOREIGN RECORD JUDGED BY ITS OWN `check`: `interface.importedFold`'s `checksDefs` arm over `interface.checkedFold`,
+    # restated so that its refusal prints what it rejected. Change the three together. Only here is a value known to be
+    # read, and an abort in the text could not be caught where the refusal can (ADR-0025 item 1): this function is called
+    # by the four spine folds alone (`ci/tests/definition-values.nix` holds it), and each has read every value it folds.
+    # The fast path's test reads each; on the others the discharge reads a bare value, and the strip
+    # (`w ? orderStated`), or the scan where no order marker stands, an override's content. An order marker's own
+    # content alone is unread, and it alone carries a `priority`. A fold an outside caller runs is the import door's,
+    # whose refusal names the files.
+    else if
+      type ? check
+      && type ? merge
+      && !(
+        type ? verify
+        || type ? admits
+        || type ? _checkWitness
+        || type ? __meetJoin
+        || type ? mergeDefs
+        || (type.merge ? v2)
+      )
+    then
+      let
+        # its `merge`, or null for a record with none to call, which is folded as the arm below folds it
+        fold = interface.importedRawFold type;
+      in
+      if fold == null then
+        interface.importedFold type
+      else
+        loc: defs:
+        let
+          bad = filter (d: !(type.check d.value)) defs;
+        in
+        if bad == [ ] then
+          fold loc defs
+        else
+          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
+            if builtins.isString (type.description or null) then type.description else interface.nameOf type
+          }'${
+            if builtins.catAttrs "priority" bad != [ ] then
+              ", in ${concatStringsSep ", " (map (d: "`${d.file}'") bad)}"
+            else
+              ". Definition values:${
+                # a strict fold: no thunk per definition, since a union's membership test pays for a text it drops
+                builtins.foldl' (
+                  text:
+                  { file, value, ... }:
+                  "${text}\n- In `${file}': ${
+                    # a string is named by its kind: one that is not UTF-8 breaks a tool that writes the message as JSON
+                    if builtins.isInt value || builtins.isBool value || value == null then
+                      builtins.toJSON value
+                    else
+                      "<a ${builtins.typeOf value}>"
+                  }"
+                ) "" bad
+              }"
+          }"
     else
       interface.importedFold type;
 

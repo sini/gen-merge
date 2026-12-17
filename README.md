@@ -2914,6 +2914,11 @@ domain, so it is evaluated like any other: a failing one refuses and a passing o
 `inherit`, or passed through `mapAttrs` keeps the same `check` record and reads as its own on Nix,
 Determinate and Lix. Pinned by `ci/tests/check-carriage.nix` and
 `ci/tests-error.nix` (`check-carriage.*`).
+Where gen's engine folds a foreign type by the type's own `check`, the refusal lists each rejected definition as nixpkgs
+does: `` … is not of type `string'. Definition values: `` and `` - In `a.nix': 3 ``. An integer, a Boolean and null print,
+and anything else is named by its kind (`<a string>`). The text prints only a value the engine has read, since an abort in
+it could not be caught: the content of an order marker (`mkAfter`), and any definition handed to a type's published fold by
+another caller, name the file alone (`ci/tests-error/definition-values.nix`).
 **A check over an evaluation's own type** is carried
 too: an `addCheck` or a `//` `check` over `(evalModuleTree …).type`, an `admits` or `check` copy of it
 through `mkOptionType`, and an `admits` copy of it through `types.defineType`, is judged by both members

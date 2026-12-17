@@ -927,7 +927,7 @@ let
     else if isV2 t && (t.getSubModules or null) == null then
       v2Fold t
     # a foreign `check` beside a stated `admits` judges each definition with it, as the import's domain conjoins them
-    # (`importedAdmits`)
+    # (`importedAdmits`). `modules.nix` `ownFold` restates the arm for a record stating neither `admits` nor a gen field
     else if checksDefs t then
       (if t ? admits then checkedFold (t // { check = v: t.check v && t.admits v; }) else checkedFold t) (
         importedRawFold t
@@ -1143,6 +1143,7 @@ let
         };
   };
 
+  # `modules.nix` `ownFold` restates this fold for a foreign leaf the engine folds, where the refusal prints its values
   checkedFold =
     t: fold: loc: defs:
     let
