@@ -52,6 +52,21 @@ let
   # the four spine folds, each through a reader that reaches it
   folds = {
     option = option blind;
+    # an option's default taking part, beside a definition that loses to it unread
+    defaulted =
+      vs:
+      (gm.evalModuleTree { } (
+        [
+          {
+            options.o = gm.mkOption {
+              type = blind;
+              default = builtins.head vs;
+            };
+          }
+        ]
+        ++ map (v: { config.o = nl.mkOptionDefault v; }) (builtins.tail vs)
+        ++ [ { config.o = nl.mkOverride 1600 unread; } ]
+      )).config.o;
     element = vs: option (t.attrsOf blind) (map (k: { inherit k; }) vs);
     public = vs: gm.mergeDefs [ "o" ] blind (files vs);
     partial = vs: gm.mergeDefsPartial [ "o" ] blind (files vs);

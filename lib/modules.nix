@@ -4642,25 +4642,26 @@ let
         || type ? mergeDefs
         || (type.merge ? v2)
       )
+      # null for a record with no `merge` to call, which the arm below folds; otherwise it is `type.merge`
+      && interface.importedRawFold type != null
     then
-      let
-        # its `merge`, or null for a record with none to call, which is folded as the arm below folds it
-        fold = interface.importedRawFold type;
-      in
-      if fold == null then
-        interface.importedFold type
-      else
+      (
         loc: defs:
         let
           bad = filter (d: !(type.check d.value)) defs;
         in
         if bad == [ ] then
-          fold loc defs
+          type.merge loc defs
         else
           throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
             if builtins.isString (type.description or null) then type.description else interface.nameOf type
           }'${
-            if builtins.catAttrs "priority" bad != [ ] then
+            # the three names a membership test makes up for its path: its text is dropped, so this spares the work, and the
+            # values would be as safe to print. An option given one of them loses its values here, never its refusal
+            if
+              loc != [ ] && (head loc == "<definition>" || head loc == "<stock>" || head loc == "<base>")
+              || builtins.catAttrs "priority" bad != [ ]
+            then
               ", in ${concatStringsSep ", " (map (d: "`${d.file}'") bad)}"
             else
               ". Definition values:${
@@ -4669,8 +4670,15 @@ let
                   text:
                   { file, value, ... }:
                   "${text}\n- In `${file}': ${
-                    # a string is named by its kind: one that is not UTF-8 breaks a tool that writes the message as JSON
-                    if builtins.isInt value || builtins.isBool value || value == null then
+                    # only what any reader of the message can carry: one that is not UTF-8 breaks a tool that writes it as JSON.
+                    # The length is asked first, so the match never meets a long string
+                    if
+                      builtins.isString value
+                      && builtins.stringLength value <= 200
+                      && builtins.match "[ -~]*" value != null
+                    then
+                      "\"${builtins.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] value}\""
+                    else if builtins.isInt value || builtins.isBool value || value == null then
                       builtins.toJSON value
                     else
                       "<a ${builtins.typeOf value}>"
@@ -4678,6 +4686,7 @@ let
                 ) "" bad
               }"
           }"
+      )
     else
       interface.importedFold type;
 

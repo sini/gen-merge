@@ -2915,8 +2915,8 @@ domain, so it is evaluated like any other: a failing one refuses and a passing o
 Determinate and Lix. Pinned by `ci/tests/check-carriage.nix` and
 `ci/tests-error.nix` (`check-carriage.*`).
 Where gen's engine folds a foreign type by the type's own `check`, the refusal lists each rejected definition as nixpkgs
-does: `` … is not of type `string'. Definition values: `` and `` - In `a.nix': 3 ``. An integer, a Boolean and null print,
-and anything else is named by its kind (`<a string>`). The text prints only a value the engine has read, since an abort in
+does: `` … is not of type `string'. Definition values: `` and `` - In `a.nix': 3 ``. An integer, a Boolean, null and a
+string of at most 200 printable ASCII characters print, and anything else is named by its kind (`<a set>`). The text prints only a value the engine has read, since an abort in
 it could not be caught: the content of an order marker (`mkAfter`), and any definition handed to a type's published fold by
 another caller, name the file alone (`ci/tests-error/definition-values.nix`).
 **A check over an evaluation's own type** is carried

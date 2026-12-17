@@ -1,5 +1,5 @@
 # What a foreign type's refusal prints of the definitions its check rejected. Where the engine folds the type it has read
-# each value, and prints an integer, a Boolean or null, and the kind of anything else. A value nothing is known to have
+# each value, and prints an integer, a Boolean, null or a short printable ASCII string, and the kind of anything else. A value nothing is known to have
 # read, and any a caller outside the engine hands over, names its file alone: an abort in the text could not be caught.
 {
   genMerge,
@@ -12,6 +12,7 @@ let
   nl = nixpkgsLib;
   n = nl.types;
   unread = nl.mkAfter (abort "read");
+  long = k: lib.concatStrings (lib.genList (_: "x") k);
   # refuses without reading, imported with a fold of its own
   door = gm.mkOptionType (n.enum [ ]);
   over =
@@ -68,13 +69,39 @@ in
           defs = [ (at "a.nix" null) ];
           prints = [ "a.nix': null" ];
         };
-        a-string-as-its-kind = {
+        a-string = {
           type = n.enum [
             "tcp"
             "udp"
           ];
           defs = [ (at "a.nix" "icmp") ];
+          prints = [ "a.nix': \"icmp\"" ];
+        };
+        a-string-escaped = {
+          type = n.int;
+          defs = [ (at "a.nix" "a\"b\\c \${d}") ];
+          prints = [ "a.nix': \"a\\\"b\\\\c \${d}\"" ];
+        };
+        a-string-of-200-characters = {
+          type = n.int;
+          defs = [ (at "a.nix" (long 200)) ];
+          prints = [ "a.nix': \"${long 200}\"" ];
+        };
+        a-longer-string-as-its-kind = {
+          type = n.int;
+          defs = [ (at "a.nix" (long 201)) ];
           prints = [ "a.nix': <a string>" ];
+        };
+        a-string-with-a-control-character-as-its-kind = {
+          type = n.int;
+          defs = [
+            (at "a.nix" "icmp\n")
+            (at "b.nix" (builtins.fromJSON ''"\u001b[31m"''))
+          ];
+          prints = [
+            "b.nix': <a string>"
+            "a.nix': <a string>"
+          ];
         };
         a-string-that-is-not-utf-8-as-its-kind = {
           type = n.int;
@@ -107,12 +134,11 @@ in
           defs = [ (at "a.nix" 3) ];
           prints = [ "a.nix': 3" ];
         };
-        # a location gen makes up for a membership test is an option's name like any other
-        an-option-named-stock = {
-          at = "<stock>";
-          type = n.str;
-          defs = [ (at "a.nix" 3) ];
-          prints = [ "a.nix': 3" ];
+        # nixpkgs' `deferred-module.nix`: the file of a definition taken through an option named `default`
+        a-definition-taken-through-another-option = {
+          type = n.enum [ ];
+          defs = [ (at "a.nix, via option default" "bogus") ];
+          prints = [ "a.nix, via option default': \"bogus\"" ];
         };
       }
     //
@@ -120,7 +146,7 @@ in
         (name: c: {
           name = "test-${name}-names-the-file-alone";
           value = refused c.read (
-            head "o" (c.says or "impossible (empty enum)") + names (c.files or [ "a.nix" ])
+            head (c.loc or "o") (c.says or "impossible (empty enum)") + names (c.files or [ "a.nix" ])
           );
         })
         {
@@ -134,6 +160,22 @@ in
               "a.nix"
               "b.nix"
             ];
+          };
+          an-ordered-option-default.read =
+            (gm.evalModuleTree { } [
+              {
+                _file = "a.nix";
+                options.o = gm.mkOption {
+                  type = n.enum [ ];
+                  default = unread;
+                };
+              }
+            ]).config;
+          # a name gen makes up for a membership test's path: an option given it loses its values, never its refusal
+          an-option-named-stock = {
+            loc = "<stock>";
+            read = inGen "<stock>" n.str [ (at "a.nix" 3) ];
+            says = "string";
           };
           an-ordered-value-through-the-public-fold.read = gm.mergeDefs [ "o" ] (n.enum [ ]) [
             (at "a.nix" unread)
@@ -151,6 +193,23 @@ in
           };
         }
     // {
+      # the option's default wins over a definition nobody reads, and is the value read and printed
+      test-an-option-default-beside-a-losing-definition-prints =
+        refused
+          (gm.evalModuleTree { } [
+            {
+              _file = "a.nix";
+              options.o = gm.mkOption {
+                type = n.str;
+                default = 3;
+              };
+            }
+            {
+              _file = "b.nix";
+              config.o = nl.mkOverride 1600 (abort "read");
+            }
+          ]).config
+          (head "o" "string" + prints [ "a.nix': 3" ]);
       test-a-nested-description-prints =
         refused
           (gm.evalModuleTree { } [
