@@ -4665,25 +4665,30 @@ let
               ", in ${concatStringsSep ", " (map (d: "`${d.file}'") bad)}"
             else
               ". Definition values:${
-                # a strict fold: no thunk per definition, since a union's membership test pays for a text it drops
-                builtins.foldl' (
-                  text:
-                  { file, value, ... }:
-                  "${text}\n- In `${file}': ${
-                    # only what any reader of the message can carry: one that is not UTF-8 breaks a tool that writes it as JSON.
-                    # The length is asked first, so the match never meets a long string
-                    if
-                      builtins.isString value
-                      && builtins.stringLength value <= 200
-                      && builtins.match "[ -~]*" value != null
-                    then
-                      "\"${builtins.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] value}\""
-                    else if builtins.isInt value || builtins.isBool value || value == null then
-                      builtins.toJSON value
-                    else
-                      "<a ${builtins.typeOf value}>"
-                  }"
-                ) "" bad
+                # no part of a line makes a thunk, however many definitions there are: a union's membership test pays for a
+                # text it drops
+                builtins.concatStringsSep "" (
+                  map (
+                    { file, value, ... }:
+                    "\n- In `${file}': ${
+                      # only what any reader of the message can carry: one that is not UTF-8 breaks a tool that writes it as JSON.
+                      # The length is asked first, so the match never meets a long string, and by `substring`, since an operand of
+                      # `<=` is a thunk. On these characters `toJSON` escapes `\` and `"` alone
+                      if
+                        builtins.isInt value
+                        || builtins.isBool value
+                        || value == null
+                        ||
+                          builtins.isString value
+                          && builtins.substring 200 1 value == ""
+                          && builtins.match "[ -~]*" value != null
+                      then
+                        builtins.toJSON value
+                      else
+                        "<a ${builtins.typeOf value}>"
+                    }"
+                  ) bad
+                )
               }"
           }"
       )
