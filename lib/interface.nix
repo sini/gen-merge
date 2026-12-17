@@ -1186,9 +1186,54 @@ let
       && t.__meetJoin.verify (head bad).value != null
     then
       throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}"
-    else
+    # The values print only where this type's `check` is known to have read them: the refusal can be caught, an abort in
+    # its text could not (ADR-0025 item 1). So the record is a foreign leaf stating its own constructor's `check` (a constant
+    # constructor's is the one on its functor's record; a parameterised one's, `enum`'s, is a closure per call, told by
+    # where it is written), and that `check` cannot answer without a value: it answered `false` for each of these, and
+    # would answer the same here had it not read them. Never in a membership test, whose path is made up and whose text
+    # is dropped. The tests sit in the refusal, so a fold that holds pays nothing.
+    else if
+      loc != [ ] && (head loc == "<definition>" || head loc == "<stock>" || head loc == "<base>")
+      || t ? verify
+      || t ? admits
+      || t ? _checkWitness
+      || !(builtins.tryEval (
+        let
+          f = t.functor or { };
+          p = f.payload or null;
+          c = if builtins.isFunction (f.type or null) then f.type p else f.type or null;
+          own = builtins.intersectAttrs { check = null; };
+          at = builtins.unsafeGetAttrPos "check";
+        in
+        isAttrs c
+        && c ? check
+        && (
+          if p == null then
+            own t == own c
+          else
+            !(p ? _type || p ? elemType || p ? modules || p ? tags) && at t != null && at t == at c
+        )
+      )).value
+      || (builtins.tryEval (t.check (throw "unread"))).success
+    then
       throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}', in ${
         concatStringsSep ", " (map (d: "`${d.file}'") bad)
+      }"
+    else
+      let
+        # read no further: a list never goes to the shared renderer, whose string-list arm reads every element, nor a
+        # string to `toJSON`, which aborts on one that is not UTF-8
+        shown =
+          v:
+          if builtins.isString v then
+            "\"${builtins.replaceStrings [ "\\" "\"" "\n" "\r" "\t" ] [ "\\\\" "\\\"" "\\n" "\\r" "\\t" ] v}\""
+          else if isList v then
+            "<a list>"
+          else
+            prelude.renderValue v;
+      in
+      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. Definition values:${
+        prelude.concatMapStrings (d: "\n- In `${d.file}': ${shown d.value}") bad
       }";
 
   # ── A CHECK A FOREIGN WRAPPER STATED OVER A GEN RECORD ─────────────────────────

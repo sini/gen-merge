@@ -2914,6 +2914,12 @@ domain, so it is evaluated like any other: a failing one refuses and a passing o
 `inherit`, or passed through `mapAttrs` keeps the same `check` record and reads as its own on Nix,
 Determinate and Lix. Pinned by `ci/tests/check-carriage.nix` and
 `ci/tests-error.nix` (`check-carriage.*`).
+A nixpkgs leaf (`str`, `int`, `enum`, `path`, `lines`) that rejects a definition refuses as nixpkgs does, with each
+rejected definition's file and value (`` … is not of type `string'. Definition values: `` and `` - In `a.nix': 3 ``). A
+value prints only where the type's check is known to have read it, since an abort in the text could not be caught:
+a scalar prints, and a set, a list or a function is named by its kind (`<a set>`) where nixpkgs prints it whole. An
+author's check (`addCheck`, `// { check }`, `// { verify }`, a `mkOptionType` or `defineType` of one), a type that
+admits nothing (`enum [ ]`), a container and a union name the files as before (`ci/tests-error/definition-values.nix`).
 **A check over an evaluation's own type** is carried
 too: an `addCheck` or a `//` `check` over `(evalModuleTree …).type`, an `admits` or `check` copy of it
 through `mkOptionType`, and an `admits` copy of it through `types.defineType`, is judged by both members
