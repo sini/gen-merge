@@ -958,9 +958,9 @@
           statsOf member-refusal-8
           [ "$m4" = "100" ] && [ "$val" = "200" ] || die member-refusal-8 "expected 100 and 200 elements served, got '$m4' and '$val'"
           perCalls=$(((calls - c4) / 4)) perThunks=$(((thunks - t4) / 4))
-          [ "$perCalls" -le "40646" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perCalls calls, over its bound 40646"
+          [ "$perCalls" -le "40643" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perCalls calls, over its bound 40643"
           [ "$perThunks" -le "41251" ] || die member-refusal-8 "an element of every kind served past a refusal costs $perThunks thunks, over its bound 41251"
-          echo "member-refusal-cost: $perCalls calls (bound 40646), $perThunks thunks (bound 41251) per element of every kind"
+          echo "member-refusal-cost: $perCalls calls (bound 40643), $perThunks thunks (bound 41251) per element of every kind"
           endblk; fi
 
           if sel door-cost; then blk door-cost 16
