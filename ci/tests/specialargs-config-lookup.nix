@@ -41,6 +41,33 @@ let
     };
   };
   names = builtins.attrNames;
+  # `lib` under a caller config, read on one engine (the `lib` cells below)
+  libProbe =
+    E:
+    let
+      ev = specialArgs: modules: (E.ev { inherit specialArgs modules; }).config;
+      own.config._module.args.lib.marker = "OWNLIB";
+      cfgHas.config._module.args.lib.marker = "CFGLIB";
+      cfgLacks.config._module.args = { };
+      val = { lib, ... }: { options.x = E.L.mkOption { default = lib.marker or "INSTANCE"; }; };
+      decl = { lib, ... }: { options.${lib.marker or "INSTANCE"} = E.L.mkOption { default = 1; }; };
+      try =
+        v:
+        let
+          r = builtins.tryEval (builtins.deepSeq v v);
+        in
+        if r.success then r.value else "REFUSED";
+    in
+    {
+      valueLacksOwn =
+        try
+          (ev cfgLacks [
+            own
+            val
+          ]).x;
+      valueHas = try (ev cfgHas [ val ]).x;
+      declHas = try (builtins.attrNames (ev cfgHas [ decl ]));
+    };
 
   cells =
     E:
@@ -251,6 +278,33 @@ in
     column "gen"
     // column "bridge"
     // {
+      # `lib` is nixpkgs' base argument, never looked up in a caller's config. On the lib-less engine it
+      # keeps main's route under one: the evaluation's own `_module.args.lib` serves a config value, and
+      # a caller config's `lib` is not read (refused, as with no caller config). The bridge, built with
+      # nixpkgs' `lib`, serves its instance's `lib` as nixpkgs serves its own.
+      test-lib-a-caller-config-lacking-it-serves-the-evaluation-s-own = {
+        expr = {
+          gen = (libProbe engines.gen).valueLacksOwn;
+          bridge = (libProbe engines.bridge).valueLacksOwn;
+        };
+        expected = {
+          gen = "OWNLIB";
+          bridge = (libProbe engines.np).valueLacksOwn;
+        };
+      };
+      test-lib-a-caller-config-defining-it-is-not-read = {
+        expr = {
+          gen = { inherit (libProbe engines.gen) valueHas declHas; };
+          bridge = { inherit (libProbe engines.bridge) valueHas declHas; };
+        };
+        expected = {
+          gen = {
+            valueHas = "REFUSED";
+            declHas = "REFUSED";
+          };
+          bridge = { inherit (libProbe engines.np) valueHas declHas; };
+        };
+      };
       test-gen-a-caller-config-without-module-or-the-argument-is-refused-catchably = {
         expr =
           map

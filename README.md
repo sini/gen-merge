@@ -326,7 +326,7 @@ caller's set is the right operand of the base arguments; a `_module.args` entry 
 readable as `config._module.args.<name>` but does not bind the formal. Under a caller's
 `specialArgs.config`, a formal that `specialArgs` and the base arguments do not supply, `name`,
 `extendModules` and `moduleType` among them, is looked up in that set's `_module.args` alone, as in
-nixpkgs, whether a config value, an option key or `imports` reads it. One that set lacks is refused by
+nixpkgs, whether a config value, an option key or `imports` reads it (`lib` excepted, below). One that set lacks is refused by
 name, even where the evaluation's own modules or its position could supply it: nixpkgs aborts there, and
 serving a value it never serves would be a silent divergence, so gen takes the named refusal, a step up
 from the abort. This is the only case it refuses. With no caller `config` the lookup is the evaluation's
@@ -359,7 +359,8 @@ boundary:** nixpkgs injects `lib` at every
 built with (`lib/default.nix`'s `lib` parameter) at every level, and none if built with none, as the flake's
 `lib` output is. On that engine a module reading `lib` is refused by name
 (`` module argument `lib' is not defined ``) until the caller threads it through `specialArgs` (or, outside
-option declarations, `_module.args`). `_class` and `_prefix` are injected as nixpkgs injects them.
+option declarations, `_module.args`: the evaluation's own, even under a caller's `specialArgs.config`, where
+every other unsupplied argument is looked up, since `lib` is nixpkgs' base argument and never looked up there). `_class` and `_prefix` are injected as nixpkgs injects them.
 
 ### A type that refuses a caller's base module argument — `refusingSubmodule`
 

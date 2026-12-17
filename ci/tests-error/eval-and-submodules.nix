@@ -665,7 +665,7 @@ in
         expr = builtins.attrNames (top gm empty (staged gm));
         expectedError = {
           type = "ThrownError";
-          msg = "a module read the module argument `arg' while its own declarations were being folded";
+          msg = "a module read the module argument `arg' while its own declarations were being folded.*Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it";
         };
       };
       test-np-a-caller-config-lacking-an-argument-an-option-key-reads = {
@@ -676,7 +676,7 @@ in
         expr = builtins.attrNames (top gm empty [ (keyed gm) ]);
         expectedError = {
           type = "ThrownError";
-          msg = "a module read the module argument `arg' while its own declarations were being folded";
+          msg = "a module read the module argument `arg' while its own declarations were being folded.*Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it";
         };
       };
     };

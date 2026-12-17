@@ -7556,11 +7556,11 @@ let
               extra = mapAttrs (
                 name: _:
                 declArgs.${name} or (
-                  if specialArgs ? config._module.args.${name} then
+                  if name != "lib" && specialArgs ? config._module.args.${name} then
                     specialArgs.config._module.args.${name}
                   else if
                     optionsView != null
-                    && !(specialArgs ? config)
+                    && (name == "lib" || !(specialArgs ? config))
                     && optionsView ? args
                     && (builtins.tryEval (optionsView.args.moduleArgs ? ${name})).value
                   then
@@ -7580,7 +7580,12 @@ let
                           "; this engine was instantiated without a `lib', so it serves none"
                         else
                           ""
-                      }. A value set only through `_module.args' is `config', so it cannot be read while options are being declared: pass `${name}' through `specialArgs' instead"
+                      }. ${
+                        if specialArgs ? config && name != "lib" then
+                          "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
+                        else
+                          "A value set only through `_module.args' is `config', so it cannot be read while options are being declared: pass `${name}' through `specialArgs' instead"
+                      }"
                 )
               ) formals;
             in
@@ -8974,8 +8979,9 @@ let
                   name: _:
                   baseArgs.${name} or ((
                     # nixpkgs looks an unsupplied formal up in the argument set's `config`, so a caller's
-                    # `specialArgs.config` is the one read, never this evaluation's.
-                    if specialArgs ? config then
+                    # `specialArgs.config` is the one read, never this evaluation's. `lib` is nixpkgs' base
+                    # argument, never looked up there: an engine built with none keeps its own route.
+                    if specialArgs ? config && name != "lib" then
                       specialArgs.config._module.args or { }
                     else if name == "extendModules" || name == "moduleType" then
                       result.moduleConfig._module.args
