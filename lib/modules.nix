@@ -7448,7 +7448,7 @@ let
         # evaluation, with no key the engine adds.
         declArgs =
           (
-            if positioned then
+            if positioned && !(specialArgs ? config) then
               if req ? instance then
                 {
                   lib = instance;
@@ -7535,7 +7535,8 @@ let
         # `declArgs` comes from `_module.args`, which is a `config` value and therefore stratum 2's:
         # it refuses with the same reason rather than resolving to a different one, unless a staged
         # view fold's `optionsView.args` holds it. Its key set is read under `tryEval`, so a set whose keys
-        # read a refusal leaves the argument refused by its own name.
+        # read a refusal leaves the argument refused by its own name. Under a caller's `specialArgs.config`
+        # the argument is that set's (`callM`), a caller's value and none of this evaluation's output.
         #
         # `declArgs` is the RIGHT operand for `callM`'s reason: a formal it holds (specialArgs, the
         # refusing `config`/`options`, `prefix`) binds `declArgs`' OWN attribute, so every declaring
@@ -7555,8 +7556,11 @@ let
               extra = mapAttrs (
                 name: _:
                 declArgs.${name} or (
-                  if
+                  if specialArgs ? config._module.args.${name} then
+                    specialArgs.config._module.args.${name}
+                  else if
                     optionsView != null
+                    && !(specialArgs ? config)
                     && optionsView ? args
                     && (builtins.tryEval (optionsView.args.moduleArgs ? ${name})).value
                   then
@@ -8855,8 +8859,9 @@ let
               # A positioned evaluation carries its `name` here, resolved as a definition
               # (`positionNameOf`) and outranked by a caller's: a key in the set every module is
               # applied to, so a module reading `name` takes `callM`'s elided application. Where a
-              # module declares `options._module`, `moduleArgs` holds it, after any `apply`.
-              if knot.positioned then
+              # module declares `options._module`, `moduleArgs` holds it, after any `apply`. Under a
+              # caller's `config` it is looked up there, as any unsupplied formal is (`callM`).
+              if knot.positioned && !(specialArgs ? config) then
                 if request ? instance then
                   {
                     lib = instance;
@@ -8968,7 +8973,11 @@ let
                 extra = mapAttrs (
                   name: _:
                   baseArgs.${name} or ((
-                    if name == "extendModules" || name == "moduleType" then
+                    # nixpkgs looks an unsupplied formal up in the argument set's `config`, so a caller's
+                    # `specialArgs.config` is the one read, never this evaluation's.
+                    if specialArgs ? config then
+                      specialArgs.config._module.args or { }
+                    else if name == "extendModules" || name == "moduleType" then
                       result.moduleConfig._module.args
                     else
                       result.moduleArgs
