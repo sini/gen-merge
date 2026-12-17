@@ -558,4 +558,116 @@ in
         };
       };
     };
+  # A caller's `specialArgs.config` that lacks the argument (`tests/specialargs-config-lookup.nix` holds what it
+  # serves): nixpkgs looks nowhere else and aborts, and gen refuses by name, also where this evaluation's own
+  # modules define the argument or its position supplies `name`.
+  flake.testsError.specialargs-config-lookup =
+    let
+      np = nixpkgsLib;
+      empty.config._module.args = { };
+      own.config._module.args.arg = "OWN";
+      reader = L: { arg, ... }: { options.x = L.mkOption { default = arg; }; };
+      named = L: { name, ... }: { options.x = L.mkOption { default = name; }; };
+      keyed = L: { arg, ... }: { options.${arg} = L.mkOption { }; };
+      staged = L: [
+        own
+        { options.base = L.mkOption { default = 1; }; }
+        (
+          { options, arg, ... }:
+          {
+            options.staged =
+              if options ? base && arg == "OWN" then L.mkOption { default = 1; } else L.mkOption { default = 2; };
+          }
+        )
+      ];
+      top =
+        L: specialArgs: modules:
+        ((if L ? evalModules then L.evalModules else evalRequest) { inherit specialArgs modules; }).config;
+      position =
+        L: type:
+        (top L { } [
+          {
+            options.o = L.mkOption { inherit type; };
+            config.o = { };
+          }
+        ]).o.x;
+      aborts = name: {
+        type = "EvalError";
+        msg = "attribute '${name}' missing";
+      };
+      refuses = name: {
+        type = "ThrownError";
+        msg = "^gen-merge: module argument `${name}' is not defined$";
+      };
+    in
+    {
+      test-np-a-caller-config-lacking-the-argument = {
+        expr = (top np empty [ (reader np) ]).x;
+        expectedError = aborts "arg";
+      };
+      test-gen-a-caller-config-lacking-the-argument = {
+        expr = (top gm empty [ (reader gm) ]).x;
+        expectedError = refuses "arg";
+      };
+      test-np-a-caller-config-lacking-the-argument-a-module-defines = {
+        expr =
+          (top np empty [
+            own
+            (reader np)
+          ]).x;
+        expectedError = aborts "arg";
+      };
+      test-gen-a-caller-config-lacking-the-argument-a-module-defines = {
+        expr =
+          (top gm empty [
+            own
+            (reader gm)
+          ]).x;
+        expectedError = refuses "arg";
+      };
+      test-np-a-caller-config-without-module = {
+        expr = (top np { config = { }; } [ (reader np) ]).x;
+        expectedError = aborts "_module";
+      };
+      test-gen-a-caller-config-without-module = {
+        expr = (top gm { config = { }; } [ (reader gm) ]).x;
+        expectedError = refuses "arg";
+      };
+      test-np-a-caller-config-lacking-name = {
+        expr = position np (
+          np.types.submoduleWith {
+            modules = [ (named np) ];
+            specialArgs = empty;
+          }
+        );
+        expectedError = aborts "name";
+      };
+      test-gen-a-caller-config-lacking-name = {
+        expr = position gm ((t.submodule [ (named gm) ]).withArgs empty);
+        expectedError = refuses "name";
+      };
+      # an option declared over `options` is tried again by a staged pass, which reads the modules' own arguments
+      test-np-a-caller-config-lacking-an-argument-a-staged-declaration-reads = {
+        expr = builtins.attrNames (top np empty (staged np));
+        expectedError = aborts "arg";
+      };
+      test-gen-a-caller-config-lacking-an-argument-a-staged-declaration-reads = {
+        expr = builtins.attrNames (top gm empty (staged gm));
+        expectedError = {
+          type = "ThrownError";
+          msg = "a module read the module argument `arg' while its own declarations were being folded";
+        };
+      };
+      test-np-a-caller-config-lacking-an-argument-an-option-key-reads = {
+        expr = builtins.attrNames (top np empty [ (keyed np) ]);
+        expectedError = aborts "arg";
+      };
+      test-gen-a-caller-config-lacking-an-argument-an-option-key-reads = {
+        expr = builtins.attrNames (top gm empty [ (keyed gm) ]);
+        expectedError = {
+          type = "ThrownError";
+          msg = "a module read the module argument `arg' while its own declarations were being folded";
+        };
+      };
+    };
 }

@@ -1,0 +1,235 @@
+# A CALLER'S `config` IS WHERE A MISSING MODULE ARGUMENT IS LOOKED UP (ADR-0039's base-argument
+# inlet). nixpkgs' `applyModuleArgs` resolves a formal as `args.${name} or config._module.args.${name}`
+# with `config` bound from the argument set, so `specialArgs.config` moves the lookup off the
+# evaluation's own arguments at every plane: a config value, an option key and an `imports` target.
+#
+# Each cell is one request read on three engines: `expected` is nixpkgs' own `lib.evalModules`; `expr`
+# is gen-merge's `evalModuleTree` (`gen`) and the replacement bar's bridge (`bridge`).
+{
+  genMerge,
+  modulesShLib,
+  nixpkgsLib,
+  ...
+}:
+let
+  N = nixpkgsLib;
+  engines = {
+    np = {
+      ev = N.evalModules;
+      L = N;
+      sub =
+        mods: args:
+        N.types.submoduleWith {
+          modules = mods;
+          specialArgs = args;
+        };
+    };
+    gen = {
+      ev = r: genMerge.evalModuleTree (removeAttrs r [ "modules" ]) r.modules;
+      L = genMerge;
+      sub = mods: args: (genMerge.types.submodule mods).withArgs args;
+    };
+    bridge = {
+      ev = modulesShLib.evalModules;
+      L = modulesShLib;
+      sub =
+        mods: args:
+        modulesShLib.types.submoduleWith {
+          modules = mods;
+          specialArgs = args;
+        };
+    };
+  };
+  names = builtins.attrNames;
+
+  cells =
+    E:
+    let
+      opt = E.L.mkOption { };
+      argsOf = a: { config._module.args = a; };
+      reader = { arg, ... }: { options.x = E.L.mkOption { default = arg; }; };
+      top =
+        specialArgs: mods:
+        (E.ev {
+          inherit specialArgs;
+          modules = mods;
+        }).config;
+      # a child given `sa` of its parent's argument set, as Den's guarded forwards give it
+      nestedIn =
+        wrap: def: parent: sa: mods:
+        (E.ev {
+          modules = [
+            parent
+            (
+              { config, ... }@args:
+              {
+                options.o = E.L.mkOption { type = wrap (E.sub mods (sa args)); };
+                config.o = def;
+              }
+            )
+          ];
+        }).config.o;
+      nested = nestedIn (t: t) { };
+      parentConfig = a: { inherit (a) config; };
+      outer = argsOf { arg = "OUTER"; };
+      own = argsOf { arg = "OWN"; };
+      # the engine's own argument is a function or a type, which no cell can print
+      callers = v: if builtins.isString v then v else "ENGINE";
+      caller = a: { config._module.args = a; };
+      keyed = { arg, ... }: { options.${arg} = opt; };
+      importer = { arg, ... }: {
+        imports = [ { options.${arg} = opt; } ];
+      };
+      named = { name, ... }: { options.x = E.L.mkOption { default = name; }; };
+    in
+    {
+      nested = (nested outer parentConfig [ reader ]).x;
+      nestedBothDefine =
+        (nested outer parentConfig [
+          own
+          reader
+        ]).x;
+      nestedExplicit =
+        (nested outer (a: parentConfig a // { arg = "EXPLICIT"; }) [
+          own
+          reader
+        ]).x;
+      nestedNoConfig =
+        (nested outer (_: { other = 1; }) [
+          own
+          reader
+        ]).x;
+      top = (top (caller { arg = "CALLER"; }) [ reader ]).x;
+      topBothDefine =
+        (top (caller { arg = "CALLER"; }) [
+          own
+          reader
+        ]).x;
+      topExplicit =
+        (top (caller { arg = "CALLER"; } // { arg = "EXPLICIT"; }) [
+          own
+          reader
+        ]).x;
+      topNoConfig =
+        (top { other = 1; } [
+          own
+          reader
+        ]).x;
+      functor =
+        (top (caller { arg = "CALLER"; }) [
+          own
+          {
+            __functor = _: reader;
+            __functionArgs.arg = false;
+          }
+        ]).x;
+
+      # the two arguments nixpkgs' own internal module defines are looked up there too
+      extendModules =
+        (top (caller { extendModules = "CALLER"; }) [
+          ({ extendModules, ... }: { options.x = E.L.mkOption { default = callers extendModules; }; })
+        ]).x;
+      moduleType =
+        (top (caller { moduleType = "CALLER"; }) [
+          ({ moduleType, ... }: { options.x = E.L.mkOption { default = callers moduleType; }; })
+        ]).x;
+      # the parent's own `extendModules`: what it extends is the parent
+      extendModulesParent =
+        (nested { options.mark = E.L.mkOption { default = "PARENT"; }; } parentConfig [
+          ({ extendModules, ... }: {
+            options.x = E.L.mkOption { default = (extendModules { }).config.mark or "CHILD"; };
+          })
+        ]).x;
+      # an extension that adds `config` moves the lookup, and one that adds nothing keeps it
+      extendAddsConfig =
+        (
+          (E.ev {
+            modules = [
+              own
+              reader
+            ];
+          }).extendModules
+            { specialArgs = caller { arg = "CALLER"; }; }
+        ).config.x;
+      extendKeepsConfig =
+        (
+          (E.ev {
+            specialArgs = caller { arg = "CALLER"; };
+            modules = [
+              own
+              reader
+            ];
+          }).extendModules
+            { }
+        ).config.x;
+
+      # a submodule's `name` is `_module.args.name` in nixpkgs, so it is looked up there too
+      name = (nested (argsOf { name = "PARENT"; }) parentConfig [ named ]).x;
+      nameAttrsOf =
+        (nestedIn E.L.types.attrsOf { k = { }; } (argsOf { name = "PARENT"; }) parentConfig [ named ]).k.x;
+      nameExplicit =
+        (nested (argsOf { name = "PARENT"; }) (a: parentConfig a // { name = "EXPLICIT"; }) [ named ]).x;
+      nameNoConfig = (nested { } (_: { other = 1; }) [ named ]).x;
+
+      # the declaration plane: an option key and an `imports` target
+      declKey = names (top (caller { arg = "k"; }) [ keyed ]);
+      declKeyBothDefine = names (
+        top (caller { arg = "k"; }) [
+          (argsOf { arg = "own"; })
+          keyed
+        ]
+      );
+      declKeyExplicit = names (top (caller { arg = "k"; } // { arg = "explicit"; }) [ keyed ]);
+      declKeyNested = names (nested (argsOf { arg = "k"; }) parentConfig [ keyed ]);
+      declKeyName = names (
+        nested (argsOf { name = "k"; }) parentConfig [
+          ({ name, ... }: { options.${name} = opt; })
+        ]
+      );
+      declImports = names (top (caller { arg = "k"; }) [ importer ]);
+      # an option declared over `options`, which takes the guard's staged passes
+      declStaged = names (
+        top (caller { arg = "k"; }) [
+          (argsOf { arg = "own"; })
+          { options.base = opt; }
+          (
+            { options, arg, ... }:
+            {
+              options.staged = if options ? base then E.L.mkOption { description = arg; } else opt;
+              options.${arg} = opt;
+            }
+          )
+        ]
+      );
+
+      # a formal no module reads forces neither the argument nor the caller's `config`
+      unreadArg =
+        (top (caller { arg = throw "forced"; }) [
+          ({ arg, ... }: { options.x = E.L.mkOption { default = 1; }; })
+        ]).x;
+      unreadConfig =
+        (top { config = throw "forced"; } [
+          ({ arg, ... }: { options.x = E.L.mkOption { default = 1; }; })
+        ]).x;
+      unreadParentArg =
+        (nested (argsOf { arg = throw "forced"; }) parentConfig [
+          ({ arg, ... }: { options.x = E.L.mkOption { default = 1; }; })
+        ]).x;
+    };
+
+  expected = cells engines.np;
+  column =
+    engine:
+    builtins.listToAttrs (
+      map (cell: {
+        name = "test-${engine}-${cell}";
+        value = {
+          expr = (cells engines.${engine}).${cell};
+          expected = expected.${cell};
+        };
+      }) (names expected)
+    );
+in
+{
+  flake.tests.specialargs-config-lookup = column "gen" // column "bridge";
+}
