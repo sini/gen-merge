@@ -10,6 +10,10 @@
 #   - the homed record is the engine's own fold type and nothing a reader enumerates: the option record, its `type`,
 #     `getSubOptions` and nixpkgs' docs list (`optionAttrSetToDocList`) are those of the declared type;
 #   - holding the answer forces nothing earlier, and the merged values are unchanged.
+# SCOPE: the agreement cells compare answers; the pins of WHICH records hold and in what shape (`held`, `heldHeight`,
+# `which-records-hold`) are mechanism pins inside them, and a correct change of the holding predicate or shape reds them
+# though every answer still agrees. The forcing guard at the whole fuel is an answer-neutral cost guard: no cell here
+# reds if it is dropped (the process plane's counts are its oracle).
 {
   genMerge,
   genTypes,
@@ -728,6 +732,70 @@ in
               true
             ];
           };
+        };
+      };
+    # THE HEIGHT FOLD meets no held `true`: it runs only on a record the walk answered `false` at the whole fuel, and a
+    # held `true` anywhere the walk reaches answers `true`. A held `true` below recognised containers makes them may-nest
+    # (re-homed, holding no height), at every depth where the walk reaches it; below the walk's reach it is never
+    # walked. A held `false` below a held `false` is folded: the parent's height is the child's plus its own levels
+    test-the-height-fold-meets-no-held-true-child =
+      let
+        tr = homed optedOut;
+        f3 = homed heldFalse.h3;
+        overTrue = k: npListN k tr;
+        overFalse = k: npListN k f3;
+      in
+      {
+        expr = {
+          trueChild =
+            map
+              (k: {
+                held = heldOf (overTrue k);
+                answer = outcome (homed (overTrue k));
+                uncached = outcome (overTrue k);
+              })
+              [
+                1
+                2
+                5
+                30
+                31
+                32
+                33
+              ];
+          falseChild = map (k: heldOf (overFalse k)) [
+            1
+            2
+            5
+          ];
+          falseChildAgrees = map (
+            k: outcome (npDeep k (homed (overFalse 2))) == outcome (npDeep k (uncached (homed (overFalse 2))))
+          ) allDepths;
+        };
+        expected = {
+          trueChild =
+            map
+              (_: {
+                held = "none";
+                answer = true;
+                uncached = true;
+              })
+              [
+                1
+                2
+                5
+                30
+                31
+                32
+                33
+              ];
+          # one level adds one to the height; one level over the held record is a container over a non-leaf, so held
+          falseChild = [
+            { fuel = 4; }
+            { fuel = 5; }
+            { fuel = 8; }
+          ];
+          falseChildAgrees = map (_: true) allDepths;
         };
       };
     # a held `true` answers as the walk does at every depth

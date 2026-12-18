@@ -1960,6 +1960,17 @@ let
   # nesting option down the called path, whose nesting element refuses. Of the two, `true` is the
   # answer whose failure is visible. It is NOT the import refusal's predicate (`declaresNesting`,
   # below), which answers the same question with the opposite posture at exhaustion.
+  #
+  # ★ TWO FIELDS THE WALK READS ON A RECORD, NEITHER AN AUTHOR EXTENSION POINT:
+  #   - `canNest`, a BOOL, read at any fuel as the record's answer. `postFold` stamps its element's answer there at the
+  #     whole fuel (`types.nix`), and that bool is the walk's answer at that record by definition, not a fuel-exact
+  #     cache. Any other type stating a bool is read as written, as it always was; an attrset there is refused by the
+  #     evaluator (`expected a Boolean`), as it always was. Only that existing bool behaviour is supported.
+  #   - `importedTypeWalkFuel`, the answer the ENGINE holds on a record `homedAt` returned as it is: `{ }` (`true`) or
+  #     `{ fuel = h; }` (`false` at height `h`), the only two shapes the engine writes and the only two read; any other
+  #     attrset there is refused by name. A type stating one of the two is read as the engine's own, where the base
+  #     lib ignored the field: a forged answer is trusted, accepted under "errors, not forgery" for a name no author
+  #     surface states.
   canNest =
     let
       go =
@@ -1968,6 +1979,7 @@ let
           false
         else if isNesting t || t ? __threadedForeign then
           true
+        # a `canNest` a record states (above): `postFold`'s stamp, or an author's bool, read as written
         else if t ? canNest then
           t.canNest
         # AN ANSWER THE ENGINE HOLDS, on a record `homedAt` returned as it is and under a name of the engine's own
@@ -1977,10 +1989,18 @@ let
         # `true` (found at the whole fuel) is the walk's answer at any fuel it meets the record with, and a held
         # `false` answers `false` with at least its height left and its exhaustion `true` below, as the walk does
         # walking the record (`ci/tests/cannest-held.nix` compares the two at every fuel). Read without forcing the
-        # height at the whole fuel, where it never exceeds it. The key walk (`threadedForeignWith`) does not read it
+        # height at the whole fuel, where it never exceeds it: `fuel != importedTypeWalkFuel` is a forcing guard only,
+        # on which no answer depends, so no answer cell reds if it is dropped (the process plane's counts are its
+        # oracle). The key walk (`threadedForeignWith`) does not read it
         else if t ? importedTypeWalkFuel then
-          !(t.importedTypeWalkFuel ? fuel)
-          || fuel != importedTypeWalkFuel && fuel < t.importedTypeWalkFuel.fuel
+          (
+            if t.importedTypeWalkFuel == { } then
+              true
+            else if t.importedTypeWalkFuel ? fuel then
+              fuel != importedTypeWalkFuel && fuel < t.importedTypeWalkFuel.fuel
+            else
+              throw "gen-merge: the option type `${nameOf t}' states `importedTypeWalkFuel', the walk's answer the engine holds, in a shape the engine does not write; it takes `{ }' or `{ fuel = <height>; }' and is not a field a type states"
+          )
         else
           let
             wrapped = declaredWrapped t;
@@ -2509,11 +2529,13 @@ let
             )
           else if declaresNestingAt door loc t then
             threadedForeign door loc t
-          # ★ A RECORD RETURNED AS IT IS HOLDS THE WALK'S ANSWER where a walk will meet it again (`canNest`). A
+          # ★ A RECORD RETURNED AS IT IS HOLDS THE WALK'S ANSWER (`importedTypeWalkFuel`, read by `canNest`). A
           # recognised container's (`r`) is past the arm above only where `canNest` walked it to `false`, so it is not
           # walked again. It is held only where it is deep (an element that is not a leaf: the walk's own reading at
-          # fuel 1): a walk over the container re-homing rebuilds above it reads it there, at whatever fuel it has left,
-          # while a container over leaves costs a walk of one level, less than the copy holding it. An unrecognised
+          # fuel 1). That predicate is a PROXY for "a walk will meet it again", not the fact: a walk over a container
+          # re-homing rebuilds above it reads it at whatever fuel it has left, but a deep record at an option's root
+          # (`nullOr (listOf (listOf str))`) is read again only by `modules.threadedIn`, once, and is held all the same.
+          # A container over leaves costs a walk of one level, less than the copy holding it. An unrecognised
           # record is held only as a `true` (a `false` is read again only by the caller, `modules.threadedIn`, once).
           # A `false` is held as its height, the fuel its walk needs (`canNest`), unforced until a walk meets it below
           # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
