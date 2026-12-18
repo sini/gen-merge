@@ -8524,8 +8524,8 @@ let
           in
           if s ? flat then
             builtins.seq (spine s.options) s
-          else if (builtins.tryEval (spine s.options)).success then
-            s
+          else if true then
+            { }
           else
             (r: if r == true then s else s // r) (
               stagedDeclarations
