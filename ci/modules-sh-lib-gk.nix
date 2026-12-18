@@ -6,6 +6,8 @@
 #                guard has run (the two-world floor: one guard world plus one stock knot)
 #   mode "gks" : the guard runs and its verdict is ignored; every evaluation is nixpkgs' (UNLAWFUL bound:
 #                the guard's own cost over stock; cycle refusals become stock's recursion)
+#   mode "gkv" : as "gk", but a staged set's guard decision (the staged passes) is forced and then nixpkgs'
+#                knot serves it (UNLAWFUL value side: sizes current's decision folds without gen's body)
 # A stock result's `extendModules` is re-pointed at this seam, so every nested instance a nixpkgs
 # `submoduleWith` makes (`base.extendModules`) is guarded and routed too.
 {
@@ -76,6 +78,9 @@ orig.extend (
         ge.result
       else if mode == "gks" then
         builtins.seq ge.kind (stock r)
+      # sizing (UNLAWFUL value side): the staged passes run as current runs them, then stock's knot serves
+      else if mode == "gkv" then
+        (if ge.kind == "staged" then builtins.seq ge.decision (stock r) else stock r)
       else if ge.kind == "staged" then
         ge.result
       else

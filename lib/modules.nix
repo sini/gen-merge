@@ -11359,6 +11359,8 @@ let
           "closed"
         else
           "open";
+      # the guard's whole decision, the staged passes included (forcing it runs them), for the `gkv` sizing arm
+      decision = dg;
       result = evalModuleTreeWith (knotRoot // { guard = dg; }) true false (o // { inherit modules; });
     };
 in
