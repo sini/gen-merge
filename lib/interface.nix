@@ -1966,7 +1966,7 @@ let
         fuel: t:
         if !(isAttrs t) then
           false
-        else if isNesting t || t ? __threadedForeign then
+        else if t ? nests && t ? mergeDefs.threaded || t ? __threadedForeign then
           true
         # A HELD ANSWER: a gen container holds its element's (`types.nix`), a `true`, or a record `homedAt` returned as
         # it is holds its own. The walk is monotone in its fuel: exhaustion answers `true`, and a `false` walked to its
@@ -1978,7 +1978,28 @@ let
           (if isAttrs t.canNest then fuel != importedTypeWalkFuel && fuel < t.canNest.fuel else t.canNest)
         else
           let
-            wrapped = declaredWrapped t;
+            wrapped =
+              if t ? carries then
+                importedWrapped t
+              else if
+                ((t.getSubModules or null) == null || !(((t.functor or { }).payload or null) ? modules))
+                && { } != (t.nestedTypes or { })
+              then
+                (
+                  if isAttrs t.nestedTypes then
+                    (
+                      let
+                        vs = prelude.attrValues t.nestedTypes;
+                      in
+                      if prelude.any isList vs then prelude.concatMap (v: if isList v then v else [ v ]) vs else vs
+                    )
+                  else
+                    throw (import ./carries-text.nix (nameOf t) "carries")
+                )
+              else if t ? elemType then
+                [ (statedRoles t).element ]
+              else
+                [ ];
           in
           wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped);
     in
