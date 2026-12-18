@@ -1968,7 +1968,10 @@ let
           false
         else if isNesting t || t ? __threadedForeign then
           true
-        else if t ? canNest then
+        # a gen container holds its element's answer (`types.nix`); a record `homedAt` returned holds its own
+        # answer at the whole fuel, so it is read where the walk starts, and walked again below it, where less
+        # fuel may be left and the walk answers its exhaustion `true`
+        else if t ? canNest && (t ? carries || fuel == importedTypeWalkFuel) then
           t.canNest
         else
           let
@@ -2418,13 +2421,10 @@ let
         else
           let
             r = importedRehomeAt door loc t;
-            # `canNest` is a function of the record alone, so this one answer serves both of this call's asks
-            # and the record it returns unchanged (below)
-            cn = canNest t;
           in
           # an element below may owe a verify the foreign fold cannot read (`owedCopyBelow`), asked only of a
-          # record `canNest` walked to its end
-          if r != null && (cn || owedCopyBelow t) then
+          # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
+          if r != null && (canNest t || owedCopyBelow t) then
             (
               let
                 rebuilt =
@@ -2501,12 +2501,16 @@ let
             )
           else if declaresNestingAt door loc t then
             threadedForeign door loc t
-          else if !cn && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t) then
+          # A record returned as it is holds the walk's answer, as a gen container holds its element's
+          # (`types.nix`, `canNest`): `canNest` is a function of the record alone, and the caller asks it of
+          # this record again (`modules.threadedIn`). Held as a literal on each arm, so nothing is bound, and read
+          # only where the walk starts (`canNest`), since it is the answer at the walk's whole fuel.
+          else if canNest t then
+            t // { canNest = true; }
+          else if (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t) then
             completedOver door loc t
           else
-            # the walk's answer, held on the record as a gen container holds its element's (`types.nix`,
-            # `canNest`): the caller then asks `canNest` of this record (`modules.threadedIn`) and reads it here
-            t // { canNest = cn; };
+            t // { canNest = false; };
     in
     homedAt;
 
@@ -5190,7 +5194,7 @@ let
             cut = false;
             at = { };
           }
-        else if t ? canNest then
+        else if t ? canNest && (t ? carries || fuel == importedTypeWalkFuel) then
           {
             v = t.canNest;
             cut = false;

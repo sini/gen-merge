@@ -102,6 +102,53 @@ in
       ) shapes;
       expected = all;
     };
+    # a record that may nest and states the opt-out (`declaresNesting = false`) is returned as it is, holding `true`
+    test-a-held-may-nest-answer-is-the-walk-s-answer =
+      let
+        optedOut = np.coercedTo np.int (x: { inherit x; }) (np.either sub np.str) // {
+          declaresNesting = false;
+        };
+        r = homed optedOut;
+      in
+      {
+        expr = {
+          walk = interface.canNest optedOut;
+          homed = interface.canNest r;
+          held = !(r ? canNest) || r.canNest == interface.canNest (removeAttrs r [ "canNest" ]);
+        };
+        expected = {
+          walk = true;
+          homed = true;
+          held = true;
+        };
+      };
+    # below the walk's start a held record is walked again: at the walk's exhaustion it answers `true`, as the record
+    # without the held answer does, so an enclosing type's answer is the one it had before (the held answer is the
+    # walk's at its whole fuel, which a walk reaching the record deep does not have left)
+    test-a-held-answer-is-read-only-where-the-walk-starts =
+      let
+        deep = k: x: if k == 0 then x else deep (k - 1) (np.listOf x);
+        flat = np.either np.str np.int;
+        held = homed flat;
+      in
+      {
+        expr = {
+          at = map (k: interface.canNest (deep k held) == interface.canNest (deep k flat)) [
+            1
+            31
+            32
+            33
+          ];
+        };
+        expected = {
+          at = [
+            true
+            true
+            true
+            true
+          ];
+        };
+      };
     # the option record and its `type` are the declared ones: the same names, and `type` the declared value itself
     # wherever nixpkgs' record states it (a module-set type is restated by nixpkgs' fix-up, on both engines)
     test-the-option-record-states-the-declared-type = {
