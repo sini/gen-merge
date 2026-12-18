@@ -2145,9 +2145,12 @@ let
                   else
                     false
                 )
-              # read only where the walk already holds two declared members
+              # read only where the walk is already past half its fuel and holds two declared members: a
+              # knot's root recurs every few levels, so every path through one meets it here, and a type
+              # shallower than half the fuel never reaches the test
               else if
-                builtins.length wrapped == 2
+                fuel * 2 <= importedTypeWalkFuel
+                && builtins.length wrapped == 2
                 && (t.nestedTypes or { }) ? left
                 # allocation-free pre-test, the back-edge where nixpkgs' left-nested `oneOf` puts it: the
                 # spine's right member is a container whose element (or that element's `nullOr` element) is a
