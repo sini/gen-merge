@@ -6379,7 +6379,10 @@ let
   # no reader, so a nesting type there folds CALLED, and refuses.
   threadedIn =
     mode: group: type:
-    if mode ? reader && interface.canNest type then threadedAsStep (evAt mode group) type else type;
+    if mode ? reader && isAttrs type && interface.canNest type then
+      threadedAsStep (evAt mode group) type
+    else
+      type;
 
   # ── THE KEY WALK (S1 RULED (ii) for class (b), (iii) for (a)) ──
   # Which positions of an option's value are nested trees, each with the ADDRESSES of the
