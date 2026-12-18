@@ -558,17 +558,18 @@ let
   # are not a declaration tree — and otherwise recurses exactly where `isOptLeaf`'s group arm would,
   # so the per-key `mapAttrs` thunks keep today's laziness. A leaf child is returned without its
   # location, which only a refusal below it reads, and the tag is re-derived on the refusing branch
-  # rather than bound on every group node.
+  # rather than bound on every group node. An attrset with no `_type` is neither a leaf nor a misuse,
+  # so a group child the parent already classified is not classified again on entry.
   validateDeclSubtree =
     loc: v:
-    if isOptLeaf v then
+    if !(isAttrs v) then
       v
-    else if declPlaneMisuseTag v != null then
+    else if v ? _type && isOptLeaf v then
+      v
+    else if v ? _type && declPlaneMisuseTag v != null then
       throw (declPlaneMisuseMessage loc v (declPlaneMisuseTag v))
-    else if isAttrs v then
-      mapAttrs (k: c: if isOptLeaf c then c else validateDeclSubtree (loc ++ [ k ]) c) v
     else
-      v;
+      mapAttrs (k: c: if isOptLeaf c then c else validateDeclSubtree (loc ++ [ k ]) c) v;
 
   # ── fixed-input core marker (design spec §2.5) ────────────────────────────
   # A def value that CARRIES an already-merged subtree: `mkCoreValue digest values` tags

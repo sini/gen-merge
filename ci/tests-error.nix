@@ -27,6 +27,7 @@
     ./tests-error/caller-admits-and-fold.nix
     ./tests-error/carriage-and-verify.nix
     ./tests-error/declaration-merge.nix
+    ./tests-error/declaration-misuse-walk.nix
     ./tests-error/default-merge-and-redeclaration.nix
     ./tests-error/definition-values.nix
     ./tests-error/doors.nix
