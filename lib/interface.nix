@@ -2017,10 +2017,18 @@ let
         fuel: t:
         if !(isAttrs t) then
           fuel != importedTypeWalkFuel && isList t && prelude.any (go fuel) t
-        else if
-          isNesting t || t ? __threadedForeign || t ? canNest || t ? importedTypeWalkFuel || t ? carries
-        then
+        # `go`'s own first arms, read here so a record they answer costs no second call
+        else if isNesting t || t ? __threadedForeign then
+          true
+        else if t ? canNest then
+          t.canNest
+        else if t ? importedTypeWalkFuel then
           go fuel t
+        else if t ? carries then
+          let
+            wrapped = declaredWrapped t;
+          in
+          wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped)
         else if
           ((t.getSubModules or null) == null || !(evaluatesOwnRoles t)) && { } != (t.nestedTypes or { })
         then
