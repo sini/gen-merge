@@ -2006,8 +2006,49 @@ let
             wrapped = declaredWrapped t;
           in
           wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped);
+      # THE WALK UNROLLED OVER NIXPKGS' VOCABULARY, `go`'s answer at every record and read by presence where it can be.
+      # A record stating none of the fields `go` answers by (gen's `carries` among them) is read as `declaredWrapped`
+      # reads it and in its order: one that declares nothing answers `false`, `go`'s answer to its `[ ]`; one whose
+      # roles are exactly `elemType`, or exactly `left` and `right` (both forced first, as `go`'s flattening forces
+      # them), steps to them with the fuel `go` hands them. A list met there is `go`'s flattening, read as `go` reads
+      # its members; a list asked of at the whole fuel is no record, `false`. Any other record is `go`'s, with the
+      # fuel left. One binding, so an evaluation that asks pays one thunk for it
+      descend =
+        fuel: t:
+        if !(isAttrs t) then
+          fuel != importedTypeWalkFuel && isList t && prelude.any (go fuel) t
+        else if
+          isNesting t || t ? __threadedForeign || t ? canNest || t ? importedTypeWalkFuel || t ? carries
+        then
+          go fuel t
+        else if
+          ((t.getSubModules or null) == null || !(evaluatesOwnRoles t)) && { } != (t.nestedTypes or { })
+        then
+          if fuel > 0 && t.nestedTypes ? elemType && builtins.attrNames t.nestedTypes == [ "elemType" ] then
+            descend (fuel - 1) t.nestedTypes.elemType
+          else if
+            fuel > 0
+            && t.nestedTypes ? left
+            && t.nestedTypes ? right
+            &&
+              builtins.attrNames t.nestedTypes == [
+                "left"
+                "right"
+              ]
+            # forcing both members, left first, before either is walked, as `go`'s flattening does
+            && (t.nestedTypes.left ? _type || true)
+            && (t.nestedTypes.right ? _type || true)
+          then
+            let
+              next = fuel - 1;
+            in
+            descend next t.nestedTypes.left || descend next t.nestedTypes.right
+          else
+            go fuel t
+        else
+          t ? elemType && go fuel t;
     in
-    go importedTypeWalkFuel;
+    descend importedTypeWalkFuel;
 
   # Does this container's element chain end at a leaf? `canNest`'s `false`, read off the record by presence: each level
   # carries one element and states no other role and no nesting (`nests`, `__threadedForeign`), and the last element
