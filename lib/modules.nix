@@ -2045,7 +2045,7 @@ let
     ) b;
 
   # mergeOptionDeclTrees — the engine's declaration fold: `mergeOptionDecls`' answer over a whole
-  # LIST of trees (the declaring entries' validated `options`, in entry order), grouped once per level
+  # LIST of trees (the declaring entries' `options`, in entry order), grouped once per level
   # with `zipAttrsWith`, so no step copies a growing accumulator (a `//` fold copies it once per
   # module). A key declared once is that declaration; a group recurses; a leaf/group mix is
   # `onRedeclare` over the binary fold's `nestedGroupDecls` answer; a leaf declared k times is
@@ -2053,33 +2053,66 @@ let
   # the left there, as the binary fold does, and the guard's `spineRedeclare` answers the last declaration, which is what that fold
   # keeping the later operand answers. The binary `mergeOptionDecls` stays the lint's fold, and
   # applies `onRedeclare lk av bv`.
+  #
+  # `validate = true` folds the modules' raw trees and refuses a misplaced tag by name as it goes
+  # (`validateDeclSubtree`'s refusal), at the node and in the order the fold over validated copies
+  # forced each copy: a tree's root in the `filter`, a child two or more trees reach in the `all`, from
+  # the head on. The groups that `all` checked recurse with `validate = null`, which checks their
+  # children and not themselves again. A subtree one tree reaches is that tree's
+  # `validateDeclSubtree` copy, and the leaf/group mix hands `nestedGroupDecls` the copies, so what
+  # is not folded here is walked as before. No per-tree copy is built at a level the trees share.
+  # `validate = false` (the guard's type-free spine) folds the trees as given.
   mergeOptionDeclTrees =
-    onRedeclare: loc: trees:
+    validate: onRedeclare: loc: trees:
     let
       # Nix's attrset equality first tests for a derivation, reading a member named `type`, so a tree
       # holding one is non-empty by its key set and never compared
-      xs = filter (v: v ? type || v != { }) trees;
+      xs = filter (
+        v:
+        if validate == true && v ? _type && !(isOptLeaf v) && declPlaneMisuseTag v != null then
+          throw (declPlaneMisuseMessage loc v (declPlaneMisuseTag v))
+        else
+          v ? type || v != { }
+      ) trees;
     in
     if xs == [ ] then
       { }
     else if length xs == 1 then
-      head xs
+      if validate != false then validateDeclSubtree loc (head xs) else head xs
     else
       builtins.zipAttrsWith (
         k: ys:
         if length ys == 1 then
-          head ys
+          # `all` reads the one tree's child without a thunk for `head ys`; a leaf is its own copy
+          if validate != false && !(all isOptLeaf ys) then
+            validateDeclSubtree (loc ++ [ k ]) (head ys)
+          else
+            head ys
         else
           let
             lk = loc ++ [ k ];
             leaf = isOptLeaf (head ys);
           in
-          if !(all (y: isOptLeaf y == leaf) ys) then
-            onRedeclare lk (nestedGroupDecls lk ys)
+          if
+            !(all (
+              y:
+              if isOptLeaf y then
+                leaf
+              else if validate != false && y ? _type && declPlaneMisuseTag y != null then
+                throw (declPlaneMisuseMessage lk y (declPlaneMisuseTag y))
+              else
+                !leaf
+            ) ys)
+          then
+            onRedeclare lk (
+              nestedGroupDecls lk (if validate != false then map (validateDeclSubtree lk) ys else ys)
+            )
           else if leaf then
             onRedeclare lk ys
+          else if validate == false then
+            mergeOptionDeclTrees false onRedeclare lk ys
           else
-            mergeOptionDeclTrees onRedeclare lk ys
+            mergeOptionDeclTrees null onRedeclare lk ys
       ) xs;
 
   # ── list/path helpers for the warm re-eval path (design spec §§1-3) ─────────
@@ -7397,8 +7430,8 @@ let
     }@req:
     # Closedness is decided first (see THE DECLARATION GUARD), once. On a closed set `callD` returns
     # every module unchanged, so the closed branch folds with `moduleClosure (m: m)` and binds none of
-    # `declArgs`, `inadmissible` and `callD`; it publishes `flat` and `validated` as well, for the
-    # value stratum to share. `isList` because `declaredOptions` passes the caller's raw field. The
+    # `declArgs`, `inadmissible` and `callD`; it publishes `flat` as well, for the value stratum
+    # to share. `isList` because `declaredOptions` passes the caller's raw field. The
     # branch spells `declEntries` a second time: a shared top-level helper costs a load thunk.
     if
       isList modules
@@ -7417,16 +7450,12 @@ let
           options = optionsOf (moduleSyntaxChecked e).content;
         }) flat;
         sitesAt = declaringSitesAt (length prefix) declEntries;
-        validated = map (e: validateDeclSubtree prefix e.options) declEntries;
       in
       {
-        inherit
-          declEntries
-          sitesAt
-          flat
-          validated
-          ;
-        options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix validated;
+        inherit declEntries sitesAt flat;
+        options = mergeOptionDeclTrees true (onRedeclare sitesAt) prefix (
+          builtins.catAttrs "options" declEntries
+        );
       }
     else
       let
@@ -7630,15 +7659,15 @@ let
           then
             {
               inherit declEntries sitesAt;
-              options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
-                map (e: validateDeclSubtree prefix e.options) declEntries
+              options = mergeOptionDeclTrees true (onRedeclare sitesAt) prefix (
+                builtins.catAttrs "options" declEntries
               );
             }
           else
             {
               inherit declEntries sitesAt;
-              options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
-                map (e: validateDeclSubtree prefix e.options) declEntries
+              options = mergeOptionDeclTrees true (onRedeclare sitesAt) prefix (
+                builtins.catAttrs "options" declEntries
               );
               closure =
                 # shareable where every recorded level read nothing but its keys and paths: each occurrence unkeyed,
@@ -7679,8 +7708,8 @@ let
         )
       else
         let
-          options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
-            map (e: validateDeclSubtree prefix e.options) declEntries
+          options = mergeOptionDeclTrees true (onRedeclare sitesAt) prefix (
+            builtins.catAttrs "options" declEntries
           );
         in
         {
@@ -8457,7 +8486,7 @@ let
       # The guard returns `declarationStratumWith`'s record for every module set. On a CLOSED set
       # (every module an attrset with no `__functor`, `imports` or `require`) `callD` and `callM` both
       # return each module unchanged, so the two strata collect one value: that record carries
-      # `flat`, and the body reads `flat`, `declEntries`, `sitesAt` and the validated declarations
+      # `flat`, and the body reads `flat`, `declEntries` and `sitesAt`
       # from it instead of computing them a second time. Any other set's record carries no `flat`,
       # and the body, which decides by `declarationGuard ? flat`, computes its own. On an open set the
       # guard therefore returns the stratum-1 record too, where it used to return `null`, and the
@@ -9102,8 +9131,8 @@ let
           # `allOptions` and the spine sites both splice, so a read through either reaches the same thunk
           levels =
             let
-              raw = mergeOptionDeclTrees (redeclareDecl sitesAt) prefix (
-                map (e: validateDeclSubtree prefix e.options) declEntries
+              raw = mergeOptionDeclTrees true (redeclareDecl sitesAt) prefix (
+                builtins.catAttrs "options" declEntries
               );
               n = length declarationGuard.pending;
               # served k i: whether pending node i resolves at level k or below
@@ -9143,8 +9172,8 @@ let
                         );
                         entries = prelude.imap0 declEntry below._flat;
                       in
-                      mergeOptionDeclTrees (redeclareDecl (declaringSitesAt (length prefix) entries)) prefix (
-                        map (e: validateDeclSubtree prefix e.options) entries
+                      mergeOptionDeclTrees true (redeclareDecl (declaringSitesAt (length prefix) entries)) prefix (
+                        builtins.catAttrs "options" entries
                       )
                     ) n;
                     # tried.l.i: node i read in level l's evaluation, under `tryEval`, for whether it states a type gen
@@ -9259,12 +9288,7 @@ let
             if declarationGuard ? pending then
               declarationGuard.spliced levels.raw levels.slots
             else
-              mergeOptionDeclTrees (redeclareDecl sitesAt) prefix (
-                if declarationGuard ? flat then
-                  declarationGuard.validated
-                else
-                  map (e: validateDeclSubtree prefix e.options) declEntries
-              );
+              mergeOptionDeclTrees true (redeclareDecl sitesAt) prefix (builtins.catAttrs "options" declEntries);
 
           # ── warm decision + splice context (design spec §§1-2) ─────────────────────────────────
           # EDITED entries by ORIGIN, from the engine's OWN closure (imports expansion is
@@ -9768,7 +9792,7 @@ let
           # by `bool`'s merge. A passed door enters as one `mkDefault` definition after the modules'.
           #
           # The walk's spine folds the declarations `allOptions` folds. On a closed set those are the
-          # guard's own (`validated`), so its record is the spine; on an open set the guard applied the
+          # guard's own entries, so its record is the spine; on an open set the guard applied the
           # modules to refusing arguments, a different evaluation of them, so the spine is folded here,
           # over the same entries' option trees. `allOptions` validates those trees, which keeps every key
           # and every leaf and refuses a misplaced tag by name, so the two folds agree on leafness.
@@ -9781,11 +9805,13 @@ let
                   mergeTree [ ] {
                     options =
                       if declarationGuard ? pending then
-                        declarationGuard.spliced (mergeOptionDeclTrees (spineRedeclare sitesAt) prefix (
+                        declarationGuard.spliced (mergeOptionDeclTrees false (spineRedeclare sitesAt) prefix (
                           builtins.catAttrs "options" declEntries
                         )) levels.slots
                       else
-                        mergeOptionDeclTrees (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries);
+                        mergeOptionDeclTrees false (spineRedeclare sitesAt) prefix (
+                          builtins.catAttrs "options" declEntries
+                        );
                   }
               else
                 o: d:
@@ -9796,11 +9822,13 @@ let
                     mergeTree [ ] {
                       options =
                         if declarationGuard ? pending then
-                          declarationGuard.spliced (mergeOptionDeclTrees (spineRedeclare sitesAt) prefix (
+                          declarationGuard.spliced (mergeOptionDeclTrees false (spineRedeclare sitesAt) prefix (
                             builtins.catAttrs "options" declEntries
                           )) levels.slots
                         else
-                          mergeOptionDeclTrees (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries);
+                          mergeOptionDeclTrees false (spineRedeclare sitesAt) prefix (
+                            builtins.catAttrs "options" declEntries
+                          );
                     }
                 )
                   o
