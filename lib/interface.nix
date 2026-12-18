@@ -2149,7 +2149,13 @@ let
               else if
                 builtins.length wrapped == 2
                 && (t.nestedTypes or { }) ? left
-                && ((t.nestedTypes.right or null).nestedTypes or { }) != { }
+                # allocation-free pre-test, the back-edge where nixpkgs' left-nested `oneOf` puts it: the
+                # spine's right member is a container whose element (or that element's `nullOr` element) states
+                # this record's own `check`
+                && (
+                  (t.nestedTypes.right.nestedTypes.elemType.check or null) == t.check
+                  || (t.nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.check or null) == t.check
+                )
                 # the test is written at its one site, so an evaluation that never reaches it allocates nothing
                 &&
                   (
