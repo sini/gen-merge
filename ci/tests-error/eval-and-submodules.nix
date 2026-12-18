@@ -580,6 +580,17 @@ in
           }
         )
       ];
+      stagedValue = L: [
+        own
+        { options.base = L.mkOption { default = 1; }; }
+        (
+          { options, arg, ... }:
+          {
+            options.staged =
+              if options ? base then L.mkOption { default = arg; } else L.mkOption { default = 2; };
+          }
+        )
+      ];
       top =
         L: specialArgs: modules:
         ((if L ? evalModules then L.evalModules else evalRequest) { inherit specialArgs modules; }).config;
@@ -667,6 +678,12 @@ in
           type = "ThrownError";
           msg = "a module read the module argument `arg' while its own declarations were being folded.*Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it";
         };
+      };
+      # its value-time twin: the same staged declaration, resolved without reading `arg`, whose default reads it;
+      # the value read keeps the value-time text
+      test-gen-a-caller-config-lacking-an-argument-a-staged-declaration-reads-at-value-time = {
+        expr = (top gm empty (stagedValue gm)).staged;
+        expectedError = refuses "arg";
       };
       test-np-a-caller-config-lacking-an-argument-an-option-key-reads = {
         expr = builtins.attrNames (top np empty [ (keyed np) ]);

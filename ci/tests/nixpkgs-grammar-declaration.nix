@@ -662,5 +662,44 @@ in
         )
       ]
     ) (c: c.g);
+    # a module whose declaration KEY SET turns on a caught read: under the guard's poisoned `config`
+    # it declares `c = { }`, under the evaluation's own `c.x`, and a declaration's WHNF reads
+    # `config.c.x`. The key set a refusal-catching module showed an earlier view is never reused
+    test-a-key-set-chosen-by-a-caught-read =
+      cell
+        [
+          {
+            options.z = mkOption {
+              type = types.int;
+              default = 0;
+            };
+          }
+          (
+            { config, ... }:
+            {
+              options.c =
+                if (builtins.tryEval config.z).success then
+                  {
+                    x = mkOption {
+                      type = types.int;
+                      default = 1;
+                    };
+                  }
+                else
+                  { };
+            }
+          )
+          ({ config, ... }: {
+            options.p =
+              mkOption {
+                type = types.str;
+                default = "x";
+              }
+              // optionalAttrs (config.c.x == 1) { description = "p"; };
+          })
+        ]
+        (c: {
+          inherit (c) p z;
+        });
   };
 }

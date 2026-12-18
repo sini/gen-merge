@@ -8988,7 +8988,22 @@ let
                       result.moduleConfig._module.args
                     else
                       result.moduleArgs
-                  ).${name} or (throw "gen-merge: module argument `${name}' is not defined")
+                  ).${name} or (
+                    # A resolution level's evaluation (`knot.level`) runs at its root's declaration time, so a miss in the
+                    # caller's `_module.args` there is the declaration stratum's refusal (`declarationStratumWith`'s
+                    # `callD`, the same text), raised from this lookup; at value time it is the plain one
+                    if knot ? level && specialArgs ? config && name != "lib" then
+                      throw "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not among the arguments this evaluation serves while declaring options (its `specialArgs'${
+                        if request ? instance then
+                          ", and the `lib' of the instance its type was built with"
+                        else if engine ? lib then
+                          ", and the `lib' this engine was instantiated with"
+                        else
+                          ""
+                      }). Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
+                    else
+                      throw "gen-merge: module argument `${name}' is not defined"
+                  )
                   )
                 ) formals;
               in
@@ -9235,8 +9250,21 @@ let
                           [ { key = l + 1; } ];
                     };
                   in
-                  # a level's evaluation reads `found` as it stands (`at`); the root runs the schedule first
-                  k: i: builtins.seq top (at k i)
+                  # a level's evaluation reads `found` as it stands (`at`); the root runs the schedule first.
+                  # THE ROOT RE-RAISES before it refuses. It asks only at its own level, from its slots, so a node it does
+                  # not serve is read again in the top level's evaluation, outside `tryEval`: the read that level tried.
+                  # There every read of a node unserved below it raises that node's refusal and no read reaches an
+                  # in-flight value, so the read cannot recurse; it raises the first throw on the node's own path, another
+                  # node's refusal on a cycle, or a type's own throw (a failed type is not a cycle). Nothing reads a cause
+                  # off a caught failure. Where the read answers (a node stating a type gen constructs), the answer is
+                  # `false` and the slot raises the node's own refusal
+                  k: i:
+                  builtins.seq top (
+                    at k i
+                    || builtins.seq (declarationGuard.own (
+                      getAttrByPath (builtins.elemAt declarationGuard.pending i).path (builtins.elemAt steps (n - 1))
+                    )) false
+                  )
                 );
               # node i's slot: its declaration read off this evaluation where it is served here, else its refusal.
               # The node is selected from its parent group and forced by one `isAttrs`, so a chain of reads costs one

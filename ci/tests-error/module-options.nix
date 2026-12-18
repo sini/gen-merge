@@ -625,6 +625,42 @@ in
           default = 0;
         };
       };
+      readV =
+        modules:
+        builtins.deepSeq
+          (cfg {
+            inherit modules;
+            specialArgs = { inherit lib; };
+          }).v
+          null;
+      stockV = modules: builtins.deepSeq (lib.evalModules { inherit modules; }).config.v null;
+      poisonText = {
+        type = "ThrownError";
+        msg = "^POISON-P-TYPE$";
+      };
+      poisonP = {
+        options.p = mkOption {
+          type = throw "POISON-P-TYPE";
+          default = "x";
+        };
+      };
+      poisonCfg = [
+        v
+        poisonP
+        ({ config, ... }: {
+          options.y =
+            mkOption {
+              type = types.int;
+              default = 1;
+            }
+            // optionalAttrs (config.p == "x") { description = "y"; };
+        })
+      ];
+      poisonAlias = [
+        v
+        poisonP
+        (lib.mkRenamedOptionModule [ "q" ] [ "p" ])
+      ];
     in
     {
       test-a-gen-declaration-reading-config-refuses = {
@@ -704,6 +740,50 @@ in
           })
           ({ config, ... }: {
             options.p = mkOption { type = types.int; } // optionalAttrs (config.q >= 0) { default = 5; };
+          })
+        ];
+        expectedError = configRead;
+      };
+      # A failed type is not evidence of a cycle. `p`'s type throws on its own, only `v` is read, and the
+      # refusal names that throw, as nixpkgs' does: read through `config` (a declaration's WHNF reads
+      # `config.p`) and through `options` (the rename alias `q` -> `p`). Each gen cell has its nixpkgs twin
+      # over the same modules, so both texts are read here, unnormalised.
+      test-a-type-failed-declaration-read-through-config-names-its-own-throw = {
+        expr = readV poisonCfg;
+        expectedError = poisonText;
+      };
+      test-a-type-failed-declaration-read-through-config-names-its-own-throw-on-nixpkgs = {
+        expr = stockV poisonCfg;
+        expectedError = poisonText;
+      };
+      test-a-type-failed-declaration-read-through-an-alias-names-its-own-throw = {
+        expr = readV poisonAlias;
+        expectedError = poisonText;
+      };
+      test-a-type-failed-declaration-read-through-an-alias-names-its-own-throw-on-nixpkgs = {
+        expr = stockV poisonAlias;
+        expectedError = poisonText;
+      };
+      # a cycle through a VALUE: `p`'s WHNF reads `config.L`, a plainly declared option whose definition
+      # reads `config.p`. nixpkgs aborts with infinite recursion; a decided node's value is never served
+      # to the read that decides another, so the cycle refuses by name
+      test-a-declaration-cycle-through-a-definition-refuses = {
+        expr = refused [
+          v
+          {
+            options.L = mkOption {
+              type = types.bool;
+              default = false;
+            };
+          }
+          ({ config, ... }: { config.L = config.p == "x"; })
+          ({ config, ... }: {
+            options.p =
+              mkOption {
+                type = types.str;
+                default = "x";
+              }
+              // optionalAttrs config.L { description = "p"; };
           })
         ];
         expectedError = configRead;

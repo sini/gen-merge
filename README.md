@@ -2054,6 +2054,15 @@ only at the first. Each pass
 re-folds the whole module set, so a set holding renames pays about one extra declaration fold per
 pass its reads reach, and a cycle pays all 300.
 
+**A declaration nothing resolves refuses with the first throw on its own path.** Before the refusal is
+raised, the node is read once more outside `tryEval`, in the evaluation that tried it last, where every
+read of another unresolved node raises that node's refusal. A cycle therefore still refuses with the
+stratum's text. A declaration reading `config.p`, where `p`'s `type` throws on its own, refuses with
+that throw, as nixpkgs does: a failed type is not a cycle. No cause is read off a caught failure. That
+evaluation runs at declaration time, so an argument the caller's `specialArgs.config` does not define
+refuses there with the declaration stratum's text, raised from that lookup; the same miss read at value
+time keeps `` module argument `<name>' is not defined ``.
+
 **An earlier relation's refusal ends the step unless the decider's answer alone.** Each fold step
 first asks the earlier operand's `typeMergeRel`, if it has one, about the type every later declaration
 jointly became; a refusal there is the answer. So `[gt.int, Fint, str]` refuses as nixpkgs does. The
