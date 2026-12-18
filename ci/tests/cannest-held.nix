@@ -84,6 +84,80 @@ let
     33
   ];
   heldOf = s: (homed s).canNest or "none";
+
+  # ── THE CACHED AGAINST THE UNCACHED WALK ──
+  # Every comparison below builds one structure twice: over the record `homedAt` returned (cached) and over that
+  # same record with its held answer removed (uncached: the walk there is the walk without the cache, over exactly the
+  # record homing returned, so any difference is the cache's and none is homing's). An answer is read
+  # through `tryEval`, so a throw is an outcome compared like a value. Nothing is assumed of the fuel: the grids sweep
+  # every depth the walk can meet a held record at, from its whole fuel (depth 0) past its exhaustion (depth 33, 34).
+  uncached =
+    r: if builtins.isAttrs r && r ? canNest && !(r ? carries) then removeAttrs r [ "canNest" ] else r;
+  outcome =
+    x:
+    let
+      r = builtins.tryEval (interface.canNest x);
+    in
+    if r.success then r.value else "throws";
+  allDepths = builtins.genList (k: k) 35;
+  npListN = n: x: if n == 0 then x else npListN (n - 1) (np.listOf x);
+  # held `false` records of height 2, 3 and 5; held `true` records, one decided by a nesting member (`optedOut`),
+  # one by the walk's exhaustion (an unrecognised record over a self-referential type, stating the opt-out so homing
+  # returns it as it is)
+  heldFalse = {
+    h2 = npListN 2 np.str;
+    h3 = npListN 3 np.str;
+    h5 = npListN 5 np.str;
+  };
+  heldTrue = {
+    inherit optedOut;
+    exhausted = np.functionTo json // {
+      declaresNesting = false;
+    };
+  };
+  heldAll = heldFalse // heldTrue;
+  # a sibling the walk reaches only if the held branch answers `false`: a nesting type, a leaf, and a record whose walk
+  # throws (its declared element), so a sibling's forcing is observed as an outcome
+  throwing = {
+    name = "throwing";
+    description = "throwing";
+    getSubModules = null;
+    nestedTypes.elemType = throw "SIBLING-WALKED";
+  };
+  siblings = {
+    nesting = sub;
+    leaf = np.str;
+    inherit throwing;
+  };
+  sibDepths = [
+    0
+    1
+    26
+    27
+    28
+    29
+    30
+    31
+    32
+  ];
+  # (cached outcome, uncached outcome) over a grid
+  pairsOver =
+    f: g:
+    map (x: [
+      (outcome (f x))
+      (outcome (g x))
+    ]);
+  agreeing = ps: builtins.all (p: builtins.elemAt p 0 == builtins.elemAt p 1) ps;
+  counts =
+    ps:
+    let
+      us = map (p: builtins.elemAt p 1) ps;
+    in
+    {
+      true = builtins.length (builtins.filter (u: u == true) us);
+      false = builtins.length (builtins.filter (u: u == false) us);
+      throws = builtins.length (builtins.filter (u: u == "throws") us);
+    };
 in
 {
   flake.tests.cannest-held = {
@@ -123,6 +197,219 @@ in
             true
           ];
           genAgrees = map (_: true) depths;
+        };
+      };
+    # every held record, at every depth below nixpkgs' and gen's `listOf` (fuel 32 down to 0, then past exhaustion):
+    # the cached walk's outcome is the uncached one's. The absolute answers pin the boundary of each held `false`:
+    # `false` with at least its height left (depth <= 32 - h), `true` from the exhaustion below it, with depth
+    # 32 - h + 1 the first, and depth 32 the walk meeting the record with exactly no fuel
+    test-cached-and-uncached-agree-at-every-fuel =
+      let
+        grid =
+          deep:
+          builtins.mapAttrs (
+            _: s:
+            let
+              r = homed s;
+            in
+            map (k: [
+              (outcome (deep k r))
+              (outcome (deep k (uncached r)))
+            ]) allDepths
+          ) heldAll;
+        np' = grid npDeep;
+        gen' = grid genDeep;
+        firstTrue = ps: builtins.length (builtins.filter (p: builtins.elemAt p 1 == false) ps);
+      in
+      {
+        expr = {
+          npAgree = builtins.mapAttrs (_: agreeing) np';
+          genAgree = builtins.mapAttrs (_: agreeing) gen';
+          # how many depths answer `false` uncached: 33 - h for a held `false`, none for a held `true`
+          npFalseDepths = builtins.mapAttrs (_: firstTrue) np';
+          held = builtins.mapAttrs (
+            _: s:
+            let
+              h = heldOf s;
+            in
+            if builtins.isAttrs h then h.fuel else h
+          ) heldAll;
+        };
+        expected = {
+          npAgree = builtins.mapAttrs (_: _: true) heldAll;
+          genAgree = builtins.mapAttrs (_: _: true) heldAll;
+          npFalseDepths = {
+            h2 = 31;
+            h3 = 30;
+            h5 = 28;
+            optedOut = 0;
+            exhausted = 0;
+          };
+          held = {
+            h2 = 2;
+            h3 = 3;
+            h5 = 5;
+            optedOut = true;
+            exhausted = true;
+          };
+        };
+      };
+    # sibling branches: a held record beside a sibling under a stock `either`, each at its own depth, in both orders.
+    # Where the held branch answers by exhaustion the sibling is not walked; where it answers `false` the sibling is,
+    # and a throwing sibling throws. The cached outcome is the uncached one's in every cell, throws included, and the
+    # grid holds all three outcomes
+    test-cached-and-uncached-agree-beside-a-sibling =
+      let
+        cells = builtins.concatMap (
+          hn:
+          builtins.concatMap (
+            sn:
+            builtins.concatMap (
+              i:
+              map (j: {
+                inherit
+                  hn
+                  sn
+                  i
+                  j
+                  ;
+              }) sibDepths
+            ) sibDepths
+          ) (builtins.attrNames siblings)
+        ) (builtins.attrNames heldAll);
+        at =
+          first: c: h:
+          let
+            a = npDeep c.i h;
+            b = npDeep c.j siblings.${c.sn};
+          in
+          if first then np.either a b else np.either b a;
+        grid =
+          first:
+          map (c: [
+            (outcome (at first c (homed heldAll.${c.hn})))
+            (outcome (at first c (uncached (homed heldAll.${c.hn}))))
+          ]) cells;
+        heldFirst = grid true;
+        siblingFirst = grid false;
+      in
+      {
+        expr = {
+          heldFirst = agreeing heldFirst;
+          siblingFirst = agreeing siblingFirst;
+          heldFirstOutcomes = counts heldFirst;
+          siblingFirstOutcomes = counts siblingFirst;
+        };
+        expected = {
+          heldFirst = true;
+          siblingFirst = true;
+          heldFirstOutcomes = {
+            true = 991;
+            false = 112;
+            throws = 112;
+          };
+          siblingFirstOutcomes = {
+            true = 743;
+            false = 112;
+            throws = 360;
+          };
+        };
+      };
+    # cycles: a self-referential stock type holding a held record as a member (`either held (listOf self)`), and a
+    # held record at every depth below the recursive JSON type's own list chain; the cached outcome is the uncached
+    # one's at every depth
+    test-cached-and-uncached-agree-in-a-cycle =
+      let
+        cyc =
+          h:
+          let
+            v = np.either h (np.listOf v);
+          in
+          v;
+        grid = builtins.mapAttrs (
+          _: s:
+          map (k: [
+            (outcome (npDeep k (cyc (homed s))))
+            (outcome (npDeep k (cyc (uncached (homed s)))))
+          ]) allDepths
+        ) heldAll;
+      in
+      {
+        expr = builtins.mapAttrs (_: agreeing) grid;
+        expected = builtins.mapAttrs (_: _: true) heldAll;
+      };
+    # errors and forcing: a record whose walk throws below a fuel boundary, held nowhere (homing walks it whole and
+    # throws, as it does without the cache) and walked declared: it throws where the walk reaches its throwing element
+    # and answers `true` where exhaustion stops the walk first. A held record whose unread parts throw is read without
+    # forcing them, at every depth, cached and uncached alike
+    test-errors-surface-as-the-walk-s =
+      let
+        bad = np.listOf (np.listOf throwing);
+        unread = npListN 3 np.str // {
+          description = throw "UNREAD";
+          getSubOptions = throw "UNREAD";
+          emptyValue = throw "UNREAD";
+        };
+        ks = [
+          0
+          29
+          30
+          31
+          32
+          33
+        ];
+        both =
+          r:
+          map (k: [
+            (outcome (npDeep k r))
+            (outcome (npDeep k (uncached r)))
+          ]) ks;
+      in
+      {
+        expr = {
+          declared = map (k: outcome (npDeep k bad)) ks;
+          homedBad = both (homed bad);
+          unread = both (homed unread);
+        };
+        expected = {
+          declared = [
+            "throws"
+            "throws"
+            "throws"
+            true
+            true
+            true
+          ];
+          homedBad = map (_: [
+            "throws"
+            "throws"
+          ]) ks;
+          unread = [
+            [
+              false
+              false
+            ]
+            [
+              false
+              false
+            ]
+            [
+              true
+              true
+            ]
+            [
+              true
+              true
+            ]
+            [
+              true
+              true
+            ]
+            [
+              true
+              true
+            ]
+          ];
         };
       };
     # a held `true` answers as the walk does at every depth
