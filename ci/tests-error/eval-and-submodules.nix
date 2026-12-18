@@ -299,6 +299,136 @@ in
       };
     };
   };
+  # ── A STAGED DECLARATION'S ARGUMENT MISS IS A DECLARATION-TIME MISS ─────────────────────────
+  # A declaration that reads `options` resolves in a later pass or level; one that also reads an argument nothing
+  # serves is refused by the level evaluation's own lookup, which runs at declaration time and says so, with the
+  # remedy for that argument. Each cell is beside its value-time twin: the same declaration, resolved without the
+  # argument, whose default reads it and keeps the value-time text. `gm` is an engine with no `lib`, and no caller
+  # `specialArgs.config` is passed.
+  flake.testsError.staged-declaration-argument-miss =
+    let
+      base = {
+        options.base = gm.mkOption { default = 1; };
+      };
+      ev = mods: (gm.evalModuleTree { } mods).config;
+      declared =
+        m:
+        builtins.attrNames (ev [
+          base
+          m
+        ]);
+      valued =
+        m:
+        (ev [
+          base
+          m
+        ]).staged;
+      declMiss = name: tail: {
+        type = "ThrownError";
+        msg = "^gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not available in this declaration context\\. ${tail}$";
+      };
+      plain =
+        name:
+        declMiss name "Neither its `specialArgs' nor any module's `_module.args' defines it: define it, or pass `${name}' through `specialArgs'";
+      valueMiss = name: {
+        type = "ThrownError";
+        msg = "^gen-merge: module argument `${name}' is not defined$";
+      };
+      np = nixpkgsLib;
+      npDeclared =
+        m:
+        builtins.attrNames
+          (np.evalModules {
+            modules = [
+              { options.base = np.mkOption { default = 1; }; }
+              m
+            ];
+          }).config;
+    in
+    {
+      test-an-argument-nothing-defines-read-by-a-staged-declaration = {
+        expr = declared (
+          { options, arg, ... }:
+          {
+            options.staged =
+              if options ? base && arg == "X" then gm.mkOption { default = 1; } else gm.mkOption { default = 2; };
+          }
+        );
+        expectedError = plain "arg";
+      };
+      test-an-argument-nothing-defines-read-by-a-staged-declaration-on-nixpkgs = {
+        expr = npDeclared (
+          { options, arg, ... }:
+          {
+            options.staged =
+              if options ? base && arg == "X" then np.mkOption { default = 1; } else np.mkOption { default = 2; };
+          }
+        );
+        expectedError = {
+          type = "EvalError";
+          msg = "attribute 'arg' missing";
+        };
+      };
+      test-an-argument-nothing-defines-read-at-value-time = {
+        expr = valued (
+          { options, arg, ... }:
+          {
+            options.staged =
+              if options ? base then gm.mkOption { default = arg; } else gm.mkOption { default = 2; };
+          }
+        );
+        expectedError = valueMiss "arg";
+      };
+      test-name-read-by-a-staged-declaration = {
+        expr = declared (
+          { options, name, ... }:
+          {
+            options.staged =
+              if options ? base && name == "X" then
+                gm.mkOption { default = 1; }
+              else
+                gm.mkOption { default = 2; };
+          }
+        );
+        expectedError = plain "name";
+      };
+      test-name-read-at-value-time = {
+        expr = valued (
+          { options, name, ... }:
+          {
+            options.staged =
+              if options ? base then gm.mkOption { default = name; } else gm.mkOption { default = 2; };
+          }
+        );
+        expectedError = valueMiss "name";
+      };
+      test-lib-on-a-no-lib-engine-read-by-a-staged-declaration-points-at-specialArgs = {
+        expr = declared (
+          { options, lib, ... }:
+          {
+            options.staged =
+              if options ? base && lib != null then
+                gm.mkOption { default = 1; }
+              else
+                gm.mkOption { default = 2; };
+          }
+        );
+        expectedError = declMiss "lib" "This engine was instantiated without a `lib', so it serves none: pass `lib' through `specialArgs'";
+      };
+      test-lib-on-a-no-lib-engine-read-at-value-time = {
+        expr = valued (
+          { options, lib, ... }:
+          {
+            options.staged =
+              if options ? base then
+                gm.mkOption { default = builtins.seq lib 1; }
+              else
+                gm.mkOption { default = 2; };
+          }
+        );
+        expectedError = valueMiss "lib";
+      };
+    };
   # A NIXPKGS SUBMODULE'S `nestedTypes` IS NEVER FORCED WHERE NIXPKGS WOULD NOT FORCE IT
   # (`../tests/submodule-laziness.nix` holds the values). The recogniser is for
   # laziness only, so what it does not admit keeps its carrying spelling read: the same poison on
@@ -580,6 +710,17 @@ in
           }
         )
       ];
+      stagedValue = L: [
+        own
+        { options.base = L.mkOption { default = 1; }; }
+        (
+          { options, arg, ... }:
+          {
+            options.staged =
+              if options ? base then L.mkOption { default = arg; } else L.mkOption { default = 2; };
+          }
+        )
+      ];
       top =
         L: specialArgs: modules:
         ((if L ? evalModules then L.evalModules else evalRequest) { inherit specialArgs modules; }).config;
@@ -667,6 +808,12 @@ in
           type = "ThrownError";
           msg = "a module read the module argument `arg' while its own declarations were being folded.*Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it";
         };
+      };
+      # its value-time twin: the same staged declaration, resolved without reading `arg`, whose default reads it;
+      # the value read keeps the value-time text
+      test-gen-a-caller-config-lacking-an-argument-a-staged-declaration-reads-at-value-time = {
+        expr = (top gm empty (stagedValue gm)).staged;
+        expectedError = refuses "arg";
       };
       test-np-a-caller-config-lacking-an-argument-an-option-key-reads = {
         expr = builtins.attrNames (top np empty [ (keyed np) ]);
