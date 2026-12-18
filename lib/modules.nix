@@ -8988,7 +8988,23 @@ let
                       result.moduleConfig._module.args
                     else
                       result.moduleArgs
-                  ).${name} or (throw "gen-merge: module argument `${name}' is not defined")
+                  ).${name} or (
+                    # A resolution level's evaluation (`knot.level`) runs at its root's declaration time, so a miss there is a
+                    # declaration-time miss and says so, from this lookup: the argument is unavailable in this declaration
+                    # context, with the remedy the lookup's own route names (a no-lib engine's `lib`, the caller's
+                    # `specialArgs.config`, or neither `specialArgs' nor `_module.args'). At value time it is the plain one
+                    if knot ? level then
+                      throw "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not available in this declaration context. ${
+                        if name == "lib" && !(request ? instance) && !(engine ? lib) then
+                          "This engine was instantiated without a `lib', so it serves none: pass `lib' through `specialArgs'"
+                        else if specialArgs ? config && name != "lib" then
+                          "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
+                        else
+                          "Neither its `specialArgs' nor any module's `_module.args' defines it: define it, or pass `${name}' through `specialArgs'"
+                      }"
+                    else
+                      throw "gen-merge: module argument `${name}' is not defined"
+                  )
                   )
                 ) formals;
               in
@@ -9235,8 +9251,24 @@ let
                           [ { key = l + 1; } ];
                     };
                   in
-                  # a level's evaluation reads `found` as it stands (`at`); the root runs the schedule first
-                  k: i: builtins.seq top (at k i)
+                  # a level's evaluation reads `found` as it stands (`at`); the root runs the schedule first.
+                  # THE ROOT RE-RAISES before it refuses a node no level answered (`found` still `null` at its own level, so
+                  # every level up to the top one tried it and caught a throw). It is read again in the top level's
+                  # evaluation, outside `tryEval`: the read that level tried, so it replays a throw that `tryEval` caught and
+                  # can raise nothing uncatchable. There every read of a node unserved below it raises that node's refusal
+                  # and no read reaches an in-flight value, so the read cannot recurse; it raises the first throw on the
+                  # node's own path, another node's refusal on a cycle, or a type's own throw (a failed type is not a
+                  # cycle). Nothing reads a cause off a caught failure. A node decided at a level as stating a type gen
+                  # constructs is not read again (no level above its deciding one tried it), and raises its own refusal
+                  k: i:
+                  builtins.seq top (
+                    at k i
+                    ||
+                      builtins.elemAt (builtins.elemAt found k) i == null
+                      && builtins.seq (declarationGuard.own (
+                        getAttrByPath (builtins.elemAt declarationGuard.pending i).path (builtins.elemAt steps (n - 1))
+                      )) false
+                  )
                 );
               # node i's slot: its declaration read off this evaluation where it is served here, else its refusal.
               # The node is selected from its parent group and forced by one `isAttrs`, so a chain of reads costs one

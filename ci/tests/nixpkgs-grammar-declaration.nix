@@ -86,6 +86,46 @@ let
       };
     }
   ];
+  # `y` takes a gen-typed declaration while `config.w` is refused, and `late` once it is served (two levels on)
+  lateChoice = late: [
+    v
+    {
+      options.a = mkOption {
+        type = types.int;
+        default = 0;
+      };
+    }
+    ({ config, ... }: {
+      options.b =
+        mkOption {
+          type = types.int;
+          default = 1;
+        }
+        // optionalAttrs (config.a == 0) { };
+    })
+    ({ config, ... }: {
+      options.w =
+        mkOption {
+          type = types.int;
+          default = 2;
+        }
+        // optionalAttrs (config.b == 1) { };
+    })
+    (
+      { config, ... }:
+      {
+        options.y =
+          if (builtins.tryEval config.w).success then
+            late
+          else
+            gm.mkOption {
+              type = t.str;
+              default = "x";
+            }
+            // optionalAttrs (config.a == 0) { };
+      }
+    )
+  ];
   nm = i: "p${toString i}";
   # x read under d held call frames
   held =
@@ -662,5 +702,50 @@ in
         )
       ]
     ) (c: c.g);
+    # a module whose declaration KEY SET turns on a caught read: under the guard's poisoned `config`
+    # it declares `c = { }`, under the evaluation's own `c.x`, and a declaration's WHNF reads
+    # `config.c.x`. The key set a refusal-catching module showed an earlier view is never reused
+    test-a-key-set-chosen-by-a-caught-read =
+      cell
+        [
+          {
+            options.z = mkOption {
+              type = types.int;
+              default = 0;
+            };
+          }
+          (
+            { config, ... }:
+            {
+              options.c =
+                if (builtins.tryEval config.z).success then
+                  {
+                    x = mkOption {
+                      type = types.int;
+                      default = 1;
+                    };
+                  }
+                else
+                  { };
+            }
+          )
+          ({ config, ... }: {
+            options.p =
+              mkOption {
+                type = types.str;
+                default = "x";
+              }
+              // optionalAttrs (config.c.x == 1) { description = "p"; };
+          })
+        ]
+        (c: {
+          inherit (c) p z;
+        });
+    # a gen-typed declaration chosen while a caught read is refused, decided at its level as stating a type gen
+    # constructs, whose branch at a later level aborts: it is refused by name, catchably, at the level that decided
+    # it, and no later level's branch is forced (nixpkgs takes that branch and aborts uncatchably)
+    test-a-declaration-decided-under-a-caught-read-is-not-forced-past-its-level = caught (lateChoice (
+      abort "late branch"
+    )) (c: c.v);
   };
 }
