@@ -546,8 +546,9 @@ in
         msg = "^The option `g\\.zz' does not exist\\. Definition values:\n- In `/real/F\\.nix': 2\n\nDid you mean `g\\.h'\\?$";
       };
     };
-    # Two throwing declarations: the misuse walk copies every group per key, so the first key in
-    # key order across the modules refuses (`a`, declared second), not the first module's.
+    # Two throwing declarations: the declaration fold zips the raw trees and forces their keys in key
+    # order, so the first key in key order across the modules refuses (`a`, declared second), not the
+    # first module's.
     test-two-throwing-declarations-refuse-in-key-order = {
       expr =
         (gm.evalModuleTree { } [
