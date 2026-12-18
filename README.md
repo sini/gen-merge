@@ -2054,6 +2054,20 @@ only at the first. Each pass
 re-folds the whole module set, so a set holding renames pays about one extra declaration fold per
 pass its reads reach, and a cycle pays all 300.
 
+**A declaration nothing resolves refuses with the first throw on its own path.** A node that no level
+answered is read once more before its refusal is raised, outside `tryEval`, in the top level's
+evaluation, which tried it and caught a throw there; every read of another unresolved node raises that
+node's refusal. The read replays that caught throw, so it never raises anything uncatchable. A cycle
+therefore still refuses with the stratum's text. A declaration reading `config.p`, where `p`'s `type`
+throws on its own, refuses with that throw, as nixpkgs does: a failed type is not a cycle. No cause is
+read off a caught failure. A node a level decided as stating a type gen constructs is not read again and
+keeps the stratum refusal, even where a later level would take another branch (one that aborts, where
+nixpkgs aborts with it). A level's evaluation runs at declaration time, so a module argument its own
+lookup misses there is refused as unavailable in this declaration context, with that lookup's remedy: a
+`lib` an engine built without one does not serve, the caller's `specialArgs.config`, or neither
+`specialArgs` nor `_module.args`. The same miss read at value time keeps
+`` module argument `<name>' is not defined ``.
+
 **An earlier relation's refusal ends the step unless the decider's answer alone.** Each fold step
 first asks the earlier operand's `typeMergeRel`, if it has one, about the type every later declaration
 jointly became; a refusal there is the answer. So `[gt.int, Fint, str]` refuses as nixpkgs does. The
