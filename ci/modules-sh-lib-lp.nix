@@ -159,7 +159,7 @@ orig.extend (
                   (m (argsA args)).options
               ) mods
             );
-            node = p: self.getAttrByPath p B._lane6Inner.options;
+            node = p: self.getAttrFromPath p B._lane6Inner.options;
             dec = filter (p: (tryEval (isLeaf (node p))).success) U;
             left = filter (p: !(elem p dec)) U;
           in
