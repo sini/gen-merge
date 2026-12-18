@@ -2418,10 +2418,13 @@ let
         else
           let
             r = importedRehomeAt door loc t;
+            # `canNest` is a function of the record alone, so this one answer serves both of this call's asks
+            # and the record it returns unchanged (below)
+            cn = canNest t;
           in
           # an element below may owe a verify the foreign fold cannot read (`owedCopyBelow`), asked only of a
-          # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
-          if r != null && (canNest t || owedCopyBelow t) then
+          # record `canNest` walked to its end
+          if r != null && (cn || owedCopyBelow t) then
             (
               let
                 rebuilt =
@@ -2498,12 +2501,12 @@ let
             )
           else if declaresNestingAt door loc t then
             threadedForeign door loc t
-          else if
-            !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
-          then
+          else if !cn && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t) then
             completedOver door loc t
           else
-            t;
+            # the walk's answer, held on the record as a gen container holds its element's (`types.nix`,
+            # `canNest`): the caller then asks `canNest` of this record (`modules.threadedIn`) and reads it here
+            t // { canNest = cn; };
     in
     homedAt;
 

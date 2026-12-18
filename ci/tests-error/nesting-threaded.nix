@@ -289,6 +289,52 @@ in
           msg = "^gen-merge: `evalModuleTree' at option `h': the option type `coercedTo' declares a gen nesting type as an element [(]its `nestedTypes[.]finalType'[)], ${rule}";
         };
       };
+      # The same refusal where the gen element sits deep, or behind a copy of a self-referential type: the walk
+      # that finds it is the one whose answer a homed record holds (`homedAt`), and none of these is answered by it.
+      test-a-foreign-either-twenty-deep-below-coercedTo-is-refused-by-name = {
+        expr =
+          let
+            nest = k: ty: if k == 0 then ty else nest (k - 1) (np.listOf ty);
+            val = k: v: if k == 0 then v else [ (val (k - 1) v) ];
+          in
+          opt (np.coercedTo np.int (_: throw "coerced") (nest 20 (np.either sub np.str))) (val 20 { x = 1; });
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: `evalModuleTree' at option `h': the option type `coercedTo' declares a gen nesting type as an element [(]its `nestedTypes[.]finalType'[)], ${rule}";
+        };
+      };
+      test-a-toml-copy-holding-a-gen-element-below-coercedTo-is-refused-by-name = {
+        expr =
+          let
+            tc = np.toml // {
+              nestedTypes = np.toml.nestedTypes // {
+                extra = sub;
+              };
+            };
+          in
+          opt (np.coercedTo np.int (_: throw "coerced") (np.listOf tc)) [ { a = 1; } ];
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: `evalModuleTree' at option `h': the option type `coercedTo' declares a gen nesting type as an element [(]its `nestedTypes[.]finalType'[)], ${rule}";
+        };
+      };
+      test-a-union-copy-holding-a-gen-element-as-its-own-element-is-refused-by-name = {
+        expr =
+          let
+            rt = np.either np.str (np.attrsOf rp);
+            rp = rt // {
+              nestedTypes = {
+                left = sub;
+                right = np.str;
+              };
+            };
+          in
+          opt (np.coercedTo np.int (_: throw "coerced") rt) "s";
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: `evalModuleTree' at option `h': the option type `coercedTo' declares a gen nesting type as an element [(]its `nestedTypes[.]finalType'[)], ${rule}";
+        };
+      };
       test-a-foreign-either-below-uniq-is-refused-by-name = {
         expr = opt (np.uniq (np.either sub np.str)) { x = 1; };
         expectedError = {
