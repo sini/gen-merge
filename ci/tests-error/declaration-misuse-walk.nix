@@ -2,7 +2,8 @@
 # node the declaration fold forces, in the fold's order: of two bad declarations the first key in key
 # order refuses, within one group, across modules and at one key two modules declare, and a refusal
 # below a group names its full option path. A misused `options` root refuses beside another module's
-# tree, and a misuse that follows a leaf and a group at one key refuses, not the mix. The walk
+# tree, a misuse that follows a leaf and a group at one key refuses, not the mix, and a misuse
+# refuses before a later module's throwing redeclaration of its key is read. The walk
 # classifies an untagged group once and the fold checks the trees it folds, so these pin that the tag
 # check still runs on every tagged node. The values are `../tests/declaration-misuse-walk.nix`.
 { genMerge, ... }:
@@ -109,6 +110,17 @@ in
       expectedError = {
         type = "ThrownError";
         msg = "^gen-merge: option `g' is declared as a bare type \\(`string'\\)";
+      };
+    };
+    test-a-misuse-before-a-throwing-redeclaration = {
+      expr =
+        (ev [
+          { options.g.b = t.int; }
+          { options.g.b = throw "X"; }
+        ]).g;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: option `g\\.b' is declared as a bare type \\(`int'\\)";
       };
     };
     test-one-key-misused-in-two-modules = {
