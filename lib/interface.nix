@@ -2145,16 +2145,17 @@ let
                   else
                     false
                 )
-              # read only where the walk is already past half its fuel and holds two declared members: a
-              # knot's root recurs every few levels, so every path through one meets it here, and a type
-              # shallower than half the fuel never reaches the test
+              # read only where the walk already holds two declared members
               else if
-                fuel * 2 <= importedTypeWalkFuel
-                && builtins.length wrapped == 2
+                builtins.length wrapped == 2
                 && (t.nestedTypes or { }) ? left
                 # allocation-free pre-test, the back-edge where nixpkgs' left-nested `oneOf` puts it: the
                 # spine's right member is a container whose element (or that element's `nullOr` element) is a
                 # union stating this record's own `check`; no `check` is forced before a union is found there
+                # each step reads what the walk itself reads next: a member stating a module set is a leaf to
+                # it, so the pre-test stops there too
+                && (t.nestedTypes.right.getSubModules or null) == null
+                && (t.nestedTypes.right.nestedTypes.elemType.getSubModules or null) == null
                 && (
                   t ? nestedTypes.right.nestedTypes.elemType.nestedTypes.left
                   && t.nestedTypes.right.nestedTypes.elemType.check == t.check
