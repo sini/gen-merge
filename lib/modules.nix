@@ -2939,11 +2939,11 @@ let
   # Each module's options root, beside the file that declared it and its position in the fold.
   declEntry =
     i:
-    { _file, content, ... }:
+    { _file, content, ... }@e:
     {
       idx = i;
       file = _file;
-      options = optionsOf content;
+      options = optionsOf (moduleSyntaxChecked e).content;
     };
   # The freeform declarations by KEY, value unforced: a top-level `freeformType` and each module's
   # `_module.freeformType`, one entry per contribution.
