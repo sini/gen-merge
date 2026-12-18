@@ -11316,8 +11316,54 @@ let
         else
           evalModuleTreeUnchecked (o // { inherit modules; })
       );
+  # LANE6 SCRATCH (not for landing): the declaration guard's own verdict beside the evaluation it
+  # gates. `dg` is `declarationGuard`'s value, computed by the same code for a root request (no
+  # `instance`, no `root`, an unpositioned knot), and handed to the body through `knot.guard`, so a
+  # caller that reads `kind` and then `result` pays one guard world, as `evalModuleTree` does.
+  # `kind`: "closed" (the set is closed), "open" (the spine resolves) or "staged" (it does not).
+  guardedEval =
+    o: modules:
+    let
+      modList = if isList modules then modules else [ modules ];
+      class = o.class or null;
+      specialArgs = o.specialArgs or { };
+      prefix = o.prefix or [ ];
+      spine =
+        t: all (v: !(isAttrs v) || (v._type or null) == "option" || spine v) (builtins.attrValues t);
+      stratum =
+        if class == null then declarationSpine else declarationStratumWith false spineRedeclare class;
+      s = stratum {
+        inherit specialArgs prefix;
+        root = null;
+        modules = modList;
+      };
+      ok = (builtins.tryEval (spine s.options)).success;
+      dg =
+        if s ? flat then
+          builtins.seq (spine s.options) s
+        else if ok then
+          s
+        else
+          (r: if r == true then s else s // r) (
+            stagedDeclarations stratum {
+              inherit specialArgs prefix;
+              modules = modList;
+            } s
+          );
+    in
+    builtins.seq (evalModuleTree o) {
+      kind =
+        if !ok then
+          "staged"
+        else if s ? flat then
+          "closed"
+        else
+          "open";
+      result = evalModuleTreeWith (knotRoot // { guard = dg; }) true false (o // { inherit modules; });
+    };
 in
 {
+  inherit guardedEval;
   # The instance a `submodule` built on this engine states in its `nests` (lib/types.nix `submodule`), one
   # of two literals chosen once per engine and never per construction: the key is present iff the engine
   # was given a `lib`, and its value is never forced here.

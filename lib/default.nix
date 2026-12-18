@@ -809,6 +809,7 @@ in
 
   # The engine + the shared fold (spec §2) + module-system helpers consumers need.
   inherit (core)
+    guardedEval
     evalModuleTree
     # THE DECLARED OPTION RECORDS ALONE — the evaluation's own declarations, the ones the full
     # result's `options` field serves, without values or the unmatched-definition check. A consumer
