@@ -47,7 +47,8 @@ orig.extend (
       r:
       let
         mods = r.modules or [ ];
-        res = super.evalModules r;
+        # `super.evalModules` is `self.modules.evalModules` (nixpkgs lib/default.nix inherits it from `self`), i.e. this seam
+        res = super.modules.evalModules r;
       in
       res
       // {
