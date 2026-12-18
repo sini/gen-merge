@@ -1,5 +1,5 @@
-# `canNest`'s answer, held on a record `homedAt` returns as it is (`lib/interface.nix`, `homedAt`'s last arms, and
-# `canNest`'s held read). The walk is monotone in its fuel, so a held `true` is its answer at any fuel, and a `false` is
+# `canNest`'s answer, held on a record `homedAt` returns as it is, under the engine's own name `importedTypeWalkFuel`
+# (`lib/interface.nix`, `homedAt`'s last arms, and `canNest`'s held read). The walk is monotone in its fuel, so a held `true` is its answer at any fuel, and a `false` is
 # held as the fuel it needs (the record's height): a walk meeting the record with less answers its exhaustion `true`,
 # as it does walking the record.
 #
@@ -85,7 +85,7 @@ let
     32
     33
   ];
-  heldOf = s: (homed s).canNest or "none";
+  heldOf = s: (homed s).importedTypeWalkFuel or "none";
 
   # ── THE CACHED AGAINST THE UNCACHED WALK ──
   # Every comparison below builds one structure twice: over the record `homedAt` returned (cached) and over that
@@ -94,7 +94,11 @@ let
   # through `tryEval`, so a throw is an outcome compared like a value. Nothing is assumed of the fuel: the grids sweep
   # every depth the walk can meet a held record at, from its whole fuel (depth 0) past its exhaustion (depth 33, 34).
   uncached =
-    r: if builtins.isAttrs r && r ? canNest && !(r ? carries) then removeAttrs r [ "canNest" ] else r;
+    r:
+    if builtins.isAttrs r && r ? importedTypeWalkFuel then
+      removeAttrs r [ "importedTypeWalkFuel" ]
+    else
+      r;
   outcome =
     x:
     let
@@ -171,7 +175,7 @@ in
       in
       {
         expr = {
-          held = held.canNest or "none";
+          held = held.importedTypeWalkFuel or "none";
           np = map (k: interface.canNest (npDeep k held)) depths;
           npAgrees = map (k: interface.canNest (npDeep k held) == interface.canNest (npDeep k s)) depths;
           gen = map (k: interface.canNest (genDeep k held)) depths;
@@ -480,7 +484,7 @@ in
       {
         expr = {
           copyIsTheEngine = copy.canNest h3 == interface.canNest h3 && walk h3 != null;
-          heldHeight = h3.canNest.fuel;
+          heldHeight = h3.importedTypeWalkFuel.fuel;
           heldFalse = both h3;
           heldTrue = both tr;
           atHeight = here h3 29;
@@ -509,15 +513,16 @@ in
           };
         };
       };
-    # ── THE HELD SHAPE IS THE ENGINE'S ──
-    # `homedAt` alone writes the attrset shape (`{ }` for `true`, `{ fuel = h; }` for `false`); it is held on the
-    # engine's own fold type and on nothing a reader is handed: the option record's `type` and every attribute
-    # name of it, the docs list and `getSubOptions` are the declared type's (the cells above), and so is the element
-    # a gen container built over a foreign type states. A bool an author writes as `canNest` on their own type, or a
-    # foreign (nixpkgs) type carrying one, is read as it was before this cache (at any fuel, as written), and homing
-    # such a record holds an answer that agrees with that reading at every depth. Homing a record that already holds
-    # the engine's shape holds the same answer
-    test-the-held-shape-is-the-engine-s =
+    # ── THE HELD ANSWER IS THE ENGINE'S ──
+    # `homedAt` alone writes it, under the engine's own name (`importedTypeWalkFuel`, `{ }` or `{ fuel = h; }`), never
+    # under `canNest`; it is held on the engine's own fold type and on nothing a reader is handed: the option
+    # record's `type` and every attribute name of it, the docs list and `getSubOptions` are the declared type's (the
+    # cells above), and so is the element a gen container built over a foreign type states. A `canNest` an author
+    # writes on their own type, or a foreign (nixpkgs) type carrying one, is read exactly as the base lib reads it:
+    # a bool at any fuel as written (these vectors, homed and declared, are the base lib's), and an attrset refused
+    # as base refuses it (`ci/tests-error/cannest-held-shape.nix`). Homing a record that already holds the engine's
+    # answer holds the same answer
+    test-the-held-answer-is-the-engine-s =
       let
         npLL = heldFalse.h3;
         authoredFalse = npLL // {
@@ -529,15 +534,23 @@ in
         foreignField = np.attrsOf (np.listOf np.str) // {
           canNest = false;
         };
+        authoredTrueDeep = npLL // {
+          canNest = true;
+        };
+        genAuthored = t.attrsOf (t.listOf t.str) // {
+          canNest = true;
+        };
         at = map (k: k * 4) (builtins.genList (i: i) 9);
         readAsWritten = x: map (k: outcome (npDeep k x)) at;
       in
       {
         expr = {
-          optionType = builtins.mapAttrs (_: s: (ev s).options.h.type ? canNest) shapes;
+          optionType = builtins.mapAttrs (
+            _: s: (ev s).options.h.type ? importedTypeWalkFuel || (ev s).options.h.type ? canNest
+          ) shapes;
           genElement = {
-            carries = (t.listOf npLL).carries.element ? canNest;
-            nestedTypes = (t.listOf npLL).nestedTypes.elemType ? canNest;
+            carries = (t.listOf npLL).carries.element ? importedTypeWalkFuel;
+            nestedTypes = (t.listOf npLL).nestedTypes.elemType ? importedTypeWalkFuel;
           };
           authoredFalse = {
             declared = readAsWritten authoredFalse;
@@ -550,6 +563,14 @@ in
           foreignField = {
             declared = readAsWritten foreignField;
             homed = readAsWritten (homed foreignField);
+          };
+          authoredTrueDeep = {
+            declared = readAsWritten authoredTrueDeep;
+            homed = readAsWritten (homed authoredTrueDeep);
+          };
+          genAuthored = {
+            declared = readAsWritten genAuthored;
+            homed = readAsWritten (homed genAuthored);
           };
           rehomed = builtins.mapAttrs (_: s: heldOf (homed s) == heldOf s) heldAll;
         };
@@ -605,6 +626,27 @@ in
           foreignField = {
             declared = map (_: false) at;
             homed = map (_: false) at;
+          };
+          # an authored `true` on a recognised container: homing re-homes it as gen's container over its leaves, which
+          # states no field, as the base lib does
+          authoredTrueDeep = {
+            declared = map (_: true) at;
+            homed = [
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              true
+            ];
+          };
+          # gen's own container stating `true`: its own home, read as written
+          genAuthored = {
+            declared = map (_: true) at;
+            homed = map (_: true) at;
           };
           rehomed = builtins.mapAttrs (_: _: true) heldAll;
         };
@@ -695,7 +737,7 @@ in
       in
       {
         expr = {
-          held = held.canNest or "none";
+          held = held.importedTypeWalkFuel or "none";
           agrees = map (k: interface.canNest (npDeep k held) == interface.canNest (npDeep k optedOut)) depths;
           at = map (k: interface.canNest (npDeep k held)) depths;
         };
@@ -741,8 +783,8 @@ in
         in
         interface.canNest r == interface.canNest s
         && (
-          !(builtins.isAttrs r && r ? canNest)
-          || interface.canNest r == interface.canNest (removeAttrs r [ "canNest" ])
+          !(builtins.isAttrs r && r ? importedTypeWalkFuel)
+          || interface.canNest r == interface.canNest (removeAttrs r [ "importedTypeWalkFuel" ])
         )
       ) shapes;
       expected = builtins.mapAttrs (_: _: true) shapes;
@@ -826,7 +868,7 @@ in
               { options.h = gm.mkOption { type = poisoned; }; }
               { config.h = [ [ "x" ] ]; }
             ]).config.h;
-          held = r.canNest.fuel or "none";
+          held = r.importedTypeWalkFuel.fuel or "none";
           walked = interface.canNest r;
         };
         expected = {
