@@ -2936,118 +2936,6 @@ let
       inherit _file;
       attrs = pushDownProperties (configOf e);
     };
-  # A view fold's slice of `pushedEntry`: `attrs` holds only the `_module` key of the pushed-down config,
-  # which is all `moduleArgSetsOf` and `overridden` read. `part` mirrors `pushDownProperties` restricted to
-  # that key: a non-attrset result (`no`) carries no key, as `? _module` on it answers; a merge folds left
-  # as `mergeConfigAttrs` does (a non-attrset operand wins first), joining two `_module` parts by `mkMerge`.
-  modulePartPushed =
-    { _file, content, ... }:
-    let
-      no = {
-        attrs = false;
-        has = false;
-      };
-      none = {
-        attrs = true;
-        has = false;
-      };
-      part =
-        v:
-        if v ? _type then
-          if v._type == "merge" then
-            builtins.foldl' (
-              acc: c:
-              if !acc.attrs then
-                acc
-              else
-                let
-                  x = part c;
-                in
-                if !x.attrs then
-                  x
-                else if !x.has then
-                  acc
-                else if !acc.has then
-                  x
-                else
-                  {
-                    attrs = true;
-                    has = true;
-                    val = priority.mkMerge [
-                      acc.val
-                      x.val
-                    ];
-                  }
-            ) none v.contents
-          else if v._type == "if" || v._type == "override" then
-            let
-              c = part v.content;
-            in
-            if !c.attrs || !c.has then
-              c
-            else
-              {
-                attrs = true;
-                has = true;
-                val =
-                  if v._type == "if" then priority.mkIf v.condition c.val else priority.mkOverride v.priority c.val;
-              }
-          else if v ? _module then
-            {
-              attrs = true;
-              has = true;
-              val = v._module;
-            }
-          else
-            none
-        else if !(isAttrs v) then
-          no
-        else if v ? _module then
-          {
-            attrs = true;
-            has = true;
-            val = v._module;
-          }
-        else
-          none;
-      m = content;
-      r =
-        if m ? config || m ? options then
-          part (m.config or { })
-        else if
-          m ? _file
-          || m ? key
-          || m ? _class
-          || m ? disabledModules
-          || m ? require
-          || m ? imports
-          || m ? freeformType
-          || m ? _module
-          || m ? __pureModule
-          || m ? __reservedKeys
-          || m ? __keyEq
-        then
-          (
-            if m ? _type then
-              part (configOf {
-                inherit content;
-              })
-            else if m ? _module then
-              {
-                attrs = true;
-                has = true;
-                val = m._module;
-              }
-            else
-              none
-          )
-        else
-          part m;
-    in
-    {
-      inherit _file;
-      attrs = if r.has then { _module = r.val; } else { };
-    };
   # Each module's options root, beside the file that declared it and its position in the fold.
   declEntry =
     i:
@@ -7794,6 +7682,94 @@ let
           options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
             map (e: validateDeclSubtree prefix e.options) declEntries
           );
+          # A view fold's slice of `pushedEntry`: `attrs` holds only the `_module` key of the pushed-down config,
+          # which is all `moduleArgSetsOf` and `overridden` read. `modulePart` mirrors `pushDownProperties` restricted
+          # to that key: `null` is a non-attrset result (it carries no key, as `? _module` on it answers), `{ }` an
+          # attribute set without `_module`; a merge folds left as `mergeConfigAttrs` does (a non-attrset operand wins
+          # first), joining two `_module` parts by `mkMerge`.
+          modulePart =
+            v:
+            if v ? _type then
+              if v._type == "merge" then
+                builtins.foldl' (
+                  acc: c:
+                  if acc == null then
+                    null
+                  else
+                    let
+                      x = modulePart c;
+                    in
+                    if x == null then
+                      null
+                    else if !(x ? _module) then
+                      acc
+                    else if !(acc ? _module) then
+                      x
+                    else
+                      {
+                        _module = priority.mkMerge [
+                          acc._module
+                          x._module
+                        ];
+                      }
+                ) { } v.contents
+              else if v._type == "if" || v._type == "override" then
+                let
+                  c = modulePart v.content;
+                in
+                if c == null || !(c ? _module) then
+                  c
+                else if v._type == "if" then
+                  { _module = priority.mkIf v.condition c._module; }
+                else
+                  { _module = priority.mkOverride v.priority c._module; }
+              else if v ? _module then
+                { inherit (v) _module; }
+              else
+                { }
+            else if !(isAttrs v) then
+              null
+            else if v ? _module then
+              { inherit (v) _module; }
+            else
+              { };
+          modulePartPushed =
+            { _file, content, ... }:
+            {
+              inherit _file;
+              attrs =
+                let
+                  r =
+                    if content ? config || content ? options then
+                      modulePart (content.config or { })
+                    else if
+                      content ? _file
+                      || content ? key
+                      || content ? _class
+                      || content ? disabledModules
+                      || content ? require
+                      || content ? imports
+                      || content ? freeformType
+                      || content ? _module
+                      || content ? __pureModule
+                      || content ? __reservedKeys
+                      || content ? __keyEq
+                    then
+                      (
+                        if content ? _type then
+                          modulePart (configOf {
+                            inherit content;
+                          })
+                        else if content ? _module then
+                          { inherit (content) _module; }
+                        else
+                          { }
+                      )
+                    else
+                      modulePart content;
+                in
+                if r == null then { } else r;
+            };
         in
         {
           inherit declEntries sitesAt options;
