@@ -7689,7 +7689,65 @@ let
             if options ? _module then
               { }
             else
-              builtins.zipAttrsWith mergeModuleArg (moduleArgSetsOf (map pushedEntry flat));
+              let
+                # `pushDownProperties` restricted to the one key `moduleArgSetsOf` and `overridden` read: the result
+                # answers `? _module` and `._module` as the pushed-down config does. A config that is not a property
+                # is its own slice, and a non-attrset stays as it stands (it carries no key, and in a merge it wins
+                # first, as `mergeConfigAttrs` lets it); two `_module` parts join by `mkMerge`.
+                part =
+                  v:
+                  if !(v ? _type) then
+                    v
+                  else if v._type == "merge" then
+                    foldl' (
+                      acc: c:
+                      if !(isAttrs acc) then
+                        acc
+                      else
+                        let
+                          x = part c;
+                        in
+                        if !(isAttrs x) then
+                          x
+                        else if !(x ? _module) then
+                          acc
+                        else if !(acc ? _module) then
+                          x
+                        else
+                          {
+                            _module = priority.mkMerge [
+                              acc._module
+                              x._module
+                            ];
+                          }
+                    ) { } v.contents
+                  else if v._type == "if" || v._type == "override" then
+                    let
+                      c = part v.content;
+                    in
+                    if !(c ? _module) then
+                      c
+                    else if v._type == "if" then
+                      { _module = priority.mkIf v.condition c._module; }
+                    else
+                      { _module = priority.mkOverride v.priority c._module; }
+                  else
+                    v;
+              in
+              # a structured module's config, as `configOf` reads it (its `meta` holds no `_module`); a shorthand
+              # module's metadata keys are stripped and its `_module` restored, so the module is its own config here
+              builtins.zipAttrsWith mergeModuleArg (
+                moduleArgSetsOf (
+                  map (
+                    { _file, content, ... }:
+                    {
+                      inherit _file;
+                      attrs =
+                        if content ? config || content ? options then part (content.config or { }) else part content;
+                    }
+                  ) flat
+                )
+              );
         };
 
   # The stratum-1 fold alone, stamped: the value path's own judge of what a gen `submodule` leaf
