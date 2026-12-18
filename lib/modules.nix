@@ -2939,11 +2939,11 @@ let
   # Each module's options root, beside the file that declared it and its position in the fold.
   declEntry =
     i:
-    { _file, content, ... }:
+    { _file, content, ... }@e:
     {
       idx = i;
       file = _file;
-      options = optionsOf content;
+      options = optionsOf (moduleSyntaxChecked e).content;
     };
   # The freeform declarations by KEY, value unforced: a top-level `freeformType` and each module's
   # `_module.freeformType`, one entry per contribution.
@@ -8524,8 +8524,8 @@ let
           in
           if s ? flat then
             builtins.seq (spine s.options) s
-          else if (builtins.tryEval (spine s.options)).success then
-            s
+          else if true then
+            { }
           else
             (r: if r == true then s else s // r) (
               stagedDeclarations
@@ -11127,6 +11127,12 @@ let
         # Cold costs nothing: `identityHeld` is `[ ]` without touching either config.
         config = builtins.seq result.identityHeld result.config;
         _type = "configuration";
+        # LANE6 SCRATCH: the knot's inner config (as its modules read it, `_module.args` included) and inner
+        # declaration records, unchecked, for the lazy-probe seam's probe worlds only
+        _lane6Inner = {
+          config = result.moduleConfig;
+          options = result.options;
+        };
         inherit class;
         extendModules = result.optionDefs.moduleOwn.engine.extendModules;
         # nixpkgs' `graph`: `toGraph` over `collectStructuredModules`, the import TREE (one node per occurrence), over
@@ -11361,6 +11367,7 @@ let
           "open";
       # the guard's whole decision, the staged passes included (forcing it runs them), for the `gkv` sizing arm
       decision = dg;
+      s0 = s;
       result = evalModuleTreeWith (knotRoot // { guard = dg; }) true false (o // { inherit modules; });
     };
 in
