@@ -2110,79 +2110,82 @@ let
       # own (a list of the slots, compared by pointer, never a structural comparison of records), and its
       # attribute names are the root's. Every other member is a leaf with nothing to walk. A shape it does
       # not match is walked as before, so an uncertain shape keeps the fuel refusal.
-      sameClosures =
-        a: b:
-        isAttrs a
-        && builtins.catAttrs "check" [ a ] == builtins.catAttrs "check" [ b ]
-        && builtins.catAttrs "merge" [ a ] == builtins.catAttrs "merge" [ b ]
-        && attrNames a == attrNames b;
-      # the helpers stand outside the test, so a test that answers early allocates nothing
-      knotKeys = x: attrNames (x.nestedTypes or { });
-      # `nullOr` over the union: the nullable form (`types.json`), whose element is the `nullOr` itself
-      knotNullable = x: isAttrs x && (x.name or null) == "nullOr" && knotKeys x == [ "elemType" ];
-      # the union's members, `null` past a bound or off the either spine's shape: an `either` stating
-      # exactly `left` and `right`, nothing else it carries
-      knotMembers =
-        d: x:
-        if !(isAttrs x) || x ? declaresNesting || x ? carries || isNesting x then
-          null
-        else if (x.name or null) != "either" then
-          [ x ]
-        else if
-          d == 0
-          ||
-            knotKeys x != [
-              "left"
-              "right"
-            ]
-          || x ? elemType
-        then
-          null
-        else
-          let
-            l = knotMembers (d - 1) x.nestedTypes.left;
-            r = knotMembers (d - 1) x.nestedTypes.right;
-          in
-          if l == null || r == null then null else l ++ r;
-      knotLeaf = m: declaredWrapped m == [ ] && !(((m.functor or { }).payload or null) ? elemType);
-      knotContainer =
-        m:
-        builtins.elem (m.name or null) [
-          "attrsOf"
-          "lazyAttrsOf"
-          "listOf"
-        ]
-        && knotKeys m == [ "elemType" ]
-        && builtins.length (declaredWrapped m) == 1;
-      # the element is the root itself, read by closure over one unroll: its own closures, and its spine
-      # member by member, are the root's. A copy keeping the root's closures but carrying other members
-      # is not the root and is walked
-      knotCore =
-        n: ms: e:
-        sameClosures e n
-        && (
-          let
-            em = knotMembers 16 e;
-          in
-          em != null
-          && builtins.length em == builtins.length ms
-          && prelude.all (i: sameClosures (builtins.elemAt em i) (builtins.elemAt ms i)) (
-            builtins.genList (i: i) (builtins.length ms)
-          )
-        );
-      knotRoot =
-        n: ms: e:
-        knotCore n ms e || knotNullable e && knotCore n ms e.nestedTypes.elemType;
-      knotEdge =
-        n: ms: m:
-        knotContainer m && knotRoot n ms (builtins.head (declaredWrapped m));
-      knotLast =
-        d: x:
-        if d > 0 && isAttrs x && x ? nestedTypes.right then knotLast (d - 1) x.nestedTypes.right else x;
-      # the cheap test first: the spine's last member, where nixpkgs' `oneOf` puts it, is a container whose
-      # element carries the root's closures (or is `nullOr` over a record that does)
-      knotBackEdge = n: e: sameClosures e n || knotNullable e && sameClosures e.nestedTypes.elemType n;
+      # one binding: the helpers are allocated only when a candidate knot is first tested
       serializableKnot =
+        let
+          sameClosures =
+            a: b:
+            isAttrs a
+            && builtins.catAttrs "check" [ a ] == builtins.catAttrs "check" [ b ]
+            && builtins.catAttrs "merge" [ a ] == builtins.catAttrs "merge" [ b ]
+            && attrNames a == attrNames b;
+          # the helpers stand outside the per-node test, so a test that answers early allocates nothing
+          knotKeys = x: attrNames (x.nestedTypes or { });
+          # `nullOr` over the union: the nullable form (`types.json`), whose element is the `nullOr` itself
+          knotNullable = x: isAttrs x && (x.name or null) == "nullOr" && knotKeys x == [ "elemType" ];
+          # the union's members, `null` past a bound or off the either spine's shape: an `either` stating
+          # exactly `left` and `right`, nothing else it carries
+          knotMembers =
+            d: x:
+            if !(isAttrs x) || x ? declaresNesting || x ? carries || isNesting x then
+              null
+            else if (x.name or null) != "either" then
+              [ x ]
+            else if
+              d == 0
+              ||
+                knotKeys x != [
+                  "left"
+                  "right"
+                ]
+              || x ? elemType
+            then
+              null
+            else
+              let
+                l = knotMembers (d - 1) x.nestedTypes.left;
+                r = knotMembers (d - 1) x.nestedTypes.right;
+              in
+              if l == null || r == null then null else l ++ r;
+          knotLeaf = m: declaredWrapped m == [ ] && !(((m.functor or { }).payload or null) ? elemType);
+          knotContainer =
+            m:
+            builtins.elem (m.name or null) [
+              "attrsOf"
+              "lazyAttrsOf"
+              "listOf"
+            ]
+            && knotKeys m == [ "elemType" ]
+            && builtins.length (declaredWrapped m) == 1;
+          # the element is the root itself, read by closure over one unroll: its own closures, and its spine
+          # member by member, are the root's. A copy keeping the root's closures but carrying other members
+          # is not the root and is walked
+          knotCore =
+            n: ms: e:
+            sameClosures e n
+            && (
+              let
+                em = knotMembers 16 e;
+              in
+              em != null
+              && builtins.length em == builtins.length ms
+              && prelude.all (i: sameClosures (builtins.elemAt em i) (builtins.elemAt ms i)) (
+                builtins.genList (i: i) (builtins.length ms)
+              )
+            );
+          knotRoot =
+            n: ms: e:
+            knotCore n ms e || knotNullable e && knotCore n ms e.nestedTypes.elemType;
+          knotEdge =
+            n: ms: m:
+            knotContainer m && knotRoot n ms (builtins.head (declaredWrapped m));
+          knotLast =
+            d: x:
+            if d > 0 && isAttrs x && x ? nestedTypes.right then knotLast (d - 1) x.nestedTypes.right else x;
+          # the cheap test first: the spine's last member, where nixpkgs' `oneOf` puts it, is a container whose
+          # element carries the root's closures (or is `nullOr` over a record that does)
+          knotBackEdge = n: e: sameClosures e n || knotNullable e && sameClosures e.nestedTypes.elemType n;
+        in
         n:
         knotBackEdge n (((knotLast 16 n).nestedTypes or { }).elemType or null)
         && (n.name or null) == "either"
