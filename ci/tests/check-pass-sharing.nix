@@ -7,8 +7,9 @@
 # The order pass at `mergeDefsWith` and at `mergeDefsPartial` had no discriminating cell: dropping
 # either site's sort read both suites green. Each order cell below reds exactly its own site.
 #
-# RED: `validateDeclSubtree` returning a group whose children are all leaves without copying it
-# changes, on `testsError`, which of two throwing declarations refuses. The stratum-1 fold is read on
+# RED: the declaration fold's root check classifying each root's children (forcing them in the
+# `filter`, before the fold zips the trees) changes, on `testsError`, which of two throwing
+# declarations refuses. The stratum-1 fold is read on
 # its one production route, a gen `submodule` typing a `_module` leaf (`declared-lazy-…`): the public
 # door reads the value path's declarations, whose guard forces a throwing sibling as nixpkgs'
 # `.options` does, so the fold's own laziness is read on a declaration's `example`.

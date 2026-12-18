@@ -106,7 +106,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -891,6 +891,32 @@
           done
           endblk; fi
 
+          if sel decl-share-cost; then blk decl-share-cost 4
+          # ADR-0032: the closed-set declaration fold, as allocated bytes (values, environments, sets and lists) from
+          # n = 100 to 400 options. `single` is one declaring tree: the guard's `validateDeclSubtree` copy is the body's,
+          # so the bound is the figure before the fold checked raw trees (gen-merge fb0751e), and a second copy of the
+          # tree (+96 B per option on Nix, +64 on Lix) reds it. `multi` is two trees sharing a group, which the fold
+          # zips with no per-tree copy: the bound is the landed figure, below fb0751e's (1358400 B; 772800 on Lix), so
+          # folding validated copies again reds it. Bytes per evaluator family (Lix counts no value bytes, and
+          # Determinate reads as Nix); an optimization lowers them in the same change.
+          case $evaluatorFamily in
+            Lix) bounds="single:360000 multi:753600" ;;
+            *) bounds="single:624000 multi:1320000" ;;
+          esac
+          for bound in $bounds; do
+            shape=''${bound%%:*} max=''${bound#*:} trees=1
+            [ "$shape" = single ] || trees=2
+            statsOf "decl-share-cost-$shape-100"
+            [ "$val" = "$((100 * trees))" ] || die "decl-share-cost-$shape-100" "expected value $((100 * trees)), got '$val'"
+            b100=$bytes
+            statsOf "decl-share-cost-$shape-400"
+            [ "$val" = "$((400 * trees))" ] || die "decl-share-cost-$shape-400" "expected value $((400 * trees)), got '$val'"
+            grew=$((bytes - b100))
+            [ "$grew" -le "$max" ] || die "decl-share-cost-$shape-400" "the $shape-tree declaration fold allocates $grew bytes from 100 to 400 options, over its bound $max ($evaluatorFamily)"
+            echo "decl-share-cost $shape: $grew bytes from 100 to 400 options (bound $max, $evaluatorFamily)"
+          done
+          endblk; fi
+
           if sel graph-cost; then blk graph-cost 4
           # ADR-0032: a module graph read, as thunks per module between n = 100 and 400, every
           # node's `disabled` forced. With no removal the bound is the figure before removal existed (gen-merge
@@ -1001,12 +1027,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "162" ] || die runner "expected 162 evaluations, ran $ran"
-            echo "tests-process: 162 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "166" ] || die runner "expected 166 evaluations, ran $ran"
+            echo "tests-process: 166 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 162 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 166 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

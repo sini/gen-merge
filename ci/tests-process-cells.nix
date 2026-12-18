@@ -603,6 +603,36 @@ let
   # levels below it nixpkgs `listOf`s), each key defined twice: two entries at one loc, so every element is read
   # through the shared-loc arm and folded by the host's child (`entriesRead`, `childFold`), where the check owed at
   # its position is found by walking the chain. The runner reads the process's thunks at n = 100 and 300.
+  # n options declared through the closed-set declaration fold, every value forced: `single`, one declaring tree
+  # beside a module that only defines, so each option has one declaring tree, and the guard's copy of it is the
+  # body's; `multi`, two trees of n options each sharing group `s`, folded with no per-tree copy at the level they
+  # share. The runner reads the process's allocated bytes at n = 100 and 400.
+  declShareCost =
+    shape: n:
+    let
+      decls =
+        p:
+        builtins.listToAttrs (
+          builtins.genList (i: {
+            name = "${p}${toString i}";
+            value = opt;
+          }) n
+        );
+      c =
+        (eval (
+          if shape == "single" then
+            [
+              { options.s = decls "o"; }
+              { config.s.o0 = "x"; }
+            ]
+          else
+            [
+              { options.s = decls "p"; }
+              { options.s = decls "q"; }
+            ]
+        )).config;
+    in
+    builtins.length (builtins.attrNames (builtins.deepSeq c c).s);
   childFoldCost =
     d: n:
     let
@@ -1266,6 +1296,11 @@ let
     childfold-cost-d2-300 = childFoldCost 2 300;
     childfold-cost-d4-100 = childFoldCost 4 100;
     childfold-cost-d4-300 = childFoldCost 4 300;
+    # The closed-set declaration fold's cost, read by the runner as bytes per option: one declaring tree, and two.
+    decl-share-cost-single-100 = declShareCost "single" 100;
+    decl-share-cost-single-400 = declShareCost "single" 400;
+    decl-share-cost-multi-100 = declShareCost "multi" 100;
+    decl-share-cost-multi-400 = declShareCost "multi" 400;
     # A re-evaluated published module set's cost, read by the runner as thunks per child on
     # gen's engine against nixpkgs'.
   }
