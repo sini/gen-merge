@@ -8873,10 +8873,7 @@ let
                     lib = instance;
                     _class = class;
                     _prefix = prefix;
-                    options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                        result.options
-                    );
+                    options = servedOptions;
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
                     # parity); the returned `result.config` stays `_module`-free.
                     config = result.moduleConfig;
@@ -8891,10 +8888,7 @@ let
                   {
                     _class = class;
                     _prefix = prefix;
-                    options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                        result.options
-                    );
+                    options = servedOptions;
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
                     # parity); the returned `result.config` stays `_module`-free.
                     config = result.moduleConfig;
@@ -8910,10 +8904,7 @@ let
                     inherit lib;
                     _class = class;
                     _prefix = prefix;
-                    options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                        result.options
-                    );
+                    options = servedOptions;
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
                     # parity); the returned `result.config` stays `_module`-free.
                     config = result.moduleConfig;
@@ -8929,10 +8920,7 @@ let
                   lib = instance;
                   _class = class;
                   _prefix = prefix;
-                  options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                      result.options
-                  );
+                  options = servedOptions;
                   config = result.moduleConfig;
                   inherit prefix specialArgs;
                 }
@@ -8940,10 +8928,7 @@ let
                 {
                   _class = class;
                   _prefix = prefix;
-                  options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                      result.options
-                  );
+                  options = servedOptions;
                   config = result.moduleConfig;
                   inherit prefix specialArgs;
                 }
@@ -8952,10 +8937,7 @@ let
                   inherit lib;
                   _class = class;
                   _prefix = prefix;
-                  options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                      result.options
-                  );
+                  options = servedOptions;
                   config = result.moduleConfig;
                   inherit prefix specialArgs;
                 }
@@ -9099,6 +9081,12 @@ let
               declarationGuard.sitesAt
             else
               declaringSitesAt (length prefix) declEntries;
+          # The served option tree, the one every module's `options` argument reads and, on a cold evaluation
+          # over an open set, the export's (`options`): one tree, so a record both read is built once.
+          servedOptions = moduleOwn.serve prefix result.optionDefs.moduleOwn (
+            serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+              result.options
+          );
           # ONE door for the whole engine: every downstream reader (`mergeTree`'s
           # `declaredPairs`, `declLeafEntries`, `moduleDefFootprint`, `declaringSitesAt`) consumes
           # `allOptions` or a value traced back to it, so guarding the producer here covers all
@@ -10999,6 +10987,7 @@ let
               };
           };
           options = allOptions;
+          _servedOptions = servedOptions;
           # THE NESTED POSITIONS OF THIS TREE: one group per declared
           # option, in declaration order, and one for the freeform plane, last. Read by the minting
           # knot alone, and built only on an evaluation that mints.
@@ -11173,11 +11162,18 @@ let
           in
           # Read through this evaluation's refusal, as nixpkgs' `options = checked options`: `result.config`'s
           # WHNF is `_orphanCheck`.
-          builtins.seq result.config moduleOwn.serve prefix result.optionDefs.moduleOwn (
-            serveOptions (declaringSitesAt (length prefix) entries) [ ] prefix result.provenance
-              result.optionDefs.defs
-              (builtins.seq result.identityHeld result.optionDefs.values)
-              result.options
+          # A cold evaluation over an open set serves the tree its modules read: the same sites (its
+          # `sitesAt` is this binding's over the same entries) and an empty identity verdict (`identityHeld`).
+          builtins.seq result.config (
+            if warmFrom == null && !(declarationGuard ? flat) then
+              result._servedOptions
+            else
+              moduleOwn.serve prefix result.optionDefs.moduleOwn (
+                serveOptions (declaringSitesAt (length prefix) entries) [ ] prefix result.provenance
+                  result.optionDefs.defs
+                  (builtins.seq result.identityHeld result.optionDefs.values)
+                  result.options
+              )
           );
         # nixpkgs' `_module = checked config._module`: the module-visible `_module` its modules read,
         # behind the same refusal.
