@@ -1968,8 +1968,14 @@ let
           false
         else if isNesting t || t ? __threadedForeign then
           true
+        # A HELD ANSWER: a gen container holds its element's (`types.nix`), a `true`, or a record `homedAt` returned as
+        # it is holds its own. The walk is monotone in its fuel: exhaustion answers `true`, and a `false` walked to its
+        # leaves answers `false` with any more. So a held `true` (found at the whole fuel) is the walk's answer at any
+        # fuel it meets the record with, and a held `false` is held as the fuel it needs (`canNest.fuel`, the record's
+        # height): below it the walk answers its exhaustion `true`, as it would walking the record. Read without
+        # forcing at the whole fuel, where the need never exceeds it
         else if t ? canNest then
-          t.canNest
+          (if isAttrs t.canNest then fuel != importedTypeWalkFuel && fuel < t.canNest.fuel else t.canNest)
         else
           let
             wrapped = declaredWrapped t;
@@ -2498,12 +2504,47 @@ let
             )
           else if declaresNestingAt door loc t then
             threadedForeign door loc t
-          else if
-            !(canNest t) && (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t)
-          then
+          # ★ A RECORD RETURNED AS IT IS HOLDS THE WALK'S ANSWER where a walk will meet it again (`canNest`). A
+          # recognised container's (`r`) is past the arm above only where `canNest` walked it to `false`, so it is not
+          # walked again. It is held only where it is deep (an element that is not a leaf: the walk's own reading at
+          # fuel 1): a walk over the container re-homing rebuilds above it reads it there, at whatever fuel it has left,
+          # while a container over leaves costs a walk of one level, less than the copy holding it. An unrecognised
+          # record is held only as a `true` (a `false` is read again only by the caller, `modules.threadedIn`, once).
+          # A `false` is held as its height, the fuel its walk needs (`canNest`), unforced until a walk meets it below
+          # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
+          else if r == null && canNest t then
+            t // { canNest = true; }
+          else if (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t) then
             completedOver door loc t
+          else if
+            r == null
+            || !(prelude.any (
+              e: isAttrs e && (if e ? canNest then isAttrs e.canNest else declaredWrapped e != [ ])
+            ) (declaredWrapped t))
+          then
+            t
           else
-            t;
+            t
+            // {
+              canNest.fuel =
+                let
+                  go =
+                    e:
+                    if !(isAttrs e) then
+                      0
+                    else if e ? canNest then
+                      (if isAttrs e.canNest then e.canNest.fuel else 0)
+                    else
+                      builtins.foldl' (
+                        n: w:
+                        let
+                          m = go w;
+                        in
+                        if m < n then n else m + 1
+                      ) 0 (declaredWrapped e);
+                in
+                go t;
+            };
     in
     homedAt;
 
@@ -5187,10 +5228,11 @@ let
             cut = false;
             at = { };
           }
+        # a held height (`canNest`) answers `true` below it, from the fuel left: that answer is cut
         else if t ? canNest then
           {
-            v = t.canNest;
-            cut = false;
+            v = if isAttrs t.canNest then fuel != importedTypeWalkFuel && fuel < t.canNest.fuel else t.canNest;
+            cut = isAttrs t.canNest && fuel != importedTypeWalkFuel && fuel < t.canNest.fuel;
             at = { };
           }
         else
