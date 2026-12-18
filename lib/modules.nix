@@ -7751,6 +7751,9 @@ let
   # The roots are built once for the library rather than per call: the node set is a constant.
   knotId = "module-tree";
   knotAttr = "result";
+  # The minting knot's reader channel (`driveKnotMinting`): a node's attribute whose value is the
+  # reader the scope hands that node's bodies.
+  knotReaderAttr = "reader";
   #
   # ── THE MINTING KNOT ─────────────────────────────────────────────────
   # A ROOT evaluation's knot is a node of the kind `module-tree`, which declares ONE `nta`, `nested`:
@@ -7893,14 +7896,19 @@ let
   driveKnotMinting =
     exposes: f:
     let
+      # The root's value is tied here, not by a demand through the scope: `r` is the knot's own
+      # attribute (the scope serves it back unchanged, so every reader shares one value), and the
+      # body's reader is the root's own reader, read from the scope only when the body uses it.
+      # An evaluation whose body never reads its node pays for no scope evaluation.
       evaluation = scope.eval { } {
         children = knotNoChildren;
         imports = knotImports;
-        ${knotAttr} = self: id: if id == knotId then f self (self.get id knotAttr) else childOf self id;
+        ${knotAttr} = self: id: if id == knotId then r else childOf self id;
+        ${knotReaderAttr} = self: _: self;
         definitions = knotDefinitions;
         positions = knotPositions;
       } knotScopeMinting;
-      r = evaluation.get knotId knotAttr;
+      r = f (evaluation.get knotId knotReaderAttr) r;
       # This evaluation's declaration-address tree (`seedDeclAts`), rooted at its knot, and the child
       # builder that reads it, bound once so that no child pays a partial application. These two are
       # the tree's whole charge to an evaluation that never reads `declAt`: 2 thunks per minting root
