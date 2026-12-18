@@ -334,6 +334,16 @@ in
         type = "ThrownError";
         msg = "^gen-merge: module argument `${name}' is not defined$";
       };
+      # the miss reached through a config VALUE: a module defining `config.x` from an argument nothing serves, and a
+      # staged declaration reading `config.x`. The first throw on the declaration's path is that lookup's, as on nixpkgs
+      viaValue = L: [
+        { options.x = L.mkOption { default = 0; }; }
+        ({ foo, ... }: { config.x = foo; })
+        ({ config, ... }: {
+          options.staged =
+            L.mkOption { default = 1; } // (if config.x == 1 then { description = "s"; } else { });
+        })
+      ];
       np = nixpkgsLib;
       npDeclared =
         m:
@@ -378,6 +388,17 @@ in
           }
         );
         expectedError = valueMiss "arg";
+      };
+      test-an-argument-nothing-defines-read-through-a-config-value-by-a-staged-declaration = {
+        expr = builtins.attrNames (ev (viaValue gm));
+        expectedError = plain "foo";
+      };
+      test-an-argument-nothing-defines-read-through-a-config-value-by-a-staged-declaration-on-nixpkgs = {
+        expr = builtins.attrNames (np.evalModules { modules = viaValue np; }).config;
+        expectedError = {
+          type = "EvalError";
+          msg = "attribute 'foo' missing";
+        };
       };
       test-name-read-by-a-staged-declaration = {
         expr = declared (

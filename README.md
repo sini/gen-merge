@@ -357,10 +357,14 @@ hops down it is read, and the type placed at a second position is refused there 
 boundary:** nixpkgs injects `lib` at every
 `evalModules` level, the `lib` its module system is instantiated with. gen-merge injects the `lib` it is
 built with (`lib/default.nix`'s `lib` parameter) at every level, and none if built with none, as the flake's
-`lib` output is. On that engine a module reading `lib` is refused by name
-(`` module argument `lib' is not defined ``) until the caller threads it through `specialArgs` (or, outside
-option declarations, `_module.args`: the evaluation's own, even under a caller's `specialArgs.config`, where
-every other unsupplied argument is looked up, since `lib` is nixpkgs' base argument and never looked up there). `_class` and `_prefix` are injected as nixpkgs injects them.
+`lib` output is. On that engine a module reading `lib` is refused by name until the caller threads it through
+`specialArgs` (or, outside option declarations, `_module.args`: the evaluation's own, even under a caller's
+`specialArgs.config`, where every other unsupplied argument is looked up, since `lib` is nixpkgs' base argument and
+never looked up there). The refusal has two texts. A read at value time gets
+`` module argument `lib' is not defined ``. A read while options are being declared gets the declaration refusal,
+`` a module read the module argument `lib' while its own declarations were being folded ``, which says the
+engine was instantiated without a `lib`, so it serves none, and points at `specialArgs`. That holds both for a
+declaration the guard refuses outright and for one that a later pass or level tries. `_class` and `_prefix` are injected as nixpkgs injects them.
 
 ### A type that refuses a caller's base module argument — `refusingSubmodule`
 
