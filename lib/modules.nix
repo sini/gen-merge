@@ -2936,6 +2936,118 @@ let
       inherit _file;
       attrs = pushDownProperties (configOf e);
     };
+  # A view fold's slice of `pushedEntry`: `attrs` holds only the `_module` key of the pushed-down config,
+  # which is all `moduleArgSetsOf` and `overridden` read. `part` mirrors `pushDownProperties` restricted to
+  # that key: a non-attrset result (`no`) carries no key, as `? _module` on it answers; a merge folds left
+  # as `mergeConfigAttrs` does (a non-attrset operand wins first), joining two `_module` parts by `mkMerge`.
+  modulePartPushed =
+    { _file, content, ... }:
+    let
+      no = {
+        attrs = false;
+        has = false;
+      };
+      none = {
+        attrs = true;
+        has = false;
+      };
+      part =
+        v:
+        if v ? _type then
+          if v._type == "merge" then
+            builtins.foldl' (
+              acc: c:
+              if !acc.attrs then
+                acc
+              else
+                let
+                  x = part c;
+                in
+                if !x.attrs then
+                  x
+                else if !x.has then
+                  acc
+                else if !acc.has then
+                  x
+                else
+                  {
+                    attrs = true;
+                    has = true;
+                    val = priority.mkMerge [
+                      acc.val
+                      x.val
+                    ];
+                  }
+            ) none v.contents
+          else if v._type == "if" || v._type == "override" then
+            let
+              c = part v.content;
+            in
+            if !c.attrs || !c.has then
+              c
+            else
+              {
+                attrs = true;
+                has = true;
+                val =
+                  if v._type == "if" then priority.mkIf v.condition c.val else priority.mkOverride v.priority c.val;
+              }
+          else if v ? _module then
+            {
+              attrs = true;
+              has = true;
+              val = v._module;
+            }
+          else
+            none
+        else if !(isAttrs v) then
+          no
+        else if v ? _module then
+          {
+            attrs = true;
+            has = true;
+            val = v._module;
+          }
+        else
+          none;
+      m = content;
+      r =
+        if m ? config || m ? options then
+          part (m.config or { })
+        else if
+          m ? _file
+          || m ? key
+          || m ? _class
+          || m ? disabledModules
+          || m ? require
+          || m ? imports
+          || m ? freeformType
+          || m ? _module
+          || m ? __pureModule
+          || m ? __reservedKeys
+          || m ? __keyEq
+        then
+          (
+            if m ? _type then
+              part (configOf {
+                inherit content;
+              })
+            else if m ? _module then
+              {
+                attrs = true;
+                has = true;
+                val = m._module;
+              }
+            else
+              none
+          )
+        else
+          part m;
+    in
+    {
+      inherit _file;
+      attrs = if r.has then { _module = r.val; } else { };
+    };
   # Each module's options root, beside the file that declared it and its position in the fold.
   declEntry =
     i:
@@ -7689,7 +7801,7 @@ let
             if options ? _module then
               { }
             else
-              builtins.zipAttrsWith mergeModuleArg (moduleArgSetsOf (map pushedEntry flat));
+              builtins.zipAttrsWith mergeModuleArg (moduleArgSetsOf (map modulePartPushed flat));
         };
 
   # The stratum-1 fold alone, stamped: the value path's own judge of what a gen `submodule` leaf
