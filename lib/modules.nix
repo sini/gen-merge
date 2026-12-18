@@ -5757,7 +5757,7 @@ let
           )
         else
           let
-            prev = stratum (args // { optionsView = go (n - 1); });
+            prev = stratum (args // { optionsView = go 0; });
           in
           if (s0.closure or null) != null && !s0.closure.located then
             {
