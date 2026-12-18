@@ -1976,32 +1976,41 @@ let
         # forcing at the whole fuel, where the need never exceeds it
         else if t ? canNest then
           (if isAttrs t.canNest then fuel != importedTypeWalkFuel && fuel < t.canNest.fuel else t.canNest)
+        # what the record declares it wraps (`declaredWrapped`), read inline in its order; a leaf binds nothing
+        else if t ? carries then
+          (
+            let
+              wrapped = importedWrapped t;
+            in
+            wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped)
+          )
+        else if
+          ((t.getSubModules or null) == null || !(((t.functor or { }).payload or null) ? modules))
+          && { } != (t.nestedTypes or { })
+        then
+          (
+            if isAttrs t.nestedTypes then
+              (
+                let
+                  vs = prelude.attrValues t.nestedTypes;
+                in
+                if prelude.any isList vs then
+                  (
+                    let
+                      wrapped = prelude.concatMap (v: if isList v then v else [ v ]) vs;
+                    in
+                    wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped)
+                  )
+                else
+                  fuel <= 0 || prelude.any (go (fuel - 1)) vs
+              )
+            else
+              throw (import ./carries-text.nix (nameOf t) "carries")
+          )
+        else if t ? elemType then
+          fuel <= 0 || go (fuel - 1) (statedRoles t).element
         else
-          let
-            wrapped =
-              if t ? carries then
-                importedWrapped t
-              else if
-                ((t.getSubModules or null) == null || !(((t.functor or { }).payload or null) ? modules))
-                && { } != (t.nestedTypes or { })
-              then
-                (
-                  if isAttrs t.nestedTypes then
-                    (
-                      let
-                        vs = prelude.attrValues t.nestedTypes;
-                      in
-                      if prelude.any isList vs then prelude.concatMap (v: if isList v then v else [ v ]) vs else vs
-                    )
-                  else
-                    throw (import ./carries-text.nix (nameOf t) "carries")
-                )
-              else if t ? elemType then
-                [ (statedRoles t).element ]
-              else
-                [ ];
-          in
-          wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped);
+          false;
     in
     go importedTypeWalkFuel;
 
