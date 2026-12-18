@@ -1968,14 +1968,20 @@ let
           false
         else if isNesting t || t ? __threadedForeign then
           true
-        # A HELD ANSWER: a gen container holds its element's (`types.nix`), a `true`, or a record `homedAt` returned as
-        # it is holds its own. The walk is monotone in its fuel: exhaustion answers `true`, and a `false` walked to its
-        # leaves answers `false` with any more. So a held `true` (found at the whole fuel) is the walk's answer at any
-        # fuel it meets the record with, and a held `false` is held as the fuel it needs (`canNest.fuel`, the record's
-        # height): below it the walk answers its exhaustion `true`, as it would walking the record. Read without
-        # forcing at the whole fuel, where the need never exceeds it
+        # A HELD ANSWER: a gen container holds its element's (`types.nix`), a bool, read as before. A record `homedAt`
+        # returned as it is holds its own in the ENGINE'S SHAPE, an attrset `homedAt` alone writes: `{ }` for `true`,
+        # `{ fuel = h; }` for `false` at height `h`. The walk is monotone in its fuel: exhaustion answers `true`, and a
+        # `false` walked to its leaves answers `false` with any more. So a held `true` (found at the whole fuel) is the
+        # walk's answer at any fuel it meets the record with, and a held `false` answers `false` with at least its
+        # height left and its exhaustion `true` below, as the walk does walking the record (`ci/tests/cannest-held.nix`
+        # compares the two at every fuel). Read without forcing the height at the whole fuel, where it never exceeds it
         else if t ? canNest then
-          (if isAttrs t.canNest then fuel != importedTypeWalkFuel && fuel < t.canNest.fuel else t.canNest)
+          (
+            if !(isAttrs t.canNest) then
+              t.canNest
+            else
+              !(t.canNest ? fuel) || fuel != importedTypeWalkFuel && fuel < t.canNest.fuel
+          )
         else
           let
             wrapped = declaredWrapped t;
@@ -2513,7 +2519,7 @@ let
           # A `false` is held as its height, the fuel its walk needs (`canNest`), unforced until a walk meets it below
           # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
           else if r == null && canNest t then
-            t // { canNest = true; }
+            t // { canNest = { }; }
           else if (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t) then
             completedOver door loc t
           else if
@@ -5228,11 +5234,13 @@ let
             cut = false;
             at = { };
           }
-        # a held height (`canNest`) answers `true` below it, from the fuel left: that answer is cut
-        else if t ? canNest then
+        # a held bool (a gen container's) is read as `canNest` reads it; an answer `homedAt` holds (an attrset) is not
+        # read here: this walk's facts are its answer, its cut and its children by key, and a held answer carries no
+        # children, so the record is walked as it is without the field (`ci/tests/cannest-held.nix`)
+        else if t ? canNest && !(isAttrs t.canNest) then
           {
-            v = if isAttrs t.canNest then fuel != importedTypeWalkFuel && fuel < t.canNest.fuel else t.canNest;
-            cut = isAttrs t.canNest && fuel != importedTypeWalkFuel && fuel < t.canNest.fuel;
+            v = t.canNest;
+            cut = false;
             at = { };
           }
         else

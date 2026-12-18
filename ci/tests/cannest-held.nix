@@ -12,8 +12,10 @@
 #   - holding the answer forces nothing earlier, and the merged values are unchanged.
 {
   genMerge,
+  genTypes,
   interface,
   nixpkgsLib,
+  prelude,
   ...
 }:
 let
@@ -232,7 +234,7 @@ in
             let
               h = heldOf s;
             in
-            if builtins.isAttrs h then h.fuel else h
+            if builtins.isAttrs h then h.fuel or "true" else h
           ) heldAll;
         };
         expected = {
@@ -249,8 +251,8 @@ in
             h2 = 2;
             h3 = 3;
             h5 = 5;
-            optedOut = true;
-            exhausted = true;
+            optedOut = "true";
+            exhausted = "true";
           };
         };
       };
@@ -412,6 +414,280 @@ in
           ];
         };
       };
+    # ── THE KEYED WALK (the stated-step chains' FACTS, `walk` in `threadedForeignWith`) ──
+    # The keyed walk is not exported: it is reached through a copy of `lib/interface.nix` read off the source, with
+    # its relative imports made absolute and ONE access hook (`threadedForeignWith "keyed-walk"` answers `walk`), each
+    # rewrite required to match exactly once. Its FACTS (answer `v`, `cut`, and the children by key `at`, all the way
+    # down) over a held record equal its facts over the same record without the held field, with the held record met
+    # at fuel above, AT and BELOW its height and at exactly 0: the keyed walk reads no answer `homedAt` holds
+    test-the-keyed-walk-s-facts-are-the-uncached-walk-s =
+      let
+        src = builtins.readFile ../../lib/interface.nix;
+        once = needle: builtins.length (nl.splitString needle src) == 2;
+        rewrites = [
+          {
+            from = "    in\n    threads: door: loc0: t:\n";
+            to = "    in\n    threads: if threads == \"keyed-walk\" then walk else door: loc0: t:\n";
+          }
+          {
+            from = "{\n  inherit\n    importedHeadJudge\n";
+            to = "{\n  inherit\n    threadedForeignWith\n    importedHeadJudge\n";
+          }
+        ];
+        patched =
+          if builtins.all (r: once r.from) rewrites then
+            builtins.replaceStrings ([ "import ./" ] ++ map (r: r.from) rewrites) (
+              [ "import ${../../lib}/" ] ++ map (r: r.to) rewrites
+            ) src
+          else
+            throw "cannest-held: the keyed walk's access hooks no longer match lib/interface.nix";
+        unused = throw "cannest-held: the keyed walk reads no engine argument";
+        copy = import (builtins.toFile "interface-keyed-walk.nix" patched) {
+          inherit prelude;
+          types = genTypes;
+          showOption = nl.showOption;
+          showConflict = unused;
+          mergeDescriptorDefault = unused;
+          nestedTreeAt = unused;
+          emptyTreeAt = unused;
+          mergeDefsThreaded = unused;
+          constructors = unused;
+        };
+        walk = copy.threadedForeignWith "keyed-walk" copy.importedTypeWalkFuel;
+        facts = f: {
+          inherit (f) v cut;
+          at = builtins.mapAttrs (_: x: if builtins.isList x then map facts x else facts x) f.at;
+        };
+        h3 = homed heldFalse.h3;
+        tr = homed optedOut;
+        # depth 29 meets the height-3 record with fuel 3 (= its height), 30 with 2, 31 with 1, 32 with exactly 0
+        ks = [
+          0
+          28
+          29
+          30
+          31
+          32
+        ];
+        both = r: map (k: facts (walk (npDeep k r)) == facts (walk (npDeep k (uncached r)))) ks;
+        # the facts at the held record itself, k levels down the chain's single key
+        at' = k: f: if k == 0 then f else at' (k - 1) f.at.elemType;
+        here = r: k: {
+          inherit (at' k (walk (npDeep k r))) v cut;
+          keys = builtins.attrNames (at' k (walk (npDeep k r))).at;
+        };
+      in
+      {
+        expr = {
+          copyIsTheEngine = copy.canNest h3 == interface.canNest h3 && walk h3 != null;
+          heldHeight = h3.canNest.fuel;
+          heldFalse = both h3;
+          heldTrue = both tr;
+          atHeight = here h3 29;
+          belowHeight = here h3 30;
+          atZero = here h3 32;
+        };
+        expected = {
+          copyIsTheEngine = true;
+          heldHeight = 3;
+          heldFalse = map (_: true) ks;
+          heldTrue = map (_: true) ks;
+          atHeight = {
+            v = false;
+            cut = false;
+            keys = [ "elemType" ];
+          };
+          belowHeight = {
+            v = true;
+            cut = true;
+            keys = [ "elemType" ];
+          };
+          atZero = {
+            v = true;
+            cut = true;
+            keys = [ "elemType" ];
+          };
+        };
+      };
+    # ── THE HELD SHAPE IS THE ENGINE'S ──
+    # `homedAt` alone writes the attrset shape (`{ }` for `true`, `{ fuel = h; }` for `false`); it is held on the
+    # engine's own fold type and on nothing a reader is handed: the option record's `type` and every attribute
+    # name of it, the docs list and `getSubOptions` are the declared type's (the cells above), and so is the element
+    # a gen container built over a foreign type states. A bool an author writes as `canNest` on their own type, or a
+    # foreign (nixpkgs) type carrying one, is read as it was before this cache (at any fuel, as written), and homing
+    # such a record holds an answer that agrees with that reading at every depth. Homing a record that already holds
+    # the engine's shape holds the same answer
+    test-the-held-shape-is-the-engine-s =
+      let
+        npLL = heldFalse.h3;
+        authoredFalse = npLL // {
+          canNest = false;
+        };
+        authoredTrue = np.either np.str np.int // {
+          canNest = true;
+        };
+        foreignField = np.attrsOf (np.listOf np.str) // {
+          canNest = false;
+        };
+        at = map (k: k * 4) (builtins.genList (i: i) 9);
+        readAsWritten = x: map (k: outcome (npDeep k x)) at;
+      in
+      {
+        expr = {
+          optionType = builtins.mapAttrs (_: s: (ev s).options.h.type ? canNest) shapes;
+          genElement = {
+            carries = (t.listOf npLL).carries.element ? canNest;
+            nestedTypes = (t.listOf npLL).nestedTypes.elemType ? canNest;
+          };
+          authoredFalse = {
+            declared = readAsWritten authoredFalse;
+            homed = readAsWritten (homed authoredFalse);
+          };
+          authoredTrue = {
+            declared = readAsWritten authoredTrue;
+            homed = readAsWritten (homed authoredTrue);
+          };
+          foreignField = {
+            declared = readAsWritten foreignField;
+            homed = readAsWritten (homed foreignField);
+          };
+          rehomed = builtins.mapAttrs (_: s: heldOf (homed s) == heldOf s) heldAll;
+        };
+        expected = {
+          optionType = builtins.mapAttrs (_: _: false) shapes;
+          genElement = {
+            carries = false;
+            nestedTypes = false;
+          };
+          # an authored `false` answers `false` wherever the walk reaches it, depth 32 included (its held read
+          # precedes the fuel test, as it did before this cache)
+          authoredFalse = {
+            declared = [
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+            ];
+            homed = [
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+            ];
+          };
+          # homing re-homes a recognised `either` stating `true` as gen's `either` over its (leaf) members, which states
+          # no field: it answers `false` until the walk's exhaustion. That is homing's answer without this cache too
+          # (the same cell on the base lib reads the same vectors, every `declared` and `homed` above and below)
+          authoredTrue = {
+            declared = map (_: true) at;
+            homed = [
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              false
+              true
+            ];
+          };
+          foreignField = {
+            declared = map (_: false) at;
+            homed = map (_: false) at;
+          };
+          rehomed = builtins.mapAttrs (_: _: true) heldAll;
+        };
+      };
+    # FORCING: the held height read below the whole fuel, beside a sibling whose forcing throws (caught here by
+    # `tryEval`, as a poison a caller catches). Where the height answers the exhaustion `true` the sibling is never
+    # forced; at the height and above it is, and the poison surfaces. The cached and uncached walks agree at each
+    # fuel, held first and sibling first, below nixpkgs' `either` and through gen's `listOf`
+    test-forcing-beside-a-caught-poison-is-the-walk-s =
+      let
+        h = homed heldFalse.h3;
+        # the held record k levels down the left branch; the poison one level down the right
+        pair =
+          first: k: r:
+          if first then
+            np.either (npDeep k r) (np.listOf throwing)
+          else
+            np.either (np.listOf throwing) (npDeep k r);
+        # depths 28, 29 meet the height-3 record with 3 or more fuel; 30, 31 with less (the either adds one level)
+        ks = [
+          27
+          28
+          29
+          30
+          31
+        ];
+        row = first: r: map (k: outcome (pair first k r)) ks;
+        genRow = r: map (k: outcome (t.listOf (pair true k r))) ks;
+      in
+      {
+        expr = {
+          heldFirst = {
+            cached = row true h;
+            uncached = row true (uncached h);
+          };
+          poisonFirst = {
+            cached = row false h;
+            uncached = row false (uncached h);
+          };
+          throughGen = {
+            cached = genRow h;
+            uncached = genRow (uncached h);
+          };
+        };
+        expected = {
+          heldFirst = {
+            cached = [
+              "throws"
+              "throws"
+              true
+              true
+              true
+            ];
+            uncached = [
+              "throws"
+              "throws"
+              true
+              true
+              true
+            ];
+          };
+          poisonFirst = {
+            cached = map (_: "throws") ks;
+            uncached = map (_: "throws") ks;
+          };
+          throughGen = {
+            cached = [
+              "throws"
+              true
+              true
+              true
+              true
+            ];
+            uncached = [
+              "throws"
+              true
+              true
+              true
+              true
+            ];
+          };
+        };
+      };
     # a held `true` answers as the walk does at every depth
     test-a-held-true-is-the-walk-s-answer-at-every-fuel =
       let
@@ -424,7 +700,7 @@ in
           at = map (k: interface.canNest (npDeep k held)) depths;
         };
         expected = {
-          held = true;
+          held = { };
           agrees = map (_: true) depths;
           at = map (_: true) depths;
         };
@@ -437,7 +713,7 @@ in
         let
           h = heldOf s;
         in
-        if builtins.isAttrs h then h.fuel else h
+        if builtins.isAttrs h then h.fuel or "true" else h
       ) shapes;
       expected = {
         npSubmodule = "none";
@@ -450,7 +726,7 @@ in
         npCoercedTo = "none";
         npFunctionTo = "none";
         jsonSettings = "none";
-        optedOut = true;
+        optedOut = "true";
         genAttrsOfStr = "none";
         genAttrsOfSubmodule = "none";
       };
