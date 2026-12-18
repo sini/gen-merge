@@ -9584,16 +9584,14 @@ let
               # `modIndex` (the originating module instance, threaded from `topDefs`) rides every def so
               # unmatched keys can be coalesced per module at the root — see `coalesceUnmatched`.
               pushed = map (
-                {
-                  file,
-                  value,
-                  modIndex,
-                  ...
-                }:
-                {
-                  inherit file modIndex;
-                  attrs = pushDownProperties value;
-                }
+                d:
+                if d.value ? _type then
+                  {
+                    inherit (d) file modIndex;
+                    value = pushDownProperties d.value;
+                  }
+                else
+                  d
               ) rawDefs;
               # The DECLARED keys' definitions, grouped once per level (nixpkgs `mergeModules'`'s
               # `pushedDownDefinitionsByName`), so each key is answered by a lookup rather than a scan of
@@ -9608,10 +9606,14 @@ let
               defsByKey = builtins.zipAttrsWith (_: vs: vs) (
                 map (
                   {
-                    attrs,
+                    value,
                     file,
                     modIndex,
+                    ...
                   }:
+                  let
+                    attrs = value;
+                  in
                   if isAttrs attrs then
                     mapAttrs (_: value: {
                       inherit file modIndex value;
@@ -9709,8 +9711,8 @@ let
               ownUnmatched =
                 if
                   all (
-                    { attrs, ... }:
-                    if isAttrs attrs then all (k: opts ? ${k}) (attrNames attrs) else builtins.seq defsByKey false
+                    { value, ... }:
+                    if isAttrs value then all (k: opts ? ${k}) (attrNames value) else builtins.seq defsByKey false
                   ) pushed
                 then
                   [ ]
@@ -9724,7 +9726,7 @@ let
                             inherit (p) file modIndex;
                             path = loc ++ [ k ];
                             inherit value;
-                          }) (builtins.removeAttrs p.attrs (attrNames (builtins.intersectAttrs opts p.attrs)))
+                          }) (builtins.removeAttrs p.value (attrNames (builtins.intersectAttrs opts p.value)))
                         ) pushed
                       )
                     )
