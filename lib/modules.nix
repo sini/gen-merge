@@ -5728,7 +5728,6 @@ let
       (positionArgsAt prefix).name;
 
   declarationStratum = declarationStratumWith false redeclareDecl null;
-  declarationStratumPositioned = declarationStratumWith true redeclareDecl null;
   declarationSpine = declarationStratumWith false spineRedeclare null;
   declarationSpinePositioned = declarationStratumWith true spineRedeclare null;
   # The guard's leaf: the LAST of a loc's k declarations, which is what a fold keeping the later
@@ -7419,10 +7418,10 @@ let
   # `callD`'s elided application. A curried flag, and not a key of the argument set: every nested
   # evaluation's guard builds that set, and a key on it is paid per evaluation.
   #
-  # `onRedeclare`: the redeclaration step, curried the same way. `declarationStratum` and
-  # `declarationStratumPositioned` pass `redeclareDecl`; the guard's `declarationSpine` and
-  # `declarationSpinePositioned` pass `spineRedeclare`, which keeps the later operand and merges no
-  # type. The four bindings sit beside `namePlaceholder`.
+  # `onRedeclare`: the redeclaration step, curried the same way. `declarationStratum` passes
+  # `redeclareDecl`; the guard's `declarationSpine` and `declarationSpinePositioned` pass
+  # `spineRedeclare`, which keeps the later operand and merges no type. The three bindings sit beside
+  # `namePlaceholder`.
   #
   # `optionsView`: a staged pass's view (`stagedDeclarations`), `null` everywhere else. Its `options`
   # is what the `options` argument binds, the earlier pass's declarations, or `null` at pass 0, where
@@ -7439,7 +7438,7 @@ let
   # collection's load check (`removal.walk.checked`) holds modules to. It is curried after `onRedeclare`, as
   # `positioned` is, and never a key of the argument set, because `declArgs` serves `specialArgs` itself
   # (nixpkgs serves the caller's set there) and a key on the set is paid by every nested evaluation's
-  # guard. The four bindings are its null specialisations, applied once per evaluation; a stated class
+  # guard. The three bindings are its null specialisations, applied once per evaluation; a stated class
   # applies `declarationStratumWith` per evaluation, and reads `moduleClosureWith class`.
   declarationStratumWith =
     positioned: onRedeclare: class:
@@ -7454,8 +7453,8 @@ let
     }@req:
     # Closedness is decided first (see THE DECLARATION GUARD), once. On a closed set `callD` returns
     # every module unchanged, so the closed branch folds with `moduleClosure (m: m)` and binds none of
-    # `declArgs`, `inadmissible` and `callD`; it publishes `flat` as well, for the value stratum
-    # to share. `isList` because `declaredOptions` passes the caller's raw field. The
+    # `declArgs`, `inadmissible` and `callD`; it publishes `flat` and the filtered `trees` as well,
+    # for the value stratum to share. `isList` because `declaredOptions` passes the caller's raw field. The
     # branch spells `declEntries` a second time: a shared top-level helper costs a load thunk.
     if
       isList modules
@@ -7474,12 +7473,25 @@ let
           options = optionsOf (moduleSyntaxChecked e).content;
         }) flat;
         sitesAt = declaringSitesAt (length prefix) declEntries;
+        # `mergeOptionDeclTrees`' own root filter, run here once so the body can tell a single tree
+        # from the count: one tree folds to its one `validateDeclSubtree` copy whatever `onRedeclare`
+        # is, so the body reads `options` instead of copying the tree again
+        trees = filter (
+          v:
+          if v ? _type && !(isOptLeaf v) && declPlaneMisuseTag v != null then
+            throw (declPlaneMisuseMessage prefix v (declPlaneMisuseTag v))
+          else
+            v ? type || v != { }
+        ) (builtins.catAttrs "options" declEntries);
       in
       {
-        inherit declEntries sitesAt flat;
-        options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
-          builtins.catAttrs "options" declEntries
-        );
+        inherit
+          declEntries
+          sitesAt
+          flat
+          trees
+          ;
+        options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix trees;
       }
     else
       let
@@ -8510,7 +8522,7 @@ let
       # The guard returns `declarationStratumWith`'s record for every module set. On a CLOSED set
       # (every module an attrset with no `__functor`, `imports` or `require`) `callD` and `callM` both
       # return each module unchanged, so the two strata collect one value: that record carries
-      # `flat`, and the body reads `flat`, `declEntries` and `sitesAt`
+      # `flat`, and the body reads `flat`, `declEntries`, `sitesAt` and `trees` (and, over one tree, `options`)
       # from it instead of computing them a second time. Any other set's record carries no `flat`,
       # and the body, which decides by `declarationGuard ? flat`, computes its own. On an open set the
       # guard therefore returns the stratum-1 record too, where it used to return `null`, and the
@@ -9341,6 +9353,12 @@ let
           allOptions =
             if declarationGuard ? pending then
               declarationGuard.spliced levels.raw levels.slots
+            else if declarationGuard ? flat then
+              # a closed set's guard filtered these trees already; one tree is the guard's own copy
+              if length declarationGuard.trees == 1 then
+                declarationGuard.options
+              else
+                mergeOptionDeclTrees (redeclareDecl sitesAt) prefix declarationGuard.trees
             else
               mergeOptionDeclTrees (redeclareDecl sitesAt) prefix (builtins.catAttrs "options" declEntries);
 
