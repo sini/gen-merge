@@ -114,7 +114,7 @@ in
         expr = {
           walk = interface.canNest optedOut;
           homed = interface.canNest r;
-          held = !(r ? canNest) || r.canNest == interface.canNest (removeAttrs r [ "canNest" ]);
+          held = r.canNest or "none";
         };
         expected = {
           walk = true;
@@ -133,6 +133,7 @@ in
       in
       {
         expr = {
+          held = held.canNest or "none";
           at = map (k: interface.canNest (deep k held) == interface.canNest (deep k flat)) [
             1
             31
@@ -141,6 +142,86 @@ in
           ];
         };
         expected = {
+          held = false;
+          at = [
+            true
+            true
+            true
+            true
+          ];
+        };
+      };
+    # 1: which records `homedAt` returns holding a literal, and which literal; a record it rebuilds, completes or
+    # leaves to gen (a module set, a re-homed container, a gen container) holds none
+    test-the-records-returned-as-they-are-hold-the-literal = {
+      expr = builtins.mapAttrs (_: s: (homed s).canNest or "none") shapes;
+      expected = {
+        npSubmodule = "none";
+        npAttrsOfSubmodule = "none";
+        npListOfSubmodule = "none";
+        npAttrsOfStr = false;
+        npEither = false;
+        npOneOf = false;
+        npNullOr = false;
+        npCoercedTo = false;
+        jsonSettings = "none";
+        tomlSettings = "none";
+        genAttrsOfStr = "none";
+        genAttrsOfSubmodule = "none";
+      };
+    };
+    # a gen container nested in a gen container is its own home (`carries`): returned as it is, the same value, with
+    # no literal added; one holding a held record walks it as it walks the record without it, and `postFold`, which
+    # holds its element's answer, reads the held record where its own walk starts
+    test-a-nested-gen-container-is-not-copied-and-walks-a-held-element =
+      let
+        nested = t.attrsOf (t.listOf t.str);
+        flat = np.either np.str np.int;
+        held = homed flat;
+      in
+      {
+        expr = {
+          same = [ (homed nested) ] == [ nested ];
+          literal = (homed nested) ? canNest;
+          walk = interface.canNest nested;
+          carriesHeld =
+            interface.canNest (t.attrsOf (t.listOf held)) == interface.canNest (t.attrsOf (t.listOf flat));
+          postFold = (t.postFold (x: x) held).canNest;
+          held = held.canNest or "none";
+        };
+        expected = {
+          same = true;
+          literal = false;
+          walk = false;
+          carriesHeld = true;
+          postFold = false;
+          held = false;
+        };
+      };
+    # nixpkgs' recursive value types (`pkgs.formats.json`'s shape): a child's walk reaches its ancestor, so no
+    # record answer may stand in for walking children by fuel. The homed type terminates, answers as the declared
+    # one, and answers the same at every depth below a list chain
+    test-a-recursive-value-type-is-walked-by-fuel =
+      let
+        deep = k: x: if k == 0 then x else deep (k - 1) (np.listOf x);
+        r = homed json;
+      in
+      {
+        expr = {
+          walk = interface.canNest json;
+          homed = interface.canNest r;
+          literal = r.canNest or "none";
+          at = map (k: interface.canNest (deep k r) == interface.canNest (deep k json)) [
+            1
+            31
+            32
+            33
+          ];
+        };
+        expected = {
+          walk = true;
+          homed = true;
+          literal = "none";
           at = [
             true
             true
