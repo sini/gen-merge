@@ -8527,7 +8527,7 @@ let
           else if (builtins.tryEval (spine s.options)).success then
             s
           else
-            (r: if r == true then s else s // r) (
+            (r: s) (
               stagedDeclarations
                 (
                   if class == null then
