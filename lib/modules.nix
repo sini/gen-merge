@@ -7643,44 +7643,50 @@ let
             let
               formals =
                 if m ? __functor then m.__functionArgs or (functionArgs (m.__functor m)) else functionArgs m;
-              extra = mapAttrs (
-                name: _:
-                declArgs.${name} or (
-                  if name != "lib" && specialArgs ? config._module.args.${name} then
-                    specialArgs.config._module.args.${name}
-                  else if
-                    optionsView != null
-                    && (name == "lib" || !(specialArgs ? config))
-                    && optionsView ? args
-                    && (builtins.tryEval (optionsView.args.moduleArgs ? ${name})).value
-                  then
-                    optionsView.args.moduleArgs.${name}
-                  else
-                    # Unserved here; the guard cannot tell absent from `_module.args`-only without forcing config.
-                    throw
-                      "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not among the arguments this evaluation serves while declaring options (its `specialArgs'${
-                        if req ? instance then
-                          ", and the `lib' of the instance its type was built with"
-                        else if engine ? lib then
-                          ", and the `lib' this engine was instantiated with"
-                        else
-                          ""
-                      })${
-                        if name == "lib" && !(req ? instance) && !(engine ? lib) then
-                          "; this engine was instantiated without a `lib', so it serves none"
-                        else
-                          ""
-                      }. ${
-                        if specialArgs ? config && name != "lib" then
-                          "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
-                        else
-                          "A value set only through `_module.args' is `config', so it cannot be read while options are being declared: pass `${name}' through `specialArgs' instead"
-                      }"
-                )
-              ) formals;
             in
-            # `callM`'s elision: every formal in `declArgs` means `extra // declArgs` IS `declArgs`.
-            if all (name: declArgs ? ${name}) (attrNames formals) then m declArgs else m (extra // declArgs)
+            # `callM`'s elision: every formal in `declArgs` means the served set IS `declArgs`. The other
+            # branch's set is spelled at its one use, so an elided application binds no slot for it.
+            if all (name: declArgs ? ${name}) (attrNames formals) then
+              m declArgs
+            else
+              m (
+                mapAttrs (
+                  name: _:
+                  declArgs.${name} or (
+                    if name != "lib" && specialArgs ? config._module.args.${name} then
+                      specialArgs.config._module.args.${name}
+                    else if
+                      optionsView != null
+                      && (name == "lib" || !(specialArgs ? config))
+                      && optionsView ? args
+                      && (builtins.tryEval (optionsView.args.moduleArgs ? ${name})).value
+                    then
+                      optionsView.args.moduleArgs.${name}
+                    else
+                      # Unserved here; the guard cannot tell absent from `_module.args`-only without forcing config.
+                      throw
+                        "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not among the arguments this evaluation serves while declaring options (its `specialArgs'${
+                          if req ? instance then
+                            ", and the `lib' of the instance its type was built with"
+                          else if engine ? lib then
+                            ", and the `lib' this engine was instantiated with"
+                          else
+                            ""
+                        })${
+                          if name == "lib" && !(req ? instance) && !(engine ? lib) then
+                            "; this engine was instantiated without a `lib', so it serves none"
+                          else
+                            ""
+                        }. ${
+                          if specialArgs ? config && name != "lib" then
+                            "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
+                          else
+                            "A value set only through `_module.args' is `config', so it cannot be read while options are being declared: pass `${name}' through `specialArgs' instead"
+                        }"
+                  )
+                ) formals
+                // declArgs
+              )
           else if isAttrs m then
             if m ? __functor then callD (m.__functor m) else m
           else if isPathString m then
@@ -7699,10 +7705,14 @@ let
               (if class == null then moduleClosure else moduleClosureWith class) specialArgs callD root modules
           else
             (if class == null then moduleClosure else moduleClosureWith class) specialArgs callD root modules;
+        # One tree per entry (`optionsOf`, read inline), shared: the fold reads the list and each site
+        # record holds its entry's element, so the spine never builds the records and no reader computes
+        # a tree twice.
+        trees = map (e: (moduleSyntaxChecked e).content.options or { }) flat;
         declEntries = prelude.imap0 (i: e: {
           idx = i;
           file = e._file;
-          options = optionsOf (moduleSyntaxChecked e).content;
+          options = builtins.elemAt trees i;
         }) flat;
         sitesAt = declaringSitesAt (length prefix) declEntries;
       in
@@ -7719,16 +7729,12 @@ let
           then
             {
               inherit declEntries sitesAt;
-              options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
-                builtins.catAttrs "options" declEntries
-              );
+              options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix trees;
             }
           else
             {
               inherit declEntries sitesAt;
-              options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
-                builtins.catAttrs "options" declEntries
-              );
+              options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix trees;
               closure =
                 # shareable where every recorded level read nothing but its keys and paths: each occurrence unkeyed,
                 # its key's first holder or a same-path drop (`keyedDrop`'s first arm, which reads no key comparison); no
@@ -7768,9 +7774,7 @@ let
         )
       else
         let
-          options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix (
-            builtins.catAttrs "options" declEntries
-          );
+          options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix trees;
         in
         {
           inherit declEntries sitesAt options;
