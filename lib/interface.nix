@@ -1187,6 +1187,10 @@ let
       && t.__meetJoin.verify (head bad).value != null
     then
       throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}"
+    # The files alone, never the values, where nixpkgs prints both: this fold is also an import's published `mergeDefs`,
+    # which an outside caller may hand values nothing has read, and printing one would force it, so an abort in it could
+    # not be caught where this refusal can (`ci/tests-error/definition-values.nix`). Telling the engine's own call apart
+    # costs bytes on every fold (an engine-only twin, measured), so the engine's refusals here name the files too.
     else
       throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}', in ${
         concatStringsSep ", " (map (d: "`${d.file}'") bad)
