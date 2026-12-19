@@ -5,15 +5,13 @@
 # below it is the root's own. Each cell is one request on the bridge, a stock submodule `s` hosting the option `y`;
 # `../tests/verify-debt-discharge.nix` holds the values served and the poison controls that are served. Nested in
 # nixpkgs' own engine the guard stays (`carriage-and-verify.nix`, its "rejected by the copy" cells untouched).
-# Which defect each cell answers to, each seeded alone:
-#   guard-everywhere  the guard refolds a configuration gen evaluated (the discharge undone): the override and `either`
-#                     cells give the guard's "rejected by the copy" in place of the root's refusal, and the source
-#                     cell loses the definition's file
-#   verify-skipped    a copy's `verify` is not applied by gen's nested fold (`replacesVerify` answers false): every
-#                     `vcopy-*` refusal below is served instead
-#   forced-unread     the discharge forces a copied record's fields its fold never reads (`emptyValue`): the poisoned
-#                     refusal gives the poison's text
-#   poison-inert      the poisoned field no longer throws: the poison control is served (it is the instrument's control)
+# Which defect each cell answers to, each seed applied alone:
+#   guard-everywhere  the guard refolds a configuration gen evaluated (the discharge undone): the rejected override and
+#                     every `either` cell give the guard's "rejected by the copy" in place of the root's refusal
+#   adhoc-unnamed     the ad-hoc override's refusal loses its cause: every override cell, at the root and in the host
+#   verify-skipped    gen's fold applies no copy's `verify`: every copy cell is served, the poisoned one too
+#   forced-unread     the discharge forces a copied record's `emptyValue`: the poisoned copy gives the poison's text
+#   poison-inert      the poisoned field no longer throws: the poison control is served (the instrument's own control)
 {
   modulesShLib,
   ...

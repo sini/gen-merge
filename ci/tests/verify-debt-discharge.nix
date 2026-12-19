@@ -4,10 +4,11 @@
 # on the same modules. A copy's `verify` that admits the value serves it; a poisoned copy, whose `emptyValue`,
 # `deprecationMessage` and `descriptionClass` throw, is served at the root, below one and two hosts and below `listOf`,
 # so its fold forces none of them (nixpkgs' own fold reads `emptyValue` of a bare one, so the poisoned cells assert
-# gen's value alone). Which defect each cell answers to, each seeded alone:
-#   verify-everywhere  a copy's `verify` rejects every value (the admitted cells are refused)
-#   forced-unread      the discharge forces a copied record's fields its fold never reads (`emptyValue`): every poisoned
-#                      cell below a host is refused with the poison's text
+# gen's value alone). Which defect each cell answers to, each seed applied alone:
+#   verify-inverted        gen's fold rejects what a copy's `verify` admits: every copy cell, the poisoned ones too
+#   forced-unread          the discharge forces a copied record's `emptyValue`: the poisoned copy one and two hosts deep
+#   fold-forces-unread     gen's leaf fold forces a verified record's `emptyValue`: every poisoned cell, the root's too
+#   discharge-drops-value  the discharge serves something other than the value folded: every cell below a host
 {
   modulesShLib,
   nixpkgsLib,
