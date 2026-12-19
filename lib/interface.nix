@@ -1946,15 +1946,22 @@ let
   # ── NESTING-NESS, AND THE TWO PREDICATES THAT READ IT ─────────
   # A NESTING TYPE is one whose value is a nested module tree: it states that tree as data (`nests`,
   # the module set and arguments its nested evaluation takes) and folds through the evaluation's
-  # accessor (`mergeDefs.threaded`, the sibling of its called fold). ONE binding, and every reader of
-  # "is this a nesting type" reads it. A record carrying `nests` WITHOUT the sibling is not one,
+  # accessor (`mergeDefs.threaded`, the sibling of its called fold). ONE binding, read by every reader of
+  # "is this a nesting type" but `canNest`, whose walk spells the same two presence tests inline because a
+  # call per visit is its cost (ADR-0032); a change here changes `canNest`'s first arm with it, and
+  # `ci/tests/cannest-readings.nix` compares the two live. A record carrying `nests` WITHOUT the sibling is not one,
   # whatever it copied: gen-schema's `refined` over a submodule keeps `nests` and loses the sibling,
   # and its fold is the copied exported `merge`. Presence only, so it forces nothing.
   isNesting = t: t ? nests && t ? mergeDefs.threaded;
 
   # MAY this type nest? The dispatch and key-walk predicate: a type that is nesting, or wraps one
-  # at any depth, through what it declares it wraps (`declaredWrapped`, the one reading the import
-  # refusal's walk takes too, so the two predicates never disagree on what a record wraps). Bounded by the
+  # at any depth, through what it declares it wraps: `declaredWrapped`'s reading, which the import refusal's
+  # walk calls, spelled inline here (with `isNesting` and the module-set test of `evaluatesOwnRoles`) in the
+  # same order and binding no list a branch does not read, because a call per visit is the walk's cost
+  # (ADR-0032). The two predicates agree on what a record wraps only while the two texts read the same fields
+  # in the same order, so a change to either reading changes the other with it: `ci/tests/cannest-readings.nix`
+  # compares this walk with one over `declaredWrapped` and `isNesting` live, and `ci/tests/cannest-walk.nix`
+  # pins its answers. Bounded by the
   # same fuel as `importedDecidable`, and `true` AT EXHAUSTION: a wrong `true` costs a walk over
   # types that carry no nesting (each falls back to its own fold), where a wrong `false` would send a
   # nesting option down the called path, whose nesting element refuses. Of the two, `true` is the
@@ -2070,16 +2077,18 @@ let
     in
     go importedTypeWalkFuel;
 
-  # What a record DECLARES it wraps, read by the readers that already exist and never a new copy:
-  # its roles in either vocabulary (`importedWrapped`: `carries`, else every `nestedTypes` value, so
+  # What a record DECLARES it wraps, read by the readers that already exist, with one copy: `canNest`'s walk
+  # reads the same fields in the same order inline, because it visits every option the engine folds and a
+  # call per visit is its cost (ADR-0032). A change here changes that inline reading with it, and
+  # `ci/tests/cannest-readings.nix` compares the two live. Its roles in either vocabulary (`importedWrapped`: `carries`, else every `nestedTypes` value, so
   # `coercedTo`'s `finalType` counts), and, where it states none there, the element or members the
   # carrying spellings state (`statedRoles`, which there reaches only a top-level `elemType`). Never
   # its functor payload: a payload is what a type offers to MERGE on (`payloadOffered` below), not
   # what it carries.
   declaredWrapped =
     t:
-    # No binding on the common path: `canNest` asks this of every option the engine folds, so one
-    # there is paid per instance. A record with `carries` or a non-empty `nestedTypes` answers
+    # No binding on the common path: its readers ask this of every record their walks visit, so one
+    # there is paid per visit. A record with `carries` or a non-empty `nestedTypes` answers
     # `importedWrapped` whole. Past that, the one carrying spelling `statedRoles` can still reach is
     # a top-level `elemType`, so only a record stating one pays for the reading.
     # forcing inclusion: a record stating no module set (nixpkgs' guard, `getSubModules or null == null`) evaluates no

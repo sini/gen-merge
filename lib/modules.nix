@@ -6376,7 +6376,9 @@ let
   };
   # A type bound at a declared option or at the freeform plane, threaded where it may nest and the
   # evaluation reads its nested trees as children (`mode.reader`). The public `mergeOption` carries
-  # no reader, so a nesting type there folds CALLED, and refuses.
+  # no reader, so a nesting type there folds CALLED, and refuses. `isAttrs` first answers as `canNest`'s own first
+  # arm does, forcing the same `type`, so it moves no answer; it spares a non-record the walk's instantiation, and
+  # the process plane's counts are its only oracle.
   threadedIn =
     mode: group: type:
     if mode ? reader && isAttrs type && interface.canNest type then
