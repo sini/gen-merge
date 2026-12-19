@@ -5783,9 +5783,16 @@ let
             [ (p ++ [ n ]) ]
           else if w.value then
             [ ]
+          # a group whose every node reaches WHNF holds no pending node: one tryEval for the subtree
+          else if (builtins.tryEval (spine v)).success then
+            [ ]
           else
             pendingIn (p ++ [ n ]) v
         ) (attrNames t);
+      # forces the nodes the recursion would, in the same order, and stops at the first throw; named by a symbol the
+      # library already interns (interface.nix's `spine` row field), so the hub's load pays no new symbol
+      spine =
+        t: all (v: !(isAttrs v) || (v._type or null) == "option" || spine v) (builtins.attrValues t);
       refuse =
         t: p:
         builtins.seq (isOptLeaf (getAttrByPath p t.options)) (
