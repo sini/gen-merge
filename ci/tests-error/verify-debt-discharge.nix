@@ -10,8 +10,9 @@
 #                          the root's text below a host (the rejected override, each union, `coercedTo`, the `attrsOf`
 #                          prefix, the overridden element) gives the guard's text or, the overridden element, its value
 #   adhoc-unnamed          the ad-hoc override's refusal loses its cause: every override cell, at the root and in the host
-#   discharge-drops-value  the discharge serves something other than the value folded: every cell below a host, the two
-#                          pinned by locus and class alone included
+#   discharge-drops-value  the discharge serves something other than the value folded: every cell below a host
+#   root-values-printed    gen's checked fold prints the rejected values (an outside caller's unread ones too): the four
+#                          cells of a value no member takes, below a host and at the root
 #   verify-skipped    gen's fold applies no copy's `verify`: every copy cell is served, the poisoned one too
 #   forced-unread     the discharge forces a copied record's `emptyValue`: the poisoned copy gives the poison's text
 #   override-as-addCheck   the override restated as `np.addCheck` in the two cells without a copy: both are served,
@@ -276,21 +277,35 @@ in
         msg = "^gen-merge: a definition for option `s[.]y[.]k' is not of type `[(]attribute set of signed integer[)] or string convertible to it'[.] TypeError: the merged value is outside the domain of `attrsOf'$";
       };
     };
-    # A value no member takes, the copy not its cause: the root's text names the type but not the definition's value,
-    # which the guard printed. Whether the nested refusal keeps the value is unruled, so these pin only the locus and
-    # the class, a catchable refusal that holds under either reading.
+    # A value no member takes, the copy not its cause: the root's text for the same type, its files named and its values
+    # not (gen's checked fold names a value only where the engine is known to have read it; nixpkgs prints the value).
+    # The root twin of each is pinned beside it.
     test-an-either-with-the-copy-first-in-a-gen-evaluated-host-refuses-a-value-neither-member-takes = {
       expr = hostedIn (np.either owedCopy np.str) 5;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `s[.]y' is not of ";
+        msg = "^gen-merge: a definition for option `s[.]y' is not of type `[(]attribute set of signed integer[)] or string', in `<unknown-file>'$";
+      };
+    };
+    test-an-either-with-the-copy-first-at-the-root-refuses-a-value-neither-member-takes = {
+      expr = rootIn (np.either owedCopy np.str) 5;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `y' is not of type `[(]attribute set of signed integer[)] or string', in `<unknown-file>'$";
       };
     };
     test-a-nullOr-copy-in-a-gen-evaluated-host-refuses-a-string = {
       expr = hostedIn (np.nullOr owedCopy) "s";
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: a definition for option `s[.]y' is not of ";
+        msg = "^gen-merge: a definition for option `s[.]y' is not of type `null or [(]attribute set of signed integer[)]', in `<unknown-file>'$";
+      };
+    };
+    test-a-nullOr-copy-at-the-root-refuses-a-string = {
+      expr = rootIn (np.nullOr owedCopy) "s";
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `y' is not of type `null or [(]attribute set of signed integer[)]', in `<unknown-file>'$";
       };
     };
     # The poison control: the poisoned field read directly throws, so a cell that forced it would show it.
