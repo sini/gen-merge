@@ -10,6 +10,8 @@
 #   forced-unread          the discharge forces a copied record's `emptyValue`: the poisoned copy one and two hosts deep
 #   fold-forces-unread     gen's leaf fold forces a verified record's `emptyValue`: every poisoned cell, the root's too
 #   discharge-drops-value  the discharge serves something other than the value folded: every cell below a host
+#   addCheck-as-override   the four `addCheck` controls restated as `// { check }`: each is refused, so the override, not
+#                          the check it states, is what refuses the overridden element
 {
   modulesShLib,
   nixpkgsLib,
@@ -80,6 +82,32 @@ in
     test-an-either-of-a-submodule-in-a-gen-evaluated-host-serves-its-value = both (
       L: hosted L (L.types.either (npSub L) L.types.str) { a = 1; }
     );
+    # The overridden element's controls, each against nixpkgs' own engine: a copy with no override, and the override
+    # restated as `addCheck` (over the bare type and over the copy), are served below a host and at the root; the
+    # override itself is refused on both engines (`../tests-error/verify-debt-discharge.nix`).
+    test-a-copy-under-a-root-listOf-serves-what-it-admits = both (L: [
+      { options.y = L.mkOption { type = L.types.listOf (copyOf L); }; }
+      { config.y = [ { a = 1; } ]; }
+    ]);
+    test-an-addCheck-under-listOf-in-a-gen-evaluated-host-serves-what-it-admits = both (
+      L:
+      hosted L (L.types.listOf (L.types.addCheck (L.types.attrsOf L.types.int) (_: true))) [ { a = 1; } ]
+    );
+    test-an-addCheck-under-a-root-listOf-serves-what-it-admits = both (L: [
+      {
+        options.y = L.mkOption {
+          type = L.types.listOf (L.types.addCheck (L.types.attrsOf L.types.int) (_: true));
+        };
+      }
+      { config.y = [ { a = 1; } ]; }
+    ]);
+    test-an-addCheck-over-a-copy-under-listOf-in-a-gen-evaluated-host-serves-what-it-admits = both (
+      L: hosted L (L.types.listOf (L.types.addCheck (copyOf L) (_: true))) [ { a = 1; } ]
+    );
+    test-an-addCheck-over-a-copy-under-a-root-listOf-serves-what-it-admits = both (L: [
+      { options.y = L.mkOption { type = L.types.listOf (L.types.addCheck (copyOf L) (_: true)); }; }
+      { config.y = [ { a = 1; } ]; }
+    ]);
     test-a-poisoned-copy-at-the-root-is-served-unforced = served { y.a = 1; } [
       { options.y = L.mkOption { type = poisonedOf L; }; }
       { config.y.a = 1; }
