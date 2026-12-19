@@ -46,6 +46,9 @@ let
   owedCopy = np.attrsOf np.int // {
     verify = v: if v ? a && v.a == 7 then "rejected by the copy" else null;
   };
+  subCopy = np.submodule { options.a = L.mkOption { type = np.int; }; } // {
+    verify = v: if v.a == 7 then "rejected by the submodule copy" else null;
+  };
   overridden = owedCopy // {
     check = _: true;
   };
@@ -164,6 +167,109 @@ in
     test-a-poisoned-copy-in-a-gen-evaluated-host-refuses-as-the-copy-unforced = {
       expr = hostedIn poisoned { a = 7; };
       expectedError = byCopy "s[.]y";
+    };
+    # Every shape below is refused below a gen-evaluated host with the text gen's root gives the same type; the guard's
+    # refold gave another text, or (the overridden `listOf` element) served the admitted value where the root refuses it.
+    # An ad-hoc `check` override on an element is refused by name, the value it admits too, below the host and at the root.
+    test-an-overridden-copy-under-listOf-in-a-gen-evaluated-host-refuses-what-it-admits = {
+      expr = hostedIn (np.listOf overridden) [ { a = 1; } ];
+      expectedError = adHoc ''s[.]y[.]"\[definition 1-entry 1\]"'';
+    };
+    test-an-overridden-copy-under-a-root-listOf-refuses-what-it-admits = {
+      expr = rootIn (np.listOf overridden) [ { a = 1; } ];
+      expectedError = adHoc ''y[.]"\[definition 1-entry 1\]"'';
+    };
+    # `either`, `oneOf` and `listOf (either …)` over a copy: the union's refusal, each member's cause in member order.
+    test-an-either-with-the-copy-first-in-a-gen-evaluated-host-refuses-as-at-the-root = {
+      expr = hostedIn (np.either owedCopy np.str) { a = 7; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: option `s[.]y' has definitions no single `either' member accepts [(]`attrsOf' refuses them whole: rejected by the copy; `str' rejects <unknown-file>[)]$";
+      };
+    };
+    test-an-either-of-two-copies-in-a-gen-evaluated-host-refuses-as-at-the-root = {
+      expr = hostedIn (np.either owedCopy (
+        np.attrsOf np.str // { verify = v: if v ? a then "rejected by the second copy" else null; }
+      )) { a = 7; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: option `s[.]y' has definitions no single `either' member accepts [(]`attrsOf' refuses them whole: rejected by the copy; `attrsOf' refuses them whole: rejected by the second copy[)]$";
+      };
+    };
+    test-a-listOf-either-over-a-copy-in-a-gen-evaluated-host-refuses-as-at-the-root = {
+      expr = hostedIn (np.listOf (np.either np.str owedCopy)) [ { a = 7; } ];
+      expectedError = {
+        type = "ThrownError";
+        msg = ''^gen-merge: option `s[.]y[.]"\[definition 1-entry 1\]"' has definitions no single `either' member accepts [(]`str' rejects <unknown-file>; `attrsOf' refuses them whole: rejected by the copy[)]$'';
+      };
+    };
+    test-a-oneOf-over-a-copy-in-a-gen-evaluated-host-refuses-as-at-the-root = {
+      expr = hostedIn (np.oneOf [
+        np.str
+        owedCopy
+      ]) { a = 7; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: option `s[.]y' has definitions no single `either' member accepts [(]`str' rejects <unknown-file>; `attrsOf' refuses them whole: rejected by the copy[)]$";
+      };
+    };
+    test-an-either-over-a-submodule-copy-in-a-gen-evaluated-host-refuses-as-at-the-root = {
+      expr = hostedIn (np.either np.str subCopy) { a = 7; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: option `s[.]y' has definitions no single `either' member accepts [(]`str' rejects <unknown-file>; `submodule' refuses them whole: rejected by the submodule copy[)]$";
+      };
+    };
+    # an override on a union member is refused by name, as at the root, the value it admits too
+    test-an-either-over-an-overridden-copy-in-a-gen-evaluated-host-refuses-what-it-admits = {
+      expr = hostedIn (np.either np.str overridden) { a = 1; };
+      expectedError = adHoc "s[.]y";
+    };
+    # `coercedTo` over a copy: the root's typed refusal, the type named and the cause kept; under `attrsOf`, gen's prefix.
+    test-a-coercedTo-over-a-copy-in-a-gen-evaluated-host-refuses-a-coerced-value-as-at-the-root = {
+      expr = hostedIn (np.coercedTo np.str (_: { a = 7; }) owedCopy) "x";
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `s[.]y' is not of type `[(]attribute set of signed integer[)] or string convertible to it'[.] TypeError: the merged value is outside the domain of `attrsOf'$";
+      };
+    };
+    test-a-coercedTo-over-a-copy-in-a-gen-evaluated-host-refuses-a-final-value-as-at-the-root = {
+      expr = hostedIn (np.coercedTo np.str (_: { a = 1; }) owedCopy) { a = 7; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `s[.]y' is not of type `[(]attribute set of signed integer[)] or string convertible to it'[.] TypeError: the merged value is outside the domain of `attrsOf'$";
+      };
+    };
+    test-a-coercedTo-from-int-over-a-copy-in-a-gen-evaluated-host-refuses-as-at-the-root = {
+      expr = hostedIn (np.coercedTo np.int (i: { a = i; }) owedCopy) 7;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `s[.]y' is not of type `[(]attribute set of signed integer[)] or signed integer convertible to it'[.] TypeError: the merged value is outside the domain of `attrsOf'$";
+      };
+    };
+    test-an-attrsOf-coercedTo-over-a-copy-in-a-gen-evaluated-host-refuses-with-gens-prefix = {
+      expr = hostedIn (np.attrsOf (np.coercedTo np.str (_: { a = 7; }) owedCopy)) { k = "x"; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `s[.]y[.]k' is not of type `[(]attribute set of signed integer[)] or string convertible to it'[.] TypeError: the merged value is outside the domain of `attrsOf'$";
+      };
+    };
+    # A value no member takes, the copy not its cause: the root's text names the type but not the definition's value,
+    # which the guard printed. Whether the nested refusal keeps the value is unruled, so these pin only the locus and
+    # the class, a catchable refusal that holds under either reading.
+    test-an-either-with-the-copy-first-in-a-gen-evaluated-host-refuses-a-value-neither-member-takes = {
+      expr = hostedIn (np.either owedCopy np.str) 5;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `s[.]y' is not of ";
+      };
+    };
+    test-a-nullOr-copy-in-a-gen-evaluated-host-refuses-a-string = {
+      expr = hostedIn (np.nullOr owedCopy) "s";
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `s[.]y' is not of ";
+      };
     };
     # The poison control: the poisoned field read directly throws, so a cell that forced it would show it.
     test-the-poisoned-field-throws-when-read = {

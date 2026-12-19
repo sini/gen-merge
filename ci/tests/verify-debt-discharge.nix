@@ -4,7 +4,8 @@
 # on the same modules. A copy's `verify` that admits the value serves it; a poisoned copy, whose `emptyValue`,
 # `deprecationMessage` and `descriptionClass` throw, is served at the root, below one and two hosts and below `listOf`,
 # so its fold forces none of them (nixpkgs' own fold reads `emptyValue` of a bare one, so the poisoned cells assert
-# gen's value alone). Which defect each cell answers to, each seed applied alone:
+# gen's value alone). Not served: an admitted value of an overridden `listOf` element below a host, which the guard's
+# refold served; it is refused as at the root (the error file). Which defect each cell answers to, each seed applied alone:
 #   verify-inverted        gen's fold rejects what a copy's `verify` admits: every copy cell, the poisoned ones too
 #   forced-unread          the discharge forces a copied record's `emptyValue`: the poisoned copy one and two hosts deep
 #   fold-forces-unread     gen's leaf fold forces a verified record's `emptyValue`: every poisoned cell, the root's too
