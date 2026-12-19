@@ -45,6 +45,7 @@
     ./tests-error/tree-type.nix
     ./tests-error/undeclared-diagnostics.nix
     ./tests-error/union-and-refusing-submodule.nix
+    ./tests-error/view-fold-publication.nix
     ./tests-error/vocabulary-and-type-doors.nix
   ];
 }
