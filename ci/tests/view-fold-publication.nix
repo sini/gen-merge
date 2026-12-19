@@ -5,9 +5,14 @@
 # record reads the argument, which is the shape that reaches the view fold's arguments; a nixpkgs-typed declaration is
 # served through the knot and never reads them. Each cell is one request on the replacement bar's bridge
 # (`modules-sh-lib.nix`), its value against nixpkgs' own `evalModules` on the nixpkgs-typed twin.
-# RED on a slice that drops the left part of a merge join (`merge-left`: the argument is unserved), drops mkForce's
-# wrap (`mkforce`: the argument is defined twice), drops mkIf's (`mkif`: the same), or throws (every cell); the
-# non-attrset config refuses by name (`../tests-error/view-fold-publication.nix`).
+# Which slice defect each cell answers to, each seeded alone (green at 8b16e07 and on the slice):
+#   merge-left   a merge join that keeps only the right part's `_module` (the argument is unserved)
+#   merge-right  a merge join that keeps only the left part's `_module` (the same)
+#   mkforce      an mkOverride slice that drops its wrap (the argument is defined twice)
+#   mkif         an mkIf slice that drops its wrap (the same)
+#   merge-force, shorthand, meta  only a slice walk that throws, which reds every cell; they pin the walk's other
+#                arms (a forced part under mkIf in a merge, a shorthand module, a structured module beside `meta`)
+# The non-attrset config refuses by name under every seed (`../tests-error/view-fold-publication.nix`).
 {
   modulesShLib,
   nixpkgsLib,
@@ -54,6 +59,18 @@ let
             };
           }
           { _module.args.other = 1; }
+        ];
+      }
+    ];
+    merge-right = [
+      {
+        config = N.mkMerge [
+          { _module.args.other = 1; }
+          {
+            _module.args.helper = {
+              x = "x";
+            };
+          }
         ];
       }
     ];
