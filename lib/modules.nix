@@ -8680,6 +8680,62 @@ let
                 s
             );
 
+      # The engine's own arguments, nixpkgs' `internalModule` definition, as a function of the evaluation's
+      # result. The published `extendModules` reads it over the result lazily: a root's extension reads
+      # `knot.closed` (what `_own.holds` is) and never `result`, so an evaluation that is only extended
+      # (nixpkgs' `submoduleWith` docs: `base.extendModules`) drives no knot, as nixpkgs forces no fixpoint.
+      engineOf = result: {
+        extendModules =
+          let
+            s0 = specialArgs;
+            p0 = prefix;
+          in
+          e@{
+            modules ? [ ],
+            specialArgs ? { },
+            prefix ? [ ],
+          }:
+          evalModuleTreeWith knotRoot true false (
+            {
+              # nixpkgs' `regularModules ++ modules`: the published module set, extended. The set is
+              # `typeOver`'s `moduleSet`, restated so the extension builds no type to read it, and binds
+              # nothing outside this call
+              modules =
+                (
+                  let
+                    located =
+                      if root == null then
+                        (ms: ms)
+                      else
+                        map (m: {
+                          _file = root._file;
+                          imports = [ m ];
+                        });
+                  in
+                  if knot.positioned then
+                    [ namePlaceholderModule ]
+                    ++ located (take result._own.nOwn modList)
+                    ++ [ (positionModule p0) ]
+                    ++ drop result._own.nOwn modList
+                  else if knot.closed then
+                    [ namePlaceholderModule ] ++ located (prelude.init modList)
+                  else if root != null then
+                    throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
+                  else
+                    modList
+                )
+                ++ modules;
+              specialArgs = s0 // specialArgs;
+              prefix = if e ? prefix then prefix else p0;
+              inherit check coreShortCircuit;
+            }
+            // (if class == null then { } else { inherit class; })
+            // (if request ? instance then { inherit instance; } else { })
+          );
+        # nixpkgs' `moduleType`: this evaluation's module set as a type, whose fold over no
+        # definitions is a child of this evaluation (`typeOver`)
+        moduleType = typeOver result;
+      };
       typeOver =
         r:
         let
@@ -10957,58 +11013,7 @@ let
                 # the engine's own arguments, nixpkgs' `internalModule` definition, before a module's
                 # definition of one merges over it: the record's definition list, the served values
                 # (`moduleConfig`) and the published `extendModules` read this one binding
-                engine = {
-                  extendModules =
-                    let
-                      s0 = specialArgs;
-                      p0 = prefix;
-                    in
-                    e@{
-                      modules ? [ ],
-                      specialArgs ? { },
-                      prefix ? [ ],
-                    }:
-                    evalModuleTreeWith knotRoot true false (
-                      {
-                        # nixpkgs' `regularModules ++ modules`: the published module set, extended. The set is
-                        # `typeOver`'s `moduleSet`, restated so the extension builds no type to read it, and binds
-                        # nothing outside this call
-                        modules =
-                          (
-                            let
-                              located =
-                                if root == null then
-                                  (ms: ms)
-                                else
-                                  map (m: {
-                                    _file = root._file;
-                                    imports = [ m ];
-                                  });
-                            in
-                            if knot.positioned then
-                              [ namePlaceholderModule ]
-                              ++ located (take result._own.nOwn modList)
-                              ++ [ (positionModule p0) ]
-                              ++ drop result._own.nOwn modList
-                            else if result._own.holds then
-                              [ namePlaceholderModule ] ++ located (prelude.init modList)
-                            else if root != null then
-                              throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
-                            else
-                              modList
-                          )
-                          ++ modules;
-                        specialArgs = s0 // specialArgs;
-                        prefix = if e ? prefix then prefix else p0;
-                        inherit check coreShortCircuit;
-                      }
-                      // (if class == null then { } else { inherit class; })
-                      // (if request ? instance then { inherit instance; } else { })
-                    );
-                  # nixpkgs' `moduleType`: this evaluation's module set as a type, whose fold over no
-                  # definitions is a child of this evaluation (`typeOver`)
-                  moduleType = typeOver result;
-                };
+                engine = engineOf result;
                 # GATE PROBE: the four values off their own bindings, never through `moduleConfig`
                 m = {
                   # the module-defined set, read off its own binding, beside the served `extendModules`
@@ -11255,7 +11260,7 @@ let
         config = builtins.seq result.identityHeld result.config;
         _type = "configuration";
         inherit class;
-        extendModules = result.optionDefs.moduleOwn.engine.extendModules;
+        extendModules = (engineOf result).extendModules;
         # nixpkgs' `graph`: `toGraph` over `collectStructuredModules`, the import TREE (one node per occurrence), over
         # this tree's identity-keyed import levels. key: a path's string, else `key`, else `<parent>:anon-<n>`; file:
         # `_file`, else the path, else the parent's. `disabled`: the key is in the set the collection removed by
