@@ -6,9 +6,12 @@
 # `../tests/verify-debt-discharge.nix` holds the values served and the poison controls that are served. Nested in
 # nixpkgs' own engine the guard stays (`carriage-and-verify.nix`, its "rejected by the copy" cells untouched).
 # Which defect each cell answers to, each seed applied alone:
-#   guard-everywhere  the guard refolds a configuration gen evaluated (the discharge undone): the rejected override and
-#                     every `either` cell give the guard's "rejected by the copy" in place of the root's refusal
-#   adhoc-unnamed     the ad-hoc override's refusal loses its cause: every override cell, at the root and in the host
+#   guard-everywhere       the guard refolds a configuration gen evaluated (the discharge undone): every cell pinning
+#                          the root's text below a host (the rejected override, each union, `coercedTo`, the `attrsOf`
+#                          prefix, the overridden element) gives the guard's text or, the overridden element, its value
+#   adhoc-unnamed          the ad-hoc override's refusal loses its cause: every override cell, at the root and in the host
+#   discharge-drops-value  the discharge serves something other than the value folded: every cell below a host, the two
+#                          pinned by locus and class alone included
 #   verify-skipped    gen's fold applies no copy's `verify`: every copy cell is served, the poisoned one too
 #   forced-unread     the discharge forces a copied record's `emptyValue`: the poisoned copy gives the poison's text
 #   poison-inert      the poisoned field no longer throws: the poison control is served (the instrument's own control)
