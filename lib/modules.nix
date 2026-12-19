@@ -9127,42 +9127,12 @@ let
               let
                 formals =
                   if m ? __functor then m.__functionArgs or (functionArgs (m.__functor m)) else functionArgs m;
-                extra = mapAttrs (
-                  name: _:
-                  baseArgs.${name} or ((
-                    # nixpkgs looks an unsupplied formal up in the argument set's `config`, so a caller's
-                    # `specialArgs.config` is the one read, never this evaluation's. `lib` is nixpkgs' base
-                    # argument, never looked up there: an engine built with none keeps its own route.
-                    if specialArgs ? config && name != "lib" then
-                      specialArgs.config._module.args or { }
-                    else if name == "extendModules" || name == "moduleType" then
-                      result.moduleConfig._module.args
-                    else
-                      result.moduleArgs
-                  ).${name} or (
-                    # A resolution level's evaluation (`knot.level`) runs at its root's declaration time, so a miss there is a
-                    # declaration-time miss and says so, from this lookup: the argument is unavailable in this declaration
-                    # context, with the remedy the lookup's own route names (a no-lib engine's `lib`, the caller's
-                    # `specialArgs.config`, or neither `specialArgs' nor `_module.args'). At value time it is the plain one
-                    if knot ? level then
-                      throw "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not available in this declaration context. ${
-                        if name == "lib" && !(request ? instance) && !(engine ? lib) then
-                          "This engine was instantiated without a `lib', so it serves none: pass `lib' through `specialArgs'"
-                        else if specialArgs ? config && name != "lib" then
-                          "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
-                        else
-                          "Neither its `specialArgs' nor any module's `_module.args' defines it: define it, or pass `${name}' through `specialArgs'"
-                      }"
-                    else
-                      throw "gen-merge: module argument `${name}' is not defined"
-                  )
-                  )
-                ) formals;
               in
-              # Every formal in `baseArgs` (`{ options, ... }`): `extra // baseArgs` IS `baseArgs`, key
-              # for key and slot for slot, so it is passed as it stands, without building `extra` or
-              # the `//` — one attrset pair per application that the hub perf-bench's schemaHosts and
-              # entityMatch alloc rows priced.
+              # Every formal in `baseArgs` (`{ options, ... }`): the served set `// baseArgs` IS
+              # `baseArgs`, key for key and slot for slot, so it is passed as it stands, without building
+              # the served set or the `//` — one attrset pair per application that the hub perf-bench's
+              # schemaHosts and entityMatch alloc rows priced. The other branch's served set is spelled
+              # at its one use, so an elided application binds no slot for it.
               if all (name: baseArgs ? ${name}) (attrNames formals) then
                 m baseArgs
               else
@@ -9170,14 +9140,47 @@ let
                 # `options`, `prefix`) binds to `baseArgs`' OWN attribute: every module sees one value
                 # slot and `==` answers alike on the three evaluators (see `slotsDiffer`). This
                 # departs from nixpkgs' `applyModuleArgs`, which copies every formal: `[ fa ] == box`
-                # reads true on every evaluator here. The answer is `baseArgs // extra //
+                # reads true on every evaluator here. The answer is `baseArgs // served //
                 # intersectAttrs formals baseArgs` with the middle set elided, at no thunk and no
                 # allocation beyond the one `//` every application already paid; the three-operand
                 # spelling allocates the intersection per application and reds the hub perf-bench's
                 # entityMatch alloc rows, and a `removeAttrs formals names` operand reds its kindMatch
                 # thunk rows. A `_module.args` formal stays a per-application copy (a priced residue,
                 # README "Known byte-mode boundaries").
-                m (extra // baseArgs)
+                m (
+                  mapAttrs (
+                    name: _:
+                    baseArgs.${name} or ((
+                      # nixpkgs looks an unsupplied formal up in the argument set's `config`, so a caller's
+                      # `specialArgs.config` is the one read, never this evaluation's. `lib` is nixpkgs' base
+                      # argument, never looked up there: an engine built with none keeps its own route.
+                      if specialArgs ? config && name != "lib" then
+                        specialArgs.config._module.args or { }
+                      else if name == "extendModules" || name == "moduleType" then
+                        result.moduleConfig._module.args
+                      else
+                        result.moduleArgs
+                    ).${name} or (
+                      # A resolution level's evaluation (`knot.level`) runs at its root's declaration time, so a miss there is a
+                      # declaration-time miss and says so, from this lookup: the argument is unavailable in this declaration
+                      # context, with the remedy the lookup's own route names (a no-lib engine's `lib`, the caller's
+                      # `specialArgs.config`, or neither `specialArgs' nor `_module.args'). At value time it is the plain one
+                      if knot ? level then
+                        throw "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not available in this declaration context. ${
+                          if name == "lib" && !(request ? instance) && !(engine ? lib) then
+                            "This engine was instantiated without a `lib', so it serves none: pass `lib' through `specialArgs'"
+                          else if specialArgs ? config && name != "lib" then
+                            "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
+                          else
+                            "Neither its `specialArgs' nor any module's `_module.args' defines it: define it, or pass `${name}' through `specialArgs'"
+                        }"
+                      else
+                        throw "gen-merge: module argument `${name}' is not defined"
+                    )
+                    )
+                  ) formals
+                  // baseArgs
+                )
             else if isAttrs m then
               if m ? __functor then callM (m.__functor m) else m
             else if isPathString m then
