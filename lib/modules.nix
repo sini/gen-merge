@@ -5788,7 +5788,7 @@ let
         ) (attrNames t);
       refuse =
         t: p:
-        builtins.seq (isOptLeaf (getAttrByPath p t.options)) (
+        builtins.trace "ADRF-RAISE ${showOption (prefix ++ p)}" builtins.seq (isOptLeaf (getAttrByPath p t.options)) (
           throw "gen-merge: the declaration of `${showOption (prefix ++ p)}' resolved in no pass"
         );
       # Pass n's view: `options` stamped from pass n-1's view fold, and the module arguments that fold
@@ -5846,13 +5846,14 @@ let
       left = map (x: x.p) (filter (x: !x.w.success) tried);
       pending0 = pendingIn [ ] s0.options;
     in
+    builtins.trace "ADRF-STAGED <${showOption prefix}> n=${toString (length pending0)} ${builtins.concatStringsSep "," (map showOption pending0)}" (
     if pending0 == [ ] then
       throw "gen-merge: the declaration guard's spine did not resolve, and no declaration node is unresolved"
     # adr0033-fork arm F2: s0 (the guard world and its root key-set refusals) kept; the staged decision folds dropped
     else if true then
       true
     else
-      rec {
+      builtins.trace "ADRF-UNDEC <${showOption prefix}> g=${toString (length grouped)} l=${toString (length left)} ${builtins.concatStringsSep "," (map showOption (grouped ++ left))}" rec {
         pending =
           map (p: {
             path = p;
@@ -5886,7 +5887,8 @@ let
                 t // { ${head q} = fill (t.${head q} or { }) (tail q) v; };
           in
           foldl' (t: x: fill t x.path x.v) t slots;
-      };
+      }
+    );
 
   # The documentation placeholder, one module shared by every nesting type: the child over no
   # definitions and the declarations (`substructure.declares`) read it.
