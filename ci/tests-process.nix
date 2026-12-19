@@ -468,7 +468,7 @@
           [ -z "$chainFails" ] || die nullor-first-force "$evaluatorFamily:''${chainFails#; }"
           endblk; fi
 
-          if sel engine-option-names; then blk engine-option-names 12
+          if sel engine-option-names; then blk engine-option-names 14
           # The engine's option names cost no evaluation; its control, the same names
           # read off `getSubOptions`, evaluates, and both print one record.
           names='{ freeformSubmodule = [ "_freeformOptions" "_module" ]; submodule = [ "_module" ]; }'
@@ -503,6 +503,18 @@
           [ "$val" = "1" ] || die one-eval-verify-shared "expected value 1, got '$val'"
           n=$(traced)
           [ "$n" = "1" ] || die one-eval-verify-shared "expected 1 evaluation, the spy counted $n"
+          # An extension whose base is not read evaluates the extension alone: 1, where reading the base
+          # too counts both (its control, 2).
+          evalArm one-eval-extend-only
+          [ "$rc" -eq 0 ] || die one-eval-extend-only "expected exit 0, got $rc"
+          [ "$val" = "7" ] || die one-eval-extend-only "expected value 7, got '$val'"
+          n=$(traced)
+          [ "$n" = "1" ] || die one-eval-extend-only "expected 1 evaluation, the spy counted $n"
+          evalArm one-eval-extend-control
+          [ "$rc" -eq 0 ] || die one-eval-extend-control "expected exit 0, got $rc"
+          [ "$val" = "8" ] || die one-eval-extend-control "expected value 8, got '$val'"
+          n=$(traced)
+          [ "$n" = "2" ] || die one-eval-extend-control "the spy's control expected 2 evaluations, counted $n"
           evalArm one-eval-control-two-roots
           [ "$rc" -eq 0 ] || die one-eval-control-two-roots "expected exit 0, got $rc"
           [ "$val" = "3" ] || die one-eval-control-two-roots "expected value 3, got '$val'"
@@ -1027,12 +1039,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "166" ] || die runner "expected 166 evaluations, ran $ran"
-            echo "tests-process: 166 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "168" ] || die runner "expected 168 evaluations, ran $ran"
+            echo "tests-process: 168 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 166 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 168 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
