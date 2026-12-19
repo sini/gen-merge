@@ -2647,7 +2647,13 @@ let
             let
               v = t.merge.v2 args;
             in
-            v // { value = guardedConfig (v.valueMeta.configuration.options or { }) v.value; };
+            # A configuration gen's own engine evaluated (its result alone publishes `provenance`, read by presence)
+            # has judged every copy at its own fold, the same instance on the same demand: that discharges the
+            # verification this guard owes, so its value is served as folded. nixpkgs' engine nested is guarded.
+            if v.valueMeta.configuration or { } ? provenance then
+              v
+            else
+              v // { value = guardedConfig (v.valueMeta.configuration.options or { }) v.value; };
         };
       };
   # an evaluated configuration's value, each option guarded at its own read; `_module` and a freeform value are

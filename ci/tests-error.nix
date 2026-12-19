@@ -46,6 +46,7 @@
     ./tests-error/undeclared-diagnostics.nix
     ./tests-error/union-and-refusing-submodule.nix
     ./tests-error/view-fold-publication.nix
+    ./tests-error/verify-debt-discharge.nix
     ./tests-error/vocabulary-and-type-doors.nix
   ];
 }

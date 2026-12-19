@@ -1,0 +1,104 @@
+# THE VERIFY DEBT OF A STOCK SUBMODULE GEN EVALUATED, DISCHARGED ONCE: the values it serves.
+# `../tests-error/verify-debt-discharge.nix` holds the refusals and says why. Each cell is one request on the replacement
+# bar's bridge (`modules-sh-lib.nix`), a stock submodule `s` hosting `y`, its value against nixpkgs' own `evalModules`
+# on the same modules. A copy's `verify` that admits the value serves it; a poisoned copy, whose `emptyValue`,
+# `deprecationMessage` and `descriptionClass` throw, is served at the root, below one and two hosts and below `listOf`,
+# so its fold forces none of them (nixpkgs' own fold reads `emptyValue` of a bare one, so the poisoned cells assert
+# gen's value alone). Which defect each cell answers to, each seeded alone:
+#   verify-everywhere  a copy's `verify` rejects every value (the admitted cells are refused)
+#   forced-unread      the discharge forces a copied record's fields its fold never reads (`emptyValue`): every poisoned
+#                      cell below a host is refused with the poison's text
+{
+  modulesShLib,
+  nixpkgsLib,
+  ...
+}:
+let
+  N = nixpkgsLib;
+  value =
+    L: modules:
+    let
+      c = removeAttrs (L.evalModules { inherit modules; }).config [ "_module" ];
+    in
+    builtins.deepSeq c c;
+  hosted = L: T: V: [
+    { options.s = L.mkOption { type = L.types.submodule { options.y = L.mkOption { type = T; }; }; }; }
+    { config.s.y = V; }
+  ];
+  copyOf =
+    L:
+    L.types.attrsOf L.types.int
+    // {
+      verify = v: if v ? a && v.a == 7 then "rejected by the copy" else null;
+    };
+  poisonedOf =
+    L:
+    copyOf L
+    // {
+      emptyValue = throw "poisoned field forced";
+      deprecationMessage = throw "poisoned field forced";
+      descriptionClass = throw "poisoned field forced";
+    };
+  npSub = L: L.types.submodule { options.a = L.mkOption { type = L.types.int; }; };
+  # the same request on both engines, the bridge's value against nixpkgs'
+  both = mk: {
+    expr = value modulesShLib (mk modulesShLib);
+    expected = value N (mk N);
+  };
+  # caught, so a forced poison fails this cell and not the whole plane
+  served = expected: modules: {
+    expr = builtins.tryEval (value modulesShLib modules);
+    expected = {
+      success = true;
+      value = expected;
+    };
+  };
+  L = modulesShLib;
+in
+{
+  flake.tests.verify-debt-discharge = {
+    test-a-copy-in-a-gen-evaluated-host-serves-what-it-admits = both (
+      L: hosted L (copyOf L) { a = 1; }
+    );
+    test-a-copy-under-listOf-in-a-gen-evaluated-host-serves-what-it-admits = both (
+      L: hosted L (L.types.listOf (copyOf L)) [ { a = 1; } ]
+    );
+    test-a-copy-two-gen-evaluated-hosts-deep-serves-what-it-admits = both (L: [
+      {
+        options.t = L.mkOption {
+          type = L.types.submodule {
+            options.s = L.mkOption {
+              type = L.types.submodule { options.y = L.mkOption { type = copyOf L; }; };
+            };
+          };
+        };
+      }
+      { config.t.s.y.a = 1; }
+    ]);
+    test-an-either-of-a-submodule-in-a-gen-evaluated-host-serves-its-value = both (
+      L: hosted L (L.types.either (npSub L) L.types.str) { a = 1; }
+    );
+    test-a-poisoned-copy-at-the-root-is-served-unforced = served { y.a = 1; } [
+      { options.y = L.mkOption { type = poisonedOf L; }; }
+      { config.y.a = 1; }
+    ];
+    test-a-poisoned-copy-in-a-gen-evaluated-host-is-served-unforced = served { s.y.a = 1; } (
+      hosted L (poisonedOf L) { a = 1; }
+    );
+    test-a-poisoned-copy-two-gen-evaluated-hosts-deep-is-served-unforced = served { t.s.y.a = 1; } [
+      {
+        options.t = L.mkOption {
+          type = L.types.submodule {
+            options.s = L.mkOption {
+              type = L.types.submodule { options.y = L.mkOption { type = poisonedOf L; }; };
+            };
+          };
+        };
+      }
+      { config.t.s.y.a = 1; }
+    ];
+    test-a-poisoned-copy-under-listOf-in-a-gen-evaluated-host-is-served-unforced = served {
+      s.y = [ { a = 1; } ];
+    } (hosted L (L.types.listOf (poisonedOf L)) [ { a = 1; } ]);
+  };
+}
