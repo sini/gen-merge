@@ -44,6 +44,7 @@
     ./tests-error/refusal-messages.nix
     ./tests-error/staged-nested-pending.nix
     ./tests-error/staged-nested-witness.nix
+    ./tests-error/staged-syntax-door.nix
     ./tests-error/tree-type.nix
     ./tests-error/undeclared-diagnostics.nix
     ./tests-error/union-and-refusing-submodule.nix

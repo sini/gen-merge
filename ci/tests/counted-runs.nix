@@ -162,6 +162,12 @@ in
         plain = 0;
       }
       {
+        file = "bench/elided-application-cost.sh";
+        counted = 1;
+        keyed = 0;
+        plain = 1;
+      }
+      {
         file = "bench/interface-cost.sh";
         counted = 1;
         keyed = 0;

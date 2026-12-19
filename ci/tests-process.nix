@@ -33,6 +33,7 @@
       benches = [
         "declat-cost"
         "either-totality"
+        "elided-application-cost"
         "interface-cost"
         "leaf-context-cost"
         "redeclaration-cost"

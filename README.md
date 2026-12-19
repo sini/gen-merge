@@ -3975,9 +3975,9 @@ per unsupported construct), `interface` (the protocol boundary: T3, the C-1/C-2/
 predicates, and a mounted-in-real-`lib.evalModules` arm with its mutants), `type-merge-relation`
 (C-4 — the engine's dispatch basis), `linkset` (the declared-disjointness export merge), and `purity`.
 
-Seven sweeps sit outside the suites, because what they read is not an in-language assertion: an exit
+Eight sweeps sit outside the suites, because what they read is not an in-language assertion: an exit
 code (an abort that escapes `tryEval`) or a thunk count against a bound. Each is read by one evaluator
-at a time, so the process plane (`ci --tests-process`) runs all seven in every CI column, under that
+at a time, so the process plane (`ci --tests-process`) runs all eight in every CI column, under that
 column's evaluator, and a sweep reading INVALID or over its bound reds the column:
 
 ```bash
@@ -3985,6 +3985,7 @@ column's evaluator, and a sweep reading INVALID or over its bound reds the colum
 ./ci/bench/selfmerge-totality.sh   # an EXIT CODE: the foreign self-merge the boundary declines
 ./ci/bench/interface-cost.sh       # `nrThunks`: what the foreign protocol costs per type instance
 ./ci/bench/reserved-scope-cost.sh  # `nrThunks`: what `__reservedKeys` costs per scoped entry, against its bound
+./ci/bench/elided-application-cost.sh  # `nrThunks`: an elided function-module application per entry, against its bound
 ./ci/bench/declat-cost.sh          # `nrThunks`: a seed's declaration address, linear in depth and breadth
 ./ci/bench/redeclaration-cost.sh   # `nrThunks` and bytes: a redeclaration's marginal cost, against its bounds
 ./ci/bench/leaf-context-cost.sh    # `nrThunks` and bytes: the output slot against its twin, and the context union by string length
