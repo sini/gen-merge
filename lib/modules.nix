@@ -2382,12 +2382,19 @@ let
     in
     rec {
       file = "lib/modules.nix";
-      options = prefix: {
+      options = prefix: if prefix == [ ] then optionsAt.root else optionsAt.nested;
+      # The two declaration sets, built once per lib instance: no field reads the evaluation, so every
+      # served `_module` record shares one type value per key and its `description` is computed once.
+      optionsAt = {
+        root = declsWith { };
+        nested = declsWith { internal = true; };
+      };
+      declsWith = argsExtra: {
         args = {
           type = strategies.lazyAttrsOf strategies.raw;
           description = moduleOwnText.args;
         }
-        // (if prefix == [ ] then { } else { internal = true; });
+        // argsExtra;
         check = {
           type = leaves.bool;
           internal = true;
