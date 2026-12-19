@@ -2535,7 +2535,7 @@ mark from a forged one without comparing functions. Pinned by
 vouches for (`replacesVerify` in `lib/interface.nix`) still publishes its base's `check`, and a nixpkgs container's
 fold reads an element's `check` alone, so declared alone under one the value its `verify` rejects was
 served, where gen's own fold reads that `verify` bare and under a gen container. A foreign container
-holding such a copy at any depth (`interface.owedCopyBelow`, a walk bounded as `canNest`'s is and
+holding such a copy at any depth (`interface.owedCopyAt` over what it wraps, a walk bounded as `canNest`'s is and
 asked only where `canNest` answered `false`) is now folded so the copy is read: one of the six is
 re-homed as gen's own container; one whose functor states an element (`uniq`, `functionTo`,
 `attrsWith` with another placeholder) is rebuilt by that functor over its element completed, its
