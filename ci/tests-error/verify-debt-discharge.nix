@@ -14,6 +14,8 @@
 #                          pinned by locus and class alone included
 #   verify-skipped    gen's fold applies no copy's `verify`: every copy cell is served, the poisoned one too
 #   forced-unread     the discharge forces a copied record's `emptyValue`: the poisoned copy gives the poison's text
+#   override-as-addCheck   the override restated as `np.addCheck` in the two cells without a copy: both are served,
+#                          so the `// { check }` override alone is what refuses them
 #   poison-inert      the poisoned field no longer throws: the poison control is served (the instrument's own control)
 {
   modulesShLib,
@@ -181,6 +183,23 @@ in
     test-an-overridden-copy-under-a-root-listOf-refuses-what-it-admits = {
       expr = rootIn (np.listOf overridden) [ { a = 1; } ];
       expectedError = adHoc ''y[.]"\[definition 1-entry 1\]"'';
+    };
+    # What refuses the overridden element is the override alone: the same `// { check }` with no copy is refused, below
+    # the host and at the root, by nixpkgs' own v2 coherence guard, as nixpkgs' engine refuses it (a copy with no
+    # override is served, `../tests/verify-debt-discharge.nix`).
+    test-an-override-without-a-copy-under-listOf-in-a-gen-evaluated-host-refuses-what-it-admits = {
+      expr = hostedIn (np.listOf (np.attrsOf np.int // { check = _: true; })) [ { a = 1; } ];
+      expectedError = {
+        type = "ThrownError";
+        msg = ''^The option `s[.]y[.]"\[definition 1-entry 1\]"' has a type `attribute set of signed integer' that uses'';
+      };
+    };
+    test-an-override-without-a-copy-under-a-root-listOf-refuses-what-it-admits = {
+      expr = rootIn (np.listOf (np.attrsOf np.int // { check = _: true; })) [ { a = 1; } ];
+      expectedError = {
+        type = "ThrownError";
+        msg = ''^The option `y[.]"\[definition 1-entry 1\]"' has a type `attribute set of signed integer' that uses'';
+      };
     };
     # `either`, `oneOf` and `listOf (either …)` over a copy: the union's refusal, each member's cause in member order.
     test-an-either-with-the-copy-first-in-a-gen-evaluated-host-refuses-as-at-the-root = {
