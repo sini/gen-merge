@@ -5848,6 +5848,9 @@ let
     in
     if pending0 == [ ] then
       throw "gen-merge: the declaration guard's spine did not resolve, and no declaration node is unresolved"
+    # adr0033-fork arm Fn: the staged decision folds dropped on nested evaluations (a non-empty prefix) only; a root keeps them
+    else if prefix != [ ] then
+      true
     else if grouped == [ ] && left == [ ] then
       true
     else
