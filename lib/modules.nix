@@ -8652,8 +8652,9 @@ let
           in
           if s ? flat then
             builtins.seq (spine s.options) s
-          else if (builtins.tryEval (spine s.options)).success then
-            s
+          # adr0033-fork arm F3 (lane5 `go` on e40ae0a): no guard world on an open or staged set; a closed set keeps `flat`
+          else if true then
+            { }
           else
             (r: if r == true then s else s // r) (
               stagedDeclarations
