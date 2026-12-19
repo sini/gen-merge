@@ -5783,9 +5783,15 @@ let
             [ (p ++ [ n ]) ]
           else if w.value then
             [ ]
+          # a group whose every node reaches WHNF holds no pending node: one tryEval for the subtree
+          else if (builtins.tryEval (spineOf v)).success then
+            [ ]
           else
             pendingIn (p ++ [ n ]) v
         ) (attrNames t);
+      # forces the nodes the recursion would, in the same order, and stops at the first throw
+      spineOf =
+        t: all (v: !(isAttrs v) || (v._type or null) == "option" || spineOf v) (builtins.attrValues t);
       refuse =
         t: p:
         builtins.seq (isOptLeaf (getAttrByPath p t.options)) (
