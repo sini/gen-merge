@@ -43,6 +43,7 @@
     ./tests-error/nesting-threaded.nix
     ./tests-error/refusal-messages.nix
     ./tests-error/staged-nested-pending.nix
+    ./tests-error/staged-nested-witness.nix
     ./tests-error/tree-type.nix
     ./tests-error/undeclared-diagnostics.nix
     ./tests-error/union-and-refusing-submodule.nix
