@@ -69,6 +69,8 @@
   memo,
   scope,
   lib ? null,
+  # f2dp scratch: the named mode. false = foreign evaluations skip the staged decision folds (F2); default true = current
+  declarationPasses ? true,
 }@args:
 let
   # ── THE EVALUATOR DOOR, TOTAL, ONCE PER CONSTRUCTION ──────────────────────────────────────────
@@ -334,6 +336,7 @@ let
               priority
               memo
               strategies
+              declarationPasses
               ;
             # nixpkgs' module system aborts over a null instance `lib`, because it reads its `lib` as a set
             # itself; here a module's read is the only use, so the refusal sits there and the engine never
@@ -354,6 +357,7 @@ let
               priority
               memo
               strategies
+              declarationPasses
               ;
             scope = checkedScope;
             types = checkedTypes;

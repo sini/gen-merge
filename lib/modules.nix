@@ -30,6 +30,7 @@
   priority,
   memo,
   scope,
+  declarationPasses ? true,
   # The type vocabulary built OVER this engine (`lib/types.nix`'s result), for the one question
   # that needs gen's own constructors here: re-homing a recognised foreign container as the gen
   # container it is. A KNOT, tied lazily by every caller (`lib/default.nix`,
@@ -5848,6 +5849,9 @@ let
     in
     if pending0 == [ ] then
       throw "gen-merge: the declaration guard's spine did not resolve, and no declaration node is unresolved"
+    # f2dp scratch: the named mode; an engine instantiated with `declarationPasses = false' takes s0's single world
+    else if !declarationPasses then
+      true
     else if grouped == [ ] && left == [ ] then
       true
     else
