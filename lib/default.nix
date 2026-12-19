@@ -70,7 +70,7 @@
   scope,
   lib ? null,
   # f2dp scratch: the named mode. false = foreign evaluations skip the staged decision folds (F2); default true = current
-  declarationPasses ? true,
+  declarationPasses ? false,
 }@args:
 let
   # ── THE EVALUATOR DOOR, TOTAL, ONCE PER CONSTRUCTION ──────────────────────────────────────────
