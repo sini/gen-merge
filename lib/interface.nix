@@ -870,7 +870,7 @@ let
   # declaration (`substSubModules`), which erases the override silently, and a silent erasure is the
   # one answer this side does not reproduce (owner-ruled 2026-10-09).
   importedFold =
-    t:
+    prints: t:
     # gen-types' `rewritesCheck`, restated inline for cost: a call here is an environment on every
     # leaf fold. The construction door holds this spelling to the protocol (`lib/default.nix`).
     # a met record over a v2 join judges its own definitions (`meetOf`)
@@ -889,9 +889,9 @@ let
     then
       (
         if t.check ? __verifyProjection then
-          checkedFold (t // { check = t.check.__verifyProjection; }) (t.mergeDefs or leafFold)
+          checkedFold prints (t // { check = t.check.__verifyProjection; }) (t.mergeDefs or leafFold)
         else
-          checkedFold t (t.mergeDefs or leafFold)
+          checkedFold prints t (t.mergeDefs or leafFold)
       )
     else if t._protoLeafMerge or false then
       null
@@ -929,9 +929,13 @@ let
     # a foreign `check` beside a stated `admits` judges each definition with it, as the import's domain conjoins them
     # (`importedAdmits`). `modules.nix` `ownFold` restates the arm for a record stating neither `admits` nor a gen field
     else if checksDefs t then
-      (if t ? admits then checkedFold (t // { check = v: t.check v && t.admits v; }) else checkedFold t) (
-        importedRawFold t
+      (
+        if t ? admits then
+          checkedFold prints (t // { check = v: t.check v && t.admits v; })
+        else
+          checkedFold prints t
       )
+        (importedRawFold t)
     else
       importedRawFold t;
 
@@ -1114,7 +1118,7 @@ let
                 builtins.mapAttrs (n: if n == "_module" then (x: x) else options) o;
           in
           if sets && throughout true importedTypeWalkFuel t then
-            checkedFold t (
+            checkedFold false t (
               l: d:
               let
                 r = v2Result (
@@ -1145,7 +1149,7 @@ let
 
   # `modules.nix` `ownFold` restates this fold for a foreign leaf the engine folds, where the refusal prints its values
   checkedFold =
-    t: fold: loc: defs:
+    prints: t: fold: loc: defs:
     let
       # a union's own check is its checked membership; this fold names the option, so it reads membership (a defect
       # is the fold's), and through a rewritten check it defers a defect to the fold the same way
@@ -1192,7 +1196,8 @@ let
         # the three names a membership test makes up for its path: its text is dropped, so this spares the work, and the
         # values would be as safe to print. An option given one of them loses its values here, never its refusal
         if
-          loc != [ ] && (head loc == "<definition>" || head loc == "<stock>" || head loc == "<base>")
+          !prints
+          || loc != [ ] && (head loc == "<definition>" || head loc == "<stock>" || head loc == "<base>")
           || builtins.catAttrs "priority" bad != [ ]
         then
           ", in ${concatStringsSep ", " (map (d: "`${d.file}'") bad)}"
@@ -5251,7 +5256,7 @@ let
             d: isAttrs d && d ? _checkWitness && d._checkWitness == e._checkWitness && rewritesCheck d
           ) declared;
         in
-        if e ? _checkWitness && rewritten != [ ] then checkedFold (head rewritten) fold else fold;
+        if e ? _checkWitness && rewritten != [ ] then checkedFold false (head rewritten) fold else fold;
       # The refinement an element of foreign container `t` owes, carried on its fold: the check declared
       # at the element's own position where the chain attributes one (`attributedAt`), else
       # `carriedElement`'s. The walk is read once per application to `(t, e)`, outside the fold's
@@ -5292,7 +5297,7 @@ let
             if a == null then
               carriedElement t e fold
             else if rewritesCheck a then
-              checkedFold a fold
+              checkedFold false a fold
             else
               fold;
         in
@@ -6381,7 +6386,7 @@ let
       # value. The verdict names the container, never its `description`,
       # which reads the element's and so the tree's refusing one.
       nt = t.nestedTypes or { };
-      checkedThreaded = checkedFold {
+      checkedThreaded = checkedFold false {
         inherit (t) check;
         description = nameOf t;
       };
@@ -6559,7 +6564,7 @@ let
               # position is not read without forcing the capture elsewhere, so a nested-tree read refuses by name
               { unkeyed = true; };
         in
-        checkedThreaded (importedFold (
+        checkedThreaded (importedFold false (
           via (
             e:
             genFace e
@@ -6640,7 +6645,7 @@ let
           # the foreign merge is handed nixpkgs' own definition records, `{ file; value; }`
           # (`plainDefs`): the walk's carriers stay on the gen side, in `defs`; a carrier is told apart
           # by its `at`, as in `keyWalk`, since a foreign merge may write an attrset `file` of its own
-          captured = (importedFold capture) loc (
+          captured = (importedFold false capture) loc (
             map (
               d:
               if isAttrs d.file && d.file ? at then
@@ -6661,7 +6666,7 @@ let
         threaded =
           ev: loc: defs:
           let
-            captured = (importedFold capture) loc defs;
+            captured = (importedFold false capture) loc defs;
           in
           let
             # the locs two entries of this fold's result share, read by the placement and the read alike
@@ -9747,7 +9752,7 @@ let
         imported =
           let
             name = t.name or "raw";
-            fold = importedFold t;
+            fold = importedFold false t;
             # Where the fold is CHECKED, the unchecked one it guards rides ON it, for the one site that
             # merges without checking (the freeformType); a caller replacing `mergeDefs` whole replaces
             # both at once, as with `mergeDefs.reported`.
@@ -9813,6 +9818,8 @@ let
                 mergeDefs = {
                   __functor = _: fold;
                   unchecked = importedRawFold t;
+                  # the same fold for the engine's own call, whose values its spine has read: its refusal prints them
+                  engine = importedFold true t;
                 }
                 # the fold this import builds over `t`'s check is completed by the door that completes the import
                 # (`modules.nix` `readsMintedNode`), which ties the record it completes here and nowhere else: a

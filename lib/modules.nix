@@ -4672,13 +4672,14 @@ let
         || type ? verify && type ? __typeSelf
         || type ? __threadedForeign
       then
-        type.mergeDefs
+        # an import's checked fold rides with the one for the engine's call (`engine`), which prints the values read
+        type.mergeDefs.engine or type.mergeDefs
       else
         (
           if type ? admits then
-            interface.checkedFold (type // { check = v: type.check v && type.admits v; })
+            interface.checkedFold true (type // { check = v: type.check v && type.admits v; })
           else
-            interface.checkedFold type
+            interface.checkedFold true type
         )
           type.mergeDefs
     # A FOREIGN RECORD JUDGED BY ITS OWN `check`: `interface.importedFold`'s `checksDefs` arm over `interface.checkedFold`,
@@ -4751,7 +4752,7 @@ let
           }"
       )
     else
-      interface.importedFold type;
+      interface.importedFold true type;
 
   # The fold a type merges by WITHOUT a definition check: nixpkgs' raw `merge`, which it calls only at
   # the freeformType site. A gen type's own fold is the same at every site; a foreign one is checked
@@ -6000,7 +6001,7 @@ let
               __functor =
                 _:
                 if type ? _checkWitness && type ? check && type.check != type._checkWitness then
-                  interface.checkedFold (
+                  interface.checkedFold true (
                     if type.check ? __verifyProjection then type // { check = type.check.__verifyProjection; } else type
                   ) (type.mergeDefs.threaded ev)
                 else if
@@ -6009,7 +6010,7 @@ let
                   && type ? nests
                   && type.mergeDefs != (type.mergeDefs.completed.mergeDefs or null)
                 then
-                  interface.checkedFold type (type.mergeDefs.threaded ev)
+                  interface.checkedFold true type (type.mergeDefs.threaded ev)
                 else
                   type.mergeDefs.threaded ev;
               # `reported` is the record's own reporting fold, which the reporting caller reads: a rewritten check is
@@ -6017,7 +6018,7 @@ let
               reported =
                 if type ? _checkWitness && type ? check && type.check != type._checkWitness then
                   s:
-                  interface.checkedFold (
+                  interface.checkedFold true (
                     if type.check ? __verifyProjection then type // { check = type.check.__verifyProjection; } else type
                   ) (type.mergeDefs.threadedReported ev s)
                 else
@@ -6044,11 +6045,11 @@ let
           then
             (
               if type.check ? __verifyProjection then
-                interface.checkedFold (type // { check = type.check.__verifyProjection; }) (
+                interface.checkedFold true (type // { check = type.check.__verifyProjection; }) (
                   type.mergeDefs.threaded ev
                 )
               else
-                interface.checkedFold type (type.mergeDefs.threaded ev)
+                interface.checkedFold true type (type.mergeDefs.threaded ev)
             )
           # a `check` on a record carrying no witness is a foreign one, judged before the threaded fold as
           # `ownFold` judges it before the called one; a threaded foreign container's
@@ -6060,9 +6061,9 @@ let
           then
             (
               if type ? admits then
-                interface.checkedFold (type // { check = v: type.check v && type.admits v; })
+                interface.checkedFold true (type // { check = v: type.check v && type.admits v; })
               else
-                interface.checkedFold type
+                interface.checkedFold true type
             )
               (type.mergeDefs.threaded ev)
           else if carry > 0 && !(type ? verify) && (type.mergeDefs.container or null) == "nullOr" then
