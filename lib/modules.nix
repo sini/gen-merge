@@ -11267,7 +11267,53 @@ let
         config = builtins.seq result.identityHeld result.config;
         _type = "configuration";
         inherit class;
-        extendModules = result.optionDefs.moduleOwn.engine.extendModules;
+        # nixpkgs' `extendModules`, which forces no fixpoint. A positioned evaluation's extension places its
+        # name modules by the served `_own` grouping, so it reads the engine's own binding. Any other
+        # evaluation's module set is closed by the name placeholder exactly when its knot states it
+        # (`closedTree`, what `_own.holds` reads), so an evaluation that is only extended (nixpkgs'
+        # `submoduleWith` docs, `base.extendModules`) drives no knot. Restated from the engine's binding,
+        # whose module argument keeps reading the served `_own`, so that neither binds a name per evaluation.
+        extendModules =
+          if knot.positioned then
+            result.optionDefs.moduleOwn.engine.extendModules
+          else
+            let
+              s0 = specialArgs;
+              p0 = prefix;
+            in
+            e@{
+              modules ? [ ],
+              specialArgs ? { },
+              prefix ? [ ],
+            }:
+            evalModuleTreeWith knotRoot true false (
+              {
+                modules =
+                  (
+                    if knot.closed then
+                      [ namePlaceholderModule ]
+                      ++ (
+                        if root == null then
+                          prelude.init modList
+                        else
+                          map (m: {
+                            _file = root._file;
+                            imports = [ m ];
+                          }) (prelude.init modList)
+                      )
+                    else if root != null then
+                      throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
+                    else
+                      modList
+                  )
+                  ++ modules;
+                specialArgs = s0 // specialArgs;
+                prefix = if e ? prefix then prefix else p0;
+                inherit check coreShortCircuit;
+              }
+              // (if class == null then { } else { inherit class; })
+              // (if request ? instance then { inherit instance; } else { })
+            );
         # nixpkgs' `graph`: `toGraph` over `collectStructuredModules`, the import TREE (one node per occurrence), over
         # this tree's identity-keyed import levels. key: a path's string, else `key`, else `<parent>:anon-<n>`; file:
         # `_file`, else the path, else the parent's. `disabled`: the key is in the set the collection removed by
