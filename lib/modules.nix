@@ -2378,16 +2378,14 @@ let
   # nixpkgs' values (ADR-0039).
   moduleOwn =
     let
-      moduleOwnText = import ./module-own-text.nix;
-    in
-    rec {
-      file = "lib/modules.nix";
-      options = prefix: {
+      # The four declarations at the root, built once per lib instance: no field reads the evaluation, so
+      # every served `_module` record shares one type value per key and its `description` is computed once.
+      # A nested tree's set differs only in `args`' `internal`.
+      decls = {
         args = {
           type = strategies.lazyAttrsOf strategies.raw;
-          description = moduleOwnText.args;
-        }
-        // (if prefix == [ ] then { } else { internal = true; });
+          description = (import ./module-own-text.nix).args;
+        };
         check = {
           type = leaves.bool;
           internal = true;
@@ -2398,15 +2396,29 @@ let
           type = strategies.nullOr strategies.optionType;
           internal = true;
           default = null;
-          description = moduleOwnText.freeformType;
+          description = (import ./module-own-text.nix).freeformType;
         };
         # nixpkgs' states no type: its record's `unspecified` is the fixup every untyped declaration gets
         specialArgs = {
           readOnly = true;
           internal = true;
-          description = moduleOwnText.specialArgs;
+          description = (import ./module-own-text.nix).specialArgs;
         };
       };
+    in
+    rec {
+      file = "lib/modules.nix";
+      options =
+        prefix:
+        if prefix == [ ] then
+          decls
+        else
+          decls
+          // {
+            args = decls.args // {
+              internal = true;
+            };
+          };
       # The four records over `own`, the evaluation's `optionDefs.moduleOwn`, added to a served tree. A
       # module re-declaring a key states fields beside the engine's own, as nixpkgs merges the two
       # (`moduleOwnRedeclared` has judged the pair), and its files follow the engine's in `declarations`,
