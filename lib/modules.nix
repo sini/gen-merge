@@ -5771,6 +5771,21 @@ let
     stratum: args: s0:
     let
       prefix = args.prefix;
+      # f2dp demand instrument: a trace per forced field of each stratum record, per top-level key of a view's
+      # stamped options, and per served module argument. Values unchanged.
+      adrdTag =
+        t: r:
+        builtins.mapAttrs (
+          k: v:
+          builtins.trace "ADRD-FIELD ${t} ${k}" (
+            if k == "moduleArgs" && builtins.isAttrs v then
+              builtins.mapAttrs (a: x: builtins.trace "ADRD-ARG ${t} ${a}" x) v
+            else
+              v
+          )
+        ) r;
+      adrdOpt =
+        o: if builtins.isAttrs o then builtins.mapAttrs (k: v: builtins.trace "ADRD-OPT ${k}" v) o else o;
       pendingIn =
         p: t:
         concatMap (
@@ -5813,17 +5828,19 @@ let
           )
         else
           let
-            prev = stratum (args // { optionsView = go (n - 1); });
+            prev = builtins.trace "ADRD-LEVEL ${toString n}" (
+              adrdTag (if n == 300 then "pvtop" else "pvdeep") (stratum (args // { optionsView = go (n - 1); }))
+            );
           in
           if (s0.closure or null) != null && !s0.closure.located then
             {
-              options = stampOptions prev.sitesAt prefix prev.options;
+              options = adrdOpt (stampOptions prev.sitesAt prefix prev.options);
               args = prev;
               inherit (s0) closure;
             }
           else
             {
-              options = stampOptions prev.sitesAt prefix prev.options;
+              options = adrdOpt (stampOptions prev.sitesAt prefix prev.options);
               args = prev;
             };
       # G = 300: no count of the tree bounds the passes a resolvable read needs, so G is a constant, and a cycle
@@ -5832,7 +5849,7 @@ let
       # so the descent's depth is G times a per-pass cost the declaration sets. Where that exceeds the
       # evaluators' default call depth of 10000, the cycle aborts on the call-depth channel instead of the
       # infinite-recursion one.
-      sk = stratum (args // { optionsView = go 300; });
+      sk = builtins.trace "ADRD-STAGED" (adrdTag "sk" (stratum (args // { optionsView = go 300; })));
       tried = map (p: {
         inherit p;
         w = builtins.tryEval (
