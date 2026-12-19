@@ -5848,7 +5848,8 @@ let
     in
     if pending0 == [ ] then
       throw "gen-merge: the declaration guard's spine did not resolve, and no declaration node is unresolved"
-    else if grouped == [ ] && left == [ ] then
+    # adr0033-fork arm F2: s0 (the guard world and its root key-set refusals) kept; the staged decision folds dropped
+    else if true then
       true
     else
       rec {
