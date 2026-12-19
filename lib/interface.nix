@@ -2493,6 +2493,26 @@ let
               t;
         in
         completedOver;
+      # A child every walk of `homedAt` ends at answering `false`: it states nothing it wraps or offers
+      # (`statesWrapped`), no nesting, no answer of its own, no `verify`, and it is neither an option record nor a stock
+      # submodule. `canNest` stops at it at its role reading, whose test is `statesWrapped`'s (same fields, same order);
+      # `copyAt` needs an owed copy, an option record or something wrapped; `declaresNestingAt` needs the marker,
+      # nesting, something wrapped or a payload `elemType`; `guardedAmong` an owed copy or a stock submodule; the held
+      # height something wrapped or a held answer.
+      plainLeaf =
+        e:
+        isAttrs e
+        && !(
+          statesWrapped e
+          || e ? nests
+          || e ? __threadedForeign
+          || e ? canNest
+          || e ? importedTypeWalkFuel
+          || e ? declaresNesting
+          || e ? verify
+        )
+        && (e._type or null) != "option"
+        && !(isStockSubmodule e);
       homedAt =
         door: loc: t:
         if !(isAttrs t) || t ? verify || t ? carries || t ? __threadedForeign || isNesting t then
@@ -2502,10 +2522,46 @@ let
         else
           let
             r = importedRehomeAt door loc t;
+            # what `t` declares it wraps, read once and shared by every walk below that starts at `t`
+            wrapped = declaredWrapped t;
           in
-          # an element below may owe a verify the foreign fold cannot read (`owedCopyBelow`), asked only of a
-          # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
-          if r != null && (canNest t || owedCopyBelow t) then
+          # ★ A WRAPPER OVER PLAIN LEAVES IS RETURNED AS IT IS, decided in one presence pass over what it declares it
+          # wraps: every walk below ends at each child answering `false` (`plainLeaf`), so each arm returns `t`. A record
+          # wrapping nothing is not one: only a payload offer made it wrap, and `declaresNestingAt` judges that offer. A
+          # record stating an answer of its own (`canNest`, the held `importedTypeWalkFuel`, the `declaresNesting`
+          # opt-out) is walked. `r` is forced first, as the first arm below forces it, so the re-homing disagreement
+          # refusal is raised in the same order. A record whose element (or first wrapped type) states `carries`, `nests`,
+          # roles of its own or a stock submodule's name skips the pass, which it would fail, and pays the walks alone:
+          # a recognised one is not read for what it wraps before `canNest` answers
+          if
+            !(t ? canNest || t ? importedTypeWalkFuel || t ? declaresNesting)
+            # nixpkgs' guard first: a record stating a module set is not asked its roles (forcing inclusion)
+            && (
+              if r != null && r ? element then
+                !(
+                  r.element ? carries
+                  || r.element ? nests
+                  || (r.element.name or null) == "submodule"
+                  || (r.element.getSubModules or null) == null && (r.element.nestedTypes or { }) != { }
+                )
+              else
+                wrapped != [ ]
+                && !(
+                  builtins.head wrapped ? carries
+                  || builtins.head wrapped ? nests
+                  || ((builtins.head wrapped).name or null) == "submodule"
+                  ||
+                    ((builtins.head wrapped).getSubModules or null) == null
+                    && ((builtins.head wrapped).nestedTypes or { }) != { }
+                )
+            )
+            && wrapped != [ ]
+            && prelude.all plainLeaf wrapped
+          then
+            t
+          # an element below may owe a verify the foreign fold cannot read (`owedCopyAt`), asked only of a record
+          # `canNest` walked to its end
+          else if r != null && (canNest t || prelude.any owedCopyAt wrapped) then
             (
               let
                 rebuilt =
@@ -2594,13 +2650,20 @@ let
           # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
           else if r == null && canNest t then
             t // { importedTypeWalkFuel = { }; }
-          else if (if r == null then guardedBelow t else !(owedCopyBelow t) && guardedBelow t) then
+          else if
+            (
+              if r == null then
+                guardedAmong wrapped
+              else
+                !(prelude.any owedCopyAt wrapped) && guardedAmong wrapped
+            )
+          then
             completedOver door loc t
           else if
             r == null
             || !(prelude.any (
               e: isAttrs e && !(e ? canNest) && (e ? importedTypeWalkFuel || declaredWrapped e != [ ])
-            ) (declaredWrapped t))
+            ) wrapped)
           then
             t
           else
@@ -3053,13 +3116,12 @@ let
     go importedTypeWalkFuel;
   owedCopyAt = copyAt replacesVerify;
   # an owed copy, or a stock submodule whose nested options may hold one (`guardedSubmodule`)
-  guardedBelow =
+  # over what a record declares it wraps (`declaredWrapped`), read once by the caller
+  guardedAmong =
     let
       guardedCopyAt = copyAt (x: replacesVerify x || isStockSubmodule x);
-      guardedBelow = t: prelude.any guardedCopyAt (declaredWrapped t);
     in
-    guardedBelow;
-  owedCopyBelow = t: prelude.any owedCopyAt (declaredWrapped t);
+    prelude.any guardedCopyAt;
   # Is `e` a foreign container `homedAt` completes (`completedOver`) or re-homes for an owed copy below it?
   # A gen container asks it of its element ONCE, when it is built, and folds an element so answering
   # through `homedAt` at its position, as the threaded twin homes every element (`modules.mergeDefsThreaded`):
@@ -3070,7 +3132,7 @@ let
     && !(e ? verify || e ? carries || e ? __threadedForeign || isNesting e)
     && statesWrapped e
     && !(canNest e)
-    && guardedBelow e
+    && guardedAmong (declaredWrapped e)
     || isAttrs e && isStockSubmodule e;
   # An element as a foreign fold must read it: an owed copy as the published door carries it, its declared
   # domain published as its `check` (`carriedCopy`), or the same domain (`copyDomain`) over a record the
@@ -4657,7 +4719,7 @@ let
         }
       );
     # a record holding, below it, a door's or `deriveType`'s return (stamp and `verify` present) whose check publishes
-    # an explicitly incoherent mark, and no owed copy (`owedCopyBelow`): `rebuildClosed.declared` is the only writer of
+    # an explicitly incoherent mark, and no owed copy (`owedCopyAt`): `rebuildClosed.declared` is the only writer of
     # an explicit `false` on a stamped return (`root`'s and `top`'s declared marks sit on unstamped records only). Both
     # walks are folds over the declared tree, and a published import's return carries its own verdicts
     # (`rebuildClosed.keep`), so a chain with an import at every level folds each level once rather than once per import
@@ -9619,7 +9681,7 @@ let
     # one of the six stock containers is gen's own container, and a record declaring a gen nesting
     # element that is none of them is refused at construction, since `mkOptionType` is this door.
     #
-    # ★ ONLY WHERE IT MAY NEST (`canNest`) OR HOLDS AN OWED COPY (`owedCopyBelow`), which is what
+    # ★ ONLY WHERE IT MAY NEST (`canNest`) OR HOLDS AN OWED COPY (`owedCopyAt`), which is what
     # re-homing buys: a tree to thread to, or a fold that reads the copy's `verify` (`homedAt`'s own
     # test). A stock container over no nesting element and no owed copy keeps its own fold, and with it
     # any override its author stated, since the stated price of re-homing buys nothing there
@@ -9637,7 +9699,7 @@ let
       !(isNesting t)
       && statesWrapped t
       && importedRehomeAt "mkOptionType" null t != null
-      && (canNest t || owedCopyBelow t)
+      && (canNest t || prelude.any owedCopyAt (declaredWrapped t))
     then
       (
         let
