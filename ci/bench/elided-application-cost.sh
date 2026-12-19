@@ -10,9 +10,10 @@
 #   fn - attrs          > 0                                          — the applications really ran
 #   fn - attrs          <= BOUND                                     — the elided application's cost property
 #
-# BOUND is the reading at the landing (Nix 2.35.6): 7 thunks per function entry. An application whose
-# every formal the evaluation holds binds no slot for the set it would otherwise serve, in either
-# stratum; a let-bound served set in `callM` or `callD` reads 8. `nrThunks` only; no cpu row is read.
+# BOUND is the reading at the landing, alike on Nix 2.36.0, Determinate 3.24.3 and Lix 2.96.0: 7 thunks
+# per function entry. An application whose every formal the evaluation holds binds no slot for the set
+# it would otherwise serve, in either stratum; a let-bound served set in `callM` or `callD` reads 8.
+# `nrThunks` only; no cpu row is read.
 # Exit status is read UNPIPED.
 set -u
 cd "$(dirname "$0")/../.." || exit 99
