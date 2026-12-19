@@ -1121,6 +1121,34 @@ let
         }
       ]).config.a;
     one-eval-sub-one = spiedAt sub [ { x = 2; } ];
+    # nixpkgs' `extendModules` forces no fixpoint: an extension whose base is not read is ONE evaluation,
+    # the extension's (the base is only extended, as nixpkgs' `submoduleWith` docs extend theirs). The
+    # zero-evaluation base is `engine-option-names`' case, a value read without evaluating; the control
+    # reads the base too, and counts both.
+    one-eval-extend-only =
+      (
+        (spied.evalModuleTree { } [
+          {
+            options.a = spied.mkOption {
+              type = st.int;
+              default = 1;
+            };
+          }
+        ]).extendModules
+          { modules = [ { config.a = 7; } ]; }
+      ).config.a;
+    one-eval-extend-control =
+      let
+        base = spied.evalModuleTree { } [
+          {
+            options.a = spied.mkOption {
+              type = st.int;
+              default = 1;
+            };
+          }
+        ];
+      in
+      base.config.a + (base.extendModules { modules = [ { config.a = 7; } ]; }).config.a;
     one-eval-attrs-two = spiedAt (st.attrsOf sub) [
       {
         a.x = 1;
