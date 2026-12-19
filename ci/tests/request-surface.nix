@@ -188,6 +188,63 @@ let
             }).extendModules
               { modules = [ { zz = 1; } ]; }
           ).config.a;
+      # the published `extendModules` of an unpositioned evaluation and a module's own `extendModules`
+      # argument are one extension: the same request read through both, field by field (option names,
+      # values, a stated prefix's locs, `_module.args` and `_module.specialArgs` keys, a carried and an
+      # overridden special argument, an extension of the extension)
+      extPubIsArg =
+        let
+          eb = ev {
+            specialArgs.s = 1;
+            modules = [
+              base
+              (
+                { extendModules, s, ... }:
+                {
+                  options.e = L.mkOption {
+                    type = TY.raw;
+                    default = extendModules;
+                  };
+                  options.sv = opt s;
+                }
+              )
+            ];
+          };
+          req = {
+            specialArgs.k = 2;
+            prefix = [ "q" ];
+            modules = [
+              { a = L.mkForce 7; }
+              ({ k, ... }: { options.z = opt k; })
+            ];
+          };
+          see =
+            x:
+            let
+              y = x.extendModules { modules = [ { l = [ "y" ]; } ]; };
+            in
+            {
+              names = builtins.attrNames x.options;
+              cfg = removeAttrs x.config [
+                "_module"
+                "e"
+              ];
+              locs = map (n: x.options.${n}.loc) [
+                "a"
+                "z"
+              ];
+              args = builtins.attrNames x._module.args;
+              special = builtins.attrNames x._module.specialArgs;
+              again = removeAttrs y.config [
+                "_module"
+                "e"
+              ];
+            };
+        in
+        read {
+          published = see (eb.extendModules req);
+          argument = see (eb.config.e req);
+        };
       # an extension inside a submodule keeps the position's `name`, at its own prefix and at a stated one
       posExtName =
         read
