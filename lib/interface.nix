@@ -1981,7 +1981,17 @@ let
   canNest =
     let
       go =
-        fuel: t:
+        fuel:
+        let
+          # The walk one fuel level down, held once per level for the life of the library instance and shared by
+          # every visit at this fuel, so a visit with a child allocates neither `go (fuel - 1)` nor `fuel - 1`. Its
+          # price is fixed: +1 thunk at canNest's first force and up to +2 per level the walk reaches, the floor of
+          # any shared recursive builder, held as an authorized rise under ADR-0032's bench-rise criterion (ledger
+          # amendment 2026-10-07). Spelling it back as `go (fuel - 1)` at each use moves no answer, so no answer
+          # cell reds, and costs about 2.3M thunks on a large NixOS host; the process plane's counts are its oracle.
+          next = go (fuel - 1);
+        in
+        t:
         if !(isAttrs t) then
           false
         else if t ? nests && t ? mergeDefs.threaded || t ? __threadedForeign then
@@ -2014,7 +2024,7 @@ let
             let
               wrapped = importedWrapped t;
             in
-            wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped)
+            wrapped != [ ] && (fuel <= 0 || prelude.any next wrapped)
           )
         else if
           ((t.getSubModules or null) == null || !(((t.functor or { }).payload or null) ? modules))
@@ -2031,16 +2041,16 @@ let
                     let
                       wrapped = prelude.concatMap (v: if isList v then v else [ v ]) vs;
                     in
-                    wrapped != [ ] && (fuel <= 0 || prelude.any (go (fuel - 1)) wrapped)
+                    wrapped != [ ] && (fuel <= 0 || prelude.any next wrapped)
                   )
                 else
-                  fuel <= 0 || prelude.any (go (fuel - 1)) vs
+                  fuel <= 0 || prelude.any next vs
               )
             else
               throw (import ./carries-text.nix (nameOf t) "carries")
           )
         else if t ? elemType then
-          fuel <= 0 || go (fuel - 1) (statedRoles t).element
+          fuel <= 0 || next (statedRoles t).element
         else
           false;
     in
