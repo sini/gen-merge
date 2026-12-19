@@ -1188,8 +1188,41 @@ let
     then
       throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${t.__meetJoin.verify (head bad).value}"
     else
-      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}', in ${
-        concatStringsSep ", " (map (d: "`${d.file}'") bad)
+      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'${
+        # the three names a membership test makes up for its path: its text is dropped, so this spares the work, and the
+        # values would be as safe to print. An option given one of them loses its values here, never its refusal
+        if
+          loc != [ ] && (head loc == "<definition>" || head loc == "<stock>" || head loc == "<base>")
+          || builtins.catAttrs "priority" bad != [ ]
+        then
+          ", in ${concatStringsSep ", " (map (d: "`${d.file}'") bad)}"
+        else
+          ". Definition values:${
+            # no part of a line makes a thunk, however many definitions there are: a union's membership test pays for a
+            # text it drops
+            builtins.concatStringsSep "" (
+              map (
+                { file, value, ... }:
+                "\n- In `${file}': ${
+                  # only what any reader of the message can carry: one that is not UTF-8 breaks a tool that writes it as JSON.
+                  # The length is asked first, so the match never meets a long string, and by `substring`, since an operand of
+                  # `<=` is a thunk. On these characters `toJSON` escapes `\` and `"` alone
+                  if
+                    builtins.isInt value
+                    || builtins.isBool value
+                    || value == null
+                    ||
+                      builtins.isString value
+                      && builtins.substring 200 1 value == ""
+                      && builtins.match "[ -~]*" value != null
+                  then
+                    builtins.toJSON value
+                  else
+                    "<a ${builtins.typeOf value}>"
+                }"
+              ) bad
+            )
+          }"
       }";
 
   # ── A CHECK A FOREIGN WRAPPER STATED OVER A GEN RECORD ─────────────────────────
