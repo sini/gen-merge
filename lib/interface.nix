@@ -2395,7 +2395,6 @@ let
             null;
     in
     importedRehomeAt;
-  importedRehome = importedRehomeAt null null;
 
   # THE RECOGNITION DOOR: asked through it, `importedRehomeAt` answers its recognition and never
   # judges the payload's offer (`rehomeAgreed`), so it refuses nothing. The type-time mark
@@ -2404,6 +2403,78 @@ let
   # does not recognise is threaded, and is marked. A door rather than a second binding, so
   # re-homing's own call pays nothing for it (`homedAt` asks per position).
   recognitionDoor = "the type-time mark";
+  # IS A RECOGNISED RECORD A CLOSED GRAPH OF PLAIN MEMBERS? Every member reachable from it is either a plain leaf (it
+  # states nothing it wraps or offers, no nesting, no `canNest` bool or marker of its own, no `verify`, and is neither
+  # an option record nor a stock submodule) or a stock container re-homing recognises, judged as re-homing judges it
+  # (`importedRehomeAt`: a payload offering another element than the record states throws, and the walk's `tryEval`
+  # answers not plain). The members are finitely many: a member is identified by its `check` and `merge` closures and
+  # its stated members' (the identity `rehomeAgreed` reads), so a self-referential type (nixpkgs'
+  # `serializableValueWith`) is a finite graph walked once per member. `canNest`'s fuel answers such a type `true` at
+  # exhaustion though no nesting is reachable; this decides it, as the walk decides a finite one. An answer the engine
+  # holds is not read: the structure is, so a record this returned is returned again as it is. Bounded by
+  # `importedTypeWalkFuel` x 2 members; a record past the bound, or one a member's read throws on, is not plain, and is
+  # re-homed as before.
+  plainGraph =
+    let
+      key =
+        x:
+        builtins.intersectAttrs {
+          check = null;
+          merge = null;
+        } x;
+      go =
+        budget: visited: todo:
+        if todo == [ ] then
+          true
+        else
+          let
+            x = builtins.head todo;
+            rest = builtins.tail todo;
+          in
+          if !(isAttrs x) then
+            go budget visited rest
+          else if
+            !(x ? check && x ? merge)
+            || x ? carries
+            || x ? nests
+            || x ? __threadedForeign
+            || x ? canNest
+            || x ? declaresNesting
+            || x ? verify
+            || (x._type or null) == "option"
+          then
+            false
+          else
+            let
+              leaf = !(statesWrapped x);
+              r = if leaf then null else importedRehomeAt null null x;
+              kids =
+                if leaf || r == null then
+                  [ ]
+                else if r ? alternatives then
+                  r.alternatives
+                else
+                  [ r.element ];
+              # the member's identity: its own closures and its stated members' (a `//` copy keeping a record's closures
+              # over another element is another member)
+              k = key x // {
+                kids = map (c: if isAttrs c then key c else c) kids;
+              };
+            in
+            if prelude.any (v: v == k) visited then
+              go budget visited rest
+            else if budget <= 0 then
+              false
+            else if leaf then
+              !(isStockSubmodule x) && go (budget - 1) ([ k ] ++ visited) rest
+            else
+              r != null && go (budget - 1) ([ k ] ++ visited) (kids ++ rest);
+    in
+    t:
+    let
+      o = builtins.tryEval (go (2 * importedTypeWalkFuel) [ ] [ t ]);
+    in
+    o.success && o.value;
 
   # A refusal's opening: the door and the option where the caller named them (R6), as
   # `nestingImportRefusal` opens; bare where it asked the interface directly.
@@ -2417,7 +2488,7 @@ let
   # ── HOMING: WHAT A TYPE BOUND TO A POSITION FOLDS AS ──────────
   # The type itself when it is gen's own — it states `carries`, is a nesting type, or is a checker
   # stating `verify` — and gen's own container when it is one of the six stock foreign containers
-  # (`importedRehome` above) and MAY nest or holds an owed copy (a stock container over no nesting
+  # (`importedRehomeAt` above) and MAY nest or holds an owed copy (a stock container over no nesting
   # element and no owed copy keeps its own fold: re-homing buys a tree to thread to, or a fold that reads
   # the copy's `verify`, and nothing else, *defaulted, reversible*), rebuilt over
   # gen's constructor with its elements homed in turn, lazily,
@@ -2507,78 +2578,83 @@ let
           # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
           if r != null && (canNest t || owedCopyBelow t) then
             (
-              let
-                rebuilt =
-                  if r.container == "either" then
-                    if
-                      (
-                        { alternatives, ... }:
-                        # the module-set clause: coh exempts such a member, so opening the gate for it builds a no-op rebuild
-                        !((elemAt alternatives 0).check.isV2MergeCoherent or false)
-                        && ((elemAt alternatives 0).merge or { }) ? v2
-                        && ((elemAt alternatives 0).getSubModules or null) == null
-                        ||
-                          !((elemAt alternatives 1).check.isV2MergeCoherent or false)
-                          && ((elemAt alternatives 1).merge or { }) ? v2
-                          && ((elemAt alternatives 1).getSubModules or null) == null
-                      )
-                        r
-                    then
-                      # ★ A DEFINITION AN INCOHERENT v2 MEMBER'S CHECK ADMITS, AT A RE-HOMED NIXPKGS `either`, IS REFUSED
-                      # AS NIXPKGS' `either` REFUSES IT (ADR-0039 rule (2), narrow application): pinned nixpkgs coherence
-                      # holds at the stock-host merge.v2 boundary with a gen member participating. One the member's check
-                      # rejects and another member takes is served where nixpkgs refuses it, an open divergence. The member
-                      # is judged by `adHocChecked`, gen's own rule, so one stating a module set keeps that rule's exemption:
-                      # gen folds such a record and no stock-owned merge.v2 refusal path exists for it, which is what the
-                      # exception requires. Those members (a module set, or a container over one, gen's or nixpkgs') are
-                      # HELD served as they are today, not because ADR-0039 b1 licenses them.
-                      let
-                        coh =
-                          x:
-                          if isAttrs x && adHocChecked x && isAttrs (x.mergeDefs or { }) then
-                            x
-                            // {
-                              mergeDefs = (x.mergeDefs or { }) // {
-                                headJudge = l: _: adHocFold x l [ ];
-                              };
-                            }
-                          else
-                            x;
-                      in
-                      constructors.either (coh (homedAt door loc (elemAt r.alternatives 0))) (
-                        coh (homedAt door loc (elemAt r.alternatives 1))
-                      )
+              # a closed graph of plain members: returned as it is, as a finite plain container is (`plainGraph`). A
+              # plain graph holds no owed copy (`verify` is not plain), so it entered this arm on `canNest`'s `true`
+              if plainGraph t then
+                t // { importedTypeWalkFuel = { }; }
+              else
+                let
+                  rebuilt =
+                    if r.container == "either" then
+                      if
+                        (
+                          { alternatives, ... }:
+                          # the module-set clause: coh exempts such a member, so opening the gate for it builds a no-op rebuild
+                          !((elemAt alternatives 0).check.isV2MergeCoherent or false)
+                          && ((elemAt alternatives 0).merge or { }) ? v2
+                          && ((elemAt alternatives 0).getSubModules or null) == null
+                          ||
+                            !((elemAt alternatives 1).check.isV2MergeCoherent or false)
+                            && ((elemAt alternatives 1).merge or { }) ? v2
+                            && ((elemAt alternatives 1).getSubModules or null) == null
+                        )
+                          r
+                      then
+                        # ★ A DEFINITION AN INCOHERENT v2 MEMBER'S CHECK ADMITS, AT A RE-HOMED NIXPKGS `either`, IS REFUSED
+                        # AS NIXPKGS' `either` REFUSES IT (ADR-0039 rule (2), narrow application): pinned nixpkgs coherence
+                        # holds at the stock-host merge.v2 boundary with a gen member participating. One the member's check
+                        # rejects and another member takes is served where nixpkgs refuses it, an open divergence. The member
+                        # is judged by `adHocChecked`, gen's own rule, so one stating a module set keeps that rule's exemption:
+                        # gen folds such a record and no stock-owned merge.v2 refusal path exists for it, which is what the
+                        # exception requires. Those members (a module set, or a container over one, gen's or nixpkgs') are
+                        # HELD served as they are today, not because ADR-0039 b1 licenses them.
+                        let
+                          coh =
+                            x:
+                            if isAttrs x && adHocChecked x && isAttrs (x.mergeDefs or { }) then
+                              x
+                              // {
+                                mergeDefs = (x.mergeDefs or { }) // {
+                                  headJudge = l: _: adHocFold x l [ ];
+                                };
+                              }
+                            else
+                              x;
+                        in
+                        constructors.either (coh (homedAt door loc (elemAt r.alternatives 0))) (
+                          coh (homedAt door loc (elemAt r.alternatives 1))
+                        )
+                      else
+                        constructors.either (homedAt door loc (elemAt r.alternatives 0)) (
+                          homedAt door loc (elemAt r.alternatives 1)
+                        )
                     else
-                      constructors.either (homedAt door loc (elemAt r.alternatives 0)) (
-                        homedAt door loc (elemAt r.alternatives 1)
-                      )
-                  else
-                    constructors.${r.container} (homedAt door loc r.element);
-              in
-              # ★ THE RECORD'S OWN `check` RIDES ON THE REBUILD: a functor rebuilds
-              # the container and its element, and a refinement `{ x : F e | p x }` is not part of the
-              # functor, so `addCheck` over a stock container is rebuilt away unless carried. A foreign
-              # record has no witness, so a rewritten check cannot be told from the stock one; the
-              # record's check is carried on every re-home, and gen's own fold applies it as a
-              # rewritten check (`checkedFold`). One that reaches the nested tree reads the tree's
-              # `check`, its module-value domain.
-              # Stated where a fold asks it too: nixpkgs' fold reads `merge.v2`'s `headError`, never `check`, so the
-              # check rides there as nixpkgs' `addCheck` places it, after the rebuild's own (`verifiedMerge.lifted`).
-              # It is one lazy binding in the one update: gen's fold never asks `merge.v2`, so it pays that binding alone.
-              # The rebuild is v2 where the declared record may not be (a `//` override of its `merge`), and v2-ness is
-              # the declared record's: a check carried from a record that is not v2 is no ad-hoc override, so it is
-              # marked coherent, as nixpkgs' protocol reads it there (`adHocChecked`). The mark is read first, so a
-              # record already marked never forces its `merge`
-              rebuilt
-              // {
-                check =
-                  if t.check.isV2MergeCoherent or false || isV2 t then
-                    t.check
-                  else
-                    witnessRecord t.check // { isV2MergeCoherent = true; };
-                merge =
-                  if isV2 rebuilt then rebuildClosed.verifiedMerge.lifted t.check rebuilt.merge else rebuilt.merge;
-              }
+                      constructors.${r.container} (homedAt door loc r.element);
+                in
+                # ★ THE RECORD'S OWN `check` RIDES ON THE REBUILD: a functor rebuilds
+                # the container and its element, and a refinement `{ x : F e | p x }` is not part of the
+                # functor, so `addCheck` over a stock container is rebuilt away unless carried. A foreign
+                # record has no witness, so a rewritten check cannot be told from the stock one; the
+                # record's check is carried on every re-home, and gen's own fold applies it as a
+                # rewritten check (`checkedFold`). One that reaches the nested tree reads the tree's
+                # `check`, its module-value domain.
+                # Stated where a fold asks it too: nixpkgs' fold reads `merge.v2`'s `headError`, never `check`, so the
+                # check rides there as nixpkgs' `addCheck` places it, after the rebuild's own (`verifiedMerge.lifted`).
+                # It is one lazy binding in the one update: gen's fold never asks `merge.v2`, so it pays that binding alone.
+                # The rebuild is v2 where the declared record may not be (a `//` override of its `merge`), and v2-ness is
+                # the declared record's: a check carried from a record that is not v2 is no ad-hoc override, so it is
+                # marked coherent, as nixpkgs' protocol reads it there (`adHocChecked`). The mark is read first, so a
+                # record already marked never forces its `merge`
+                rebuilt
+                // {
+                  check =
+                    if t.check.isV2MergeCoherent or false || isV2 t then
+                      t.check
+                    else
+                      witnessRecord t.check // { isV2MergeCoherent = true; };
+                  merge =
+                    if isV2 rebuilt then rebuildClosed.verifiedMerge.lifted t.check rebuilt.merge else rebuilt.merge;
+                }
             )
           else if declaresNestingAt door loc t then
             threadedForeign door loc t
@@ -10626,7 +10702,7 @@ in
     importType0
     restamp
     importedAdmits
-    importedRehome
+    importedRehomeAt
     isNesting
     forwardsModuleSet
     joinInStatedRelation

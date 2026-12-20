@@ -896,7 +896,7 @@ in
           r =
             ty:
             let
-              x = interface.importedRehome ty;
+              x = interface.importedRehomeAt null null ty;
             in
             if x == null then
               null
@@ -921,9 +921,9 @@ in
           );
           # nixpkgs folds `oneOf` LEFT, so the nested `either` is the first member.
           oneOfNested =
-            (interface.importedRehome (
+            (interface.importedRehomeAt null null (
               builtins.elemAt
-                (interface.importedRehome (
+                (interface.importedRehomeAt null null (
                   np.oneOf [
                     np.str
                     np.int
@@ -944,21 +944,21 @@ in
       };
     };
     test-the-element-is-carried = {
-      expr = (interface.importedRehome (np.attrsOf np.int)).element.name;
+      expr = (interface.importedRehomeAt null null (np.attrsOf np.int)).element.name;
       expected = "int";
     };
     test-others-are-not = {
       expr = {
-        placeholder = interface.importedRehome (
+        placeholder = interface.importedRehomeAt null null (
           np.attrsWith {
             elemType = np.str;
             placeholder = "host";
           }
         );
-        uniq = interface.importedRehome (np.uniq np.str);
-        submodule = interface.importedRehome (np.submodule { });
-        gen = interface.importedRehome (t.attrsOf t.str);
-        tree = interface.importedRehome tree;
+        uniq = interface.importedRehomeAt null null (np.uniq np.str);
+        submodule = interface.importedRehomeAt null null (np.submodule { });
+        gen = interface.importedRehomeAt null null (t.attrsOf t.str);
+        tree = interface.importedRehomeAt null null tree;
       };
       expected = {
         placeholder = null;
