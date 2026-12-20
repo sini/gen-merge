@@ -811,6 +811,33 @@ in
           freeform = crossed (t.submodule { freeformType = t.attrsOf t.str; });
           attrTag = crossed (t.attrTag { a = nixpkgsLib.mkOption { type = t.str; }; });
           attrTagElemType = crossed (t.attrTag { elemType = nixpkgsLib.mkOption { type = t.str; }; });
+          attrTagLeftRight = crossed (
+            t.attrTag {
+              left = nixpkgsLib.mkOption { type = t.str; };
+              right = nixpkgsLib.mkOption { type = t.int; };
+            }
+          );
+          # one member an option record: the pair states no role, whichever side the option holds
+          leftOption = crossed (
+            nixpkgsLib.mkOptionType {
+              name = "loom";
+              check = _: true;
+              nestedTypes = {
+                left = nixpkgsLib.mkOption { type = t.str; };
+                right = t.int;
+              };
+            }
+          );
+          rightOption = crossed (
+            nixpkgsLib.mkOptionType {
+              name = "loom";
+              check = _: true;
+              nestedTypes = {
+                left = t.str;
+                right = nixpkgsLib.mkOption { type = t.int; };
+              };
+            }
+          );
           authored = crossed (
             nixpkgsLib.mkOptionType {
               name = "loom";
@@ -850,6 +877,30 @@ in
           };
           attrTagElemType = {
             nestedTypes = [ "elemType" ];
+            verbatim = true;
+            carries = [ ];
+          };
+          attrTagLeftRight = {
+            nestedTypes = [
+              "left"
+              "right"
+            ];
+            verbatim = true;
+            carries = [ ];
+          };
+          leftOption = {
+            nestedTypes = [
+              "left"
+              "right"
+            ];
+            verbatim = true;
+            carries = [ ];
+          };
+          rightOption = {
+            nestedTypes = [
+              "left"
+              "right"
+            ];
             verbatim = true;
             carries = [ ];
           };

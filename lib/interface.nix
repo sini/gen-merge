@@ -975,13 +975,19 @@ let
 
   v2Fold =
     t: loc: defs:
-    let
-      r = v2Result (t.merge.v2 { inherit loc defs; });
-    in
-    if r.headError != null then
-      throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. TypeError: ${r.headError.message}"
-    else
-      r.value;
+    # the answer destructured by v2Result's closed pattern, applied here so no slot holds it
+    (
+      {
+        headError,
+        value,
+        valueMeta,
+      }:
+      if headError != null then
+        throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. TypeError: ${headError.message}"
+      else
+        value
+    )
+      (t.merge.v2 { inherit loc defs; });
 
   # nixpkgs' v2-merge metadata for an option of type `t` over its final definitions `defs`, as nixpkgs'
   # `mergeDefinitions` builds it (`checkedAndMerged.valueMeta`): a v2 merge's own `valueMeta` with the type
@@ -2283,19 +2289,19 @@ let
             + " in a carrying spelling and offers a different one to merge on in its functor payload's "
             + "`elemType'; it would carry one type and merge on another, so no reading of it is the type it "
             + "states. State the same type in both";
+          slots =
+            x:
+            builtins.intersectAttrs {
+              check = null;
+              merge = null;
+            } x;
+          same = a: b: isAttrs a && isAttrs b && (slots a == slots b);
           rehomeAgreed =
             door: loc: t: r:
             if door == recognitionDoor then
               r
             else
               let
-                slots =
-                  x:
-                  builtins.intersectAttrs {
-                    check = null;
-                    merge = null;
-                  } x;
-                same = a: b: isAttrs a && isAttrs b && (slots a == slots b);
                 offered = t.functor.payload.elemType;
               in
               if
@@ -2367,10 +2373,12 @@ let
               && !(isV2 (t.substSubModules t.getSubModules))
             )
           then
-            rehomeAgreed door loc t {
-              container = if payload.lazy then "lazyAttrsOf" else "attrsOf";
-              inherit (roles) element;
-            }
+            rehomeAgreed door loc t (
+              roles
+              // {
+                container = if payload.lazy then "lazyAttrsOf" else "attrsOf";
+              }
+            )
           else if
             (name == "listOf" || name == "nullOr")
             && keys == [ "elemType" ]
@@ -2382,15 +2390,9 @@ let
               && !(isV2 (t.substSubModules t.getSubModules))
             )
           then
-            rehomeAgreed door loc t {
-              container = name;
-              inherit (roles) element;
-            }
+            rehomeAgreed door loc t (roles // { container = name; })
           else if name == "either" && keys == [ "elemType" ] && roles ? alternatives then
-            rehomeAgreed door loc t {
-              container = "either";
-              inherit (roles) alternatives;
-            }
+            rehomeAgreed door loc t (roles // { container = "either"; })
           else
             null;
     in
@@ -7140,23 +7142,34 @@ let
   # `keys` are the `nestedTypes` keys the reading consumed as a role. Every other key the record
   # states (`freeformType`, `coercedType`/`finalType`, an `attrTag`'s tags, an author's own) names no
   # gen role and crosses VERBATIM (`unroledNested`, re-published by `exportType`).
+  # An option record is tested in place at each role key: a local closure for the test would be allocated on every
+  # read. `spelled` is bound once, so the answer's `keys` is no list built per read.
   readRoles =
+    let
+      spelled = [ "elemType" ];
+    in
     t:
     let
       nested = if evaluatesOwnRoles t then { } else t.nestedTypes or { };
-      isOption = v: isAttrs v && (v._type or null) == "option";
     in
-    if nested ? elemType && !(isOption nested.elemType) then
+    if
+      nested ? elemType && !(isAttrs nested.elemType && (nested.elemType._type or null) == "option")
+    then
       {
         roles.element = nested.elemType;
-        keys = [ "elemType" ];
+        keys = spelled;
       }
     else if t ? elemType then
       {
         roles.element = t.elemType;
         keys = [ ];
       }
-    else if nested ? left && nested ? right && !(isOption nested.left) && !(isOption nested.right) then
+    else if
+      nested ? left
+      && nested ? right
+      && !(isAttrs nested.left && (nested.left._type or null) == "option")
+      && !(isAttrs nested.right && (nested.right._type or null) == "option")
+    then
       {
         roles.alternatives = [
           nested.left

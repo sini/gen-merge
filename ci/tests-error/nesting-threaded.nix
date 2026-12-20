@@ -939,6 +939,28 @@ in
           msg = disagrees "either" "members";
         };
       };
+      # The same refusal from each of the other recognised containers, named as it names itself.
+      test-an-attrsOf-whose-two-elements-disagree-is-refused-at-the-engine = {
+        expr = opt (np.attrsOf np.str // { nestedTypes.elemType = np.int; }) { a = "a"; };
+        expectedError = {
+          type = "ThrownError";
+          msg = disagrees "attrsOf" "element";
+        };
+      };
+      test-a-lazyAttrsOf-whose-two-elements-disagree-is-refused-at-the-engine = {
+        expr = opt (np.lazyAttrsOf np.str // { nestedTypes.elemType = np.int; }) { a = "a"; };
+        expectedError = {
+          type = "ThrownError";
+          msg = disagrees "lazyAttrsOf" "element";
+        };
+      };
+      test-a-nullOr-whose-two-elements-disagree-is-refused-at-the-engine = {
+        expr = opt (np.nullOr np.str // { nestedTypes.elemType = np.int; }) "a";
+        expectedError = {
+          type = "ThrownError";
+          msg = disagrees "nullOr" "element";
+        };
+      };
       # A tree is compared as every type is, and a disagreement over it is this refusal: a tree
       # stated over another element offered, and two trees constructed apart.
       test-a-container-stating-a-tree-and-offering-another-element-is-refused-at-the-engine = {
