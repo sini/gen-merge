@@ -3023,10 +3023,16 @@ let
   hasTopFreeform = e: e.content ? freeformType;
   moduleFreeformEntries =
     p:
-    optional (p.attrs ? _module && (pushDownProperties p.attrs._module) ? freeformType) {
-      inherit (p) _file;
-      type = (pushDownProperties p.attrs._module).freeformType;
-    };
+    # An inline `if`, not `optional`: this runs per module entry, and the curried call costs two thunks each.
+    if p.attrs ? _module && (pushDownProperties p.attrs._module) ? freeformType then
+      [
+        {
+          inherit (p) _file;
+          type = (pushDownProperties p.attrs._module).freeformType;
+        }
+      ]
+    else
+      [ ];
   # The resolved freeform type (the body's `freeform` states the rule it follows).
   resolvedFreeform =
     freeformDeclared:

@@ -228,6 +228,50 @@ in
       x = "s";
     };
   };
+  # Every arm of the per-entry freeform collection and the per-key leaf test at once: a module whose
+  # `_module` carries a freeformType, one whose `_module` carries none, and one with no `_module`; a
+  # declared leaf, a declared group, and a freeform key. Without the freeform module the key is refused.
+  flake.tests.freeform.test-freeform-entries-and-leaf-test-arms =
+    let
+      decls = {
+        _file = "D";
+        options.o = mkOption {
+          type = t.str;
+          default = "o";
+        };
+        options.g.h = mkOption {
+          type = t.int;
+          default = 1;
+        };
+      };
+      noFreeform = {
+        _file = "N";
+        _module.args.unused = 0;
+      };
+      ff = {
+        _file = "F";
+        _module.freeformType = t.attrsOf t.str;
+      };
+      modules = [
+        decls
+        noFreeform
+        ffUseX
+      ];
+    in
+    {
+      expr = {
+        withFreeform = cfg { modules = modules ++ [ ff ]; };
+        withoutFreeform = (builtins.tryEval (builtins.deepSeq (cfg { inherit modules; }) null)).success;
+      };
+      expected = {
+        withFreeform = {
+          o = "o";
+          g.h = 1;
+          x = "s";
+        };
+        withoutFreeform = false;
+      };
+    };
   flake.tests.freeform.test-mergeOneOption = {
     expr = genMerge.mergeOneOption [ "x" ] [ { value = "solo"; } ];
     expected = "solo";
