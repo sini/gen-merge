@@ -1982,7 +1982,12 @@ let
   #     attrset there is refused by name. A type stating one of the two is read as the engine's own, where the base
   #     lib ignored the field: a forged answer is trusted, accepted under "errors, not forgery" for a name no author
   #     surface states.
-  canNest =
+  #
+  # `canNestWith` is the walk with its reading of a stated bool supplied: `canNest` reads it as written, and `homedAt`'s
+  # hold reads it as a throw (`statedUnread`), so a walk that meets one fails and the rebuild holds nothing.
+  canNest = canNestWith (t: t.canNest);
+  canNestWith =
+    stated:
     let
       go =
         fuel:
@@ -2002,7 +2007,7 @@ let
           true
         # a `canNest` a record states (above): `postFold`'s stamp, or an author's bool, read as written
         else if t ? canNest then
-          t.canNest
+          stated t
         # AN ANSWER THE ENGINE HOLDS, on a record `homedAt` returned as it is and under a name of the engine's own
         # (`importedTypeWalkFuel`: the fuel this walk needs there), so a `canNest` a type states is read as before
         # and never as this: `{ }` for `true`, `{ fuel = h; }` for `false` at height `h`. The walk is monotone in its
@@ -2513,6 +2518,8 @@ let
         )
         && (e._type or null) != "option"
         && !(isStockSubmodule e);
+      # `canNest`'s walk with a stated bool read as a throw, for the hold on a re-homed record (`homedAt`)
+      statedUnread = canNestWith (_: throw "gen-merge: a stated `canNest' bool, read by the hold's walk");
       homedAt =
         door: loc: t:
         if !(isAttrs t) || t ? verify || t ? carries || t ? __threadedForeign || isNesting t then
@@ -2524,6 +2531,11 @@ let
             r = importedRehomeAt door loc t;
             # what `t` declares it wraps, read once and shared by every walk below that starts at `t`
             wrapped = declaredWrapped t;
+            # `canNest`'s walk with a stated bool read as a throw (`statedUnread`): it reads what `canNest t` reads, in
+            # its order, up to the first stated bool. Where it answers, that is `canNest t`'s answer, and no stated bool
+            # stands behind it; where it throws (a stated bool, or a refusal of the walk's own), `canNest t` is asked,
+            # and raises any refusal as before. Forced only where `r` is a recognised container
+            unstated = builtins.tryEval (statedUnread t);
           in
           # ★ A WRAPPER OVER PLAIN LEAVES IS RETURNED AS IT IS, decided in one presence pass over what it declares it
           # wraps: every walk below ends at each child answering `false` (`plainLeaf`), so each arm returns `t`. A record
@@ -2561,9 +2573,19 @@ let
             t
           # an element below may owe a verify the foreign fold cannot read (`owedCopyAt`), asked only of a record
           # `canNest` walked to its end
-          else if r != null && (canNest t || prelude.any owedCopyAt wrapped) then
+          else if
+            r != null
+            && ((if unstated.success then unstated.value else canNest t) || prelude.any owedCopyAt wrapped)
+          then
             (
               let
+                check =
+                  if t.check.isV2MergeCoherent or false || isV2 t then
+                    t.check
+                  else
+                    witnessRecord t.check // { isV2MergeCoherent = true; };
+                merge =
+                  if isV2 rebuilt then rebuildClosed.verifiedMerge.lifted t.check rebuilt.merge else rebuilt.merge;
                 rebuilt =
                   if r.container == "either" then
                     if
@@ -2624,17 +2646,28 @@ let
               # The rebuild is v2 where the declared record may not be (a `//` override of its `merge`), and v2-ness is
               # the declared record's: a check carried from a record that is not v2 is no ad-hoc override, so it is
               # marked coherent, as nixpkgs' protocol reads it there (`adHocChecked`). The mark is read first, so a
-              # record already marked never forces its `merge`
+              # record already marked never forces its `merge`.
+              # ★ A RECORD RE-HOMED FOR `canNest`'s `true` HOLDS THAT ANSWER (`importedTypeWalkFuel = { }`), so a walk over
+              # the rebuild answers at once and homes none of its elements to ask; over a self-referential type (nixpkgs'
+              # `pkgs.formats` value types) that walk otherwise homes element after element to its exhaustion, at every
+              # level a fold re-homes. The rebuild preserves the answer: an element that nests is returned as it is or
+              # threaded, a re-homed one answers as its foreign record did, and a record returned as it is holds the
+              # walk's own answer or none, so the walk over the rebuild answers `true` wherever the walk over `t` did.
+              # Except where that walk read a bool a record states (`canNest`, read as written), at `t` or below it: the
+              # rebuild drops the bool, so such a record holds nothing and is walked, as the base lib walks it. The test
+              # is `unstated`, the walk with a stated bool read as a throw, which answered the arm's `canNest t` where it
+              # met none; a `false` (re-homed for an owed copy below alone) holds nothing either
+              # (`ci/tests/cannest-rehomed.nix`)
               rebuilt
-              // {
-                check =
-                  if t.check.isV2MergeCoherent or false || isV2 t then
-                    t.check
-                  else
-                    witnessRecord t.check // { isV2MergeCoherent = true; };
-                merge =
-                  if isV2 rebuilt then rebuildClosed.verifiedMerge.lifted t.check rebuilt.merge else rebuilt.merge;
-              }
+              // (
+                if unstated.success && unstated.value then
+                  {
+                    inherit check merge;
+                    importedTypeWalkFuel = { };
+                  }
+                else
+                  { inherit check merge; }
+              )
             )
           else if declaresNestingAt door loc t then
             threadedForeign door loc t

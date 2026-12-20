@@ -736,7 +736,7 @@ in
       };
     # THE HEIGHT FOLD meets no held `true`: it runs only on a record the walk answered `false` at the whole fuel, and a
     # held `true` anywhere the walk reaches answers `true`. A held `true` below recognised containers makes them may-nest
-    # (re-homed, holding no height), at every depth where the walk reaches it; below the walk's reach it is never
+    # (re-homed, holding `true` and no height), at every depth where the walk reaches it; below the walk's reach it is never
     # walked. A held `false` below a held `false` is folded: the parent's height is the child's plus its own levels
     test-the-height-fold-meets-no-held-true-child =
       let
@@ -776,7 +776,7 @@ in
           trueChild =
             map
               (_: {
-                held = "none";
+                held = { };
                 answer = true;
                 uncached = true;
               })
@@ -816,7 +816,8 @@ in
         };
       };
     # which records hold an answer, and which: the height of a recognised container whose element is not a leaf;
-    # nothing for one over leaves, for an unrecognised `false`, or for a record re-homed, threaded or gen's own
+    # nothing for one over leaves, for an unrecognised `false`, or for a record threaded or gen's own; `true` for a
+    # record re-homed for `canNest`'s `true` (`ci/tests/cannest-rehomed.nix`)
     test-which-records-hold-an-answer = {
       expr = builtins.mapAttrs (
         _: s:
@@ -835,7 +836,7 @@ in
         npNullOr = 2;
         npCoercedTo = "none";
         npFunctionTo = "none";
-        jsonSettings = "none";
+        jsonSettings = "true";
         optedOut = "true";
         genAttrsOfStr = "none";
         genAttrsOfSubmodule = "none";
