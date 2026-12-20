@@ -41,6 +41,7 @@
     ./tests-error/nesting-declaration-and-placement.nix
     ./tests-error/nesting-keys-and-closure.nix
     ./tests-error/nesting-threaded.nix
+    ./tests-error/plain-graph.nix
     ./tests-error/refusal-messages.nix
     ./tests-error/staged-nested-pending.nix
     ./tests-error/staged-nested-witness.nix
