@@ -306,10 +306,12 @@ in
           statedTrue = asIs;
         };
     };
-    # THE PUBLIC-TYPE WITNESS: an evaluated option's `type`, and what it states it wraps, is the declared record and holds
-    # no answer, where `homedAt`'s own output over the same declaration does (the positive control: the mark exists and
-    # this predicate sees it). The import door's rebuild is the one public record holding it (below, disclosed).
-    # Idempotence is a property of unchanged, engine-internal records
+    # THE PUBLIC-TYPE ABSENCE: no record a public accessor reaches holds the answer. An evaluated option's `type`, and what
+    # it states it wraps, is the declared record; the import door (`mkOptionType` over a stock container it re-homes)
+    # writes no answer on its path, so neither its rebuild nor any record below it holds one, swept through `nestedTypes`,
+    # `carries` and `functor.payload` to `depth`. The positive controls: `homedAt`'s own output over the same declarations
+    # holds it (`homed`), and the same sweep over it counts it (`sweepSeesHomed`). Red: with the door writing the answer,
+    # `door.*.holds` and the sweep's counts read non-zero
     test-which-public-types-hold-the-mark =
       let
         decl = {
@@ -324,6 +326,30 @@ in
           { options = builtins.mapAttrs (_: ty: gm.mkOption { type = ty; }) decl; }
         ];
         holds = x: builtins.isAttrs x && x ? importedTypeWalkFuel;
+        depth = 4;
+        below =
+          g:
+          builtins.attrValues (g.nestedTypes or { })
+          ++ (
+            if builtins.isAttrs (g.carries or null) then
+              (if g.carries ? element then [ g.carries.element ] else [ ]) ++ (g.carries.alternatives or [ ])
+            else
+              [ ]
+          )
+          ++ (
+            if builtins.isAttrs ((g.functor or { }).payload or null) then
+              [ (g.functor.payload.elemType or null) ]
+            else
+              [ ]
+          );
+        # the records holding the answer within `n` steps of `g`
+        marked =
+          n: g:
+          if !(builtins.isAttrs g) then
+            0
+          else
+            (if holds g then 1 else 0)
+            + (if n == 0 then 0 else builtins.foldl' (k: e: k + marked (n - 1) e) 0 (below g));
         importable = {
           inherit json;
           attrsOfSubmodule = np.attrsOf sub;
@@ -336,9 +362,7 @@ in
             optionElement = holds (ev.options.${n}.type.nestedTypes.elemType or null);
             homed = holds (homed ty);
           }) decl;
-          # DISCLOSED: the import door (`mkOptionType` over a stock container it re-homes) returns its rebuild, which
-          # holds the hold's answer, as may its rebuilt elements; each states `carries`, so homing returns it as it is with
-          # or without the field (M1 adds nothing there), and the answer is read only by `canNest`
+          sweepSeesHomed = marked depth (homed json) > 0;
           door = builtins.mapAttrs (
             _: ty:
             let
@@ -346,7 +370,7 @@ in
             in
             {
               holds = holds d;
-              elementHolds = holds (d.nestedTypes.elemType or null);
+              marked = marked depth d;
               carries = d ? carries && (d.nestedTypes.elemType or { }) ? carries;
             }
           ) importable;
@@ -357,18 +381,12 @@ in
             optionElement = false;
             homed = true;
           }) decl;
-          door = {
-            json = {
-              holds = true;
-              elementHolds = true;
-              carries = true;
-            };
-            attrsOfSubmodule = {
-              holds = true;
-              elementHolds = false;
-              carries = true;
-            };
-          };
+          sweepSeesHomed = true;
+          door = builtins.mapAttrs (_: _: {
+            holds = false;
+            marked = 0;
+            carries = true;
+          }) importable;
         };
       };
     test-folded-as-homed-folds-the-same = {

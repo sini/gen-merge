@@ -2528,8 +2528,8 @@ let
         # output (no other code writes it), and homing is idempotent there: it passed every test below, which read the
         # type alone (`ci/tests/homed-idempotent.nix`); a record stating another shape is walked, and `canNest` refuses it
         # by name, as before. Idempotence holds for an UNCHANGED, engine-internal record: no public accessor hands one out
-        # (an option's `type` is the declared record), and a `//` copy that rewrites its payload keeps the field and is
-        # returned as it is, as a `//` copy of a re-homed record (`carries`) is
+        # (an option's `type` is the declared record, and the import door writes none: `hold`), and a `//` copy that
+        # rewrites its payload keeps the field and is returned as it is, as a `//` copy of a re-homed record (`carries`) is
         if
           !(isAttrs t)
           || t ? verify
@@ -2551,6 +2551,11 @@ let
             # stands behind it; where it throws (a stated bool, or a refusal of the walk's own), `canNest t` is asked,
             # and raises any refusal as before. Forced only where `r` is a recognised container
             unstated = builtins.tryEval (statedUnread t);
+            # ★ THE PUBLIC DOOR WRITES NO HELD ANSWER: what `importType` re-homes (`mkOptionType`, the only caller passing
+            # that door) is handed out, its rebuilt elements with it, so no record on that path holds
+            # `importedTypeWalkFuel`; it is walked where a walk meets it, as a record without the field is. Answers are
+            # unchanged: the field only spares a walk (`ci/tests/homed-idempotent.nix`)
+            hold = door != "mkOptionType";
           in
           # ★ A WRAPPER OVER PLAIN LEAVES IS RETURNED AS IT IS, decided in one presence pass over what it declares it
           # wraps: every walk below ends at each child answering `false` (`plainLeaf`), so each arm returns `t`. A record
@@ -2590,7 +2595,9 @@ let
           # `canNest` walked to its end
           else if
             r != null
-            && ((if unstated.success then unstated.value else canNest t) || prelude.any owedCopyAt wrapped)
+            && (
+              (if hold && unstated.success then unstated.value else canNest t) || prelude.any owedCopyAt wrapped
+            )
           then
             (
               let
@@ -2675,7 +2682,7 @@ let
               # (`ci/tests/cannest-rehomed.nix`)
               rebuilt
               // (
-                if unstated.success && unstated.value then
+                if hold && unstated.success && unstated.value then
                   {
                     inherit check merge;
                     importedTypeWalkFuel = { };
@@ -2697,7 +2704,7 @@ let
           # A `false` is held as its height, the fuel its walk needs (`canNest`), unforced until a walk meets it below
           # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
           else if r == null && canNest t then
-            t // { importedTypeWalkFuel = { }; }
+            if hold then t // { importedTypeWalkFuel = { }; } else t
           else if
             (
               if r == null then
@@ -2709,6 +2716,7 @@ let
             completedOver door loc t
           else if
             r == null
+            || !hold
             || !(prelude.any (
               e: isAttrs e && !(e ? canNest) && (e ? importedTypeWalkFuel || declaredWrapped e != [ ])
             ) wrapped)
