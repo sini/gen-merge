@@ -1755,7 +1755,8 @@ let
         under = builtins.zipAttrsWith (_: node) (
           map (
             x:
-            if isAttrs x.o && !(isOptLeaf x.o) then
+            # isOptLeaf inlined past the `isAttrs` already read: its argument would be a thunk per entry
+            if isAttrs x.o && (x.o._type or null) != "option" then
               mapAttrs (_: o: {
                 inherit (x) e;
                 inherit o;
@@ -2209,19 +2210,25 @@ let
       let
         entries = byModule.${toString i} or [ ];
       in
-      optional (entries != [ ]) (
-        if withIndex then
-          {
-            file = (head entries).file;
-            value = buildModuleUnmatched entries;
-            modIndex = i;
-          }
-        else
-          {
-            file = (head entries).file;
-            value = buildModuleUnmatched entries;
-          }
-      )
+      # An inline `if`, not `optional`: this runs per module, and the curried call costs two thunks each.
+      if entries != [ ] then
+        [
+          (
+            if withIndex then
+              {
+                file = (head entries).file;
+                value = buildModuleUnmatched entries;
+                modIndex = i;
+              }
+            else
+              {
+                file = (head entries).file;
+                value = buildModuleUnmatched entries;
+              }
+          )
+        ]
+      else
+        [ ]
     ) (prelude.genList (i: i) moduleCount);
 
   # ── module classification: the reference's `unifyModuleSyntax`, key list for key list ─────────
@@ -9799,7 +9806,11 @@ let
                 # leaf's merged record (whose type merge may refuse) is forced only by the read that reaches
                 # it, as nixpkgs' `mergeOptionDecls` is. A key the spine does not hold (the engine's own
                 # `_module` keys) is decided off the merged tree.
-                if isOptLeaf ((if loc == [ ] then spine.options or { } else spine).${k} or opts.${k}) then
+                # isOptLeaf inlined, per key: its argument would be a thunk, and so would `isAttrs`'s. A
+                # non-attrset's `._type or null` is null on every evaluator (`test-leaf-test-on-non-attrsets`).
+                if
+                  ((if loc == [ ] then spine.options or { } else spine).${k} or opts.${k})._type or null == "option"
+                then
                   # A root `_module` leaf never splices: prev's returned `config` is `_module`-free. `lk` and
                   # `abs` are bound on the warm path only, where the decision and the splice share them; a
                   # cold merge binds nothing per key (nixpkgs b59a585).

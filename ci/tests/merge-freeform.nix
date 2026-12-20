@@ -272,6 +272,55 @@ in
         withoutFreeform = false;
       };
     };
+  # `declaredPairs` spells the leaf test without `isAttrs`, on the evaluator's rule that selecting from a
+  # non-attrset with `or` yields the default. This pins that rule on every evaluator the suite runs under:
+  # each non-attrset reads as no leaf, the option tag as a leaf, and a throwing value still throws.
+  flake.tests.leaf-test.test-leaf-test-on-non-attrsets =
+    let
+      leaf = v: v._type or null == "option";
+    in
+    {
+      expr = {
+        nonAttrsets = map leaf [
+          1
+          1.5
+          "option"
+          null
+          true
+          [ { _type = "option"; } ]
+          (x: x)
+          builtins.add
+          ./.
+        ];
+        tagged = map leaf [
+          { _type = "option"; }
+          { _type = "if"; }
+          { _type = null; }
+          { }
+        ];
+        throws = (builtins.tryEval (leaf (throw "leaf"))).success;
+      };
+      expected = {
+        nonAttrsets = [
+          false
+          false
+          false
+          false
+          false
+          false
+          false
+          false
+          false
+        ];
+        tagged = [
+          true
+          false
+          false
+          false
+        ];
+        throws = false;
+      };
+    };
   flake.tests.freeform.test-mergeOneOption = {
     expr = genMerge.mergeOneOption [ "x" ] [ { value = "solo"; } ];
     expected = "solo";
