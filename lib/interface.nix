@@ -2522,7 +2522,18 @@ let
       statedUnread = canNestWith (_: throw "gen-merge: a stated `canNest' bool, read by the hold's walk");
       homedAt =
         door: loc: t:
-        if !(isAttrs t) || t ? verify || t ? carries || t ? __threadedForeign || isNesting t then
+        # a record holding `importedTypeWalkFuel` in a shape the engine writes (`{ }` or `{ fuel = h; }`) is homedAt's own
+        # output (no other code writes it), and homing is idempotent there: it passed every test below, which read the
+        # type alone (`ci/tests/homed-idempotent.nix`); a record stating another shape is walked, and `canNest` refuses it
+        # by name, as before
+        if
+          !(isAttrs t)
+          || t ? verify
+          || t ? carries
+          || t ? __threadedForeign
+          || t ? importedTypeWalkFuel && (t.importedTypeWalkFuel == { } || t.importedTypeWalkFuel ? fuel)
+          || isNesting t
+        then
           t
         else if !(statesWrapped t) then
           guardedSubmodule t
