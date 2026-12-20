@@ -2403,79 +2403,6 @@ let
   # does not recognise is threaded, and is marked. A door rather than a second binding, so
   # re-homing's own call pays nothing for it (`homedAt` asks per position).
   recognitionDoor = "the type-time mark";
-  # IS A RECOGNISED RECORD A CLOSED GRAPH OF PLAIN MEMBERS? Every member reachable from it is either a plain leaf (it
-  # states nothing it wraps or offers, no nesting, no `canNest` bool or marker of its own, no `verify`, and is neither
-  # an option record nor a stock submodule) or a stock container re-homing recognises, judged as re-homing judges it
-  # (`importedRehomeAt`: a payload offering another element than the record states throws, and the walk's `tryEval`
-  # answers not plain). The members are finitely many: a member is identified by its `check` and `merge` closures and
-  # its stated members' (the identity `rehomeAgreed` reads), so a self-referential type (nixpkgs'
-  # `serializableValueWith`) is a finite graph walked once per member. `canNest`'s fuel answers such a type `true` at
-  # exhaustion though no nesting is reachable; this decides it, as the walk decides a finite one. An answer the engine
-  # holds is not read: the structure is, so a record this returned is returned again as it is. Bounded by
-  # `importedTypeWalkFuel` x 2 members; a record past the bound, or one a member's read throws on, is not plain, and is
-  # re-homed as before.
-  plainGraph =
-    let
-      key =
-        x:
-        builtins.intersectAttrs {
-          check = null;
-          merge = null;
-        } x;
-      go =
-        budget: visited: todo:
-        if todo == [ ] then
-          true
-        else
-          let
-            x = builtins.head todo;
-            rest = builtins.tail todo;
-          in
-          if !(isAttrs x) then
-            go budget visited rest
-          else if
-            !(x ? check && x ? merge)
-            || x ? carries
-            || x ? nests
-            || x ? __threadedForeign
-            || x ? canNest
-            || x ? declaresNesting
-            || x ? verify
-            || (x._type or null) == "option"
-          then
-            false
-          else
-            let
-              leaf = !(statesWrapped x);
-              r = if leaf then null else importedRehomeAt null null x;
-              kids =
-                if leaf || r == null then
-                  [ ]
-                else if r ? alternatives then
-                  r.alternatives
-                else
-                  [ r.element ];
-              # the member's identity: its own closures and its stated members' (a `//` copy keeping a record's closures
-              # over another element is another member)
-              k = key x // {
-                kids = map (c: if isAttrs c then key c else c) kids;
-              };
-            in
-            if prelude.any (v: v == k) visited then
-              go budget visited rest
-            else if budget <= 0 then
-              false
-            else if leaf then
-              !(isStockSubmodule x) && go (budget - 1) ([ k ] ++ visited) rest
-            else
-              r != null && go (budget - 1) ([ k ] ++ visited) (kids ++ rest);
-    in
-    t:
-    let
-      o = builtins.tryEval (go (2 * importedTypeWalkFuel) [ ] [ t ]);
-    in
-    o.success && o.value;
-
   # A refusal's opening: the door and the option where the caller named them (R6), as
   # `nestingImportRefusal` opens; bare where it asked the interface directly.
   doorAt =
@@ -2564,6 +2491,117 @@ let
               t;
         in
         completedOver;
+      # IS A RECOGNISED RECORD A CLOSED GRAPH OF PLAIN MEMBERS (`plain`)? Every member reachable from `t` (recognised as `r`) is
+      # either a plain leaf (it states nothing it wraps or offers, no nesting, no `canNest` bool or marker of its own, no
+      # `verify`, and is neither an option record nor a stock submodule) or a stock container re-homing recognises, judged
+      # as re-homing judges it (`importedRehomeAt`: a payload offering another element than the record states throws, and
+      # the walk's `tryEval` answers not plain). EVERY OCCURRENCE IS CLASSIFIED; identity only ends the descent. A member
+      # is identified by its `check` and `merge` closures and its stated members' (the identity `rehomeAgreed` reads), so
+      # a self-referential type (nixpkgs' `serializableValueWith`) is a finite graph descended once per member; where
+      # identity misses, the descent repeats until the bound. `canNest`'s fuel answers such a type `true` at exhaustion
+      # though no nesting is reachable; this decides it, as the walk decides a finite one. An answer the engine holds is
+      # not read: the structure is, so a record this returned is returned again as it is. Bounded by
+      # `importedTypeWalkFuel` x 2 members; a record past the bound, or one a member's read throws on, is not plain, and
+      # is re-homed as before. `r` is the root's recognition, judged by the caller. Its local names are ones the library
+      # already spells: a new name is a symbol every evaluation allocates.
+      plain =
+        let
+          # a record stating its own reading; whether it is an option record is asked inside the walk's `tryEval`, where
+          # its `_type` is forced
+          stated =
+            x:
+            isAttrs x
+            && (
+              !(x ? check && x ? merge)
+              || x ? carries
+              || x ? nests
+              || x ? __threadedForeign
+              || x ? canNest
+              || x ? declaresNesting
+              || x ? verify
+            );
+          # the root's members stating their own reading, read through formals on the recognition, which bind its own
+          # slots (a selection passed on, or a function written at the call, would be paid per call)
+          el = { element, ... }: stated element;
+          alts = { alternatives, ... }: prelude.any stated alternatives;
+          # a recognition's members
+          roles =
+            r:
+            if r == null then
+              [ ]
+            else if r ? alternatives then
+              r.alternatives
+            else
+              [ r.element ];
+          # the member's identity: its own closures and its stated members' (a `//` copy keeping a record's closures over
+          # another element is another member)
+          keyOf =
+            x: members:
+            builtins.intersectAttrs {
+              check = null;
+              merge = null;
+            } x
+            // {
+              members = map (
+                c:
+                if isAttrs c then
+                  builtins.intersectAttrs {
+                    check = null;
+                    merge = null;
+                  } c
+                else
+                  c
+              ) members;
+            };
+          # `fuel` counts the containers descended, the root first
+          go =
+            fuel: seen: pending:
+            if pending == [ ] then
+              true
+            else
+              let
+                x = builtins.head pending;
+              in
+              if !(isAttrs x) then
+                go fuel seen (builtins.tail pending)
+              else if stated x || (x._type or null) == "option" then
+                false
+              # a plain leaf has no member to descend into, so it is judged at every occurrence and neither
+              # identified nor counted
+              else if !(statesWrapped x) then
+                !(isStockSubmodule x) && go fuel seen (builtins.tail pending)
+              else
+                let
+                  r = importedRehomeAt null null x;
+                  members = roles r;
+                  k = keyOf x members;
+                in
+                if r == null then
+                  false
+                # a member stating its own reading ends the walk where its container is met, as at the root
+                else if prelude.any stated members then
+                  false
+                else if prelude.any (v: v == k) seen then
+                  go fuel seen (builtins.tail pending)
+                else if fuel >= 2 * importedTypeWalkFuel then
+                  false
+                else
+                  go (fuel + 1) ([ k ] ++ seen) (members ++ builtins.tail pending);
+        in
+        t: r:
+        # a member stating its own reading ends it before the walk is set up (a nesting element, the common `false`), as it
+        # ends the walk at every container below
+        !(stated t)
+        && !(if r ? alternatives then alts r else el r)
+        && (
+          let
+            members = roles r;
+          in
+          builtins.tryEval ((t._type or null) != "option" && go 1 [ (keyOf t members) ] members) == {
+            success = true;
+            value = true;
+          }
+        );
       homedAt =
         door: loc: t:
         if !(isAttrs t) || t ? verify || t ? carries || t ? __threadedForeign || isNesting t then
@@ -2578,9 +2616,9 @@ let
           # record `canNest` walked to its end; no binding, so a record re-homed for nesting pays nothing more
           if r != null && (canNest t || owedCopyBelow t) then
             (
-              # a closed graph of plain members: returned as it is, as a finite plain container is (`plainGraph`). A
+              # a closed graph of plain members: returned as it is, as a finite plain container is (`plain`). A
               # plain graph holds no owed copy (`verify` is not plain), so it entered this arm on `canNest`'s `true`
-              if plainGraph t then
+              if plain t r then
                 t // { importedTypeWalkFuel = { }; }
               else
                 let

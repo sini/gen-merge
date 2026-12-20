@@ -1,5 +1,5 @@
 # A recognised record whose `canNest` `true` is only the walk's exhaustion over a CLOSED GRAPH OF PLAIN MEMBERS
-# (`lib/interface.nix`, `plainGraph`) is returned as it is, holding `true`, as a finite plain container is: nixpkgs'
+# (`lib/interface.nix`, `plain` in `homedAt`) is returned as it is, holding `true`, as a finite plain container is: nixpkgs'
 # `serializableValueWith` (`types.json`, `types.toml`, `pkgs.formats.yaml`) and every self-referential type built the
 # same way. Its members are stock containers re-homing recognises, whose payload agrees, over plain leaves, identified
 # by their `check` and `merge` closures and their stated members'. Any other record is re-homed as before.
@@ -11,6 +11,12 @@
 #   - refusals are base's: a disagreeing member (OQ2 (b)) keeps the record re-homed and refuses where base refuses, in
 #     both member orders;
 #   - values are unchanged.
+#   - every occurrence is classified, and identity only ends the descent: a member sharing a visited member's key is
+#     still judged (a disagreeing sibling, an unrecognised record keyed as a leaf), so a refusal does not depend on
+#     member order; where identity misses (no two members share closures), the walk runs to the bound and the record
+#     is re-homed with base's values and refusals;
+#   - a member whose read throws (a user's `throw` in a payload, a member or a `check`) takes base's path: base's values,
+#     and base's refusal, still catchable (its text is pinned in `ci/tests-error/plain-graph.nix`).
 # Red: with the agreement test dropped, the disagreeing records are returned as they are and `refusals-are-base-s` reds
 # (served where base refuses); with a member identified by its own closures alone, the forged row is returned as it is
 # and `which-records-are-returned` reds.
@@ -79,6 +85,69 @@ let
   stated = np.either np.str np.int // {
     canNest = true;
   };
+
+  # a sibling sharing a visited member's key (`L`'s closures, another payload), first or last on the walk
+  L = np.listOf np.str;
+  Ld = L // {
+    functor = L.functor // {
+      payload.elemType = np.int;
+    };
+  };
+  vA1 = np.nullOr (np.either (np.attrsOf (np.either L vA1)) Ld);
+  vA1s = np.nullOr (np.either Ld (np.attrsOf (np.either L vA1s)));
+  # a `//` copy keeping `listOf str`'s closures, whose member keeps `str`'s closures and states a `verify`: its key is
+  # `listOf str`'s, so only judging the members of every occurrence reaches the `verify`
+  strV = np.str // {
+    verify = v: if v == "bad" then "plain-graph: verify rejects bad" else null;
+  };
+  forgedStated = plainList // {
+    nestedTypes.elemType = strV;
+    functor = plainList.functor // {
+      payload.elemType = strV;
+    };
+  };
+  # an unrecognised record keyed as a leaf (`str`'s closures, no members) that declares a gen nesting element
+  strF = np.str // {
+    nestedTypes.elemType = sub;
+  };
+  # identity misses: every level a fresh construction, so no two members share closures; plain, with a disagreeing
+  # member, and with a nesting member, each within the bound
+  fresh = n: np.nullOr (np.either (np.attrsOf (fresh (n + 1))) np.str);
+  freshD =
+    n: np.nullOr (np.either (if n == 5 then disagree else np.str) (np.attrsOf (freshD (n + 1))));
+  freshSub =
+    n: np.nullOr (np.either (np.attrsOf (freshSub (n + 1))) (if n == 5 then sub else np.str));
+  # a member whose read throws, where `canNest`'s walk never reaches it (`thrLast`) and where it does (`thrFirst`)
+  cyc =
+    m:
+    let
+      v = np.nullOr (np.either (np.attrsOf v) m);
+    in
+    v;
+  cycF =
+    m:
+    let
+      v = np.nullOr (np.either m (np.attrsOf v));
+    in
+    v;
+  thrPayload = np.listOf (throw "plain-graph: a user's payload");
+  thrMember = np.either np.str (throw "plain-graph: a user's member");
+  thrCheck = np.listOf np.str // {
+    check = throw "plain-graph: a user's check";
+  };
+  shape =
+    s:
+    let
+      h = homed s;
+    in
+    {
+      rebuilt = h ? carries;
+      held =
+        if h ? importedTypeWalkFuel then
+          (if h.importedTypeWalkFuel == { } then "true" else "height")
+        else
+          "none";
+    };
 
   returned = {
     inherit json toml;
@@ -426,6 +495,188 @@ in
             };
           };
         };
+      };
+    };
+    # a member sharing a visited member's key is still judged: the disagreeing sibling keeps the record re-homed, and so
+    # do an unrecognised record declaring a nesting element, keyed as `str` is, in either member order, and a copy keyed
+    # as `listOf str` is whose member states a `verify`
+    test-a-duplicate-key-is-still-judged = {
+      expr = {
+        sibling = shape vA1;
+        siblingFirst = shape vA1s;
+        leafTwin = shape (np.either np.str strF);
+        leafTwinFirst = shape (np.either strF np.str);
+        statedBelowTwin = shape (np.either plainList forgedStated);
+      };
+      expected = {
+        sibling = {
+          rebuilt = true;
+          held = "none";
+        };
+        siblingFirst = {
+          rebuilt = true;
+          held = "none";
+        };
+        leafTwin = {
+          rebuilt = true;
+          held = "none";
+        };
+        leafTwinFirst = {
+          rebuilt = true;
+          held = "none";
+        };
+        statedBelowTwin = {
+          rebuilt = true;
+          held = "none";
+        };
+      };
+    };
+    # base refuses the disagreeing sibling's definition in both member orders, and so does this lib
+    test-refusal-independent-of-member-order = {
+      expr = {
+        a = ev vA1 [ [ "s" ] ];
+        s = ev vA1s [ [ "s" ] ];
+        aNull = ev vA1 [ null ];
+        sNull = ev vA1s [ null ];
+      };
+      expected = {
+        a = "refused";
+        s = "refused";
+        aNull.ok = null;
+        sNull = "refused";
+      };
+    };
+    # identity misses (no two members share closures): the walk runs to the bound, the record is re-homed, and its
+    # values and refusals are base's
+    test-an-identity-miss-is-base-s = {
+      expr = {
+        shape = {
+          fresh = shape (fresh 0);
+          freshD = shape (freshD 0);
+          freshSub = shape (freshSub 0);
+        };
+        fresh = [
+          (ev (fresh 0) [ null ])
+          (ev (fresh 0) [ { a.b.c = null; } ])
+          (ev (fresh 0) [ "s" ])
+          (ev (fresh 0) [ { a = 1; } ])
+        ];
+        freshD = [
+          (ev (freshD 0) [ null ])
+          (ev (freshD 0) [ { a.b.c.d.e.f = [ "x" ]; } ])
+        ];
+        freshSub = [
+          (ev (freshSub 0) [ null ])
+          (ev (freshSub 0) [ { a.b = null; } ])
+          (ev (freshSub 0) [ "s" ])
+        ];
+      };
+      expected = {
+        shape = {
+          fresh = {
+            rebuilt = true;
+            held = "none";
+          };
+          freshD = {
+            rebuilt = true;
+            held = "none";
+          };
+          freshSub = {
+            rebuilt = true;
+            held = "none";
+          };
+        };
+        fresh = [
+          { ok = null; }
+          { ok.a.b.c = null; }
+          { ok = "s"; }
+          "refused"
+        ];
+        freshD = [
+          "refused"
+          "refused"
+        ];
+        freshSub = [
+          { ok = null; }
+          { ok.a.b = null; }
+          { ok = "s"; }
+        ];
+      };
+    };
+    # a member whose read throws takes base's path: the record re-homed, a definition that never reaches the member
+    # served, and one that reaches it refused, catchably
+    test-a-member-throw-is-base-s = {
+      expr = {
+        shape = {
+          payloadLast = shape (cyc thrPayload);
+          member = shape (cyc thrMember);
+          check = shape (cyc thrCheck);
+          payloadUnderAttrs = shape (np.attrsOf (cyc thrPayload));
+        };
+        payloadLast = [
+          (ev (cyc thrPayload) [ { a = null; } ])
+          (ev (cyc thrPayload) [ null ])
+          (ev (cyc thrPayload) [ [ "s" ] ])
+        ];
+        payloadFirst = [
+          (ev (cycF thrPayload) [ { a = null; } ])
+          (ev (cycF thrPayload) [ null ])
+        ];
+        member = [
+          (ev (cyc thrMember) [ { a = null; } ])
+          (ev (cyc thrMember) [ 1 ])
+          (ev (cyc thrMember) [ "s" ])
+        ];
+        check = [
+          (ev (cyc thrCheck) [ { a = null; } ])
+          (ev (cyc thrCheck) [ [ "s" ] ])
+        ];
+        payloadUnderAttrs = [
+          (ev (np.attrsOf (cyc thrPayload)) [ { x.a = null; } ])
+          (ev (np.attrsOf (cyc thrPayload)) [ { x = [ "s" ]; } ])
+        ];
+      };
+      expected = {
+        shape = {
+          payloadLast = {
+            rebuilt = true;
+            held = "none";
+          };
+          member = {
+            rebuilt = true;
+            held = "none";
+          };
+          check = {
+            rebuilt = true;
+            held = "none";
+          };
+          payloadUnderAttrs = {
+            rebuilt = true;
+            held = "none";
+          };
+        };
+        payloadLast = [
+          { ok.a = null; }
+          { ok = null; }
+          "refused"
+        ];
+        payloadFirst = [
+          "refused"
+          "refused"
+        ];
+        member = [
+          { ok.a = null; }
+          "refused"
+          "refused"
+        ];
+        check = [
+          "refused"
+          "refused"
+        ];
+        payloadUnderAttrs = [
+          { ok.x.a = null; }
+          "refused"
+        ];
       };
     };
     test-a-stated-bool-is-read-as-written = {

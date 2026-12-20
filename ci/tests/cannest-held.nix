@@ -817,7 +817,7 @@ in
       };
     # which records hold an answer, and which: the height of a recognised container whose element is not a leaf;
     # nothing for one over leaves, for an unrecognised `false`, or for a record re-homed, threaded or gen's own; `true`
-    # for a recognised closed graph of plain members, returned as it is (`plainGraph`, `ci/tests/cannest-rehomed.nix`)
+    # for a recognised closed graph of plain members, returned as it is (`plain` in `homedAt`, `ci/tests/plain-graph.nix`)
     test-which-records-hold-an-answer = {
       expr = builtins.mapAttrs (
         _: s:
