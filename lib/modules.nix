@@ -219,12 +219,16 @@ let
 
   reverse =
     xs:
-    let
-      n = length xs;
-      # bound once, so an element's index is one subtraction of two variables, not a thunk for `n - 1`
-      m = n - 1;
-    in
-    prelude.genList (i: prelude.elemAt xs (m - i)) n;
+    # a list of length 0 or 1 is its own reverse: no lets and no element thunk (`==` on `length` is evaluated in place)
+    if length xs == 0 || length xs == 1 then
+      xs
+    else
+      let
+        n = length xs;
+        # bound once, so an element's index is one subtraction of two variables, not a thunk for `n - 1`
+        m = n - 1;
+      in
+      prelude.genList (i: prelude.elemAt xs (m - i)) n;
 
   # Vendored module-convention helper (audit §4 — a ~2-line pure attrset constructor, NOT the
   # `lib.types` machinery): tag a module with its definition site for error provenance.
