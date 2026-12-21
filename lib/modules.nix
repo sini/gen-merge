@@ -8735,29 +8735,30 @@ let
           else if (builtins.tryEval (spine s.options)).success then
             s
           else
-            s
-            // (stagedDeclarations
-              (
-                if class == null then
-                  (if knot.positioned then declarationSpinePositioned else declarationSpine)
-                else
-                  declarationStratumWith knot.positioned spineRedeclare class
-              )
-              (
-                # no `root`: the passes decide admission only, and a refusal naming a module's file is
-                # raised first by the spine's own collection (`s`)
-                if request ? instance then
-                  {
-                    inherit specialArgs prefix instance;
-                    modules = modList;
-                  }
-                else
-                  {
-                    inherit specialArgs prefix;
-                    modules = modList;
-                  }
-              )
-              s
+            # `stagedDeclarations` always returns a record now; the bare `s // …` spelling measured more load bytes
+            (r: if r == true then s else s // r) (
+              stagedDeclarations
+                (
+                  if class == null then
+                    (if knot.positioned then declarationSpinePositioned else declarationSpine)
+                  else
+                    declarationStratumWith knot.positioned spineRedeclare class
+                )
+                (
+                  # no `root`: the passes decide admission only, and a refusal naming a module's file is
+                  # raised first by the spine's own collection (`s`)
+                  if request ? instance then
+                    {
+                      inherit specialArgs prefix instance;
+                      modules = modList;
+                    }
+                  else
+                    {
+                      inherit specialArgs prefix;
+                      modules = modList;
+                    }
+                )
+                s
             );
 
       typeOver =
