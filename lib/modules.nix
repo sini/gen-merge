@@ -9817,7 +9817,40 @@ let
                     } as a value of type `${builtins.typeOf attrs}', not an attribute set of definitions; a property there (mkIf, mkMerge, mkOverride) wraps an attribute set, and a plain value defines only a declared option"
                 ) pushed
               );
-              subDefs = k: defsByKey.${k} or [ ];
+              # In a resolution level's evaluation (`knot.level`) a key's definitions are collected by one ordered
+              # scan of `pushed`, never through `defsByKey`: the level reads a few keys (those its module arguments
+              # need), and the grouping builds a record per (definition, declared key). The scan yields the same
+              # list in the same order and refuses a non-attrset at the same first entry with the same text, so
+              # the level reads what the grouping would serve it.
+              subDefs =
+                k:
+                if knot ? level then
+                  concatMap (
+                    {
+                      attrs,
+                      file,
+                      modIndex,
+                    }:
+                    if isAttrs attrs then
+                      if attrs ? ${k} then
+                        [
+                          {
+                            inherit file modIndex;
+                            value = attrs.${k};
+                          }
+                        ]
+                      else
+                        [ ]
+                    else
+                      throw "gen-merge: module `${file}' defines ${
+                        if prefix ++ loc == [ ] then
+                          "its configuration"
+                        else
+                          "the option group `${showOption (prefix ++ loc)}'"
+                      } as a value of type `${builtins.typeOf attrs}', not an attribute set of definitions; a property there (mkIf, mkMerge, mkOverride) wraps an attribute set, and a plain value defines only a declared option"
+                  ) pushed
+                else
+                  defsByKey.${k} or [ ];
 
               # Each declared name yields BOTH its merged value and its provenance sub-tree from one
               # descent, as a pair `{ name; m; group? }` carrying the merge record whole: a declared LEAF →
