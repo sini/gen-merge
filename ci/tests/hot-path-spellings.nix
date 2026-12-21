@@ -14,6 +14,9 @@
 #   served-unforced     the served test reads no argument's value: a served `_module.args` value that throws
 #   functor-args        a functor's stated `__functionArgs` values, a string and a throw, are never read
 #   unserved-formal     an unserved formal still refuses
+#   served-value-lazy   a served argument whose VALUE throws (`specialArgs.foo`) is never forced
+#   formal-free-set     a module with no formals forces the served argument SET: a throwing `specialArgs` refuses,
+#                       as nixpkgs' `evalModules` does (the per-name test before it read no set for such a module)
 #   keyed-imports       the keyed level's walk: a keyed module stating `imports`, one stating `require`, one neither
 #   path-keys           `nodeKeyOf` / `meetKeyOf`: keyless path modules keyed by their path, a keyed one by its `key`
 # The view fold's `part` arm on a structured module's config is pinned by `view-fold-publication.nix`'s cells.
@@ -402,7 +405,7 @@ in
         {
           __functor = _: { ... }: { xs = [ "throwing-arg" ]; };
           __functionArgs = {
-            extra = throw "functionArgs value forced";
+            config = throw "functionArgs value forced";
           };
         }
         { _module.args.extra = 1; }
@@ -411,6 +414,30 @@ in
       "throwing-arg"
       "string-arg"
     ];
+  };
+  flake.tests.hot-path.test-served-value-lazy = {
+    expr =
+      (evalRequest {
+        specialArgs.foo = throw "served value forced";
+        modules = [
+          xs
+          ({ foo, config, ... }: { xs = [ "lazy" ]; })
+        ];
+      }).config.xs;
+    expected = [ "lazy" ];
+  };
+  # the stock outcome: nixpkgs' `evalModules` forces `specialArgs` for every module application
+  flake.tests.hot-path.test-formal-free-set = {
+    expr =
+      tryForce
+        (evalRequest {
+          specialArgs = throw "served set forced";
+          modules = [
+            xs
+            (_: { xs = [ "x" ]; })
+          ];
+        }).config.xs;
+    expected = false;
   };
   flake.tests.hot-path.test-unserved-formal = {
     expr =
