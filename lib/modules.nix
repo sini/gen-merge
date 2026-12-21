@@ -1747,33 +1747,35 @@ let
       node = xs: {
         sites =
           let
-            ls = filter (x: isOptLeaf x.o) xs;
+            ls = filter ({ o, ... }: isOptLeaf o) xs;
             cs = if ls == [ ] || length ls == length xs then null else nestedGroupDecls null (map (x: x.o) xs);
           in
           if cs == null then
-            map (x: x.e // { decl = x.o; }) ls
+            map ({ e, o }: e // { decl = o; }) ls
           else
             prelude.genList (i: (prelude.elemAt xs i).e // { decl = prelude.elemAt cs i; }) (length xs);
         under = builtins.zipAttrsWith (_: node) (
           map (
-            x:
-            # isOptLeaf inlined past the `isAttrs` already read: its argument would be a thunk per entry
-            if isAttrs x.o && (x.o._type or null) != "option" then
-              mapAttrs (_: o: {
-                inherit (x) e;
-                inherit o;
-              }) x.o
+            # the record destructured: `e` and `o` are bound to its values, where `x.e` and `x.o` would each be a
+            # select thunk per entry; isOptLeaf inlined past the `isAttrs` already read
+            { e, o }:
+            if isAttrs o && (o._type or null) != "option" then
+              mapAttrs (_: c: {
+                inherit e;
+                o = c;
+              }) o
             else
               { }
           ) xs
         );
       };
+      # `lk` walked by index from `depth`: no `drop` copy of the loc per query, no `tail` copy per step
       at =
-        n: path:
-        if path == [ ] then
+        n: lk: i:
+        if i >= length lk then
           n.sites
-        else if n.under ? ${head path} then
-          at n.under.${head path} (tail path)
+        else if n.under ? ${builtins.elemAt lk i} then
+          at n.under.${builtins.elemAt lk i} lk (i + 1)
         else
           [ ];
       root = node (
@@ -1784,7 +1786,7 @@ let
       );
     in
     {
-      __functor = _: lk: at root (drop depth lk);
+      __functor = _: lk: at root lk depth;
       # an evaluation whose options ONE module declares: the trie is that module's tree, so the first typed site's
       # file is read off the tree, the trie never built (the mount's label, `homedRootFixed`)
       file =
