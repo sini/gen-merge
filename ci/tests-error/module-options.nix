@@ -889,7 +889,8 @@ in
       };
       # an argument-gated group no level decided: the walk reads its shape alone, so a read that demands the
       # unread member still meets its type's throw, a type pair that does not merge is still refused when the
-      # member is read, and an undeclared definition is refused first, as nixpkgs refuses it
+      # member is read, and an undeclared definition beside the group is refused first, as nixpkgs refuses it (one
+      # under the group meets the unread member's type first)
       test-a-read-member-of-an-argument-gated-group-raises-its-type = {
         expr = builtins.deepSeq (cfg { modules = argGated { }; }).g.b null;
         expectedError = {
