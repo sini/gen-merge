@@ -126,6 +126,52 @@ let
       }
     )
   ];
+  # a group whose key set reads a module argument, beside a leaf `flag` that is read: `b`, present once the argument
+  # is read, is a member that is never read (`bad`), declared twice where `redecl`. `nest` puts the group at `n.g`,
+  # `def` defines `a` under it, so the unmatched check walks into the group
+  argGroup =
+    {
+      bad,
+      redecl ? false,
+      nest ? false,
+      def ? false,
+    }:
+    let
+      at = v: if nest then { n.g = v; } else { g = v; };
+    in
+    [
+      { config._module.args.other.on = true; }
+      {
+        options.flag = mkOption {
+          type = types.bool;
+          default = true;
+        };
+      }
+      (
+        { other, ... }:
+        {
+          options = at (
+            {
+              a = mkOption {
+                type = types.int;
+                default = 1;
+              };
+            }
+            // optionalAttrs other.on { b = bad; }
+          );
+        }
+      )
+    ]
+    ++ lib.optional redecl { options = at { b = mkOption { type = types.str; }; }; }
+    ++ lib.optional def { config = at { a = 5; }; };
+  unreadType = mkOption {
+    type = throw "unread type";
+    default = 2;
+  };
+  intB = mkOption {
+    type = types.int;
+    default = 2;
+  };
   nm = i: "p${toString i}";
   # x read under d held call frames
   held =
@@ -575,6 +621,33 @@ in
         options.z = mkOption { type = types.int; } // optionalAttrs (config.v >= 0) { default = 5; };
       })
     ] (c: c.z);
+    # the unmatched check asks a pending node no resolution level decided its shape alone, as nixpkgs' check
+    # does, so an unread member's type, throwing or refusing to merge, is not raised by the read of a sibling
+    test-an-unread-member-type-in-an-argument-gated-group = cell (argGroup { bad = unreadType; }) (
+      c: c.flag
+    );
+    test-an-unread-member-type-in-an-argument-gated-group-with-a-definition = cell (argGroup {
+      bad = unreadType;
+      def = true;
+    }) (c: c.flag);
+    test-an-unread-member-type-in-a-nested-argument-gated-group-with-a-definition = cell (argGroup {
+      bad = unreadType;
+      nest = true;
+      def = true;
+    }) (c: c.flag);
+    test-an-unread-redeclared-member-in-an-argument-gated-group-with-a-definition = cell (argGroup {
+      bad = intB;
+      redecl = true;
+      def = true;
+    }) (c: c.flag);
+    test-an-unread-redeclared-member-in-a-nested-argument-gated-group-with-a-definition = cell (argGroup
+      {
+        bad = intB;
+        redecl = true;
+        nest = true;
+        def = true;
+      }
+    ) (c: c.flag);
     test-a-declaration-reading-nothing = cell [
       {
         options.p = mkOption {
