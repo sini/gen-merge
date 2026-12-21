@@ -33,6 +33,7 @@
     ./tests-error/definition-values.nix
     ./tests-error/doors.nix
     ./tests-error/eval-and-submodules.nix
+    ./tests-error/level-key-scan.nix
     ./tests-error/foreign-checks.nix
     ./tests-error/freeform-and-anything.nix
     ./tests-error/hot-path-spellings.nix
