@@ -820,5 +820,28 @@ in
     test-a-declaration-decided-under-a-caught-read-is-not-forced-past-its-level = caught (lateChoice (
       abort "late branch"
     )) (c: c.v);
+    # the same choice made by a GROUP: decided at its level, its shape is not walked by the unmatched check, so
+    # the later level's aborting branch is never forced
+    test-a-group-decided-under-a-caught-read-is-not-forced-past-its-level = caught (
+      lib.init (lateChoice null)
+      ++ [
+        (
+          { config, ... }:
+          {
+            options.y =
+              if (builtins.tryEval config.w).success then
+                abort "late branch"
+              else
+                {
+                  s = gm.mkOption {
+                    type = t.str;
+                    default = "x";
+                  };
+                }
+                // optionalAttrs (config.a == 0) { };
+          }
+        )
+      ]
+    ) (c: c.v);
   };
 }
