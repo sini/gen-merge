@@ -634,6 +634,38 @@ in
           }).v
           null;
       stockV = modules: builtins.deepSeq (lib.evalModules { inherit modules; }).config.v null;
+      argGated =
+        {
+          redecl ? false,
+        }:
+        [
+          { config._module.args.other.on = true; }
+          {
+            options.flag = mkOption {
+              type = types.bool;
+              default = true;
+            };
+          }
+          (
+            { other, ... }:
+            {
+              options.g = {
+                a = mkOption {
+                  type = types.int;
+                  default = 1;
+                };
+              }
+              // optionalAttrs other.on {
+                b = mkOption {
+                  type = if redecl then types.int else throw "unread type";
+                  default = 2;
+                };
+              };
+            }
+          )
+          { config.g.a = 5; }
+        ]
+        ++ lib.optional redecl { options.g.b = mkOption { type = types.str; }; };
       poisonText = {
         type = "ThrownError";
         msg = "^POISON-P-TYPE$";
@@ -808,6 +840,78 @@ in
           )
         ];
         expectedError = configRead;
+      };
+      # the same declarations in a group whose key set reads a module argument, one member deciding to a group
+      test-a-group-decided-under-a-caught-read-keeps-the-stratum-refusal = {
+        expr = readV [
+          v
+          {
+            options.a = mkOption {
+              type = types.int;
+              default = 0;
+            };
+          }
+          ({ config, ... }: {
+            options.b =
+              mkOption {
+                type = types.int;
+                default = 1;
+              }
+              // optionalAttrs (config.a == 0) { };
+          })
+          ({ config, ... }: {
+            options.w =
+              mkOption {
+                type = types.int;
+                default = 2;
+              }
+              // optionalAttrs (config.b == 1) { };
+          })
+          (
+            { config, ... }:
+            {
+              options.y =
+                if (builtins.tryEval config.w).success then
+                  throw "late branch"
+                else
+                  {
+                    s = gm.mkOption {
+                      type = t.str;
+                      default = "x";
+                    };
+                  }
+                  // optionalAttrs (config.a == 0) { };
+            }
+          )
+          { config.y.s = "z"; }
+        ];
+        expectedError = configRead;
+      };
+      # an argument-gated group no level decided: the walk reads its shape alone, so a read that demands the
+      # unread member still meets its type's throw, a type pair that does not merge is still refused when the
+      # member is read, and an undeclared definition is refused first, as nixpkgs refuses it
+      test-a-read-member-of-an-argument-gated-group-raises-its-type = {
+        expr = builtins.deepSeq (cfg { modules = argGated { }; }).g.b null;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^unread type$";
+        };
+      };
+      test-a-read-redeclared-member-of-an-argument-gated-group-is-refused = {
+        expr = builtins.deepSeq (cfg { modules = argGated { redecl = true; }; }).g.b null;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: option `g.b' is declared with types that do not merge.*";
+        };
+      };
+      test-an-undeclared-definition-beside-an-argument-gated-group-is-refused-first = {
+        expr =
+          builtins.deepSeq (cfg { modules = argGated { } ++ [ { config.undeclared = 1; } ]; }).flag
+            null;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^The option `undeclared' does not exist.*";
+        };
       };
       # a cycle through a VALUE: `p`'s WHNF reads `config.L`, a plainly declared option whose definition
       # reads `config.p`. nixpkgs aborts with infinite recursion; a decided node's value is never served
