@@ -2894,9 +2894,10 @@ let
     else
       attrs // { _module = builtins.removeAttrs m readKeys; };
   moduleSyntaxChecked =
-    e:
+    # the content bound by the pattern: a `let` for it is a thunk per entry, and every entry carries one
+    { content, ... }@e:
     let
-      m = e.content;
+      m = content;
     in
     if e.reserved or null != null && isAttrs m && reservedHits e != [ ] then
       throw "${e.reserved.names.${head (reservedHits e)}} (module `${e._file}')"
@@ -3333,8 +3334,12 @@ let
   # record node by its result's `key` (`removal`, nixpkgs' `moduleKey`).
   nodeKeyOf =
     { m0, content, ... }:
+    # a path module's key read by presence: `toString`'s argument is then a variable for one stating none
     if builtins.isPath m0 || isPathString m0 then
-      "k" + builtins.unsafeDiscardStringContext (toString (content.key or m0))
+      if content ? key then
+        "k" + builtins.unsafeDiscardStringContext (toString content.key)
+      else
+        "k" + builtins.unsafeDiscardStringContext (toString m0)
     else if (m0.__moduleKey or null) != null then
       "k" + builtins.unsafeDiscardStringContext (toString m0.__moduleKey)
     else if isAttrs content && content ? key then
@@ -3361,7 +3366,12 @@ let
     in
     { m0, content, ... }:
     if builtins.isPath m0 || isPathString m0 then
-      meetOf ("k" + builtins.unsafeDiscardStringContext (toString (content.key or m0)))
+      meetOf (
+        if content ? key then
+          "k" + builtins.unsafeDiscardStringContext (toString content.key)
+        else
+          "k" + builtins.unsafeDiscardStringContext (toString m0)
+      )
     else if (m0.__moduleKey or null) != null && (m0.__keyEq.meeting or null) != null then
       "m" + builtins.unsafeDiscardStringContext (toString m0.__keyEq.meeting)
     else if isAttrs content && content ? key then
@@ -3767,6 +3777,9 @@ let
                   { content, ... }@e:
                   if e ? dis then
                     removal.walk.keptEntries e.dis callM e (importsOf content)
+                  # an entry stating neither `imports` nor `require` imports nothing, so no walk is built for it
+                  else if !(content ? imports || content ? require) then
+                    [ ]
                   else
                     moduleEntries callM e (importsOf content)
                 ) kept
@@ -3896,7 +3909,11 @@ let
           # decision makes). Any difference walks in full, as base does.
           let
             flat = (plain.closure or plain).flat;
-            next = concatMap ({ content, ... }@e: moduleEntries callM e (importsOf content));
+            # an entry stating neither `imports` nor `require` imports nothing, so no walk is built for it
+            next = concatMap (
+              { content, ... }@e:
+              if !(content ? imports || content ? require) then [ ] else moduleEntries callM e (importsOf content)
+            );
             fill =
               n: prev:
               {
@@ -7675,7 +7692,16 @@ let
             in
             # `callM`'s elision: every formal in `declArgs` means the served set IS `declArgs`. The other
             # branch's set is spelled at its one use, so an elided application binds no slot for it.
-            if all (name: declArgs ? ${name}) (attrNames formals) then
+            # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
+            # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
+            if
+              (
+                if m ? __functor then
+                  all (name: declArgs ? ${name}) (attrNames formals)
+                else
+                  formals == builtins.intersectAttrs declArgs formals
+              )
+            then
               m declArgs
             else
               m (
@@ -9166,7 +9192,16 @@ let
               # the served set or the `//` — one attrset pair per application that the hub perf-bench's
               # schemaHosts and entityMatch alloc rows priced. The other branch's served set is spelled
               # at its one use, so an elided application binds no slot for it.
-              if all (name: baseArgs ? ${name}) (attrNames formals) then
+              # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
+              # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
+              if
+                (
+                  if m ? __functor then
+                    all (name: baseArgs ? ${name}) (attrNames formals)
+                  else
+                    formals == builtins.intersectAttrs baseArgs formals
+                )
+              then
                 m baseArgs
               else
                 # `baseArgs` is the RIGHT operand, so a formal it holds (specialArgs, `config`,
