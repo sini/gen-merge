@@ -22,10 +22,28 @@
 #   core-unwrap         `mergeDefsRichWith`: the coreShortCircuit discharge unwraps a core value beside another def
 #   verify-in-place     `mergeDefsRichWith`: the checked value, spelled in `value`'s last arm, refuses by `verify`
 #   declared-by-key     `mergeTree`'s `declaredPairs`: each key's merge reads that key's own declaration
+#   threaded-group-key  `threadedIn`: the group key, spelled in the threaded arm, read by a nested tree at the root
+#                       and under a prefix (a key without the prefix dropped, or any other key, names no group)
+#   served-module-set   `servedType`: a foreign record's module set read in place, absent, `null` and stated, against
+#                       nixpkgs' `evalModules` on the same modules; a throwing sibling it never reads, and a throwing
+#                       set caught on both (the refusal text is on `flake.testsError.hot-path`). The absent and
+#                       `null` rows are parity pins against nixpkgs, not mutation guards: a test answering `true` on
+#                       them folds a null set through `fixupModuleSets`, which is the identity there, so that direction
+#                       is a cost choice the process plane's ratchet guards, not a value any cell can see
+#   root-module-set     `homedRootAt`: a stock submodule root mounted as nixpkgs mounts it, and a root whose rebuild
+#                       is no option type refused, catchably (the text is on `flake.testsError.hot-path`). nixpkgs
+#                       aborts uncatchably on that root (`expected a set but found a string`); the catchable refusal by
+#                       name is the move ADR-0039 rule (3) licenses. The null test ahead of the list test is exact, so
+#                       no cell sees it removed: the process plane's counts are its only oracle
 # A module that binds its argument set to an identifier (`_:`, `args:`) has no formals, and the served test forces
 # the set itself; its refusal on a throwing `specialArgs` is on `flake.testsError.hot-path`.
 # The view fold's `part` arm on a structured module's config is pinned by `view-fold-publication.nix`'s cells.
-{ evalRequest, genMerge, ... }:
+{
+  evalRequest,
+  genMerge,
+  nixpkgsLib,
+  ...
+}:
 let
   inherit (genMerge)
     mkOption
@@ -44,6 +62,39 @@ let
     };
   };
   tryForce = v: (builtins.tryEval (builtins.deepSeq v v)).success;
+  caught =
+    v:
+    let
+      r = builtins.tryEval (builtins.deepSeq v v);
+    in
+    if r.success then r.value else "refused";
+  nl = nixpkgsLib;
+  # the engine's value path and nixpkgs' `evalModules` on one module list, read by one function
+  both = ms: rd: [
+    (rd (ev ms).options)
+    (rd (nl.evalModules { modules = ms; }).options)
+  ];
+  declaredIn = ty: [
+    {
+      _file = "d.nix";
+      options.o = nl.mkOption {
+        type = ty;
+        default = { };
+      };
+    }
+  ];
+  stockSub = nl.types.submodule {
+    options.x = nl.mkOption {
+      type = nl.types.int;
+      default = 1;
+    };
+  };
+  genSub = t.submodule {
+    options.x = mkOption {
+      type = t.int;
+      default = 1;
+    };
+  };
 in
 {
   flake.tests.hot-path.test-meeting-keys = {
@@ -502,6 +553,118 @@ in
       "b"
       "a"
     ];
+  };
+  flake.tests.hot-path.test-threaded-group-key = {
+    expr = caught {
+      root =
+        (ev [
+          { options.s = mkOption { type = genSub; }; }
+          { config.s.x = 2; }
+        ]).config.s.x;
+      prefixed =
+        (genMerge.evalModuleTree
+          {
+            prefix = [
+              "p"
+              "q"
+            ];
+          }
+          [
+            {
+              options.s = mkOption { type = genSub; };
+              options.l = mkOption { type = t.attrsOf genSub; };
+            }
+            {
+              config.s.x = 3;
+              config.l.a.x = 4;
+            }
+          ]
+        ).config;
+    };
+    expected = {
+      root = 2;
+      prefixed = {
+        s.x = 3;
+        l.a.x = 4;
+      };
+    };
+  };
+  flake.tests.hot-path.test-served-module-set = {
+    expr = {
+      absent = both (declaredIn (removeAttrs nl.types.int [ "getSubModules" ])) (
+        o: o.o.type.getSubModules or "absent"
+      );
+      nullSet = both (declaredIn nl.types.int) (o: o.o.type.getSubModules);
+      stated = both (declaredIn stockSub) (o: map (m: m._file or "<nofile>") o.o.type.getSubModules);
+      throwingSibling =
+        both
+          (declaredIn (
+            nl.types.attrs
+            // {
+              getSubOptions = throw "sibling forced";
+              substSubModules = throw "sibling forced";
+            }
+          ))
+          (
+            o:
+            caught [
+              o.o.type.name
+              o.o.type.getSubModules
+            ]
+          );
+      throwingSet = both (declaredIn (
+        nl.types.attrs // { getSubModules = throw "getSubModules forced"; }
+      )) (o: tryForce o.o.type.getSubModules);
+    };
+    expected = {
+      absent = [
+        "absent"
+        "absent"
+      ];
+      nullSet = [
+        null
+        null
+      ];
+      stated = [
+        [ "d.nix" ]
+        [ "d.nix" ]
+      ];
+      throwingSibling = [
+        [
+          "attrs"
+          null
+        ]
+        [
+          "attrs"
+          null
+        ]
+      ];
+      throwingSet = [
+        false
+        false
+      ];
+    };
+  };
+  flake.tests.hot-path.test-root-module-set = {
+    expr = {
+      mounted = both (
+        declaredIn stockSub
+        ++ [
+          {
+            _file = "c.nix";
+            config.o.x = 5;
+          }
+        ]
+      ) (o: o.o.value);
+      rebuildRefused = caught (ev (declaredIn (stockSub // { substSubModules = _: "nope"; }))).config.o;
+    };
+    expected = {
+      mounted = [
+        { x = 5; }
+        { x = 5; }
+      ];
+      rebuildRefused = "refused";
+    };
   };
   flake.tests.hot-path.test-read-only-in-place =
     let
