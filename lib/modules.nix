@@ -2896,10 +2896,9 @@ let
     else
       attrs // { _module = builtins.removeAttrs m readKeys; };
   moduleSyntaxChecked =
-    # the content bound by the pattern: a `let` for it is a thunk per entry, and every entry carries one
-    { content, ... }@e:
+    e:
     let
-      m = content;
+      m = e.content;
     in
     if e.reserved or null != null && isAttrs m && reservedHits e != [ ] then
       throw "${e.reserved.names.${head (reservedHits e)}} (module `${e._file}')"
