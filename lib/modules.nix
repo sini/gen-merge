@@ -5209,14 +5209,17 @@ let
   mergeDefsRichWith =
     mode: loc: type: rawDefs:
     let
-      coreDef = head rawDefs;
-      soleCore = mode.coreShortCircuit && length rawDefs == 1 && isCoreValue coreDef.value;
-      normalized =
+      # The core def is `head rawDefs` read in place (a primop, no environment): a binding would be a thunk on every
+      # declared leaf, and only the coreShortCircuit arms read it. The normalised defs are spelled per branch, so the
+      # ordinary fold hands `rawDefs` itself to the discharge, not an argument thunk.
+      soleCore = mode.coreShortCircuit && length rawDefs == 1 && isCoreValue (head rawDefs).value;
+      discharged =
         if mode.coreShortCircuit then
-          map (d: if isCoreValue d.value then d // { value = d.value.values; } else d) rawDefs
+          concatMap (d: dischargeIn d.file d.value) (
+            map (d: if isCoreValue d.value then d // { value = d.value.values; } else d) rawDefs
+          )
         else
-          rawDefs;
-      discharged = concatMap (d: dischargeIn d.file d.value) normalized;
+          concatMap (d: dischargeIn d.file d.value) rawDefs;
       # Value path uses the plain (allocation-free) filterOverrides — SHARED by the prov record's
       # `winners`. The prov record's `priority` reads `filterOverridesRich`'s `highestPrio` LAZILY (only
       # when `.priority` is forced), so an unforced provenance channel never pays for the rich wrapper.
@@ -5375,8 +5378,57 @@ let
             )
         else
           throw (declaredTypeRefusal loc type);
-      checked =
-        if type != null && type ? verify then
+      prov =
+        if soleCore then
+          {
+            defs = [
+              {
+                file = (head rawDefs).file;
+                priority = defaultPriority;
+              }
+            ];
+            winners = [ { file = (head rawDefs).file; } ];
+            priority = defaultPriority;
+            defaulted = false;
+          }
+        else
+          {
+            defs = map (d: { inherit (d) file priority; }) discharged;
+            # `sorted`, not `winners`: this field means THE MERGE'S ACTUAL INPUTS, and after the
+            # order pass those are the sorted ones. Identical list on every marker-free loc.
+            winners = map (w: { inherit (w) file; }) sorted;
+            priority = (filterOverridesRich discharged).highestPrio;
+            # The `<default>` sentinel is engine-synthesized (never a real `_file`), so it is a safe
+            # marker for "the option default supplied the value".
+            defaulted = winners != [ ] && all (w: w.file == "<default>") winners;
+          };
+      # The undeclared-report channel (ADR-0025 item 1) — `[ ]` for every ordinary type, the same
+      # default posture `coreShortCircuit ? false`/`warmFrom ? null` already take on this file: a
+      # type only produces one by carrying `mergeDefs.reported` (today, only `moduleTree`'s nesting
+      # seam), only where this evaluation's report is carried, and `soleCore` skips it exactly as it
+      # skips the discharge/fold spine itself. It is the SAME application `result` made over
+      # `typeDefs`, so the report and the value agree about which defs won.
+      undeclared =
+        if soleCore || !(mode.carried && type != null && type ? mergeDefs.reported) then
+          [ ]
+        else
+          result.undeclared;
+    in
+    {
+      value =
+        if soleCore then
+          (head rawDefs).value.values
+        else if mode.carried && type != null && type ? mergeDefs.reported then
+          # `verify` applied here, inline, as the last arm below applies it on every other path
+          (
+            if type ? verify && type.verify result.value != null then
+              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}"
+            else
+              result.value
+          )
+        # the checked value, read only here, so it is spelled in place rather than bound: a binding is a thunk on
+        # every declared leaf
+        else if type != null && type ? verify then
           (
             let
               e = type.verify result;
@@ -5422,57 +5474,6 @@ let
           refusingOutside (interface.nameOf type) type.admits null loc typeDefs
         else
           result;
-      prov =
-        if soleCore then
-          {
-            defs = [
-              {
-                inherit (coreDef) file;
-                priority = defaultPriority;
-              }
-            ];
-            winners = [ { inherit (coreDef) file; } ];
-            priority = defaultPriority;
-            defaulted = false;
-          }
-        else
-          {
-            defs = map (d: { inherit (d) file priority; }) discharged;
-            # `sorted`, not `winners`: this field means THE MERGE'S ACTUAL INPUTS, and after the
-            # order pass those are the sorted ones. Identical list on every marker-free loc.
-            winners = map (w: { inherit (w) file; }) sorted;
-            priority = (filterOverridesRich discharged).highestPrio;
-            # The `<default>` sentinel is engine-synthesized (never a real `_file`), so it is a safe
-            # marker for "the option default supplied the value".
-            defaulted = winners != [ ] && all (w: w.file == "<default>") winners;
-          };
-      # The undeclared-report channel (ADR-0025 item 1) — `[ ]` for every ordinary type, the same
-      # default posture `coreShortCircuit ? false`/`warmFrom ? null` already take on this file: a
-      # type only produces one by carrying `mergeDefs.reported` (today, only `moduleTree`'s nesting
-      # seam), only where this evaluation's report is carried, and `soleCore` skips it exactly as it
-      # skips the discharge/fold spine itself. It is the SAME application `result` made over
-      # `typeDefs`, so the report and the value agree about which defs won.
-      undeclared =
-        if soleCore || !(mode.carried && type != null && type ? mergeDefs.reported) then
-          [ ]
-        else
-          result.undeclared;
-    in
-    {
-      value =
-        if soleCore then
-          coreDef.value.values
-        else if mode.carried && type != null && type ? mergeDefs.reported then
-          # `verify` applied here, inline, as `checked` applies it on every other path: `checked`
-          # itself cannot read this branch without costing a thunk on every verified leaf.
-          (
-            if type ? verify && type.verify result.value != null then
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}"
-            else
-              result.value
-          )
-        else
-          checked;
       # `typeDefs` is carried so the `nested` walk reads the fold's own discharged definitions
       # instead of re-running the passes. THE STATED PRICE: one attribute slot
       # on every rich record, and no thunk: it binds the fold's existing `typeDefs`.
@@ -7309,8 +7310,6 @@ let
   mergeOptionWith =
     mode: loc: optDecl: rawDefs:
     let
-      hasApply = optDecl ? apply;
-      readOnly = optDecl.readOnly or false;
       withDefault = withDeclaredDefault optDecl rawDefs;
       merged =
         # An empty-able type is NOT an error when undefined — fall through to the fold, whose
@@ -7399,7 +7398,9 @@ let
               )
           ) withDefault;
     in
-    if !hasApply && !readOnly then
+    # `apply` and `readOnly` read in place, here and in the wrapping arm, never bound: a binding is a thunk on every
+    # declared leaf
+    if !(optDecl ? apply) && !(optDecl.readOnly or false) then
       merged
     else
       let
@@ -7407,13 +7408,13 @@ let
         # readOnly declaration with a default has fixed the value, so one definition beside it is a
         # second setting (ADR-0039).
         _ro =
-          if readOnly && length withDefault > 1 then
+          if (optDecl.readOnly or false) && length withDefault > 1 then
             throw "gen-merge: the option `${showOption loc}' is read-only, but it is defined ${toString (length withDefault)} times${
               if optDecl ? default then " (its declared default counts as one)" else ""
             }"
           else
             null;
-        applied = if hasApply then optDecl.apply merged.value else merged.value;
+        applied = if optDecl ? apply then optDecl.apply merged.value else merged.value;
       in
       {
         value = builtins.seq _ro applied;
