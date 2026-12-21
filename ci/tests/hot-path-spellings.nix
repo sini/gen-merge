@@ -21,6 +21,7 @@
 #   read-only-in-place  `mergeOptionWith`: `readOnly` read in place on the path with no `apply`
 #   core-unwrap         `mergeDefsRichWith`: the coreShortCircuit discharge unwraps a core value beside another def
 #   verify-in-place     `mergeDefsRichWith`: the checked value, spelled in `value`'s last arm, refuses by `verify`
+#   declared-by-key     `mergeTree`'s `declaredPairs`: each key's merge reads that key's own declaration
 # A module that binds its argument set to an identifier (`_:`, `args:`) has no formals, and the served test forces
 # the set itself; its refusal on a throwing `specialArgs` is on `flake.testsError.hot-path`.
 # The view fold's `part` arm on a structured module's config is pinned by `view-fold-publication.nix`'s cells.
@@ -566,4 +567,38 @@ in
         refused = true;
       };
     };
+  flake.tests.hot-path.test-declared-by-key = {
+    expr =
+      let
+        cfg =
+          (ev [
+            {
+              options.g.a = mkOption {
+                type = t.int;
+                default = 1;
+              };
+              options.g.b = mkOption {
+                type = t.str;
+                default = "x";
+              };
+              options.g.n.c = mkOption {
+                type = t.bool;
+                default = false;
+              };
+            }
+            {
+              config.g.a = 2;
+              config.g.b = "y";
+              config.g.n.c = true;
+            }
+          ]).config.g;
+        r = builtins.tryEval (builtins.deepSeq cfg cfg);
+      in
+      if r.success then r.value else "refused";
+    expected = {
+      a = 2;
+      b = "y";
+      n.c = true;
+    };
+  };
 }
