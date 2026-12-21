@@ -5815,13 +5815,14 @@ let
   # later pass reads it: a node costs the passes its reads reach, so G is free on a node resolving
   # earlier. No count of the tree's leaves or arguments bounds the passes a resolvable node needs (the
   # hops can run through the elements of one argument), and a cycle reads down all G passes, so G stays
-  # under the evaluator's call depth: a cycle refuses by name rather than overflowing the stack. What no
-  # pass resolves, the groups and the residue (a node whose WHNF throws at pass G), is not refused here: it is
-  # returned as `pending`, each node beside its own refusal, forced outside `tryEval` when it is raised (a
-  # group's at pass 0, where its own demand reads the poison, a residue node's at pass G), so a read that
-  # resolved does not hide the node's own error. The evaluation decides each by its resolution levels
-  # (`allOptions`): a node declared against nixpkgs' grammar may read its own evaluation at declaration time
-  # (ADR-0033, extended), and every other raises its refusal unchanged.
+  # under the evaluator's call depth: a cycle refuses by name rather than overflowing the stack. Nothing is
+  # refused here, and no pass is forced: every node pass 0 left unresolved is returned as `pending`, beside
+  # whether the passes admit it (`admitted`, read lazily) and its own refusal, forced outside `tryEval` when it is
+  # raised (a group's at pass 0, where its own demand reads the poison, a residue node's, one whose WHNF throws
+  # at pass G, at pass G), so a read that resolved does not hide the node's own error. The evaluation decides
+  # each by its resolution levels first (`allOptions`): a node declared against nixpkgs' grammar may read its
+  # own evaluation at declaration time (ADR-0033, extended). Only a node the levels do not serve forces the
+  # passes; it is served where they admit it, and every other raises its refusal unchanged.
   # The root's key set is forced outside `tryEval` too: a module whose option key set or `imports`
   # read a refused argument refuses there, as the guard's spine always did. A module that catches a
   # stamped-view refusal can take another shape on the value side, where it reaches Nix's recursion
@@ -5910,25 +5911,19 @@ let
           !(isAttrs v) || (v._type or null) == "option"
         );
       }) pending0;
-      grouped = map (x: x.p) (filter (x: x.w.success && !x.w.value) tried);
-      left = map (x: x.p) (filter (x: !x.w.success) tried);
       pending0 = pendingIn [ ] s0.options;
     in
     if pending0 == [ ] then
       throw "gen-merge: the declaration guard's spine did not resolve, and no declaration node is unresolved"
-    else if grouped == [ ] && left == [ ] then
-      true
     else
       rec {
-        pending =
-          map (p: {
-            path = p;
-            refuse = refuse s0 p;
-          }) grouped
-          ++ map (p: {
-            path = p;
-            refuse = refuse sk p;
-          }) left;
+        # every node pass 0 left unresolved, in spine order; `admitted` forces the passes for that node alone, and
+        # is read only where the resolution levels do not serve it
+        pending = map (x: {
+          path = x.p;
+          admitted = x.w.success && x.w.value;
+          refuse = if x.w.success && !x.w.value then refuse s0 x.p else refuse sk x.p;
+        }) tried;
         # whether a node states a type gen constructs: an option whose own type `interface.foreignValueMeta.own` answers, or a group
         # holding one; a member that is not an attribute set states none
         own =
@@ -8740,29 +8735,29 @@ let
           else if (builtins.tryEval (spine s.options)).success then
             s
           else
-            (r: if r == true then s else s // r) (
-              stagedDeclarations
-                (
-                  if class == null then
-                    (if knot.positioned then declarationSpinePositioned else declarationSpine)
-                  else
-                    declarationStratumWith knot.positioned spineRedeclare class
-                )
-                (
-                  # no `root`: the passes decide admission only, and a refusal naming a module's file is
-                  # raised first by the spine's own collection (`s`)
-                  if request ? instance then
-                    {
-                      inherit specialArgs prefix instance;
-                      modules = modList;
-                    }
-                  else
-                    {
-                      inherit specialArgs prefix;
-                      modules = modList;
-                    }
-                )
-                s
+            s
+            // (stagedDeclarations
+              (
+                if class == null then
+                  (if knot.positioned then declarationSpinePositioned else declarationSpine)
+                else
+                  declarationStratumWith knot.positioned spineRedeclare class
+              )
+              (
+                # no `root`: the passes decide admission only, and a refusal naming a module's file is
+                # raised first by the spine's own collection (`s`)
+                if request ? instance then
+                  {
+                    inherit specialArgs prefix instance;
+                    modules = modList;
+                  }
+                else
+                  {
+                    inherit specialArgs prefix;
+                    modules = modList;
+                  }
+              )
+              s
             );
 
       typeOver =
@@ -9328,7 +9323,7 @@ let
           # `declaredPairs`, `declLeafEntries`, `moduleDefFootprint`, `declaringSitesAt`) consumes
           # `allOptions` or a value traced back to it, so guarding the producer here covers all
           # five tags at any nesting depth on both the `.options` and `.config` planes.
-          # THE RESOLUTION LEVELS. A node the staged passes left unresolved (`pending`) reads this
+          # THE RESOLUTION LEVELS. A node the guard's spine left unresolved (`pending`) reads this
           # evaluation at declaration time. Level 0 serves no such node. Level l is this evaluation with every node
           # decided below l as served read off its own fixpoint, and every other one raising its refusal. A node is
           # decided at the first level its declaration, read there, answers without a throw: served if it states no
@@ -9432,7 +9427,12 @@ let
                           null
                       ) n
                     ) (n + 1);
-                    at = k: i: builtins.elemAt (builtins.elemAt found k) i == false;
+                    # served at level k: decided there as stating no type gen constructs, or else admitted by the
+                    # staged passes, which are forced only here
+                    at =
+                      k: i:
+                      builtins.elemAt (builtins.elemAt found k) i == false
+                      || (builtins.elemAt declarationGuard.pending i).admitted;
                     # THE SCHEDULE. Where nixpkgs' fold forces a declaration whatever is read, the levels force its
                     # decision first, bottom-up, so a level reads it already forced and a chain of such reads recurses
                     # inside one level's evaluation, as in nixpkgs' fold, and not through the levels below. That is the
@@ -9507,7 +9507,8 @@ let
                     parent = if tail y.path == [ ] then raw else getAttrByPath (prelude.init y.path) raw;
                     x = parent.${prelude.last y.path};
                   in
-                  if served level i && (!(isAttrs x) || !(declarationGuard.own x)) then x else y.refuse;
+                  # a node the passes admit is served even where a level decided it gen-typed
+                  if served level i && (!(isAttrs x) || !(declarationGuard.own x)) || y.admitted then x else y.refuse;
               }) declarationGuard.pending;
             };
           allOptions =

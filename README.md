@@ -2050,9 +2050,10 @@ nixpkgs dies, where the poison once refused it by name; and a module that **catc
 refusal (`tryEval options.a.isDefined`) can pass as a leaf and take a group's shape on the value
 side, where it reaches Nix's recursion abort. The second is the guard's standing price for a module
 that catches its refusal, a cycle with nothing to detect it, reached now at any pass rather than
-only at the first. Each pass
-re-folds the whole module set, so a set holding renames pays about one extra declaration fold per
-pass its reads reach, and a cycle pays all 300.
+only at the first. The passes are consulted last: an unresolved node is first decided at the resolution
+levels (below), and only a node they do not serve forces the passes. Each pass re-folds the whole module
+set, so such a node pays about one extra declaration fold per pass its reads reach, and a cycle pays all
+300\.
 
 **A declaration nothing resolves refuses with the first throw on its own path.** A node that no level
 answered is read once more before its refusal is raised, outside `tryEval`, in the top level's
