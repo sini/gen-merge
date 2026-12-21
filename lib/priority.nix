@@ -263,7 +263,10 @@ let
       [ ]
     else
       let
-        minPrio = foldl' (m: d: if d.priority < m then d.priority else m) (prelude.head defs).priority defs;
+        # `priority` bound by the pattern: `d.priority` as `<`'s operand would be a thunk per definition
+        minPrio =
+          foldl' (m: { priority, ... }: if priority < m then priority else m) (prelude.head defs).priority
+            defs;
       in
       filter (d: d.priority == minPrio) defs;
 
@@ -284,7 +287,10 @@ let
       }
     else
       let
-        minPrio = foldl' (m: d: if d.priority < m then d.priority else m) (prelude.head defs).priority defs;
+        # `priority` bound by the pattern: `d.priority` as `<`'s operand would be a thunk per definition
+        minPrio =
+          foldl' (m: { priority, ... }: if priority < m then priority else m) (prelude.head defs).priority
+            defs;
       in
       {
         winners = filter (d: d.priority == minPrio) defs;

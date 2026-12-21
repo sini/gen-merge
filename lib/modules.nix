@@ -221,8 +221,10 @@ let
     xs:
     let
       n = length xs;
+      # bound once, so an element's index is one subtraction of two variables, not a thunk for `n - 1`
+      m = n - 1;
     in
-    prelude.genList (i: prelude.elemAt xs (n - 1 - i)) n;
+    prelude.genList (i: prelude.elemAt xs (m - i)) n;
 
   # Vendored module-convention helper (audit §4 — a ~2-line pure attrset constructor, NOT the
   # `lib.types` machinery): tag a module with its definition site for error provenance.
@@ -2087,7 +2089,8 @@ let
         else
           let
             lk = loc ++ [ k ];
-            leaf = isOptLeaf (head ys);
+            # `isOptLeaf`'s test read off the head in place: the call's argument would be a thunk
+            leaf = (head ys)._type or null == "option";
           in
           if
             !(all (
@@ -2130,7 +2133,8 @@ let
         else
           let
             lk = loc ++ [ k ];
-            leaf = isOptLeaf (head ys);
+            # `isOptLeaf`'s test read off the head in place: the call's argument would be a thunk
+            leaf = (head ys)._type or null == "option";
           in
           if !(all (y: isOptLeaf y == leaf) ys) then
             onRedeclare lk (nestedGroupDecls lk ys)
@@ -2307,13 +2311,14 @@ let
   ];
   configOf =
     e:
-    let
-      m = e.content;
-    in
-    if m ? config || m ? options then
+    # `e.content` read in place: a `let` for it is a thunk per entry, which only the two arms that copy the module need
+    if e.content ? config || e.content ? options then
       # nixpkgs' `addMeta`: the module's `meta` is one more definition beside its `config`, never laid over it, so a
       # `config` that is a property (`mkMerge`, `mkIf`) or that defines `meta` itself keeps both
-      if m ? meta then
+      if e.content ? meta then
+        let
+          m = e.content;
+        in
         {
           _type = "merge";
           contents = [
@@ -2322,29 +2327,30 @@ let
           ];
         }
       else
-        m.config or { }
+        e.content.config or { }
     else if
-      m ? _file
-      || m ? key
-      || m ? _class
-      || m ? disabledModules
-      || m ? require
-      || m ? imports
-      || m ? freeformType
-      || m ? _module
-      || m ? __pureModule
-      || m ? __reservedKeys
-      || m ? __keyEq
+      e.content ? _file
+      || e.content ? key
+      || e.content ? _class
+      || e.content ? disabledModules
+      || e.content ? require
+      || e.content ? imports
+      || e.content ? freeformType
+      || e.content ? _module
+      || e.content ? __pureModule
+      || e.content ? __reservedKeys
+      || e.content ? __keyEq
     then
       # A shorthand module's `_module` is config like any other key: stripped with the
       # metadata keys and restored. A structured module's top-level `_module` is refused by
       # `moduleSyntaxChecked`, so the structured arm above never reads it.
       let
+        m = e.content;
         s = builtins.removeAttrs m shorthandMetaKeys;
       in
       if m ? _module then s // { inherit (m) _module; } else s
     else
-      m;
+      e.content;
   optionsOf = m: m.options or { };
   # nixpkgs' `internalModule` declares four `_module` options. This engine reads `args` and
   # `freeformType` itself and takes `specialArgs` at its door, so a module defining `specialArgs` is
@@ -2979,17 +2985,29 @@ let
   importsOf =
     let
       isStructured = m: m ? config || m ? options;
+      # `imports` bound only where the module states it: a module stating none pays no thunk for it
       importsOf =
         m:
-        let
-          i = m.imports or [ ];
-        in
         if m ? require && !(isStructured m) then
-          m.require ++ (if isList i then i else [ i ])
-        else if isList i then
-          i
+          m.require
+          ++ (
+            if m ? imports then
+              (
+                let
+                  i = m.imports;
+                in
+                if isList i then i else [ i ]
+              )
+            else
+              [ ]
+          )
+        else if m ? imports then
+          let
+            i = m.imports;
+          in
+          if isList i then i else [ i ]
         else
-          [ i ];
+          [ ];
     in
     importsOf;
   topFreeformOf = m: m.freeformType or null;
@@ -3338,10 +3356,8 @@ let
       parts = "k(.*)${builtins.fromJSON "\"\\u0023\""}(.*)";
       meetOf =
         n:
-        let
-          s = builtins.match parts n;
-        in
-        if s == null then n else "m" + builtins.head s;
+        # the match unbound: a key with no refinement, nearly every key, pays no thunk for it
+        if builtins.match parts n == null then n else "m" + builtins.head (builtins.match parts n);
     in
     { m0, content, ... }:
     if builtins.isPath m0 || isPathString m0 then
@@ -7849,7 +7865,11 @@ let
                     {
                       inherit _file;
                       attrs =
-                        if content ? config || content ? options then part (content.config or { }) else part content;
+                        # `part`'s first arm in place: a config that is no property is its own slice, with no thunk for the argument
+                        if content ? config || content ? options then
+                          (if (content.config or { }) ? _type then part (content.config or { }) else content.config or { })
+                        else
+                          part content;
                     }
                   ) flat
                 )
@@ -9708,15 +9728,19 @@ let
           # nothing): the engine's own `_module` keys are taken out, the rest stay config. The
           # `modIndex` (position in reverse-module order) rides each def so the root freeform can
           # coalesce unmatched keys back into one wide def per originating module.
-          topDefs = prelude.imap0 (i: p: {
-            file = p._file;
+          # `imap0` spelled out: each field reads its module in place, so no element thunk is bound per module
+          topDefs = prelude.genList (i: {
+            file = (builtins.elemAt pushedRev i)._file;
             modIndex = i;
             value =
-              if p.attrs ? _module then
+              if (builtins.elemAt pushedRev i).attrs ? _module then
+                let
+                  p = builtins.elemAt pushedRev i;
+                in
                 moduleRest p._file p.attrs (pushDownProperties p.attrs._module)
               else
-                p.attrs;
-          }) pushedRev;
+                (builtins.elemAt pushedRev i).attrs;
+          }) (length pushedRev);
 
           # Realize config against the option-decl TREE, one path at a time (nixpkgs mergeModules'):
           # a declared LEAF merges via `mergeOption` (the existing per-option behaviour); a declared
