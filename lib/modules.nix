@@ -9862,8 +9862,10 @@ let
               # sub-tree), marked `group = true`. The pair projects nothing; every reader below projects
               # through `x.m`. Both trees are assembled at this level by the SAME `listToAttrs` pattern, so
               # provenance mirrors config's loc structure attribute-for-attribute.
+              # `o` is the declaration `mapAttrs` hands each key, the value `opts.${k}` would select again, so it is
+              # passed as it stands rather than re-selected into an argument thunk per declared key
               declaredPairs = mapAttrs (
-                k: _:
+                k: o:
                 # Leafness is a fact of the DECLARATIONS (stratum 1), read off the spine, so a redeclared
                 # leaf's merged record (whose type merge may refuse) is forced only by the read that reaches
                 # it, as nixpkgs' `mergeOptionDecls` is. A key the spine does not hold (the engine's own
@@ -9912,19 +9914,20 @@ let
                     else
                       {
                         name = k;
-                        m = warmCtx.mergeOption abs opts.${k} (subDefs k);
+                        m = warmCtx.mergeOption abs o (subDefs k);
                       }
                   else
                     {
                       name = k;
-                      m = warmCtx.mergeOption (prefix ++ loc ++ [ k ]) opts.${k} (subDefs k);
+                      m = warmCtx.mergeOption (prefix ++ loc ++ [ k ]) o (subDefs k);
                     }
                 else
                   {
                     name = k;
                     group = true;
-                    m = mergeTree (loc ++ [ k ]) ((if loc == [ ] then spine.options or { } else spine).${k} or { }
-                    ) opts.${k} (subDefs k);
+                    m = mergeTree (loc ++ [ k ]) ((if loc == [ ] then spine.options or { } else spine).${k} or { }) o (
+                      subDefs k
+                    );
                   }
               ) opts;
 
