@@ -16,7 +16,8 @@ jobs:
     with:
       split-planes: true
       # The quick jobs run on the uplink-dev runners; the Determinate checks job and the process jobs stay hosted.
-      # A pull request from a fork runs every job hosted: its code never reaches the self-hosted runners.
+      # A pull request from a fork runs every job hosted unless it edits this workflow; the approval required
+      # of every outside contributor is what guards that.
       self-hosted-jobs: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["nix / checks", "lix / checks", "fmt"]' || '[]' }}
 
   # The bar registers never lower the bar silently. A HISTORY property (each revision of a
