@@ -2327,15 +2327,19 @@ let
         rehomeAgreed;
       importedRehomeAt =
         door: loc: t:
-        let
-          name = (t.functor or { }).name or null;
-        in
-        # everything past the name is bound only past the functor-name test: a door asks this of every
-        # foreign record stating an element, so a binding ahead of it is paid per instance
+        # the functor's name is read in place at each test, never bound, and everything else is bound only past the
+        # name test: a door asks this of every foreign record stating an element, so a binding ahead of it is paid per
+        # instance. `t.functor.name or null` is `(t.functor or { }).name or null`: `or` answers a missing or
+        # non-attrset `functor` alike
         if
           !(isAttrs t)
           || t ? carries
-          || !(name == "attrsWith" || name == "listOf" || name == "nullOr" || name == "either")
+          || !(
+            (t.functor.name or null) == "attrsWith"
+            || (t.functor.name or null) == "listOf"
+            || (t.functor.name or null) == "nullOr"
+            || (t.functor.name or null) == "either"
+          )
         then
           null
         else
@@ -2362,7 +2366,7 @@ let
           # override that preserves the value (`t // { merge = loc: defs: t.merge loc defs; }`) where re-homing
           # serves it.
           if
-            name == "attrsWith"
+            (t.functor.name or null) == "attrsWith"
             &&
               keys == [
                 "elemType"
@@ -2384,8 +2388,9 @@ let
                 container = if payload.lazy then "lazyAttrsOf" else "attrsOf";
               }
             )
+          # listOf and nullOr test alike and are spelled apart, so the `container` each states is a constant, not a thunk
           else if
-            (name == "listOf" || name == "nullOr")
+            (t.functor.name or null) == "listOf"
             && keys == [ "elemType" ]
             && roles ? element
             && !(
@@ -2395,8 +2400,20 @@ let
               && !(isV2 (t.substSubModules t.getSubModules))
             )
           then
-            rehomeAgreed door loc t (roles // { container = name; })
-          else if name == "either" && keys == [ "elemType" ] && roles ? alternatives then
+            rehomeAgreed door loc t (roles // { container = "listOf"; })
+          else if
+            (t.functor.name or null) == "nullOr"
+            && keys == [ "elemType" ]
+            && roles ? element
+            && !(
+              !(isV2 t)
+              && isV2 (t.functor.type t.functor.payload)
+              && isList (t.getSubModules or null)
+              && !(isV2 (t.substSubModules t.getSubModules))
+            )
+          then
+            rehomeAgreed door loc t (roles // { container = "nullOr"; })
+          else if (t.functor.name or null) == "either" && keys == [ "elemType" ] && roles ? alternatives then
             rehomeAgreed door loc t (roles // { container = "either"; })
           else
             null;

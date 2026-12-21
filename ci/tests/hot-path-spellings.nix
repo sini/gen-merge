@@ -9,6 +9,9 @@
 #   override-winner     `filterOverrides`: the lowest priority wins, ties keep every winner
 #   config-shapes       `configOf`: a structured module, one beside `meta`, a shorthand one with `_file`/`_module`
 #   definition-files    `topDefs`: each definition's file, through a module that states `_module`
+#   read-only-in-place  `mergeOptionWith`: `readOnly` read in place on the path with no `apply`
+#   core-unwrap         `mergeDefsRichWith`: the coreShortCircuit discharge unwraps a core value beside another def
+#   verify-in-place     `mergeDefsRichWith`: the checked value, spelled in `value`'s last arm, refuses by `verify`
 # The view fold's `part` arm on a structured module's config is pinned by `view-fold-publication.nix`'s cells.
 { evalRequest, genMerge, ... }:
 let
@@ -329,4 +332,68 @@ in
       ];
     };
   };
+  flake.tests.hot-path.test-read-only-in-place =
+    let
+      ro = {
+        options.ro = mkOption {
+          type = t.str;
+          readOnly = true;
+          default = "d";
+        };
+      };
+    in
+    {
+      expr = {
+        undefined = (ev [ ro ]).config.ro;
+        refused =
+          !tryForce
+            (ev [
+              ro
+              { config.ro = "x"; }
+            ]).config.ro;
+      };
+      expected = {
+        undefined = "d";
+        refused = true;
+      };
+    };
+  flake.tests.hot-path.test-core-unwrap = {
+    expr =
+      let
+        k =
+          (evalRequest {
+            coreShortCircuit = true;
+            modules = [
+              { options.k = mkOption { type = t.attrsOf t.int; }; }
+              { config.k = genMerge.mkCoreValue "d" { v = 1; }; }
+              { config.k.w = 2; }
+            ];
+          }).config.k;
+        r = builtins.tryEval (builtins.deepSeq k k);
+      in
+      if r.success then r.value else "refused";
+    expected = {
+      v = 1;
+      w = 2;
+    };
+  };
+  flake.tests.hot-path.test-verify-in-place =
+    let
+      v = value: [
+        { options.v = mkOption { type = t.int; }; }
+        { config.v = value; }
+      ];
+    in
+    {
+      expr = {
+        hasVerify = t.int ? verify;
+        accepted = (ev (v 3)).config.v;
+        refused = !tryForce (ev (v "s")).config.v;
+      };
+      expected = {
+        hasVerify = true;
+        accepted = 3;
+        refused = true;
+      };
+    };
 }
