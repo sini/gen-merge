@@ -463,7 +463,7 @@ let
           declarationPositions = map (
             s:
             let
-              pos = builtins.unsafeGetAttrPos k (getAttrByPath rel s.options);
+              pos = builtins.unsafeGetAttrPos k (getAttrByPath rel (s.options or s.content.options or { }));
             in
             if pos != null then
               pos
@@ -1777,10 +1777,12 @@ let
           at n.under.${builtins.elemAt lk i} lk (i + 1)
         else
           [ ];
+      # an entry states its `options`, or (the served and stamped trees' entries) its module's `content`, whose
+      # `options` is read here, inside this thunk, so those entries allocate none of their own
       root = node (
         map (e: {
           inherit e;
-          o = e.options;
+          o = e.options or e.content.options or { };
         }) entries
       );
     in
@@ -11312,7 +11314,18 @@ let
       # The stratum-1 door (`declaredOptions`): the value path's declarations stamped as `declarationsOf` stamps
       # them, each record's type nixpkgs' fixup as `.options`' is. Bound here, so the value path pays nothing.
       let
-        sitesAt = declaringSitesAt (length prefix) (prelude.imap0 declEntry result._flat);
+        # the entries carry `content`, never an `options` thunk: only the trie reads their options (`declaringSitesAt`)
+        sitesAt = declaringSitesAt (length prefix) (
+          prelude.imap0 (
+            i:
+            { _file, content, ... }:
+            {
+              idx = i;
+              file = _file;
+              inherit content;
+            }
+          ) result._flat
+        );
         # each leaf's type is `servedType`'s
         serveStampedTypes =
           loc: tree:
@@ -11447,7 +11460,17 @@ let
           );
         options =
           let
-            entries = prelude.imap0 declEntry result._flat;
+            # the entries carry `content`, never an `options` thunk: only the trie and `declarationPositions` read their
+            # options
+            entries = prelude.imap0 (
+              i:
+              { _file, content, ... }:
+              {
+                idx = i;
+                file = _file;
+                inherit content;
+              }
+            ) result._flat;
           in
           # Read through this evaluation's refusal, as nixpkgs' `options = checked options`: `result.config`'s
           # WHNF is `_orphanCheck`.
