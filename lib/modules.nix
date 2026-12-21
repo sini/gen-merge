@@ -5902,6 +5902,7 @@ let
       # evaluators' default call depth of 10000, the cycle aborts on the call-depth channel instead of the
       # infinite-recursion one.
       sk = stratum (args // { optionsView = go 300; });
+      s1 = stratum (args // { optionsView = go 1; });
       tried = map (p: {
         inherit p;
         w = builtins.tryEval (
@@ -5910,11 +5911,20 @@ let
           in
           !(isAttrs v) || (v._type or null) == "option"
         );
+        q = builtins.tryEval (
+          let
+            v = getAttrByPath p s1.options;
+          in
+          !(isAttrs v) || (v._type or null) == "option"
+        );
       }) pending0;
+      kept = builtins.filter (x: !(x.q.success && x.q.value)) tried;
       pending0 = pendingIn [ ] s0.options;
     in
     if pending0 == [ ] then
       throw "gen-merge: the declaration guard's spine did not resolve, and no declaration node is unresolved"
+    else if kept == [ ] then
+      true
     else
       rec {
         # every node pass 0 left unresolved, in spine order; `admitted` forces the passes for that node alone, and
@@ -5923,7 +5933,7 @@ let
           path = x.p;
           admitted = x.w.success && x.w.value;
           refuse = if x.w.success && !x.w.value then refuse s0 x.p else refuse sk x.p;
-        }) tried;
+        }) kept;
         # whether a node states a type gen constructs: an option whose own type `interface.foreignValueMeta.own` answers, or a group
         # holding one; a member that is not an attribute set states none
         own =
@@ -9444,7 +9454,7 @@ let
                     # pending node is decided when a read reaches it, as nixpkgs forces it
                     eager =
                       if
-                        (realized.value._module or { }).check or (check == null || check)
+                        (check == null || check)
                         && freeform == null
                         && realized.rawDefs != [ ]
                       then
