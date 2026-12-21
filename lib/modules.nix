@@ -9445,11 +9445,30 @@ let
                   # node's own path, another node's refusal on a cycle, or a type's own throw (a failed type is not a
                   # cycle). Nothing reads a cause off a caught failure. A node decided at a level as stating a type gen
                   # constructs is not read again (no level above its deciding one tried it), and raises its own refusal
-                  # `served null i` asks only whether no level answered node i, the case the re-raise replays
+                  # `served null i` asks whether no level answered node i, the case the re-raise replays, and no leaf
+                  # under it states a type gen constructs at the top level. Each node is classified under its own
+                  # `tryEval`, and a node that throws classifies as none, so the answer is an OR over the leaves that
+                  # key order cannot decide
                   k: i:
                   builtins.seq top (
                     if k == null then
                       builtins.elemAt (builtins.elemAt found n) i == null
+                      && (
+                        let
+                          go =
+                            v:
+                            let
+                              r = builtins.tryEval (
+                                isAttrs v && (if isOptLeaf v then declarationGuard.own v else any go (builtins.attrValues v))
+                              );
+                            in
+                            r.success && r.value;
+                          r = builtins.tryEval (
+                            go (getAttrByPath (builtins.elemAt declarationGuard.pending i).path (builtins.elemAt steps (n - 1)))
+                          );
+                        in
+                        r.success && !r.value
+                      )
                     else
                       at k i
                       ||
