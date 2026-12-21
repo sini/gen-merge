@@ -6,6 +6,8 @@
 #   imports-shapes      `importsOf`: a list, a single module, `require`, and no `imports`
 #   leaf-and-group      `mergeOptionDeclTrees` / `spineFold`: a redeclared leaf, a shared group, a leaf-group clash
 #   declaration-order   `reverse`: declarations and definitions in the reference's order
+#   reverse-lengths     `reverse` over 0, 1, 2 and 5 modules (its short-list arm returns the list as it is), with a
+#                       throwing definition no read reaches
 #   override-winner     `filterOverrides`: the lowest priority wins, ties keep every winner
 #   config-shapes       `configOf`: a structured module, one beside `meta`, a shorthand one with `_file`/`_module`
 #   definition-files    `topDefs`: each definition's file, through a module that states `_module`
@@ -260,6 +262,92 @@ in
         "1"
       ];
     };
+  };
+  flake.tests.hot-path.test-reverse-lengths = {
+    expr =
+      let
+        decl = f: {
+          _file = f;
+          options.xs = mkOption {
+            type = t.listOf t.str;
+            default = [ ];
+          };
+        };
+        def = f: {
+          _file = f;
+          config.xs = [ f ];
+        };
+        read = r: {
+          value = r.config.xs;
+          declarations = r.options.xs.declarations;
+          files = r.options.xs.files;
+        };
+      in
+      {
+        zero = (ev [ ]).config;
+        one = read (ev [ (decl "d1") ]);
+        oneThrowing = read (ev [
+          {
+            _file = "d1";
+            options.xs = mkOption {
+              type = t.listOf t.str;
+              default = [ ];
+            };
+            options.boom = mkOption { type = t.str; };
+            config.boom = throw "hot-path: the definition no read reaches was forced";
+          }
+        ]);
+        two = read (ev [
+          (decl "d1")
+          (def "c1")
+        ]);
+        five = read (ev [
+          (decl "d1")
+          {
+            _file = "d2";
+            options.xs = mkOption { type = t.listOf t.str; };
+          }
+          (def "c1")
+          {
+            _file = "boom";
+            options.boom = mkOption { type = t.str; };
+            config.boom = throw "hot-path: the definition no read reaches was forced";
+          }
+          (def "c2")
+        ]);
+      };
+    expected =
+      let
+        lone = {
+          declarations = [ "d1" ];
+          files = [ "d1" ];
+          value = [ ];
+        };
+      in
+      {
+        zero = { };
+        one = lone;
+        oneThrowing = lone;
+        two = {
+          declarations = [ "d1" ];
+          files = [ "c1" ];
+          value = [ "c1" ];
+        };
+        five = {
+          declarations = [
+            "d2"
+            "d1"
+          ];
+          files = [
+            "c2"
+            "c1"
+          ];
+          value = [
+            "c2"
+            "c1"
+          ];
+        };
+      };
   };
   flake.tests.hot-path.test-override-winner = {
     expr =
