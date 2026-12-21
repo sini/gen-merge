@@ -7,6 +7,8 @@
 #   leaf-and-group      `mergeOptionDeclTrees` / `spineFold`: a redeclared leaf, a shared group, a leaf-group clash
 #   declaration-order   `reverse`: declarations and definitions in the reference's order
 #   override-winner     `filterOverrides`: the lowest priority wins, ties keep every winner
+#   one-definition      `filterOverrides` on one definition: its override and order kept, and the winner's value unread
+#                       by the provenance record; a NaN priority's drop is pinned as a stated shortfall (ADR-0039)
 #   config-shapes       `configOf`: a structured module, one beside `meta`, a shorthand one with `_file`/`_module`
 #   definition-files    `topDefs`: each definition's file, through a module that states `_module`
 #   served-formals      `callD` / `callM`: a lambda whose formals are all served, one reading `_module.args`, a
@@ -33,6 +35,7 @@ let
     mkOverride
     mkIf
     mkMerge
+    mkBefore
     ;
   t = genMerge.types;
   ev = modules: evalRequest { inherit modules; };
@@ -41,6 +44,10 @@ let
       type = t.listOf t.str;
       default = [ ];
     };
+  };
+  oneDef = {
+    options.solo = mkOption { type = t.int; };
+    options.ordered = mkOption { type = t.listOf t.int; };
   };
   tryForce = v: (builtins.tryEval (builtins.deepSeq v v)).success;
 in
@@ -240,6 +247,71 @@ in
         2
       ];
       xs = [ "forced" ];
+    };
+  };
+  flake.tests.hot-path.test-one-definition-keeps-its-override = {
+    expr = builtins.tryEval (
+      (ev [
+        oneDef
+        { solo = mkOverride 10 3; }
+      ]).config.solo
+    );
+    expected = {
+      success = true;
+      value = 3;
+    };
+  };
+  flake.tests.hot-path.test-one-definition-keeps-its-order = {
+    expr =
+      let
+        v =
+          (ev [
+            oneDef
+            { ordered = mkBefore [ 1 ]; }
+          ]).config.ordered;
+      in
+      builtins.tryEval (builtins.deepSeq v v);
+    expected = {
+      success = true;
+      value = [ 1 ];
+    };
+  };
+  # A STATED SHORTFALL against ADR-0039's serve half, not a guarantee. nixpkgs' override pass keeps a lone definition
+  # with no comparison, so its `evalModules` serves 3 here. Gen diverges: its pass compares the priority with itself,
+  # a NaN priority is not equal to itself, and the option is left with no definition. The parity repair of the
+  # override pass (nixpkgs' singleton arm) flips this cell, and it must change `filterOverrides`' one-definition arm
+  # as well as the general fold, or a lone definition keeps gen's semantics while several follow nixpkgs'.
+  flake.tests.hot-path.test-one-definition-nan-priority-shortfall-adr0039 = {
+    expr = builtins.tryEval (
+      (ev [
+        oneDef
+        {
+          solo = mkOverride (
+            let
+              inf = 1.0e308 * 10.0;
+            in
+            inf - inf
+          ) 3;
+        }
+      ]).config.solo
+    );
+    expected = {
+      success = false;
+      value = false;
+    };
+  };
+  # The override pass reads a definition's priority only: the provenance record's `defaulted` reads the winners, and
+  # a winner whose value throws is not forced to answer it.
+  flake.tests.hot-path.test-one-definition-value-unread = {
+    expr =
+      builtins.tryEval
+        (ev [
+          oneDef
+          { solo = mkOverride 10 (throw "the value of a one-definition winner is read"); }
+        ]).provenance.solo.defaulted;
+    expected = {
+      success = true;
+      value = false;
     };
   };
   flake.tests.hot-path.test-config-shapes = {
