@@ -9485,6 +9485,41 @@ let
             in
             {
               inherit raw served;
+              # THE WALK'S MARKS: the root walk's spine record (`realized`, both arms). Beside the spine it carries
+              # `pending`: at each pending node's path, `[ shape ]`, the node's shape off this evaluation's type-free
+              # fold where no level answered the node and no leaf under it states a type gen constructs (`served null
+              # i`), and that shape is whole (`_type` and key sets, read under `tryEval`), else `[ null ]`. The walk asks
+              # such a node only whether it is a leaf and which keys it holds; its slot would answer by re-raising,
+              # through every member's type, the throw a level caught, which the read of the node's value raises
+              # anyway, and nixpkgs' check reads the declarations' shape alone. So `mergeTree`'s unmatched channel walks
+              # its definitions off the fold (a `null` spine below it), and the value channel keeps the slot. A node
+              # some level decided, or whose shape throws, keeps the slot, and its refusal. A mark is read only when
+              # the walk reaches its node, and its shape only once no level answered the node. An evaluation with no
+              # pending node builds none of this; one with pending nodes pays for the marks and a two-element list per
+              # group above one, and tests every other key of such a group with `?`, which allocates nothing
+              pending =
+                (s: {
+                  options = declarationGuard.spliced s levels.slots;
+                  pending = declarationGuard.spliced { } (
+                    prelude.imap0 (i: x: {
+                      inherit (x) path;
+                      v = [
+                        (
+                          if levels.served null i then
+                            let
+                              f = getAttrByPath x.path s;
+                              go = v: isOptLeaf v || isAttrs v && all go (builtins.attrValues v);
+                              r = builtins.tryEval (go f);
+                            in
+                            if r.success && r.value then f else null
+                          else
+                            null
+                        )
+                      ];
+                    }) levels.slots
+                  );
+                })
+                  (spineFold (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries));
               slots = prelude.imap0 (i: y: {
                 inherit (y) path;
                 v =
@@ -9916,12 +9951,13 @@ let
                   {
                     name = k;
                     group = true;
-                    # the walk's marks (`pending`, at `realized`) travel down, as `[ spine marks ]`, the groups above a
+                    # the walk's marks (`levels.pending`) travel down, as `[ spine marks ]`, the groups above a
                     # pending node
                     m = mergeTree (loc ++ [ k ]) (
                       if
                         (if loc == [ ] then spine ? pending else isList spine)
-                        && isAttrs ((if loc == [ ] then spine.pending else builtins.elemAt spine 1).${k} or null)
+                        && (if loc == [ ] then spine.pending else builtins.elemAt spine 1) ? ${k}
+                        && isAttrs (if loc == [ ] then spine.pending else builtins.elemAt spine 1).${k}
                       then
                         [
                           ((if loc == [ ] then spine.options or { } else head spine).${k} or { })
@@ -10013,33 +10049,33 @@ let
               unmatched =
                 if rawDefs == [ ] then
                   [ ]
-                else if spine == null then
-                  # below a node walked off the fold, `opts` is the fold's group, which this channel alone reads
+                else
+                  # every test is per key, so a level declaring no key forces no spine. Below a node walked off the
+                  # fold (a `null` spine), `opts` is the fold's group, which this channel alone reads. At a level above a
+                  # pending node (the walk's marks, `levels.pending`), a node whose mark holds a shape is walked off the
+                  # fold. Every other key is answered by its pair
                   ownUnmatched
                   ++ concatMap (
                     k:
-                    if isOptLeaf opts.${k} then [ ] else (mergeTree (loc ++ [ k ]) null opts.${k} (subDefs k)).unmatched
-                  ) (attrNames opts)
-                else if (if loc == [ ] then spine ? pending else isList spine) then
-                  # a level above a pending node (the walk's marks, at `realized`): a node whose mark holds a shape is
-                  # walked off the fold, every other key as below
-                  ownUnmatched
-                  ++ concatMap (
-                    k:
-                    let
-                      c = (if loc == [ ] then spine.pending else builtins.elemAt spine 1).${k} or null;
-                      x = declaredPairs.${k};
-                    in
-                    if isList c && head c != null then
-                      if isOptLeaf (head c) then [ ] else (mergeTree (loc ++ [ k ]) null (head c) (subDefs k)).unmatched
-                    else if x ? group then
-                      x.m.unmatched
+                    if spine == null then
+                      if isOptLeaf opts.${k} then [ ] else (mergeTree (loc ++ [ k ]) null opts.${k} (subDefs k)).unmatched
+                    else if
+                      (if loc == [ ] then spine ? pending else isList spine)
+                      && (if loc == [ ] then spine.pending else builtins.elemAt spine 1) ? ${k}
+                      && isList (if loc == [ ] then spine.pending else builtins.elemAt spine 1).${k}
+                      && head (if loc == [ ] then spine.pending else builtins.elemAt spine 1).${k} != null
+                    then
+                      if isOptLeaf (head (if loc == [ ] then spine.pending else builtins.elemAt spine 1).${k}) then
+                        [ ]
+                      else
+                        (mergeTree (loc ++ [ k ]) null (head
+                          (if loc == [ ] then spine.pending else builtins.elemAt spine 1).${k}
+                        ) (subDefs k)).unmatched
+                    else if declaredPairs.${k} ? group then
+                      declaredPairs.${k}.m.unmatched
                     else
                       [ ]
-                  ) (attrNames opts)
-                else
-                  ownUnmatched
-                  ++ concatMap (x: if x ? group then x.m.unmatched else [ ]) (builtins.attrValues declaredPairs);
+                  ) (attrNames opts);
               # ROUTED-LEAVES EXPOSURE ("one routing"): `declaredPairs`, `subDefs`,
               # `opts` and `loc` are the descent this walk already ran to route each def to its declared
               # name. Exposing them by `inherit` binds an attribute directly to the existing thunk (no
@@ -10072,16 +10108,7 @@ let
           # modules to refusing arguments, a different evaluation of them, so the spine is folded here,
           # over the same entries' option trees. `allOptions` validates those trees, which keeps every key
           # and every leaf and refuses a misplaced tag by name, so the two folds agree on leafness.
-          # THE WALK'S MARKS (both arms below). At the root, with pending nodes, the spine record carries `pending`: at
-          # each pending node's path, `[ shape ]`, the node's shape off this evaluation's type-free fold where no level
-          # answered it and that shape is whole (`_type` and key sets, read under `tryEval`), else `[ null ]`. The walk
-          # asks such a node only whether it is a leaf and which keys it holds; its slot would answer by re-raising,
-          # through every member's type, the throw a level caught, which the read of the node's value raises anyway,
-          # and nixpkgs' check reads the declarations' shape alone. So `mergeTree`'s unmatched channel walks its
-          # definitions off the fold (a `null` spine below it), and the value channel keeps the slot. A node some
-          # level decided, or whose shape throws, keeps the slot, and its refusal. A mark is read only when the walk
-          # reaches its node. The encodings (a list, `null`, the existing `pending` name) add no symbol, and nothing
-          # to an evaluation that holds no pending node
+          # At the root, with pending nodes, the spine record is `levels.pending` (THE WALK'S MARKS)
           realized =
             (
               if check == null then
@@ -10090,25 +10117,7 @@ let
                 else
                   mergeTree [ ] (
                     if declarationGuard ? pending && !(knot ? served) then
-                      (s: {
-                        options = declarationGuard.spliced s levels.slots;
-                        pending = declarationGuard.spliced { } (
-                          prelude.imap0 (i: x: {
-                            inherit (x) path;
-                            v = [
-                              (
-                                let
-                                  f = getAttrByPath x.path s;
-                                  go = v: isOptLeaf v || isAttrs v && all go (builtins.attrValues v);
-                                  r = builtins.tryEval (go f);
-                                in
-                                if levels.served null i && r.success && r.value then f else null
-                              )
-                            ];
-                          }) levels.slots
-                        );
-                      })
-                        (spineFold (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries))
+                      levels.pending
                     else
                       {
                         options =
@@ -10128,25 +10137,7 @@ let
                   else
                     mergeTree [ ] (
                       if declarationGuard ? pending && !(knot ? served) then
-                        (s: {
-                          options = declarationGuard.spliced s levels.slots;
-                          pending = declarationGuard.spliced { } (
-                            prelude.imap0 (i: x: {
-                              inherit (x) path;
-                              v = [
-                                (
-                                  let
-                                    f = getAttrByPath x.path s;
-                                    go = v: isOptLeaf v || isAttrs v && all go (builtins.attrValues v);
-                                    r = builtins.tryEval (go f);
-                                  in
-                                  if levels.served null i && r.success && r.value then f else null
-                                )
-                              ];
-                            }) levels.slots
-                          );
-                        })
-                          (spineFold (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries))
+                        levels.pending
                       else
                         {
                           options =
