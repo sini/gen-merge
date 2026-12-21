@@ -11,7 +11,9 @@
 #   definition-files    `topDefs`: each definition's file, through a module that states `_module`
 #   served-formals      `callD` / `callM`: a lambda whose formals are all served, one reading `_module.args`, a
 #                       defaulted formal, and a functor record stating `__functionArgs`
-#   syntax-checked      `moduleSyntaxChecked`: a structured module with a stray key refuses, a valid one evaluates
+#   served-unforced     the served test reads no argument's value: a served `_module.args` value that throws
+#   functor-args        a functor's stated `__functionArgs` values, a string and a throw, are never read
+#   unserved-formal     an unserved formal still refuses
 #   keyed-imports       the keyed level's walk: a keyed module stating `imports`, one stating `require`, one neither
 #   path-keys           `nodeKeyOf` / `meetKeyOf`: keyless path modules keyed by their path, a keyed one by its `key`
 # The view fold's `part` arm on a structured module's config is pinned by `view-fold-publication.nix`'s cells.
@@ -366,27 +368,58 @@ in
       "served"
     ];
   };
-  flake.tests.hot-path.test-syntax-checked = {
-    expr = {
-      valid =
+  flake.tests.hot-path.test-served-unforced = {
+    expr =
+      (ev [
+        xs
+        { _module.args.boom = throw "boom forced"; }
+        (
+          { config, ... }:
+          {
+            options.y = mkOption {
+              type = t.int;
+              default = 1;
+            };
+          }
+        )
+        ({ boom, config, ... }: { xs = [ "unforced" ]; })
+      ]).config;
+    expected = {
+      xs = [ "unforced" ];
+      y = 1;
+    };
+  };
+  flake.tests.hot-path.test-functor-args = {
+    expr =
+      (ev [
+        xs
+        {
+          __functor = _: { extra, ... }: { xs = [ "string-arg" ]; };
+          __functionArgs = {
+            extra = "not-a-bool";
+          };
+        }
+        {
+          __functor = _: { ... }: { xs = [ "throwing-arg" ]; };
+          __functionArgs = {
+            extra = throw "functionArgs value forced";
+          };
+        }
+        { _module.args.extra = 1; }
+      ]).config.xs;
+    expected = [
+      "throwing-arg"
+      "string-arg"
+    ];
+  };
+  flake.tests.hot-path.test-unserved-formal = {
+    expr =
+      tryForce
         (ev [
           xs
-          { config.xs = [ "v" ]; }
+          ({ nothere, ... }: { xs = [ nothere ]; })
         ]).config.xs;
-      stray =
-        tryForce
-          (ev [
-            xs
-            {
-              config.xs = [ "v" ];
-              stray = 1;
-            }
-          ]).config.xs;
-    };
-    expected = {
-      stray = false;
-      valid = [ "v" ];
-    };
+    expected = false;
   };
   flake.tests.hot-path.test-keyed-imports = {
     expr =
