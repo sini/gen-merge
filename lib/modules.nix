@@ -446,7 +446,6 @@ let
           # `tasks/filesystems/zfs.nix:703` compares `definitionsWithLocations == [ { file; value; } ]`,
           # which reads `true` here and `false` under nixpkgs for an option defined by a record.
           dwl = map (d: if d.file == "<default>" then d // { file = (head sites).file; } else d) defs.${k};
-          p = prov.${k};
           ty = servedType sites v;
         in
         v
@@ -459,7 +458,7 @@ let
           definitions = map (d: d.value) dwl;
           files = map (d: d.file) dwl;
           isDefined = dwl != [ ];
-          highestPrio = if p.priority == null then 9999 else p.priority;
+          highestPrio = if prov.${k}.priority == null then 9999 else prov.${k}.priority;
           value = cfg.${k};
           declarationPositions = map (
             s:
@@ -1772,7 +1771,7 @@ let
       # `lk` walked by index from `depth`: no `drop` copy of the loc per query, no `tail` copy per step
       at =
         n: lk: i:
-        if i >= length lk then
+        if i == length lk then
           n.sites
         else if n.under ? ${builtins.elemAt lk i} then
           at n.under.${builtins.elemAt lk i} lk (i + 1)
@@ -1786,7 +1785,9 @@ let
       );
     in
     {
-      __functor = _: lk: at root lk depth;
+      # past the end (`drop`'s empty arm) decided once per query, so the walk's end test is `==`, which is evaluated
+      # in place, where a comparison's operand is a thunk per step
+      __functor = _: lk: if depth < length lk then at root lk depth else root.sites;
       # an evaluation whose options ONE module declares: the trie is that module's tree, so the first typed site's
       # file is read off the tree, the trie never built (the mount's label, `homedRootFixed`)
       file =
