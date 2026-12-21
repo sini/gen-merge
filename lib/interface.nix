@@ -3452,6 +3452,8 @@ let
       || t ? verify
       || (t ? carries || t ? substructure) && !(reachesModuleSet t)
       || isNesting t
+      # a null module set (every leaf's) answered by `==`, in place, before the list test's argument thunk
+      || (t.getSubModules or null) == null
       || !(isList (t.getSubModules or null))
     then
       homedAt door loc t

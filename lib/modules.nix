@@ -408,12 +408,12 @@ let
       strategies.unspecified
     # presence first, so a gen type pays no call
     else if
-      (
-        if v.type ? substructure then
-          v.type.substructure.modules
-        else
-          (interface.importedSubstructure v.type).modules
-      ) != null
+      if v.type ? substructure then
+        v.type.substructure.modules != null
+      # a foreign record's module set by `rebuildsRecord`, which reads `importedSubstructure`'s `modules` field alone:
+      # the record that call builds would allocate three fields per served option for this one test
+      else
+        interface.rebuildsRecord v.type
     then
       let
         typed = filter (s: s.decl ? type) sites;
@@ -6445,11 +6445,12 @@ let
   # evaluation reads its nested trees as children (`mode.reader`). The public `mergeOption` carries
   # no reader, so a nesting type there folds CALLED, and refuses. `isAttrs` first answers as `canNest`'s own first
   # arm does, forcing the same `type`, so it moves no answer; it spares a non-record the walk's instantiation, and
-  # the process plane's counts are its only oracle.
+  # the process plane's counts are its only oracle. The group (the option's path below the tree's prefix, `toJSON`-encoded)
+  # is spelled in the threaded arm, the only one that reads it, so an option that does not nest builds no key.
   threadedIn =
-    mode: group: type:
+    mode: loc: type:
     if mode ? reader && isAttrs type && interface.canNest type then
-      threadedAsStep (evAt mode group) type
+      threadedAsStep (evAt mode (builtins.toJSON (drop (length mode.prefix) loc))) type
     else
       type;
 
@@ -7385,9 +7386,9 @@ let
               if optDecl.type ? carries.element && interface.chainEndsAtLeaf optDecl.type then
                 optDecl.type
               else
-                threadedIn mode (builtins.toJSON (drop (length mode.prefix) loc)) optDecl.type
+                threadedIn mode loc optDecl.type
             else
-              threadedIn mode (builtins.toJSON (drop (length mode.prefix) loc)) (
+              threadedIn mode loc (
                 # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
                 # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
                 if optDecl ? overridden then
