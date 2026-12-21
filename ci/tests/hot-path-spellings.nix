@@ -9,6 +9,11 @@
 #   override-winner     `filterOverrides`: the lowest priority wins, ties keep every winner
 #   config-shapes       `configOf`: a structured module, one beside `meta`, a shorthand one with `_file`/`_module`
 #   definition-files    `topDefs`: each definition's file, through a module that states `_module`
+#   served-formals      `callD` / `callM`: a lambda whose formals are all served, one reading `_module.args`, a
+#                       defaulted formal, and a functor record stating `__functionArgs`
+#   syntax-checked      `moduleSyntaxChecked`: a structured module with a stray key refuses, a valid one evaluates
+#   keyed-imports       the keyed level's walk: a keyed module stating `imports`, one stating `require`, one neither
+#   path-keys           `nodeKeyOf` / `meetKeyOf`: keyless path modules keyed by their path, a keyed one by its `key`
 # The view fold's `part` arm on a structured module's config is pinned by `view-fold-publication.nix`'s cells.
 { evalRequest, genMerge, ... }:
 let
@@ -328,5 +333,122 @@ in
         "a"
       ];
     };
+  };
+
+  flake.tests.hot-path.test-served-formals = {
+    expr =
+      (ev [
+        xs
+        { _module.args.extra = "extra"; }
+        ({ config, ... }: { xs = [ "served" ]; })
+        ({ extra, ... }: { xs = [ extra ]; })
+        (
+          {
+            extra ? "default",
+            lib ? null,
+            ...
+          }:
+          {
+            xs = [ "defaulted-${extra}" ];
+          }
+        )
+        {
+          __functor = _: { extra, ... }: { xs = [ "functor-${extra}" ]; };
+          __functionArgs = {
+            extra = false;
+          };
+        }
+      ]).config.xs;
+    expected = [
+      "functor-extra"
+      "defaulted-extra"
+      "extra"
+      "served"
+    ];
+  };
+  flake.tests.hot-path.test-syntax-checked = {
+    expr = {
+      valid =
+        (ev [
+          xs
+          { config.xs = [ "v" ]; }
+        ]).config.xs;
+      stray =
+        tryForce
+          (ev [
+            xs
+            {
+              config.xs = [ "v" ];
+              stray = 1;
+            }
+          ]).config.xs;
+    };
+    expected = {
+      stray = false;
+      valid = [ "v" ];
+    };
+  };
+  flake.tests.hot-path.test-keyed-imports = {
+    expr =
+      (ev [
+        xs
+        {
+          key = "k1";
+          imports = [
+            {
+              key = "k1i";
+              xs = [ "k1i" ];
+              imports = [ { xs = [ "deep" ]; } ];
+            }
+          ];
+          xs = [ "k1" ];
+        }
+        {
+          key = "k2";
+          require = [
+            {
+              key = "k2r";
+              xs = [ "k2r" ];
+            }
+          ];
+          xs = [ "k2" ];
+        }
+        {
+          key = "k3";
+          xs = [ "k3" ];
+        }
+        {
+          key = "k1i";
+          xs = [ "k1i" ];
+        }
+      ]).config.xs;
+    expected = [
+      "k2r"
+      "k1i"
+      "k3"
+      "k2"
+      "k1"
+    ];
+  };
+  flake.tests.hot-path.test-path-keys = {
+    expr =
+      (ev [
+        xs
+        ./_fixtures/hot-path-a.nix
+        ./_fixtures/hot-path-b.nix
+        ./_fixtures/hot-path-c.nix
+        ./_fixtures/hot-path-a.nix
+        {
+          imports = [
+            ./_fixtures/hot-path-b.nix
+            ./_fixtures/hot-path-c.nix
+          ];
+        }
+      ]).config.xs;
+    expected = [
+      "c"
+      "b"
+      "a"
+    ];
   };
 }
