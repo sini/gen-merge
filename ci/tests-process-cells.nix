@@ -448,6 +448,22 @@ let
   # A chain of `d` gen `listOf` over a submodule, its module set read off the outer type: the spine walks the chain,
   # and each gen container on it answers its own `getSubModules` once the rest of the chain is shown to bottom out,
   # so the walk is quadratic in the depth (`tests-process.nix` holds the bound).
+  # A level's key grouping over n modules each defining the one declared leaf `g.x`, in an evaluation stating no
+  # freeformType (`open = false`) and in one stating one (`open = true`); no key is undeclared in either. Reads n.
+  freeformSwitch =
+    open: n:
+    builtins.length
+      (eval (
+        [
+          (
+            {
+              options.g.x = m.mkOption { type = m.types.listOf m.types.int; };
+            }
+            // (if open then { freeformType = m.types.attrsOf m.types.int; } else { })
+          )
+        ]
+        ++ builtins.genList (i: { g.x = [ i ]; }) n
+      )).config.g.x;
   spineCost =
     d:
     let
@@ -1291,6 +1307,10 @@ let
     closure-removal-shift = closureRemovalShift;
     # The spine's cost on a chain of `listOf` over a submodule, read by the runner as thunks between
     # depth 1 and 30.
+    freeform-switch-cost-closed-100 = freeformSwitch false 100;
+    freeform-switch-cost-closed-200 = freeformSwitch false 200;
+    freeform-switch-cost-open-100 = freeformSwitch true 100;
+    freeform-switch-cost-open-200 = freeformSwitch true 200;
     spine-cost-1 = spineCost 1;
     spine-cost-30 = spineCost 30;
     # A stock import at every level of a chain, read by the runner as thunks per level between n = 8 and 16.

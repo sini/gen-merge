@@ -9825,8 +9825,11 @@ let
               ) rawDefs;
               # The DECLARED keys' definitions, grouped once per level (nixpkgs `mergeModules'`'s
               # `pushedDownDefinitionsByName`), so each key is answered by a lookup rather than a scan of
-              # `pushed`. Only the declared keys are grouped (`intersectAttrs opts`): the undeclared ones
-              # are grouped by `ownUnmatched` into their own records, so no definition is recorded twice.
+              # `pushed`. Only declared names are ever looked up. In a freeform evaluation only the declared
+              # keys are grouped (`intersectAttrs opts`): the undeclared ones are grouped by `ownUnmatched`
+              # into their own records, so no definition is recorded twice. With no freeformType an
+              # undeclared key is refused (or, with `_module.check` off, dropped), so every key is grouped and
+              # the lookup is the one selection.
               # Each list keeps `pushed`'s order, the module-union order the merge reads.
               # A definition here is a tree of definitions, so one that is not an attrset once pushed
               # (`config = mkIf c true`, `group = 5` at a declared group) is refused by name, catchable,
@@ -9840,10 +9843,18 @@ let
                     file,
                     modIndex,
                   }:
+                  # An evaluation that states no freeformType absorbs no undeclared key, so every key is grouped
+                  # and `subDefs` alone selects the declared ones; a freeform one keeps the pre-filter, so an
+                  # undeclared key is never grouped. Either way the declared keys' lists are the same.
                   if isAttrs attrs then
-                    mapAttrs (_: value: {
-                      inherit file modIndex value;
-                    }) (builtins.intersectAttrs opts attrs)
+                    if freeformDeclared == [ ] && isAttrs opts then
+                      mapAttrs (_: value: {
+                        inherit file modIndex value;
+                      }) attrs
+                    else
+                      mapAttrs (_: value: {
+                        inherit file modIndex value;
+                      }) (builtins.intersectAttrs opts attrs)
                   else
                     throw "gen-merge: module `${file}' defines ${
                       if prefix ++ loc == [ ] then

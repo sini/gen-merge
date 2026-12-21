@@ -107,7 +107,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost freeform-switch-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -767,6 +767,27 @@
           per=$((thunks - t1))
           [ "$per" -le "4321" ] || die spine-cost-30 "the spine costs $per thunks from depth 1 to 30, over its bound 4321"
           echo "spine-cost: $per thunks from depth 1 to 30 (bound 4321)"
+          endblk; fi
+
+          if sel freeform-switch-cost; then blk freeform-switch-cost 4
+          # ADR-0032: a level's key grouping reads whether the evaluation states a freeformType. With none, every key is
+          # grouped and only declared names are read; a freeform evaluation keeps the `intersectAttrs` pre-filter, so no
+          # undeclared key is grouped, at one argument thunk per definition per level. Values are the same either way, so
+          # the switch is pinned by cost: the open evaluation's thunks per module between n = 100 and 200, less the closed
+          # one's, both defining only declared keys. A switch taken the same way in both evaluations moves the difference,
+          # whichever way it is taken. The figure is the landed difference; a change to the freeform plane's own
+          # per-module cost moves it in the same change.
+          for mode in closed open; do
+            thunksOf "freeform-switch-cost-$mode-100"
+            [ "$val" = "100" ] || die "freeform-switch-cost-$mode-100" "expected value 100, got '$val'"
+            t100=$thunks
+            thunksOf "freeform-switch-cost-$mode-200"
+            [ "$val" = "200" ] || die "freeform-switch-cost-$mode-200" "expected value 200, got '$val'"
+            eval "per_$mode=$(((thunks - t100) / 100))"
+          done
+          diff=$((per_open - per_closed))
+          [ "$diff" = "2" ] || die freeform-switch-cost-open-200 "an open evaluation costs $diff thunks per module over a closed one (open $per_open, closed $per_closed), expected 2: the grouping's freeform switch moved"
+          echo "freeform-switch-cost: open $per_open, closed $per_closed thunks per module, difference $diff (expected 2)"
           endblk; fi
 
           if sel import-chain-cost; then blk import-chain-cost 6

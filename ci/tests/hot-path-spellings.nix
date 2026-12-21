@@ -9,6 +9,9 @@
 #   override-winner     `filterOverrides`: the lowest priority wins, ties keep every winner
 #   one-definition      `filterOverrides` on one definition: its override and order kept, and the winner's value unread
 #                       by the provenance record; a NaN priority's drop is pinned as a stated shortfall (ADR-0039)
+#   freeform-switch     a level's key grouping in an evaluation with no freeformType (every key grouped) and in a
+#                       freeform one (declared keys only): the same values either way. The switch decides cost only,
+#                       and its cost is pinned by tests-process' `freeform-switch-cost`
 #   config-shapes       `configOf`: a structured module, one beside `meta`, a shorthand one with `_file`/`_module`
 #   definition-files    `topDefs`: each definition's file, through a module that states `_module`
 #   served-formals      `callD` / `callM`: a lambda whose formals are all served, one reading `_module.args`, a
@@ -312,6 +315,55 @@ in
     expected = {
       success = true;
       value = false;
+    };
+  };
+  flake.tests.hot-path.test-freeform-switch-closed = {
+    expr =
+      (ev [
+        {
+          options.g.x = mkOption { type = t.listOf t.int; };
+          options.g.y = mkOption {
+            type = t.int;
+            default = 0;
+          };
+        }
+        { g.x = [ 1 ]; }
+        {
+          g.x = [ 2 ];
+          g.y = 3;
+        }
+      ]).config.g;
+    expected = {
+      x = [
+        2
+        1
+      ];
+      y = 3;
+    };
+  };
+  flake.tests.hot-path.test-freeform-switch-open = {
+    expr =
+      (ev [
+        {
+          freeformType = t.attrsOf t.int;
+          options.g.x = mkOption { type = t.listOf t.int; };
+        }
+        {
+          g.x = [ 1 ];
+          u = 4;
+        }
+        {
+          g.x = [ 2 ];
+          v = 5;
+        }
+      ]).config;
+    expected = {
+      g.x = [
+        2
+        1
+      ];
+      u = 4;
+      v = 5;
     };
   };
   flake.tests.hot-path.test-config-shapes = {
