@@ -261,6 +261,15 @@ let
     defs:
     if defs == [ ] then
       [ ]
+    # One definition: the min pass's one comparison is of its priority with itself, and the filter
+    # keeps it exactly when that priority equals itself. Both are made here, in the same order, read in place.
+    else if builtins.length defs == 1 then
+      if (builtins.head defs).priority < (builtins.head defs).priority then
+        (if (builtins.head defs).priority == (builtins.head defs).priority then defs else [ ])
+      else if (builtins.head defs).priority == (builtins.head defs).priority then
+        defs
+      else
+        [ ]
     else
       let
         # `priority` bound by the pattern: `d.priority` as `<`'s operand would be a thunk per definition

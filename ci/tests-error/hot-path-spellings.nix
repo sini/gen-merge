@@ -24,6 +24,22 @@ let
 in
 {
   flake.testsError.hot-path = {
+    # `filterOverrides` on one definition still compares its priority with itself, so a priority that cannot be
+    # compared refuses as the override pass's minimum refuses it.
+    test-one-definition-incomparable-priority-refuses = {
+      expr =
+        force
+          (evalRequest {
+            modules = [
+              { options.solo = genMerge.mkOption { type = genMerge.types.int; }; }
+              { solo = genMerge.mkOverride { } 3; }
+            ];
+          }).config.solo;
+      expectedError = {
+        type = "EvalError";
+        msg = "cannot compare a set with a set";
+      };
+    };
     test-no-formals-forces-a-throwing-specialArgs = {
       expr =
         force
