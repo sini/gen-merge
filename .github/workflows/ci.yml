@@ -12,11 +12,12 @@ jobs:
   # gen-harness rev locked in ci/flake.lock, so one harness identity governs the run; `relock`
   # rewrites it when that lock moves.
   evaluators:
-    uses: sini/gen-harness/.github/workflows/evaluators.yml@beea1350436f3aea06baab55cd4918b12e8913fc
+    uses: sini/gen-harness/.github/workflows/evaluators.yml@e7e7a33235482f6cb595f34b40a3787aca45d413
     with:
       split-planes: true
       # The quick jobs run on the uplink-dev runners; the Determinate checks job and the process jobs stay hosted.
-      self-hosted-jobs: '["nix / checks", "lix / checks", "fmt"]'
+      # A pull request from a fork runs every job hosted: its code never reaches the self-hosted runners.
+      self-hosted-jobs: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["nix / checks", "lix / checks", "fmt"]' || '[]' }}
 
   # The bar registers never lower the bar silently. A HISTORY property (each revision of a
   # register against its predecessor), so it reads git and jq, never an evaluator, and runs once beside the

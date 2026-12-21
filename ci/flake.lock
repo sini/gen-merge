@@ -303,11 +303,11 @@
         "treefmt-nix": "treefmt-nix_2"
       },
       "locked": {
-        "lastModified": 1797888959,
-        "narHash": "sha256-JNaofZzrvyR3ky6u6t8PeRSEBN+w+1RqsKA5P39erYA=",
+        "lastModified": 1797891182,
+        "narHash": "sha256-ccza7goj+ZQZ72T3U/2Kdji7mEqszAvwkg8+APQ29iA=",
         "owner": "sini",
         "repo": "gen-harness",
-        "rev": "beea1350436f3aea06baab55cd4918b12e8913fc",
+        "rev": "e7e7a33235482f6cb595f34b40a3787aca45d413",
         "type": "github"
       },
       "original": {
