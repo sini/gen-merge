@@ -757,6 +757,48 @@ clauses. den-hoag's emit layer can mark its data modules mechanically.
 The marker key never reaches config: `callM` consumes the wrapper before the content entry is
 recorded, and `configOf` strips `__pureModule` belt-and-braces.
 
+## Two entry contracts on one engine
+
+One engine (`lib/modules.nix`) serves two doors with two contracts. There is no second collector and
+no second fold: the doors differ in which module sets they refuse, never in what a served set evaluates
+to.
+
+- **The native door, `evalModuleTree`** (the published instance, `lib/default.nix`). A module set is
+  evaluated with the declaration guard's strata: a module that reads `config` (or a module argument
+  built from it) while its own declarations are being folded is refused by name, catchably, where
+  nixpkgs would recurse.
+- **The stock surface, nixpkgs' `lib.evalModules`** served on this engine. It is an instance of the
+  private constructor `lib/instance.nix` with `stockSurface = true`, whose one caller is the instance
+  that replaces nixpkgs' `lib.evalModules` (`ci/modules-sh-lib.nix`). Its contract is nixpkgs' own: an
+  open module set takes no declaration guard, so a set nixpkgs aborts on aborts here too
+  (`infinite recursion encountered`, uncatchable), and a set nixpkgs serves is served. A file module on
+  it carries nixpkgs' module-argument error contexts. `lib/default.nix` takes no surface: the public
+  entry is always native.
+
+A nested evaluation takes the surface of whoever constructs it. A gen constructor (`types.submodule`, a
+gen `nests` record) is native wherever it is used, so a native module set keeps its refusals inside a
+stock-surface evaluation (an island), and a native type alone or joined with another native type stays
+native. A stock evaluation's `.type`, its `extendModules`, and the folds of its own module type are on
+the stock surface.
+
+**A mixed union is stock.** When one option is declared twice, a native nesting type and a
+stock-surface one, the join is evaluated on the stock surface in both declaration orders, as a join
+with a foreign nixpkgs `submoduleWith` partner already is (`interface.joinInStatedRelation`: the
+partner's construction answers). The price: such a union loses catchability exactly where nixpkgs does.
+A native evaluation's `.type` over a module set that reads `config` at declaration, joined with a stock
+`.type` (an empty one included, and a type reused from an earlier join), aborts as nixpkgs does instead
+of being refused by name, and so does the same set reached through a stock evaluation's
+`extendModules`. Such a declaration keeps its refusal by name only when nothing stock or foreign joins
+it. A gen `types.submodule` joined with a stock `.type` is still refused by name, before any join:
+their `shorthandOnlyDefinesConfig` disagree.
+
+**Warm across surfaces** falls back cold, with a stated reason (`warmFrom was evaluated on the other surface`); see the warm section below.
+
+The surface rides on an internal key (`__stockSurface`) in the nests and warm records, so an ordinary
+`nests.stock` keeps its meaning. Cost: a native evaluation makes the thunks it made before the stock
+surface existed; the forwarding from the public entry to the constructor costs a native instance one
+function call. A stock-surface instance shares one root knot across its evaluations.
+
 ## Warm re-eval (memoized override)
 
 `evalModuleTree` takes two opt-in knobs that turn a re-eval after an APPENDED edit into a *warm* one —
