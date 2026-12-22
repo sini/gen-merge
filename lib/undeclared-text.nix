@@ -306,9 +306,9 @@ let
   # nixpkgs `showDefs [ def ]`, verbatim: the value is pretty-printed under `tryEval` and omitted when
   # that fails; a multi-line print goes on its own lines, the first 5 of them, then `...`. `tryEval`
   # catches a `throw` or a failed `assert` in the value, not an `abort`, a missing attribute, a type
-  # error, infinite recursion or a missing import. Reached only through `showDefTotal`, never for a
+  # error, infinite recursion or a missing import. Reached only through `showDef`, never for a
   # set or a list, so only a value that aborts at its own top level aborts the refusal, as in nixpkgs.
-  showDef =
+  showDefPretty =
     def:
     let
       prettyEval = tryEval (toPretty (limitDepth def.value));
@@ -326,8 +326,10 @@ let
 
   # den-hoag-3o8ak: a set or a list prints its kind, since printing its members could force one that
   # aborts and turn this named refusal into an uncatchable abort (ADR-0025 item 1). Every other value,
-  # and one whose own top level throws, takes nixpkgs' `showDef` bytes, which force nothing below it.
-  showDefTotal =
+  # and one whose own top level throws, takes nixpkgs' bytes (`showDefPretty`), which force nothing
+  # below it. The refusal site calls this `showDef`: a new name there would be allocated by every
+  # evaluation, since `lib/modules.nix` is always parsed, and this file only on the refusal path.
+  showDef =
     def:
     let
       k = tryEval (typeOf def.value);
@@ -337,8 +339,8 @@ let
     else if k.success && k.value == "set" then
       showDefLine def ": <a set>"
     else
-      showDef def;
+      showDefPretty def;
 in
 {
-  inherit suggestion showDefTotal;
+  inherit suggestion showDef;
 }

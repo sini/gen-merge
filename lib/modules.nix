@@ -10197,7 +10197,7 @@ let
                 # the option and its file in the trace
                 defText = builtins.addErrorContext "while evaluating the error message for definitions for `${optText}', which is an option that does not exist" (
                   builtins.addErrorContext "while evaluating a definition from `${file}'" (
-                    undeclaredText.showDefTotal first
+                    undeclaredText.showDef first
                   )
                 );
                 parent = prelude.init first.path;

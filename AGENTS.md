@@ -521,8 +521,8 @@ process cells `one-eval-*` and `candidate-modules*` (`ci/tests-process.nix`).
   the refusal class, not its text. Residue: a definition whose value aborts at its top level still aborts
   the refusal, as in nixpkgs. Covered cells: the 31 `ci/tests-error` cells re-pinned to the kind text (the
   prototype's `fails-A2.txt` less `test-vthrow-engine` and
-  `test-a-throwing-value-is-omitted-and-the-key-is-still-named`); no other cell. Symbol: `showDefTotal`
-  (`lib/undeclared-text.nix`). Gate: den-ag-design `reports/den-hoag-3o8ak-arm-gate-v0.md` §6.
+  `test-a-throwing-value-is-omitted-and-the-key-is-still-named`); no other cell. Symbol: `showDef`
+  (`lib/undeclared-text.nix`; nixpkgs' printer is `showDefPretty` there). Gate: den-ag-design `reports/den-hoag-3o8ak-arm-gate-v0.md` §6.
 
 ## Theory
 
