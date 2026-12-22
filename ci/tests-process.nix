@@ -71,6 +71,8 @@
             ]
           }:$PATH
           export cells=${./tests-process-cells.nix} libSrc=${../lib}
+          # the staged witnesses' stock-abort twins, a cells file of its own over the seam and the shared fixture
+          export stockCells=${pkgs.writeText "tests-process-stock-cells.nix" "import ${./tests-process-stock-cells.nix} { seamSrc = ${./modules-sh-lib.nix}; stagedSetsSrc = ${./tests/_fixtures/staged-nested-sets.nix}; }"}
           export genPreludeSrc=${inputs.gen-prelude} genIdentitySrc=${inputs.gen-scope.inputs.gen-identity}
           export genGraphSrc=${inputs.gen-scope.inputs.gen-graph} genTypesSrc=${inputs.gen-types}
           export genAlgebraSrc=${inputs.gen-types.inputs.gen-algebra}
@@ -108,7 +110,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force"
+            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -1037,15 +1039,49 @@
           echo "door-cost gen: second differences calls $rCalls (bound 2304), thunks $rThunks (bound 768), bytes $rBytes; calls per declaration $(((c64 - c32) / 32))"
           endblk; fi
 
+          if sel stock-abort; then blk stock-abort 37
+          # The staged witnesses' sets nixpkgs aborts on, through nixpkgs' `lib.evalModules` on the seam (the stock
+          # surface), die in the infinite-recursion channel as nixpkgs does, at the root and nested; their native twins
+          # refuse by name. A set the stock surface serves answers through the same reader.
+          cells_native=$cells cells=$stockCells
+          for s in valcyc gcyc gcycn alcyc2 alcyc2g npcyc2 npdef2; do
+            for at in root nested; do
+              evalArm "stock-abort-$s-$at"
+              [ "$rc" -ne 0 ] || die "stock-abort-$s-$at" "expected a death, got exit 0 with '$val'"
+              grep -q 'infinite recursion encountered' "$TMPDIR/err" || die "stock-abort-$s-$at" "death is not the infinite-recursion channel"
+            done
+          done
+          for arm in stock-abort-pending-cycle stock-abort-pending-own-value; do
+            evalArm "$arm"
+            [ "$rc" -ne 0 ] || die "$arm" "expected a death, got exit 0 with '$val'"
+            grep -q 'infinite recursion encountered' "$TMPDIR/err" || die "$arm" "death is not the infinite-recursion channel"
+          done
+          # a native nesting type joined with a stock-surface partner is the partner's join: nixpkgs' abort, in both
+          # orders, under both roots, over every spelling, and under recursive containers
+          for p in evaluation-submoduleWith evaluation-evalModules-type submodule-submodule submodule-submoduleWith-shorthand listOf-listOf; do
+            for o in native-first stock-first; do
+              for r in native stock; do
+                evalArm "stock-union-$p-$o-$r"
+                [ "$rc" -ne 0 ] || die "stock-union-$p-$o-$r" "expected a death, got exit 0 with '$val'"
+                grep -q 'infinite recursion encountered' "$TMPDIR/err" || die "stock-union-$p-$o-$r" "death is not the infinite-recursion channel"
+              done
+            done
+          done
+          evalArm stock-abort-control
+          [ "$rc" -eq 0 ] || die stock-abort-control "expected exit 0, got $rc"
+          [ "$val" = "null" ] || die stock-abort-control "expected null, got '$val'"
+          cells=$cells_native
+          endblk; fi
+
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "168" ] || die runner "expected 168 evaluations, ran $ran"
-            echo "tests-process: 168 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "205" ] || die runner "expected 205 evaluations, ran $ran"
+            echo "tests-process: 205 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 168 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 205 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

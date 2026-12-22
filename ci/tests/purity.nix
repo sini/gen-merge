@@ -183,6 +183,7 @@ in
     expected = [
       "lib/carries-text.nix"
       "lib/default.nix"
+      "lib/instance.nix"
       "lib/interface.nix"
       "lib/linkset.nix"
       "lib/lint.nix"
@@ -208,7 +209,7 @@ in
   flake.tests.purity.test-scan-reads-are-live = {
     expr = liveReads;
     expected = [
-      "lib/default.nix"
+      "lib/instance.nix"
       # The import refusal names the door the caller invoked, `mkOptionType`.
       "lib/interface.nix"
       "lib/modules.nix"

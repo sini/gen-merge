@@ -54,6 +54,13 @@
   # key that serves nothing on the no-`lib` engine; the branch costs the duplicated literal text. `engine`
   # is an already-interned name, so the binder adds no symbol.
   lib ? null,
+  # The surface this instance's DOOR serves. `false`, the published instance: Gen's own evaluation, with the
+  # declaration guard's strata. `true`: nixpkgs' `lib.evalModules` served on this engine (the seam that
+  # replaces it in nixpkgs' `lib`), whose contract is nixpkgs' own fold, so an open module set takes no
+  # declaration guard. An instantiation parameter like `lib`, never a request field: no caller of a
+  # door can ask for it. It decides the door's evaluation only; a nested evaluation takes the surface of
+  # whoever constructs it (`knot.stock`, below).
+  stockSurface ? false,
 }@engine:
 let
   # The key set a child's request copies `nests.instance` through (`intersectAttrs`, which shares the value):
@@ -6012,30 +6019,52 @@ let
         m: site:
         # the bridge's child carries how many of its modules are the site's definitions on its own knot, read only
         # where its `_module.args` record is: a field of the request would be paid by every evaluation
-        evalModuleTreeWith (knotRootPositioned // { seeds = length site.defs; }) m.carried m.inherited (
-          {
-            modules = site.nests.modules ++ map site.nests.entry site.defs;
-            prefix = site.loc;
-            inherit (site.nests) specialArgs check coreShortCircuit;
-          }
-          // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
-          // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
-        );
+        evalModuleTreeWith
+          (
+            (
+              if site.nests.__stockSurface or false then
+                (knotRoot // { stock = true; }) // { positioned = true; }
+              else
+                knotRootPositioned
+            )
+            // {
+              seeds = length site.defs;
+            }
+          )
+          m.carried
+          m.inherited
+          (
+            {
+              modules = site.nests.modules ++ map site.nests.entry site.defs;
+              prefix = site.loc;
+              inherit (site.nests) specialArgs check coreShortCircuit;
+            }
+            // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
+            // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
+          );
     in
     nestedTreeAt;
   # The door's EMPTY VALUE: the tree over no definitions at no position, named by the placeholder,
   # as nixpkgs' `emptyValue` is `base.config`.
   emptyTreeAt =
     m: site:
-    closedRoot m.carried m.inherited (
-      {
-        modules = site.nests.modules;
-        inherit (site.nests) coreShortCircuit;
-        inherit (site.nests.empty) prefix specialArgs check;
-      }
-      // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
-      // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
-    );
+    (
+      if site.nests.__stockSurface or false then
+        closedTree (knotRoot // { stock = true; })
+      else
+        closedRoot
+    )
+      m.carried
+      m.inherited
+      (
+        {
+          modules = site.nests.modules;
+          inherit (site.nests) coreShortCircuit;
+          inherit (site.nests.empty) prefix specialArgs check;
+        }
+        // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
+        // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
+      );
 
   # ── THE ENGINE'S THREADED TWIN ───────────────────────────────────────────
   # The CALLED fold over the type whose fold is its threaded form, bound to the evaluation's
@@ -8470,29 +8499,47 @@ let
         # are a definition at `mkOptionDefault` there as they are under one empty definition, or the empty
         # value would beat a later `mkDefault` at the default priority.
         else if p.defs == [ ] then
-          (if n.partial or false then closedChildPartial else closedChild) m.carried m.inherited (
-            {
-              inherit (n) modules;
-              inherit (n) coreShortCircuit;
-              root =
-                if p.group.root == null then
-                  null
+          (
+            if n.__stockSurface or false then
+              closedTree (
+                knotChild
+                // {
+                  stock = true;
+                  partial = n.partial or false;
+                }
+              )
+            else if n.partial or false then
+              closedChildPartial
+            else
+              closedChild
+          )
+            m.carried
+            m.inherited
+            (
+              {
+                inherit (n) modules;
+                inherit (n) coreShortCircuit;
+                root =
+                  if p.group.root == null then
+                    null
+                  else
+                    p.group.root
+                    // {
+                      nests = n;
+                      collected = [ namePlaceholder ] ++ n.modules;
+                    };
+                inherit (n.empty) prefix specialArgs check;
+              }
+              // (if (n.class or null) == null then { } else { inherit (n) class; })
+              // (
+                if n ? instance && p.group.name or null != "[\"_module\"]" then
+                  builtins.intersectAttrs instanceSlot n
                 else
-                  p.group.root
-                  // {
-                    nests = n;
-                    collected = [ namePlaceholder ] ++ n.modules;
-                  };
-              inherit (n.empty) prefix specialArgs check;
-            }
-            // (if (n.class or null) == null then { } else { inherit (n) class; })
-            // (
-              if n ? instance && p.group.name or null != "[\"_module\"]" then
-                builtins.intersectAttrs instanceSlot n
-              else
-                { }
+                  { }
+              )
             )
-          ) self (self.get id knotAttr)
+            self
+            (self.get id knotAttr)
         # A nesting type that declares `nests.declAt` receives each seed's declaration address
         # (`seedDeclAts`), in its own call; every other child is built exactly as before, with no `declAt`
         # attribute and no `if` operand in its `modules`. The chosen call is applied once, outside the
@@ -8511,46 +8558,62 @@ let
                   }
                 ) p.defs;
               in
-              evalModuleTreeWith knotChildPositioned m.carried m.inherited (
-                {
-                  modules = n.modules ++ seeds;
-                  # `nests.locOf`, stated beside `declAt`, names the tree's prefix from its one seed's record
-                  # and declaration address, so its option locs, messages and `name` render the position the
-                  # seed was declared at, not the one the merge gave it. Over several seeds the merge position
-                  # stands. Knot identity reads `id`, never `prefix`, so no node moves.
-                  prefix =
-                    if n ? locOf && builtins.length p.defs == 1 then
-                      n.locOf p.loc {
-                        inherit (builtins.head p.defs) file value;
-                        declAt = builtins.head declAts;
-                      }
-                    else
-                      p.loc;
-                  root =
-                    if p.group.root == null then
-                      null
-                    else
-                      p.group.root
-                      // {
-                        nests = n;
-                        collected = seeds ++ n.modules;
-                      };
-                  inherit (n) specialArgs check coreShortCircuit;
-                }
-                // (if (n.class or null) == null then { } else { inherit (n) class; })
-                // (
-                  if n ? instance && p.group.name or null != "[\"_module\"]" then
-                    builtins.intersectAttrs instanceSlot n
-                  else
-                    { }
-                )
+              (
+                if n.__stockSurface or false then
+                  evalModuleTreeWith (knotChildPositioned // { stock = true; })
+                else
+                  evalModuleTreeWith knotChildPositioned
               )
+                m.carried
+                m.inherited
+                (
+                  {
+                    modules = n.modules ++ seeds;
+                    # `nests.locOf`, stated beside `declAt`, names the tree's prefix from its one seed's record
+                    # and declaration address, so its option locs, messages and `name` render the position the
+                    # seed was declared at, not the one the merge gave it. Over several seeds the merge position
+                    # stands. Knot identity reads `id`, never `prefix`, so no node moves.
+                    prefix =
+                      if n ? locOf && builtins.length p.defs == 1 then
+                        n.locOf p.loc {
+                          inherit (builtins.head p.defs) file value;
+                          declAt = builtins.head declAts;
+                        }
+                      else
+                        p.loc;
+                    root =
+                      if p.group.root == null then
+                        null
+                      else
+                        p.group.root
+                        // {
+                          nests = n;
+                          collected = seeds ++ n.modules;
+                        };
+                    inherit (n) specialArgs check coreShortCircuit;
+                  }
+                  // (if (n.class or null) == null then { } else { inherit (n) class; })
+                  // (
+                    if n ? instance && p.group.name or null != "[\"_module\"]" then
+                      builtins.intersectAttrs instanceSlot n
+                    else
+                      { }
+                  )
+                )
             else
               let
                 seeds = map (d: n.entry { inherit (d) file value; }) p.defs;
               in
               (
-                if n.partial or false then
+                if n.__stockSurface or false then
+                  evalModuleTreeWith (
+                    knotChildPositioned
+                    // {
+                      partial = n.partial or false;
+                      stock = true;
+                    }
+                  )
+                else if n.partial or false then
                   evalModuleTreeWith (knotChildPositioned // { partial = true; })
                 else
                   evalModuleTreeWith knotChildPositioned
@@ -8595,6 +8658,10 @@ let
     closed = false;
     drive = driveKnotMinting false;
   };
+  # The stock surface is this root's knot with `stock = true`: the door of a `stockSurface` instance, and every
+  # evaluation an evaluation on it constructs for nixpkgs' contract (its `extendModules`, and its own module
+  # type's folds, `typeOver`). A nested evaluation a gen constructor makes (`types.submodule`, a gen `nests`
+  # record) is never on it by itself; a join of it with a stock-surface or foreign partner is that partner's. Spelled at its stock-only use sites, not bound here: a binding is a thunk per engine.
   # THE ONE WAY a tree is closed by the name placeholder: its module set gains `namePlaceholder` last and its knot
   # states it, in one act, so `_own.holds` reads the knot and compares no module value.
   # Applied to its knot once, at a binding below, so a call pays no knot of its own.
@@ -8709,6 +8776,16 @@ let
       declarationGuard =
         if knot ? guard then
           knot.guard
+        else if
+          knot.stock or false
+          && !(
+            builtins.all builtins.isAttrs modList
+            && builtins.catAttrs "__functor" modList == [ ]
+            && builtins.catAttrs "imports" modList == [ ]
+            && builtins.catAttrs "require" modList == [ ]
+          )
+        then
+          { }
         else
           let
             spine =
@@ -8899,7 +8976,8 @@ let
                 carried = false;
                 inherited = false;
               };
-            };
+            }
+            // (if knot.stock or false then { __stockSurface = true; } else { });
           # The fold over no definitions, CALLED, refuses (item 1): an undefined tree is the child
           # with an empty seed, which the threaded fold reads (`threadedAs`).
           # THE FOLD OVER NO DEFINITIONS OF AN EVALUATION'S OWN TYPE IS A CHILD OF THAT EVALUATION:
@@ -8918,25 +8996,33 @@ let
         let
           over =
             ms:
-            (evalModuleTreeUnchecked (
-              {
-                modules = ms;
-                inherit
-                  specialArgs
-                  check
-                  coreShortCircuit
-                  class
-                  ;
-              }
-              // (
-                if request ? instance then
-                  { inherit instance; }
-                else if engine ? lib then
-                  { instance = lib; }
+            (
+              (
+                if knot.stock or false then
+                  evalModuleTreeWith (knotRoot // { stock = true; }) true false
                 else
-                  { }
+                  evalModuleTreeUnchecked
               )
-            )).type;
+                (
+                  {
+                    modules = ms;
+                    inherit
+                      specialArgs
+                      check
+                      coreShortCircuit
+                      class
+                      ;
+                  }
+                  // (
+                    if request ? instance then
+                      { inherit instance; }
+                    else if engine ? lib then
+                      { instance = lib; }
+                    else
+                      { }
+                  )
+                )
+            ).type;
           freeform = resolvedFreeform (
             map topFreeformEntry (filter hasTopFreeform r._flat)
             ++ concatMap moduleFreeformEntries (map pushedEntry r._flat)
@@ -9004,27 +9090,38 @@ let
                   {
                     # the later declaration's instance, where the partner states one too (lib/types.nix
                     # `mkSubmodule`'s union); a partner stating none keeps this engine's
+                    # stock when EITHER partner's evaluation was constructed on the stock surface, in both orders: the
+                    # stock partner's relation answers the mixed join as a foreign nixpkgs partner's does (the join is
+                    # the partner's construction, `interface.joinInStatedRelation`), so the stock spelling decides nothing
                     merged =
-                      (evalModuleTreeUnchecked (
-                        {
-                          modules = pm ++ moduleSet;
-                          specialArgs = specialArgs // partnerArgs;
-                          inherit check coreShortCircuit;
-                        }
-                        // (
-                          if (other.nests or { }) ? instance then
-                            (
-                              if request ? instance then
-                                { inherit instance; }
-                              else if engine ? lib then
-                                { instance = lib; }
+                      (
+                        (
+                          if knot.stock or false || (other.nests or { }).__stockSurface or false then
+                            evalModuleTreeWith (knotRoot // { stock = true; }) true false
+                          else
+                            evalModuleTreeUnchecked
+                        )
+                          (
+                            {
+                              modules = pm ++ moduleSet;
+                              specialArgs = specialArgs // partnerArgs;
+                              inherit check coreShortCircuit;
+                            }
+                            // (
+                              if (other.nests or { }) ? instance then
+                                (
+                                  if request ? instance then
+                                    { inherit instance; }
+                                  else if engine ? lib then
+                                    { instance = lib; }
+                                  else
+                                    { }
+                                )
                               else
                                 { }
                             )
-                          else
-                            { }
-                        )
-                      )).type;
+                          )
+                      ).type;
                   }
               );
           };
@@ -9032,47 +9129,70 @@ let
             modules = moduleSet;
             declares =
               prefix:
-              (evalModuleTreeClosed (
-                {
-                  modules = moduleSet ++ [ noCheckForDocsModule ];
-                  inherit
-                    prefix
-                    specialArgs
-                    check
-                    class
-                    ;
-                }
-                // (
-                  if request ? instance then
-                    { inherit instance; }
-                  else if engine ? lib then
-                    { instance = lib; }
+              (
+                (
+                  if knot.stock or false then
+                    closedTree (knotRoot // { stock = true; }) true false
                   else
-                    { }
+                    evalModuleTreeClosed
                 )
-              )).options;
+                  (
+                    {
+                      modules = moduleSet ++ [ noCheckForDocsModule ];
+                      inherit
+                        prefix
+                        specialArgs
+                        check
+                        class
+                        ;
+                    }
+                    // (
+                      if request ? instance then
+                        { inherit instance; }
+                      else if engine ? lib then
+                        { instance = lib; }
+                      else
+                        { }
+                    )
+                  )
+              ).options;
             # the documentation evaluation's freeform type, through its refusal: nixpkgs' `description` and
             # `getSubOptions` read `docsEval._module.freeformType`. The nested door: reading `_module` needs no
             # positions
             freeformType =
-              (evalModuleTreeNestedClosed (
-                {
-                  modules = moduleSet ++ [ noCheckForDocsModule ];
-                  inherit
-                    specialArgs
-                    check
-                    class
-                    ;
-                }
-                // (
-                  if request ? instance then
-                    { inherit instance; }
-                  else if engine ? lib then
-                    { instance = lib; }
+              (
+                (
+                  if knot.stock or false then
+                    closedTree (
+                      knotRoot
+                      // {
+                        mints = false;
+                        drive = driveKnot;
+                        stock = true;
+                      }
+                    ) true false
                   else
-                    { }
+                    evalModuleTreeNestedClosed
                 )
-              ))._module.freeformType;
+                  (
+                    {
+                      modules = moduleSet ++ [ noCheckForDocsModule ];
+                      inherit
+                        specialArgs
+                        check
+                        class
+                        ;
+                    }
+                    // (
+                      if request ? instance then
+                        { inherit instance; }
+                      else if engine ? lib then
+                        { instance = lib; }
+                      else
+                        { }
+                    )
+                  )
+              )._module.freeformType;
             rebuild = over;
           };
         };
@@ -9190,10 +9310,52 @@ let
           # then re-entered (nixpkgs imports path modules), so a consumer can load a module tree from
           # `(import-tree ./dir).files`, a BARE PATH LIST. `callM` is already self-recursive, so an
           # imported path yielding a function / `__functor` / attrset is handled uniformly below.
+          # nixpkgs' `applyModuleArgs` frame, on the stock surface only, for a module loaded from a file: each
+          # formal it reads is evaluated under "while evaluating the module argument `<name>' in \"<file>\":",
+          # so an abort there carries nixpkgs' frame. A lambda is re-presented as a functor stating its own
+          # formals, which `callM` applies by them; any other value is `callM`'s as it stands.
           callM =
             m:
             if builtins.isPath m then
-              callM (import m)
+              (
+                if knot.stock or false then
+                  (
+                    key: m:
+                    if isFunction m then
+                      callM {
+                        __functionArgs = functionArgs m;
+                        __functor =
+                          _: args:
+                          let
+                            configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
+                          in
+                          m (
+                            args
+                            // mapAttrs (
+                              name: v:
+                              builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" (
+                                # nixpkgs' two further contexts: an argument no caller supplies is `_module.args`'s, read
+                                # through `config`, and `config` carries the imports hint
+                                if name == "config" then
+                                  builtins.addErrorContext configHint v
+                                else if baseArgs ? ${name} then
+                                  v
+                                else
+                                  builtins.addErrorContext "noting that argument `${name}` is not externally provided, so querying `_module.args` instead, requiring `config`" (
+                                    builtins.addErrorContext configHint v
+                                  )
+                              )
+                            ) (builtins.intersectAttrs (functionArgs m) args)
+                          );
+                      }
+                    else
+                      callM m
+                  )
+                    (toString m)
+                else
+                  callM
+              )
+                (import m)
             else if isFunction m || m ? __functor && isFunction m.__functor && isFunction (m.__functor m) then
               let
                 formals =
@@ -9264,7 +9426,45 @@ let
             else if isAttrs m then
               if m ? __functor then callM (m.__functor m) else m
             else if isPathString m then
-              callM (import m)
+              (
+                if knot.stock or false then
+                  (
+                    key: m:
+                    if isFunction m then
+                      callM {
+                        __functionArgs = functionArgs m;
+                        __functor =
+                          _: args:
+                          let
+                            configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
+                          in
+                          m (
+                            args
+                            // mapAttrs (
+                              name: v:
+                              builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" (
+                                # nixpkgs' two further contexts: an argument no caller supplies is `_module.args`'s, read
+                                # through `config`, and `config` carries the imports hint
+                                if name == "config" then
+                                  builtins.addErrorContext configHint v
+                                else if baseArgs ? ${name} then
+                                  v
+                                else
+                                  builtins.addErrorContext "noting that argument `${name}` is not externally provided, so querying `_module.args` instead, requiring `config`" (
+                                    builtins.addErrorContext configHint v
+                                  )
+                              )
+                            ) (builtins.intersectAttrs (functionArgs m) args)
+                          );
+                      }
+                    else
+                      callM m
+                  )
+                    m
+                else
+                  callM
+              )
+                (import m)
             else
               notAModule m;
 
@@ -9279,7 +9479,19 @@ let
           # reads it, and the minted `modules` family pairs it with the identity-keyed closure after
           # `alignedGraph` has checked every node.
           flat =
-            if class == null then
+            # the stock surface's open set: no guard collected, so the body collects and runs the module
+            # syntax checks the guard would have (its declarationGuard is `{ }`, so it holds no closure)
+            if (knot.stock or false) && !(declarationGuard ? flat) then
+              (f: builtins.seq (all (e: isAttrs (moduleSyntaxChecked e)) f) f) (
+                if class == null then
+                  moduleClosure specialArgs callM root modList
+                else
+                  let
+                    f = moduleClosureWith class specialArgs callM root modList;
+                  in
+                  builtins.seq (all (removal.classOk class) f) f
+              )
+            else if class == null then
               (
                 if declarationGuard ? flat then
                   declarationGuard.flat
@@ -9623,6 +9835,7 @@ let
           warmActive =
             warmFrom != null
             && warmFrom.warmDecision.strict or null == strict
+            && (warmFrom.warmDecision.__stockSurface or false) == (knot.stock or false)
             && !(removal.removes flat modList)
             && !decision.disabledRefusal
             && !origin.collision;
@@ -10735,6 +10948,8 @@ let
                   "no warmFrom (cold)"
                 else if warmFrom.warmDecision.strict or null != strict then
                   "check differs from warmFrom's (warm refused)"
+                else if (warmFrom.warmDecision.__stockSurface or false) != (knot.stock or false) then
+                  "warmFrom was evaluated on the other surface (warm refused)"
                 else if removal.removes flat modList then
                   "disabledModules names a module to remove (warm refused)"
                 else if decision.disabledRefusal then
@@ -10753,7 +10968,9 @@ let
               reused = if warmActive then map showOption reusableLeaves else [ ];
               remerged = if warmActive then remerged else { };
               inherit (decision) modules;
-            };
+            }
+            # the surface it was evaluated on, under an internal key: a warm admission reads it (`warmActive`)
+            // (if knot.stock or false then { __stockSurface = true; } else { });
 
           # ── the identity FACT (option-set closure, region 2) ───────────────────────────────────
           # This eval is the ONLY binding in the substrate that holds two evaluations of the same
@@ -11083,43 +11300,51 @@ let
                       specialArgs ? { },
                       prefix ? [ ],
                     }:
-                    evalModuleTreeWith knotRoot true false (
-                      {
-                        # nixpkgs' `regularModules ++ modules`: the published module set, extended. The set is
-                        # `typeOver`'s `moduleSet`, restated so the extension builds no type to read it, and binds
-                        # nothing outside this call
-                        modules =
-                          (
-                            let
-                              located =
-                                if root == null then
-                                  (ms: ms)
-                                else
-                                  map (m: {
-                                    _file = root._file;
-                                    imports = [ m ];
-                                  });
-                            in
-                            if knot.positioned then
-                              [ namePlaceholderModule ]
-                              ++ located (take result._own.nOwn modList)
-                              ++ [ (positionModule p0) ]
-                              ++ drop result._own.nOwn modList
-                            else if result._own.holds then
-                              [ namePlaceholderModule ] ++ located (prelude.init modList)
-                            else if root != null then
-                              throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
-                            else
-                              modList
-                          )
-                          ++ modules;
-                        specialArgs = s0 // specialArgs;
-                        prefix = if e ? prefix then prefix else p0;
-                        inherit check coreShortCircuit;
-                      }
-                      // (if class == null then { } else { inherit class; })
-                      // (if request ? instance then { inherit instance; } else { })
-                    );
+                    (
+                      if knot.stock or false then
+                        evalModuleTreeWith (knotRoot // { stock = true; })
+                      else
+                        evalModuleTreeWith knotRoot
+                    )
+                      true
+                      false
+                      (
+                        {
+                          # nixpkgs' `regularModules ++ modules`: the published module set, extended. The set is
+                          # `typeOver`'s `moduleSet`, restated so the extension builds no type to read it, and binds
+                          # nothing outside this call
+                          modules =
+                            (
+                              let
+                                located =
+                                  if root == null then
+                                    (ms: ms)
+                                  else
+                                    map (m: {
+                                      _file = root._file;
+                                      imports = [ m ];
+                                    });
+                              in
+                              if knot.positioned then
+                                [ namePlaceholderModule ]
+                                ++ located (take result._own.nOwn modList)
+                                ++ [ (positionModule p0) ]
+                                ++ drop result._own.nOwn modList
+                              else if result._own.holds then
+                                [ namePlaceholderModule ] ++ located (prelude.init modList)
+                              else if root != null then
+                                throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
+                              else
+                                modList
+                            )
+                            ++ modules;
+                          specialArgs = s0 // specialArgs;
+                          prefix = if e ? prefix then prefix else p0;
+                          inherit check coreShortCircuit;
+                        }
+                        // (if class == null then { } else { inherit class; })
+                        // (if request ? instance then { inherit instance; } else { })
+                      );
                   # nixpkgs' `moduleType`: this evaluation's module set as a type, whose fold over no
                   # definitions is a child of this evaluation (`typeOver`)
                   moduleType = typeOver result;
@@ -11405,34 +11630,42 @@ let
               specialArgs ? { },
               prefix ? [ ],
             }:
-            evalModuleTreeWith knotRoot true false (
-              {
-                modules =
-                  (
-                    if knot.closed then
-                      [ namePlaceholderModule ]
-                      ++ (
-                        if root == null then
-                          prelude.init modList
-                        else
-                          map (m: {
-                            _file = root._file;
-                            imports = [ m ];
-                          }) (prelude.init modList)
-                      )
-                    else if root != null then
-                      throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
-                    else
-                      modList
-                  )
-                  ++ modules;
-                specialArgs = s0 // specialArgs;
-                prefix = if e ? prefix then prefix else p0;
-                inherit check coreShortCircuit;
-              }
-              // (if class == null then { } else { inherit class; })
-              // (if request ? instance then { inherit instance; } else { })
-            );
+            (
+              if knot.stock or false then
+                evalModuleTreeWith (knotRoot // { stock = true; })
+              else
+                evalModuleTreeWith knotRoot
+            )
+              true
+              false
+              (
+                {
+                  modules =
+                    (
+                      if knot.closed then
+                        [ namePlaceholderModule ]
+                        ++ (
+                          if root == null then
+                            prelude.init modList
+                          else
+                            map (m: {
+                              _file = root._file;
+                              imports = [ m ];
+                            }) (prelude.init modList)
+                        )
+                      else if root != null then
+                        throw "gen-merge: an evaluation located by its importer (`root') is neither positioned nor closed by the name placeholder, so its module set has no place for the name modules and is not published"
+                      else
+                        modList
+                    )
+                    ++ modules;
+                  specialArgs = s0 // specialArgs;
+                  prefix = if e ? prefix then prefix else p0;
+                  inherit check coreShortCircuit;
+                }
+                // (if class == null then { } else { inherit class; })
+                // (if request ? instance then { inherit instance; } else { })
+              );
         # nixpkgs' `graph`: `toGraph` over `collectStructuredModules`, the import TREE (one node per occurrence), over
         # this tree's identity-keyed import levels. key: a path's string, else `key`, else `<parent>:anon-<n>`; file:
         # `_file`, else the path, else the parent's. `disabled`: the key is in the set the collection removed by
@@ -11611,8 +11844,15 @@ let
       (
         o: modules:
         # a warm evaluation runs through its prior's own continuation, which holds the prior's unread record
-        if o.warmFrom or null != null && o.warmFrom ? warmDecision.next then
+        # a prior of the other surface is not continued: this door evaluates, and its warm admission falls back cold
+        if
+          o.warmFrom or null != null
+          && o.warmFrom ? warmDecision.next
+          && (o.warmFrom.warmDecision.__stockSurface or false) == stockSurface
+        then
           o.warmFrom.warmDecision.next o modules
+        else if stockSurface then
+          evalModuleTreeWith (knotRoot // { stock = true; }) true false (o // { inherit modules; })
         else
           evalModuleTreeUnchecked (o // { inherit modules; })
       );
