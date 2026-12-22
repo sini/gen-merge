@@ -2253,9 +2253,12 @@ let
                 && (t.nestedTypes.right.nestedTypes.elemType.getSubModules or null) == null
                 && (
                   t ? nestedTypes.right.nestedTypes.elemType.nestedTypes.left
+                  && (t.nestedTypes.right.nestedTypes.elemType.nestedTypes.right.name or null) == (t.nestedTypes.right.name or null)
                   && t.nestedTypes.right.nestedTypes.elemType.check == t.check
                   ||
                     t ? nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.nestedTypes.left
+                    && (t.nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.nestedTypes.right.name or null)
+                      == (t.nestedTypes.right.name or null)
                     && t.nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.check == t.check
                 )
                 # the test is written at its one site, so an evaluation that never reaches it allocates nothing
