@@ -2862,7 +2862,7 @@ let
   moduleOwnArgs =
     positioned: prefix: sites: pushed:
     let
-      stated = builtins.zipAttrsWith mergeModuleArg (moduleArgSetsOf pushed);
+      stated = builtins.zipAttrsWith mergeModuleArg (moduleArgSetsOf prefix pushed);
     in
     moduleOwnApply sites (
       if positioned && !(any overridden pushed) then
@@ -5651,9 +5651,10 @@ let
   # `mkIf` over no forced part stays on each definition (`mkIf c { q }` keeps `q = mkIf c 1` by key).
   # `top` is decided only when a module states `_module.args`. Pay per use: `filter` calls its predicate
   # without allocating a thunk, so a module stating no `_module` costs nothing here, and one stating no
-  # `_module.args` costs its `m` alone.
+  # `_module.args` costs its `m` alone. A definition that is not an attribute set is refused as nixpkgs'
+  # `lazyAttrsOf raw` refuses it, at the evaluation's `prefix`, where it would otherwise meet `mapAttrs`.
   moduleArgSetsOf =
-    pushed:
+    prefix: pushed:
     let
       stating = filter (p: p.attrs ? _module) pushed;
       top =
@@ -5724,16 +5725,29 @@ let
       if !(m ? args) then
         [ ]
       else if !(priority.isProperty m.args) then
+        # a property-free `args` is its own push-down, so the list holds it as stated
         (
-          if top == defaultPriority then
+          if top != defaultPriority then
+            [ ]
+          else if isAttrs m.args then
             [
               (mapAttrs (_: value: {
                 inherit (p) _file;
                 inherit value;
-              }) (pushDownProperties m.args))
+              }) m.args)
             ]
           else
-            [ ]
+            throw "gen-merge: A definition for option `${
+              showOption (
+                prefix
+                ++ [
+                  "_module"
+                  "args"
+                ]
+              )
+            }' is not of type `lazy attribute set of raw value'. TypeError: Definition values:${
+              showDefLine { file = p._file; } ": ${prelude.renderValue m.args}"
+            }"
         )
       else
         let
@@ -5741,7 +5755,24 @@ let
           at =
             v:
             if !(priority.isProperty v) then
-              (if top == defaultPriority then [ v ] else [ ])
+              (
+                if top != defaultPriority then
+                  [ ]
+                else if isAttrs v then
+                  [ v ]
+                else
+                  throw "gen-merge: A definition for option `${
+                    showOption (
+                      prefix
+                      ++ [
+                        "_module"
+                        "args"
+                      ]
+                    )
+                  }' is not of type `lazy attribute set of raw value'. TypeError: Definition values:${
+                    showDefLine { file = p._file; } ": ${prelude.renderValue v}"
+                  }"
+              )
             else if v._type == "if" then
               (
                 let
@@ -5769,10 +5800,23 @@ let
         in
         map (
           v:
-          mapAttrs (_: value: {
-            inherit (p) _file;
-            inherit value;
-          }) (pushDownProperties v)
+          if isAttrs v then
+            mapAttrs (_: value: {
+              inherit (p) _file;
+              inherit value;
+            }) (pushDownProperties v)
+          else
+            throw "gen-merge: A definition for option `${
+              showOption (
+                prefix
+                ++ [
+                  "_module"
+                  "args"
+                ]
+              )
+            }' is not of type `lazy attribute set of raw value'. TypeError: Definition values:${
+              showDefLine { file = p._file; } ": ${prelude.renderValue v}"
+            }"
         ) (at m.args)
     ) stating;
 
@@ -5797,7 +5841,7 @@ let
             value = (positionArgsAt prefix).name;
           }
         ]
-        ++ builtins.catAttrs "name" (moduleArgSetsOf pushed)
+        ++ builtins.catAttrs "name" (moduleArgSetsOf prefix pushed)
       )
     else
       (positionArgsAt prefix).name;
@@ -7925,7 +7969,7 @@ let
               # a structured module's config, as `configOf` reads it (its `meta` holds no `_module`); a shorthand
               # module's metadata keys are stripped and its `_module` restored, so the module is its own config here
               builtins.zipAttrsWith mergeModuleArg (
-                moduleArgSetsOf (
+                moduleArgSetsOf prefix (
                   map (
                     { _file, content, ... }:
                     {
@@ -9935,7 +9979,7 @@ let
             if allOptions ? _module then
               moduleOwnArgs knot.positioned prefix (moduleOwnSites sitesAt prefix allOptions null "args") pushed
             else
-              builtins.zipAttrsWith mergeModuleArg (moduleArgSetsOf pushed);
+              builtins.zipAttrsWith mergeModuleArg (moduleArgSetsOf prefix pushed);
           # freeformType is priority-resolved (nixpkgs treats it as an option): a top-level
           # `freeformType` (bare, prio 100) beats a `_module.freeformType = mkDefault …` (prio 1000)
           # — this is how strict.nix's throw-on-unknown default yields to a kind's own freeform.
@@ -10580,7 +10624,7 @@ let
                           extendModules =
                             if moduleArgs ? extendModules then
                               mergeModuleArg "extendModules" (
-                                builtins.catAttrs "extendModules" (moduleArgSetsOf pushed)
+                                builtins.catAttrs "extendModules" (moduleArgSetsOf prefix pushed)
                                 ++ [
                                   {
                                     _file = "<module system>";
@@ -10593,7 +10637,7 @@ let
                           moduleType =
                             if moduleArgs ? moduleType then
                               mergeModuleArg "moduleType" (
-                                builtins.catAttrs "moduleType" (moduleArgSetsOf pushed)
+                                builtins.catAttrs "moduleType" (moduleArgSetsOf prefix pushed)
                                 ++ [
                                   {
                                     _file = "<module system>";
@@ -10625,7 +10669,7 @@ let
                           extendModules =
                             if moduleArgs ? extendModules then
                               mergeModuleArg "extendModules" (
-                                builtins.catAttrs "extendModules" (moduleArgSetsOf pushed)
+                                builtins.catAttrs "extendModules" (moduleArgSetsOf prefix pushed)
                                 ++ [
                                   {
                                     _file = "<module system>";
@@ -10638,7 +10682,7 @@ let
                           moduleType =
                             if moduleArgs ? moduleType then
                               mergeModuleArg "moduleType" (
-                                builtins.catAttrs "moduleType" (moduleArgSetsOf pushed)
+                                builtins.catAttrs "moduleType" (moduleArgSetsOf prefix pushed)
                                 ++ [
                                   {
                                     _file = "<module system>";
@@ -10665,7 +10709,7 @@ let
                           extendModules =
                             if moduleArgs ? extendModules then
                               mergeModuleArg "extendModules" (
-                                builtins.catAttrs "extendModules" (moduleArgSetsOf pushed)
+                                builtins.catAttrs "extendModules" (moduleArgSetsOf prefix pushed)
                                 ++ [
                                   {
                                     _file = "<module system>";
@@ -10678,7 +10722,7 @@ let
                           moduleType =
                             if moduleArgs ? moduleType then
                               mergeModuleArg "moduleType" (
-                                builtins.catAttrs "moduleType" (moduleArgSetsOf pushed)
+                                builtins.catAttrs "moduleType" (moduleArgSetsOf prefix pushed)
                                 ++ [
                                   {
                                     _file = "<module system>";
