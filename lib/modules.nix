@@ -10560,8 +10560,10 @@ let
           # `_module.freeformType` option in every evaluation that defines it: this binding is forced
           # with `config`, and only a defined freeform type reaches the test, so the default pays nothing.
           # There it refuses in nixpkgs' words, naming each winning definition that is not a type.
+          # The surface is tested first: placing the keys pushes every module down, and a push-down that reads
+          # `config` would re-enter this binding before the refusal (nixpkgs checks the type first too).
           freeformConfigCold =
-            if freeform == null || realized.unmatched == [ ] && !(knot.stock or false) then
+            if freeform == null || !(knot.stock or false) && realized.unmatched == [ ] then
               { }
             else if interface.typeDefect freeform != null then
               let
