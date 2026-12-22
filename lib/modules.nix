@@ -1796,6 +1796,7 @@ let
       __functor = _: lk: if depth < length lk then at root lk depth else root.sites;
       # an evaluation whose options ONE module declares: the trie is that module's tree, so the first typed site's
       # file is read off the tree, the trie never built (the mount's label, `homedRootFixed`)
+      # only body tries reach it: it reads `e.options` bare, which the served and stamped trees' entries do not state
       file =
         let
           declaring = filter (e: isAttrs e.options && !(isOptLeaf e.options) && e.options != { }) entries;
