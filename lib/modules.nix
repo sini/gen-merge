@@ -9387,7 +9387,7 @@ let
                             }
                         );
                       in
-                      below._raw
+                      below._levels.raw
                     ) n;
                     # tried.l.i: node i read in level l's evaluation, under `tryEval`, for whether it states a type gen
                     # constructs; row 0 is never read
@@ -11243,8 +11243,9 @@ let
           # THE MODULE GRAPH OF THIS TREE: the closure the family `nta.modules` mints
           # from, one node per entry, and only when the family is read (`knotModules`).
           _flat = flat;
-          # this evaluation's declaration tree, read by the resolution level that drives it (`steps`)
-          _raw = levels.raw;
+          # this evaluation's resolution levels, whose `raw` the level that drives it reads (`steps`); the
+          # record holds `levels` itself, since a selection here would cost a thunk on every evaluation
+          _levels = levels;
           _modList = modList;
           # The top level as the `_module.args` record groups it, read by the record and by the published
           # module set (`typeOver`), so the two place the name modules by one derivation: how many leading
