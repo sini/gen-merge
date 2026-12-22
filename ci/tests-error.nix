@@ -37,6 +37,7 @@
     ./tests-error/freeform-and-anything.nix
     ./tests-error/hot-path-spellings.nix
     ./tests-error/interface-and-functor-names.nix
+    ./tests-error/module-args-not-a-set.nix
     ./tests-error/module-options.nix
     ./tests-error/module-reader.nix
     ./tests-error/nesting-declaration-and-placement.nix
