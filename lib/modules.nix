@@ -2688,7 +2688,6 @@ let
     "lib"
     "name"
     "options"
-    "prefix"
     "specialArgs"
   ];
   # The declarations of an engine-owned `_module.<k>` an evaluation's modules state, in authored order,
@@ -7608,7 +7607,7 @@ let
                       inadmissible "options" "read `options'"
                     else
                       optionsView.options;
-                  inherit prefix specialArgs;
+                  inherit specialArgs;
                   name = inadmissible "config" "read the module argument `name'";
                 }
               else if !(engine ? lib) then
@@ -7621,7 +7620,7 @@ let
                       inadmissible "options" "read `options'"
                     else
                       optionsView.options;
-                  inherit prefix specialArgs;
+                  inherit specialArgs;
                   name = inadmissible "config" "read the module argument `name'";
                 }
               else
@@ -7635,7 +7634,7 @@ let
                       inadmissible "options" "read `options'"
                     else
                       optionsView.options;
-                  inherit prefix specialArgs;
+                  inherit specialArgs;
                   name = inadmissible "config" "read the module argument `name'";
                 }
             else if req ? instance then
@@ -7649,7 +7648,7 @@ let
                     inadmissible "options" "read `options'"
                   else
                     optionsView.options;
-                inherit prefix specialArgs;
+                inherit specialArgs;
               }
             else if !(engine ? lib) then
               {
@@ -7661,7 +7660,7 @@ let
                     inadmissible "options" "read `options'"
                   else
                     optionsView.options;
-                inherit prefix specialArgs;
+                inherit specialArgs;
               }
             else
               {
@@ -7674,7 +7673,7 @@ let
                     inadmissible "options" "read `options'"
                   else
                     optionsView.options;
-                inherit prefix specialArgs;
+                inherit specialArgs;
               }
           )
           // specialArgs;
@@ -7687,7 +7686,7 @@ let
         # the argument is that set's (`callM`), a caller's value and none of this evaluation's output.
         #
         # `declArgs` is the RIGHT operand for `callM`'s reason: a formal it holds (specialArgs, the
-        # refusing `config`/`options`, `prefix`) binds `declArgs`' OWN attribute, so every declaring
+        # refusing `config`/`options`, `_prefix`) binds `declArgs`' OWN attribute, so every declaring
         # module sees one value slot, and a `withArgs` relation comparing what two of them pass
         # decides on that slot (`slotsDiffer`). The swap changes cell identity only, never a value.
         # Per key k: a formal in `declArgs` has `extra.k` = `declArgs.k`; a formal not in `declArgs`
@@ -9102,7 +9101,7 @@ let
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
                     # parity); the returned `result.config` stays `_module`-free.
                     config = result.moduleConfig;
-                    inherit prefix specialArgs;
+                    inherit specialArgs;
                     name =
                       if allOptions ? _module then
                         moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
@@ -9120,7 +9119,7 @@ let
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
                     # parity); the returned `result.config` stays `_module`-free.
                     config = result.moduleConfig;
-                    inherit prefix specialArgs;
+                    inherit specialArgs;
                     name =
                       if allOptions ? _module then
                         moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
@@ -9139,7 +9138,7 @@ let
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
                     # parity); the returned `result.config` stays `_module`-free.
                     config = result.moduleConfig;
-                    inherit prefix specialArgs;
+                    inherit specialArgs;
                     name =
                       if allOptions ? _module then
                         moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
@@ -9156,7 +9155,7 @@ let
                       result.options
                   );
                   config = result.moduleConfig;
-                  inherit prefix specialArgs;
+                  inherit specialArgs;
                 }
               else if !(engine ? lib) then
                 {
@@ -9167,7 +9166,7 @@ let
                       result.options
                   );
                   config = result.moduleConfig;
-                  inherit prefix specialArgs;
+                  inherit specialArgs;
                 }
               else
                 {
@@ -9179,7 +9178,7 @@ let
                       result.options
                   );
                   config = result.moduleConfig;
-                  inherit prefix specialArgs;
+                  inherit specialArgs;
                 }
             )
             // specialArgs;
@@ -9217,7 +9216,7 @@ let
                 m baseArgs
               else
                 # `baseArgs` is the RIGHT operand, so a formal it holds (specialArgs, `config`,
-                # `options`, `prefix`) binds to `baseArgs`' OWN attribute: every module sees one value
+                # `options`, `_prefix`) binds to `baseArgs`' OWN attribute: every module sees one value
                 # slot and `==` answers alike on the three evaluators (see `slotsDiffer`). This
                 # departs from nixpkgs' `applyModuleArgs`, which copies every formal: `[ fa ] == box`
                 # reads true on every evaluator here. The answer is `baseArgs // served //

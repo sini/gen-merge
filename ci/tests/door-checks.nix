@@ -54,9 +54,9 @@ let
         "specialArgs"
         "prefix"
       ];
-      # The declaration reads the `prefix` the stratum binds, so the option reaches the fold itself,
+      # The declaration reads the `_prefix` the stratum binds, so the option reaches the fold itself,
       # not only the stamp on the declared record.
-      apply = f: f [ ({ prefix, ... }: { options.a = gm.mkOption { default = prefix; }; }) ];
+      apply = f: f [ ({ _prefix, ... }: { options.a = gm.mkOption { default = _prefix; }; }) ];
       observe = r: r.a.default;
       opt.prefix = [ "under" ];
     };

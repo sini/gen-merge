@@ -43,11 +43,10 @@ in
       expr = eq (over (stating "lib-a.inst" 1)) (over null);
       expected = false;
     };
-    # the control: stating nothing mints what the type minted before the operand existed (the digest
-    # pinned at gen-merge b78f70b, read off `refusingSubmodule [ "config" "options" "prefix" ] { }` there)
+    # The null statement mints over the module list and the two remaining refused keys.
     test-null-mints-the-module-list-seal = {
-      expr = (gm.refusingSubmodule null [ "config" "options" "prefix" ] { }).__mint.minted;
-      expected = "type:2930c401b7082acb4e330fae0da7df64ddf87b1ede3d3a6e698b4f0f893cf13a";
+      expr = (gm.refusingSubmodule null [ "config" "options" ] { }).__mint.minted;
+      expected = "type:9d84ca56a30215567290b42832593d558b3d4fa8875a105b5d31ac6900d20f43";
     };
     test-a-rebuild-keeps-the-statement = {
       expr = {
