@@ -5,13 +5,16 @@
 # `lib/modules.nix`) types the loc by the value plane's own `redeclareDecl` join over every operand. Each cell reads
 # the loc through a declaration-time reader whose own declaration is gen's (the branch the staged view serves) and
 # compares the answer with nixpkgs' `evalModules` on the same modules.
-# Seeds that red the cells here:
-#   last-only    the handler answers the last operand alone (`mixed = _: prelude.last`, the fold before this
-#                handler): group-last, leaf-last and both four-operand orders read one operand's keys
-#   rebuild-type the one-leaf handler types the loc by the last operand's type (`(prelude.last ys).type`, a rebuilt
-#                group in group-last order): specialargs-group-last reads `[ ]`
-#   own-all      every node counts as gen-owned (`own`'s `&&` turned `||`): the foreign-reader twins read the partial
-#                view and red
+# Seeds that red the cells here (each measured, with the cells it reds):
+#   last-only     the handler answers the last operand alone (`mixed = _: prelude.last`, the fold before this
+#                 handler): group-last, leaf-last, both four-operand orders, specialargs-group-last and the unread
+#                 sibling's cell, which reads one operand's keys
+#   one-leaf-type a single leaf's loc typed over its sites by `fixupModuleSets` with `upTo.merged` the last operand's
+#                 type (a group rebuilt with empty `specialArgs` in group-last order), the join skipped:
+#                 specialargs-group-last alone
+#   force-subs    the handler forces every sub-option's type of its join: the unread sibling's cell alone
+#   own-all       every node counts as gen-owned (`own`'s `&&` turned `||`, on the fold before this handler): the
+#                 foreign-reader twins of group-last and leaf-last red too
 {
   genMerge,
   nixpkgsLib,
