@@ -318,12 +318,15 @@ mounts (see below);
 `.undeclared` lists the definitions the eval did not merge into `.config` (see below);
 `.deprecations` lists the declared options whose TYPE carries a `deprecationMessage` (see below).
 
-Every function module receives `config`, `options`, and `prefix` (the module's option path, equal to
-the `loc` at the enclosing `submodule.merge` call — `[]` at the root, `["sub"]` inside an option
-named `sub`) in addition to any `specialArgs` and `_module.args` entries. A `specialArgs` key among
-the three is the value every module reading it receives, as in nixpkgs' `evalModules`, where the
-caller's set is the right operand of the base arguments; a `_module.args` entry of that name stays
-readable as `config._module.args.<name>` but does not bind the formal. Under a caller's
+Function modules receive `config`, `options` and the structural path `_prefix` (empty at the root,
+`[ "sub" ]` inside the option `sub`). The evaluator request field `prefix` still sets that path.
+To read a caller's `prefix`, declare a `prefix` formal. As in nixpkgs, `specialArgs.prefix` wins over
+`_module.args.prefix`. An open argument set exposes explicit special arguments but does not enumerate
+module arguments. A direct read of a missing `args.prefix` raises a missing-attribute error.
+An unsupplied formal may refuse by name. As with other base arguments, an explicit
+`specialArgs._prefix` overrides the path a module sees.
+
+Under a caller's
 `specialArgs.config`, a formal that `specialArgs` and the base arguments do not supply, `name`,
 `extendModules` and `moduleType` among them, is looked up in that set's `_module.args` alone, as in
 nixpkgs, whether a config value, an option key or `imports` reads it (`lib` excepted, below). One that set lacks is refused by
@@ -379,7 +382,7 @@ refuses there a stated key that partner's `specialArgs` supply, and the record t
 the stated keys through every later join it decides and every rebuild of it, answering a later partner
 that supplies one with no merge (a join a later nixpkgs record decides never asks it). `keys` must be
 a list of strings drawn from the engine's `baseArgNames` (`lib/modules.nix`: `_class`, `_prefix`,
-`config`, `lib`, `name`, `options`, `prefix`, `specialArgs`, held to the arguments a module receives by
+`config`, `lib`, `name`, `options`, `specialArgs`, held to the arguments a module receives by
 `test-baseArgNames-is-every-key-the-engine-supplies`); any other key is refused at
 construction, since no evaluation of the type supplies it. A type serving as a nixpkgs twin never
 states a key: there nixpkgs serves the caller's value.
@@ -2353,7 +2356,7 @@ and `getSubOptions` read the placeholder `mkOptionDefault "‹name›"`. So a mo
 refuses as defined multiple times, naming its files in the order the `_module.args` record lists them,
 and a caller's `specialArgs.name` (`withArgs` on `submodule`) outranks it. A caller's `specialArgs.config`
 replaces it with that set's own `_module.args.name`. `withArgs` therefore admits `name`, as it
-admits `config`, `options` and `prefix`: a caller's value for each is the one the modules read. A module reading `name` while its
+admits `config` and `options`. Bare `prefix` is ordinary caller data. A module reading `name` while its
 declarations are folded (`imports`, an option key) refuses by name as it would for any module argument,
 unless a caller supplied it. A module whose `_module.args` key set reads `name`
 (`_module.args = if name == … then { … } else { }`) dies with infinite recursion, as in nixpkgs: whether
@@ -3384,7 +3387,7 @@ same modules.
   pair over the leaf fold's one `==`; five to ten thunks and three to seven calls per option for two
   scalar definitions; one thunk per option with one definition (the length test).
 
-- **A module formal that `specialArgs`, `config`, `options` or `prefix` supplies is that attribute
+- **A module formal that `specialArgs`, `config`, `options` or `_prefix` supplies is that attribute
   itself, not a copy**, in both strata: the value stratum's `callM` and the declaration stratum's
   `callD` alike. nixpkgs' `applyModuleArgs` copies every formal; `callM` applies a module
   to `extra // baseArgs` (and `callD` to `extra // declArgs`), so a `baseArgs` formal is `baseArgs`' own attribute (0 thunks and no
