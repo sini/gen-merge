@@ -162,6 +162,21 @@ let
       ) (np.range 1 k);
     in
     if group then (eval nest).config.q.${nm k} else (eval root).config.${nm k};
+  # one option whose type is a nixpkgs `either` DAG of depth k over `int` (`either x x`, `x` shared), defined 1: a
+  # recognised container wrapping no nesting and no owed copy, so `homedAt` walks it for an owed copy once, at the
+  # re-homing arm, and the arms below that one read that walk's `false` rather than walk again
+  owedWalkDag =
+    k:
+    let
+      np = (import "${nixpkgsSrc}/lib").types;
+      dag = n: if n == 0 then np.int else (x: np.either x x) (dag (n - 1));
+    in
+    (eval [
+      {
+        options.o = m.mkOption { type = dag k; };
+        config.o = 1;
+      }
+    ]).config.o;
   # k options `np.either np.str (np.either np.str leaf)`, `leaf` an ad-hoc `// { check }` copy of a gen container over a
   # gen submodule: an incoherent v2 member stating a module set, the only member of the union `adHocChecked` could
   # catch, and it exempts it
@@ -1860,6 +1875,8 @@ let
     # THE RE-HOMED EITHER'S COHERENCE GATE BUILDS NOTHING FOR A MODULE-SET MEMBER (ADR-0032)
     either-gate-modset-100 = eitherGateModset 100;
     either-gate-modset-200 = eitherGateModset 200;
+    owed-walk-dag-10 = owedWalkDag 10;
+    owed-walk-dag-11 = owedWalkDag 11;
   };
 in
 cells.${arm}

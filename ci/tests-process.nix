@@ -108,7 +108,7 @@
           cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force"
+            graph-cost reuse-cost either-gate-cost owed-walk-cost door-cost either-chain nullor-tail nullor-first-force"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -987,6 +987,21 @@
           echo "either-gate-cost: $per thunks per option (bound 1266)"
           endblk; fi
 
+          if sel owed-walk-cost; then blk owed-walk-cost 2
+          # ADR-0032: a nixpkgs `either` DAG of depth k over `int` at an option's root, as thunks per level between k = 10
+          # and 11. Re-homing recognises it and walks it once for an owed copy (`owedCopyAt`), at the re-homing arm; the
+          # arms below read that walk's `false` and never walk it again. Asking that walk again reads 37910.
+          # The bound is the landed figure, in THUNKS; an optimization lowers it in the same change.
+          thunksOf owed-walk-dag-10
+          [ "$val" = "1" ] || die owed-walk-dag-10 "expected value 1, got '$val'"
+          t10=$thunks
+          thunksOf owed-walk-dag-11
+          [ "$val" = "1" ] || die owed-walk-dag-11 "expected value 1, got '$val'"
+          per=$((thunks - t10))
+          [ "$per" -le "28694" ] || die owed-walk-dag-11 "a recognised either DAG costs $per thunks per level, over its bound 28694: a walk over it is asked twice"
+          echo "owed-walk-cost: $per thunks per level (bound 28694)"
+          endblk; fi
+
           if sel door-cost; then blk door-cost 16
           # One option redeclared n times through the `mkOptionType` door, each declaration a distinct value (ADR-0039 THE
           # MEET). Every declared check is asked as main asks it: n + 1 times for n distinct declarations (one is asked twice,
@@ -1040,12 +1055,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "168" ] || die runner "expected 168 evaluations, ran $ran"
-            echo "tests-process: 168 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "170" ] || die runner "expected 170 evaluations, ran $ran"
+            echo "tests-process: 170 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 168 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 170 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

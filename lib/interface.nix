@@ -2722,14 +2722,10 @@ let
           # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
           else if r == null && canNest t then
             if hold then t // { importedTypeWalkFuel = { }; } else t
-          else if
-            (
-              if r == null then
-                guardedAmong wrapped
-              else
-                !(prelude.any owedCopyAt wrapped) && guardedAmong wrapped
-            )
-          then
+          # A recognised container (`r`) reaches this arm only where the re-homing arm above answered `false`, so its
+          # `owedCopyAt` walk over `wrapped` answered `false` there: no owed copy lies below, and the walk is not asked
+          # again (`ci/tests-process.nix`'s `owed-walk-cost` counts it)
+          else if guardedAmong wrapped then
             completedOver door loc t
           else if
             r == null
