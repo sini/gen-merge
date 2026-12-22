@@ -1,15 +1,16 @@
 # THE INSTANCE CONSTRUCTOR behind the public entry (`./default.nix`, whose formals and their contracts are
-# documented there and are this file's, less one). The one formal it adds, `stockSurface`, is private: the public
-# entry never passes it, and the only caller that does is the instance replacing nixpkgs' `lib.evalModules`
-# (`ci/modules-sh-lib.nix`, the seam), whose door then serves nixpkgs' contract (lib/modules.nix `stockSurface`).
+# documented there and are this file's). It is first applied to the surface its `evalModuleTree` door serves
+# (lib/modules.nix `stockSurface`), and that application IS the constructor: the public entry is it applied to
+# `false`, once per evaluation, so an instance pays no forwarding call. The only caller applying it to `true` is the
+# instance replacing nixpkgs' `lib.evalModules` (`ci/modules-sh-lib.nix`, the seam), whose door then serves nixpkgs'
+# contract.
+stockSurface:
 {
   prelude,
   types,
   memo,
   scope,
   lib ? null,
-  # The surface the instance's `evalModuleTree` door serves (lib/modules.nix `stockSurface`). Private: see the header.
-  stockSurface ? false,
 }@args:
 let
   # ── THE EVALUATOR DOOR, TOTAL, ONCE PER CONSTRUCTION ──────────────────────────────────────────

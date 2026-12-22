@@ -25,12 +25,11 @@ orig.extend (
   self: super:
   let
     # gen-merge instantiated with the `lib` its modules receive, as nixpkgs' `lib/modules.nix` is `{ lib }:`.
-    # the private instance constructor (lib/instance.nix): the public entry takes no surface
-    gen = import (libSrc + "/instance.nix") {
+    # the private instance constructor (lib/instance.nix) on the stock surface: nixpkgs' `lib.evalModules` is served on
+    # this instance, so its door serves nixpkgs' contract (the public entry is the constructor on `false`)
+    gen = import (libSrc + "/instance.nix") true {
       inherit prelude;
       lib = self;
-      # nixpkgs' `lib.evalModules` is served on this instance, so its door serves nixpkgs' contract
-      stockSurface = true;
       types = import "${genTypesSrc}/lib" { inherit algebra identity prelude; };
       memo = import "${genMemoSrc}/lib" { inherit graph prelude; };
       scope = import "${genScopeSrc}/lib" {

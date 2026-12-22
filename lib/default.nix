@@ -63,12 +63,7 @@
 #             caller's `specialArgs.lib = null` is still delivered, as there. Whether it was given is the
 #             argument set's key, read through `args` (an already-interned name) and never by testing
 #             the value, which would force it.
-{
-  prelude,
-  types,
-  memo,
-  scope,
-  lib ? null,
-}@args:
-# `args` is handed on as given, so whether `lib` was passed stays the argument set's key (`args ? lib`)
-import ./instance.nix args
+#
+# The entry is the instance constructor (`./instance.nix`) on the surface this library publishes, so these formals are
+# its formals and the argument set reaches it as given (whether `lib` was passed stays the set's key, `args ? lib`).
+import ./instance.nix false
