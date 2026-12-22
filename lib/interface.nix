@@ -2556,6 +2556,14 @@ let
           || isNesting t
         then
           t
+        else if
+          (t.getSubModules or null) == null
+          && (t.nestedTypes or { }) == { }
+          && !(t ? elemType)
+          && (t ? getSubModules || !(((t.functor or { }).payload or null) ? elemType))
+          && (t.name or null) != "submodule"
+        then
+          t
         else if !(statesWrapped t) then
           guardedSubmodule t
         else
@@ -3473,7 +3481,18 @@ let
       || (t.getSubModules or null) == null
       || !(isList (t.getSubModules or null))
     then
-      homedAt door loc t
+      if
+        isAttrs t
+        && !(t ? verify || t ? carries || t ? __threadedForeign || t ? importedTypeWalkFuel || t ? nests)
+        && (t.getSubModules or null) == null
+        && (t.nestedTypes or { }) == { }
+        && !(t ? elemType)
+        && (t ? getSubModules || !(((t.functor or { }).payload or null) ? elemType))
+        && (t.name or null) != "submodule"
+      then
+        t
+      else
+        homedAt door loc t
     else
       homedRootFixed door loc site t;
   # Does this gen record state a `mount` (a module set that crossed the `mkOptionType` door,
