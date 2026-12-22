@@ -6027,7 +6027,7 @@ let
           (
             (
               if site.nests.__stockSurface or false then
-                (knotRoot // { stock = true; }) // { positioned = true; }
+                (site.nests.root or (knotRoot // { stock = true; })) // { positioned = true; }
               else
                 knotRootPositioned
             )
@@ -6054,7 +6054,7 @@ let
     m: site:
     (
       if site.nests.__stockSurface or false then
-        closedTree (knotRoot // { stock = true; })
+        closedTree (site.nests.root or (knotRoot // { stock = true; }))
       else
         closedRoot
     )
@@ -8981,7 +8981,16 @@ let
                 inherited = false;
               };
             }
-            // (if knot.stock or false then { __stockSurface = true; } else { });
+            # on the stock surface, the surface's mark and the root knot its nested evaluations share
+            // (
+              if knot.stock or false then
+                {
+                  __stockSurface = true;
+                  root = knot.root or (knotRoot // { stock = true; });
+                }
+              else
+                { }
+            );
           # The fold over no definitions, CALLED, refuses (item 1): an undefined tree is the child
           # with an empty seed, which the threaded fold reads (`threadedAs`).
           # THE FOLD OVER NO DEFINITIONS OF AN EVALUATION'S OWN TYPE IS A CHILD OF THAT EVALUATION:
@@ -9003,7 +9012,7 @@ let
             (
               (
                 if knot.stock or false then
-                  evalModuleTreeWith (knotRoot // { stock = true; }) true false
+                  (knot.evalModuleTreeWith or (evalModuleTreeWith (knotRoot // { stock = true; }))) true false
                 else
                   evalModuleTreeUnchecked
               )
@@ -9101,7 +9110,11 @@ let
                       (
                         (
                           if knot.stock or false || (other.nests or { }).__stockSurface or false then
-                            evalModuleTreeWith (knotRoot // { stock = true; }) true false
+                            (knot.evalModuleTreeWith or (other.nests or { }).root.evalModuleTreeWith
+                              or (evalModuleTreeWith (knotRoot // { stock = true; }))
+                            )
+                              true
+                              false
                           else
                             evalModuleTreeUnchecked
                         )
@@ -9136,7 +9149,7 @@ let
               (
                 (
                   if knot.stock or false then
-                    closedTree (knotRoot // { stock = true; }) true false
+                    (knot.closedTree or (closedTree (knotRoot // { stock = true; }))) true false
                   else
                     evalModuleTreeClosed
                 )
@@ -11306,7 +11319,7 @@ let
                     }:
                     (
                       if knot.stock or false then
-                        evalModuleTreeWith (knotRoot // { stock = true; })
+                        knot.evalModuleTreeWith or (evalModuleTreeWith (knotRoot // { stock = true; }))
                       else
                         evalModuleTreeWith knotRoot
                     )
@@ -11636,7 +11649,7 @@ let
             }:
             (
               if knot.stock or false then
-                evalModuleTreeWith (knotRoot // { stock = true; })
+                knot.evalModuleTreeWith or (evalModuleTreeWith (knotRoot // { stock = true; }))
               else
                 evalModuleTreeWith knotRoot
             )
@@ -11840,26 +11853,55 @@ let
     "class"
   ];
   evalModuleTree =
-    prelude.door
-      {
-        name = "gen-merge.evalModuleTree";
-        optional = evalModuleTreeOptions;
-      }
-      (
-        o: modules:
-        # a warm evaluation runs through its prior's own continuation, which holds the prior's unread record
-        # a prior of the other surface is not continued: this door evaluates, and its warm admission falls back cold
-        if
-          o.warmFrom or null != null
-          && o.warmFrom ? warmDecision.next
-          && (o.warmFrom.warmDecision.__stockSurface or false) == stockSurface
-        then
-          o.warmFrom.warmDecision.next o modules
-        else if stockSurface then
-          evalModuleTreeWith (knotRoot // { stock = true; }) true false (o // { inherit modules; })
-        else
-          evalModuleTreeUnchecked (o // { inherit modules; })
-      );
+    if stockSurface then
+      prelude.door
+        {
+          name = "gen-merge.evalModuleTree";
+          optional = evalModuleTreeOptions;
+        }
+        (
+          # the stock surface's root knot, bound once per instance and only on a stock-surface instance (a native
+          # one allocates nothing here); it names itself, so every evaluation it roots finds it as `knot.root`
+          # instead of building its own
+          let
+            root = knotRoot // {
+              stock = true;
+              inherit root;
+              # its two doors, applied once here, so a site on this surface calls a field instead of passing a
+              # knot it builds (an argument expression is a thunk per call)
+              evalModuleTreeWith = evalModuleTreeWith root;
+              closedTree = closedTree root;
+            };
+          in
+          o: modules:
+          # a warm evaluation runs through its prior's own continuation, which holds the prior's unread record;
+          # a prior of the other surface is not continued: this door evaluates, and its warm admission falls back cold
+          if
+            o.warmFrom or null != null
+            && o.warmFrom ? warmDecision.next
+            && o.warmFrom.warmDecision.__stockSurface or false
+          then
+            o.warmFrom.warmDecision.next o modules
+          else
+            evalModuleTreeWith root true false (o // { inherit modules; })
+        )
+    else
+      prelude.door
+        {
+          name = "gen-merge.evalModuleTree";
+          optional = evalModuleTreeOptions;
+        }
+        (
+          o: modules:
+          if
+            o.warmFrom or null != null
+            && o.warmFrom ? warmDecision.next
+            && !(o.warmFrom.warmDecision.__stockSurface or false)
+          then
+            o.warmFrom.warmDecision.next o modules
+          else
+            evalModuleTreeUnchecked (o // { inherit modules; })
+        );
 in
 {
   # The instance a `submodule` built on this engine states in its `nests` (lib/types.nix `submodule`), one
