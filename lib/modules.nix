@@ -547,7 +547,10 @@ let
       # value IS the tree. Every other depth names the path, like the collision throw below.
       at = if loc == [ ] then "the `options' attrset itself" else "option `${showOption loc}'";
     in
-    if tag == "bare-type" then
+    if tag == "option" then
+      "gen-merge: ${at} is a single option declaration, not an attrset of them; "
+      + "name it: `options.<name> = mkOption { ... }'"
+    else if tag == "bare-type" then
       "gen-merge: ${at} is declared as a bare type (`${interface.nameOf v}'), not a declaration; "
       + "wrap it: `mkOption { type = <that type>; }'"
     else if tag == "configuration" then
@@ -2078,11 +2081,12 @@ let
     onRedeclare: loc: trees:
     let
       # Nix's attrset equality first tests for a derivation, reading a member named `type`, so a tree
-      # holding one is non-empty by its key set and never compared
+      # holding one is non-empty by its key set and never compared. A leaf reaches this filter only as
+      # a module's whole `options` (the fold recurses into groups alone), so a leaf here is a misuse.
       xs = filter (
         v:
-        if v ? _type && !(isOptLeaf v) && declPlaneMisuseTag v != null then
-          throw (declPlaneMisuseMessage loc v (declPlaneMisuseTag v))
+        if v ? _type && (isOptLeaf v || declPlaneMisuseTag v != null) then
+          throw (declPlaneMisuseMessage loc v (if isOptLeaf v then "option" else declPlaneMisuseTag v))
         else
           v ? type || v != { }
       ) trees;
@@ -7560,8 +7564,8 @@ let
         # is, so the body reads `options` instead of copying the tree again
         trees = filter (
           v:
-          if v ? _type && !(isOptLeaf v) && declPlaneMisuseTag v != null then
-            throw (declPlaneMisuseMessage prefix v (declPlaneMisuseTag v))
+          if v ? _type && (isOptLeaf v || declPlaneMisuseTag v != null) then
+            throw (declPlaneMisuseMessage prefix v (if isOptLeaf v then "option" else declPlaneMisuseTag v))
           else
             v ? type || v != { }
         ) (builtins.catAttrs "options" declEntries);
