@@ -10493,14 +10493,40 @@ let
           # type's raw `merge` (`freeformType.merge prefix defs`), outside `mergeDefinitions`, so a
           # foreign type's `check` and v2 protocol do not apply here. The keys it owns are checked by
           # its own merge, as they are there. The fold demands a type, so a freeform type that is not
-          # one is refused here by name, once per evaluation (`interface.typeDefect`).
+          # one is refused here by name, once per evaluation (`interface.typeDefect`). On the stock
+          # surface the test runs whether or not a key needs the type, as nixpkgs type-checks the
+          # `_module.freeformType` option in every evaluation that defines it: this binding is forced
+          # with `config`, and only a defined freeform type reaches the test, so the default pays nothing.
+          # There it refuses in nixpkgs' words, naming each winning definition that is not a type.
           freeformConfigCold =
-            if freeform == null || realized.unmatched == [ ] then
+            if freeform == null || realized.unmatched == [ ] && !(knot.stock or false) then
               { }
             else if interface.typeDefect freeform != null then
-              throw "gen-merge: the freeform type${
-                if prefix == [ ] then "" else " at `${showOption prefix}'"
-              } ${interface.typeDefect freeform}"
+              let
+                bad = filter (w: interface.typeDefect w.value != null) (
+                  filterOverrides (
+                    concatMap (c: dischargeIn c._file c.type) (filter (c: c.type != null) freeformDeclared)
+                  )
+                );
+              in
+              if knot.stock or false && bad != [ ] then
+                throw "gen-merge: a definition for option `${
+                  showOption (
+                    prefix
+                    ++ [
+                      "_module"
+                      "freeformType"
+                    ]
+                  )
+                }' is not of type `null or optionType'. Definition values:${
+                  concatStringsSep "" (map (d: showDefLine d ": ${prelude.renderValue d.value}") bad)
+                }"
+              else
+                throw "gen-merge: the freeform type${
+                  if prefix == [ ] then "" else " at `${showOption prefix}'"
+                } ${interface.typeDefect freeform}"
+            else if realized.unmatched == [ ] then
+              { }
             else
               rawFold (
                 if interface.canNest freeform then

@@ -46,6 +46,7 @@
     ./tests-error/staged-nested-pending.nix
     ./tests-error/staged-nested-witness.nix
     ./tests-error/staged-syntax-door.nix
+    ./tests-error/stock-freeform-check.nix
     ./tests-error/stock-surface-union.nix
     ./tests-error/tree-type.nix
     ./tests-error/undeclared-diagnostics.nix
