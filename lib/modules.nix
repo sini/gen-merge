@@ -6020,7 +6020,12 @@ let
         # where its `_module.args` record is: a field of the request would be paid by every evaluation
         evalModuleTreeWith
           (
-            (if site.nests.stock or false then knotStock // { positioned = true; } else knotRootPositioned)
+            (
+              if site.nests.__stockSurface or false then
+                (knotRoot // { stock = true; }) // { positioned = true; }
+              else
+                knotRootPositioned
+            )
             // {
               seeds = length site.defs;
             }
@@ -6042,15 +6047,23 @@ let
   # as nixpkgs' `emptyValue` is `base.config`.
   emptyTreeAt =
     m: site:
-    (if site.nests.stock or false then closedTree knotStock else closedRoot) m.carried m.inherited (
-      {
-        modules = site.nests.modules;
-        inherit (site.nests) coreShortCircuit;
-        inherit (site.nests.empty) prefix specialArgs check;
-      }
-      // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
-      // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
-    );
+    (
+      if site.nests.__stockSurface or false then
+        closedTree (knotRoot // { stock = true; })
+      else
+        closedRoot
+    )
+      m.carried
+      m.inherited
+      (
+        {
+          modules = site.nests.modules;
+          inherit (site.nests) coreShortCircuit;
+          inherit (site.nests.empty) prefix specialArgs check;
+        }
+        // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
+        // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
+      );
 
   # ── THE ENGINE'S THREADED TWIN ───────────────────────────────────────────
   # The CALLED fold over the type whose fold is its threaded form, bound to the evaluation's
@@ -8486,7 +8499,7 @@ let
         # value would beat a later `mkDefault` at the default priority.
         else if p.defs == [ ] then
           (
-            if n.stock or false then
+            if n.__stockSurface or false then
               closedTree (
                 knotChild
                 // {
@@ -8545,7 +8558,7 @@ let
                 ) p.defs;
               in
               (
-                if n.stock or false then
+                if n.__stockSurface or false then
                   evalModuleTreeWith (knotChildPositioned // { stock = true; })
                 else
                   evalModuleTreeWith knotChildPositioned
@@ -8591,7 +8604,7 @@ let
                 seeds = map (d: n.entry { inherit (d) file value; }) p.defs;
               in
               (
-                if n.stock or false then
+                if n.__stockSurface or false then
                   evalModuleTreeWith (
                     knotChildPositioned
                     // {
@@ -8644,18 +8657,10 @@ let
     closed = false;
     drive = driveKnotMinting false;
   };
-  # The same root on the stock surface: the door of a `stockSurface` instance, and every evaluation an
-  # evaluation on it constructs for nixpkgs' contract (its `extendModules`, and its own module type's
-  # folds, `typeOver`). A nested evaluation a gen constructor makes (`types.submodule`, a gen `nests`
-  # record) is never on it.
-  knotStock = knotRoot // {
-    stock = true;
-  };
-  knotNestedStock = knotRoot // {
-    mints = false;
-    drive = driveKnot;
-    stock = true;
-  };
+  # The stock surface is this root's knot with `stock = true`: the door of a `stockSurface` instance, and every
+  # evaluation an evaluation on it constructs for nixpkgs' contract (its `extendModules`, and its own module
+  # type's folds, `typeOver`). A nested evaluation a gen constructor makes (`types.submodule`, a gen `nests`
+  # record) is never on it. Spelled at its stock-only use sites, not bound here: a binding is a thunk per engine.
   # THE ONE WAY a tree is closed by the name placeholder: its module set gains `namePlaceholder` last and its knot
   # states it, in one act, so `_own.holds` reads the knot and compares no module value.
   # Applied to its knot once, at a binding below, so a call pays no knot of its own.
@@ -8971,7 +8976,7 @@ let
                 inherited = false;
               };
             }
-            // (if knot.stock or false then { stock = true; } else { });
+            // (if knot.stock or false then { __stockSurface = true; } else { });
           # The fold over no definitions, CALLED, refuses (item 1): an undefined tree is the child
           # with an empty seed, which the threaded fold reads (`threadedAs`).
           # THE FOLD OVER NO DEFINITIONS OF AN EVALUATION'S OWN TYPE IS A CHILD OF THAT EVALUATION:
@@ -8990,26 +8995,32 @@ let
         let
           over =
             ms:
-            ((if knot.stock or false then evalModuleTreeWith knotStock true false else evalModuleTreeUnchecked)
+            (
               (
-                {
-                  modules = ms;
-                  inherit
-                    specialArgs
-                    check
-                    coreShortCircuit
-                    class
-                    ;
-                }
-                // (
-                  if request ? instance then
-                    { inherit instance; }
-                  else if engine ? lib then
-                    { instance = lib; }
-                  else
-                    { }
-                )
+                if knot.stock or false then
+                  evalModuleTreeWith (knotRoot // { stock = true; }) true false
+                else
+                  evalModuleTreeUnchecked
               )
+                (
+                  {
+                    modules = ms;
+                    inherit
+                      specialArgs
+                      check
+                      coreShortCircuit
+                      class
+                      ;
+                  }
+                  // (
+                    if request ? instance then
+                      { inherit instance; }
+                    else if engine ? lib then
+                      { instance = lib; }
+                    else
+                      { }
+                  )
+                )
             ).type;
           freeform = resolvedFreeform (
             map topFreeformEntry (filter hasTopFreeform r._flat)
@@ -9083,8 +9094,8 @@ let
                     merged =
                       (
                         (
-                          if knot.stock or false && (other.nests or { }).stock or false then
-                            evalModuleTreeWith knotStock true false
+                          if knot.stock or false && (other.nests or { }).__stockSurface or false then
+                            evalModuleTreeWith (knotRoot // { stock = true; }) true false
                           else
                             evalModuleTreeUnchecked
                         )
@@ -9116,48 +9127,69 @@ let
             modules = moduleSet;
             declares =
               prefix:
-              ((if knot.stock or false then closedTree knotStock true false else evalModuleTreeClosed) (
-                {
-                  modules = moduleSet ++ [ noCheckForDocsModule ];
-                  inherit
-                    prefix
-                    specialArgs
-                    check
-                    class
-                    ;
-                }
-                // (
-                  if request ? instance then
-                    { inherit instance; }
-                  else if engine ? lib then
-                    { instance = lib; }
+              (
+                (
+                  if knot.stock or false then
+                    closedTree (knotRoot // { stock = true; }) true false
                   else
-                    { }
+                    evalModuleTreeClosed
                 )
-              )).options;
+                  (
+                    {
+                      modules = moduleSet ++ [ noCheckForDocsModule ];
+                      inherit
+                        prefix
+                        specialArgs
+                        check
+                        class
+                        ;
+                    }
+                    // (
+                      if request ? instance then
+                        { inherit instance; }
+                      else if engine ? lib then
+                        { instance = lib; }
+                      else
+                        { }
+                    )
+                  )
+              ).options;
             # the documentation evaluation's freeform type, through its refusal: nixpkgs' `description` and
             # `getSubOptions` read `docsEval._module.freeformType`. The nested door: reading `_module` needs no
             # positions
             freeformType =
-              ((if knot.stock or false then closedTree knotNestedStock true false else evalModuleTreeNestedClosed)
+              (
                 (
-                  {
-                    modules = moduleSet ++ [ noCheckForDocsModule ];
-                    inherit
-                      specialArgs
-                      check
-                      class
-                      ;
-                  }
-                  // (
-                    if request ? instance then
-                      { inherit instance; }
-                    else if engine ? lib then
-                      { instance = lib; }
-                    else
-                      { }
-                  )
+                  if knot.stock or false then
+                    closedTree (
+                      knotRoot
+                      // {
+                        mints = false;
+                        drive = driveKnot;
+                        stock = true;
+                      }
+                    ) true false
+                  else
+                    evalModuleTreeNestedClosed
                 )
+                  (
+                    {
+                      modules = moduleSet ++ [ noCheckForDocsModule ];
+                      inherit
+                        specialArgs
+                        check
+                        class
+                        ;
+                    }
+                    // (
+                      if request ? instance then
+                        { inherit instance; }
+                      else if engine ? lib then
+                        { instance = lib; }
+                      else
+                        { }
+                    )
+                  )
               )._module.freeformType;
             rebuild = over;
           };
@@ -9292,10 +9324,25 @@ let
                         __functionArgs = functionArgs m;
                         __functor =
                           _: args:
+                          let
+                            configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
+                          in
                           m (
                             args
                             // mapAttrs (
-                              name: v: builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" v
+                              name: v:
+                              builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" (
+                                # nixpkgs' two further contexts: an argument no caller supplies is `_module.args`'s, read
+                                # through `config`, and `config` carries the imports hint
+                                if name == "config" then
+                                  builtins.addErrorContext configHint v
+                                else if baseArgs ? ${name} then
+                                  v
+                                else
+                                  builtins.addErrorContext "noting that argument `${name}` is not externally provided, so querying `_module.args` instead, requiring `config`" (
+                                    builtins.addErrorContext configHint v
+                                  )
+                              )
                             ) (builtins.intersectAttrs (functionArgs m) args)
                           );
                       }
@@ -9386,10 +9433,25 @@ let
                         __functionArgs = functionArgs m;
                         __functor =
                           _: args:
+                          let
+                            configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
+                          in
                           m (
                             args
                             // mapAttrs (
-                              name: v: builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" v
+                              name: v:
+                              builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" (
+                                # nixpkgs' two further contexts: an argument no caller supplies is `_module.args`'s, read
+                                # through `config`, and `config` carries the imports hint
+                                if name == "config" then
+                                  builtins.addErrorContext configHint v
+                                else if baseArgs ? ${name} then
+                                  v
+                                else
+                                  builtins.addErrorContext "noting that argument `${name}` is not externally provided, so querying `_module.args` instead, requiring `config`" (
+                                    builtins.addErrorContext configHint v
+                                  )
+                              )
                             ) (builtins.intersectAttrs (functionArgs m) args)
                           );
                       }
@@ -9771,6 +9833,7 @@ let
           warmActive =
             warmFrom != null
             && warmFrom.warmDecision.strict or null == strict
+            && (warmFrom.warmDecision.__stockSurface or false) == (knot.stock or false)
             && !(removal.removes flat modList)
             && !decision.disabledRefusal
             && !origin.collision;
@@ -10883,6 +10946,8 @@ let
                   "no warmFrom (cold)"
                 else if warmFrom.warmDecision.strict or null != strict then
                   "check differs from warmFrom's (warm refused)"
+                else if (warmFrom.warmDecision.__stockSurface or false) != (knot.stock or false) then
+                  "warmFrom was evaluated on the other surface (warm refused)"
                 else if removal.removes flat modList then
                   "disabledModules names a module to remove (warm refused)"
                 else if decision.disabledRefusal then
@@ -10901,7 +10966,9 @@ let
               reused = if warmActive then map showOption reusableLeaves else [ ];
               remerged = if warmActive then remerged else { };
               inherit (decision) modules;
-            };
+            }
+            # the surface it was evaluated on, under an internal key: a warm admission reads it (`warmActive`)
+            // (if knot.stock or false then { __stockSurface = true; } else { });
 
           # ── the identity FACT (option-set closure, region 2) ───────────────────────────────────
           # This eval is the ONLY binding in the substrate that holds two evaluations of the same
@@ -11231,7 +11298,13 @@ let
                       specialArgs ? { },
                       prefix ? [ ],
                     }:
-                    (if knot.stock or false then evalModuleTreeWith knotStock else evalModuleTreeWith knotRoot) true
+                    (
+                      if knot.stock or false then
+                        evalModuleTreeWith (knotRoot // { stock = true; })
+                      else
+                        evalModuleTreeWith knotRoot
+                    )
+                      true
                       false
                       (
                         {
@@ -11555,7 +11628,13 @@ let
               specialArgs ? { },
               prefix ? [ ],
             }:
-            (if knot.stock or false then evalModuleTreeWith knotStock else evalModuleTreeWith knotRoot) true
+            (
+              if knot.stock or false then
+                evalModuleTreeWith (knotRoot // { stock = true; })
+              else
+                evalModuleTreeWith knotRoot
+            )
+              true
               false
               (
                 {
@@ -11643,26 +11722,23 @@ let
         );
         # The memoization decision trace (spec §4); `mode = "cold"` on a plain compose (no warmFrom). Only
         # `uncheckedConfig` carries values; the rest is the decision's metadata, served as it is.
-        warmDecision =
-          result.warmDecision
-          // {
-            uncheckedConfig = builtins.seq result.identityHeld (
-              builtins.seq result.config result.warmDecision.uncheckedConfig
-            );
-            # the prior identity map carries instance values too, so it is read through the same refusal
-            priorIdentities = builtins.seq result.identityHeld (
-              builtins.seq result.config result.warmDecision.priorIdentities
-            );
-            # The warm continuation, an internal memo field: the published door over `o`, warm-started from
-            # THIS evaluation's own record, unread through its refusal, so a prior's refusal is never the
-            # next evaluation's and reading it forces nothing. It refuses what the door refuses, so
-            # `next o m` is `evalModuleTree (o // { warmFrom = r; }) m`: it returns an evaluation and never
-            # a value of this one, and what that evaluation serves is read through ITS refusal and equals
-            # its cold evaluation (ADR-0008 item 2). The record carries no `next`, so the door runs the
-            # engine over it.
-            next = o: evalModuleTree (o // { warmFrom = result; });
-          }
-          // (if knot.stock or false then { stock = true; } else { });
+        warmDecision = result.warmDecision // {
+          uncheckedConfig = builtins.seq result.identityHeld (
+            builtins.seq result.config result.warmDecision.uncheckedConfig
+          );
+          # the prior identity map carries instance values too, so it is read through the same refusal
+          priorIdentities = builtins.seq result.identityHeld (
+            builtins.seq result.config result.warmDecision.priorIdentities
+          );
+          # The warm continuation, an internal memo field: the published door over `o`, warm-started from
+          # THIS evaluation's own record, unread through its refusal, so a prior's refusal is never the
+          # next evaluation's and reading it forces nothing. It refuses what the door refuses, so
+          # `next o m` is `evalModuleTree (o // { warmFrom = r; }) m`: it returns an evaluation and never
+          # a value of this one, and what that evaluation serves is read through ITS refusal and equals
+          # its cold evaluation (ADR-0008 item 2). The record carries no `next`, so the door runs the
+          # engine over it.
+          next = o: evalModuleTree (o // { warmFrom = result; });
+        };
         # Metadata only, served past the refusal: what the engine read and from where is a different
         # question from whether it checks (see `undeclared`).
         inherit (result)
@@ -11766,19 +11842,15 @@ let
       (
         o: modules:
         # a warm evaluation runs through its prior's own continuation, which holds the prior's unread record
-        if o.warmFrom or null != null && o.warmFrom ? warmDecision.next then
-          # a warm start continues its prior on the prior's surface, so a prior of the other surface is
-          # refused rather than served on a surface this door does not serve
-          if (o.warmFrom.warmDecision.stock or false) != stockSurface then
-            throw "gen-merge.evalModuleTree: `warmFrom' is an evaluation of the ${
-              if stockSurface then "native" else "stock-compatible"
-            } surface, and this door serves the ${
-              if stockSurface then "stock-compatible" else "native"
-            } one; warm-start it from an evaluation of this door, or evaluate it cold"
-          else
-            o.warmFrom.warmDecision.next o modules
+        # a prior of the other surface is not continued: this door evaluates, and its warm admission falls back cold
+        if
+          o.warmFrom or null != null
+          && o.warmFrom ? warmDecision.next
+          && (o.warmFrom.warmDecision.__stockSurface or false) == stockSurface
+        then
+          o.warmFrom.warmDecision.next o modules
         else if stockSurface then
-          evalModuleTreeWith knotStock true false (o // { inherit modules; })
+          evalModuleTreeWith (knotRoot // { stock = true; }) true false (o // { inherit modules; })
         else
           evalModuleTreeUnchecked (o // { inherit modules; })
       );
