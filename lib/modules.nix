@@ -2061,7 +2061,8 @@ let
   # LIST of trees (the declaring entries' `options`, in entry order), grouped once per level
   # with `zipAttrsWith`, so no step copies a growing accumulator (a `//` fold copies it once per
   # module). A key declared once is that declaration; a group recurses; a leaf/group mix is
-  # `onRedeclare` over the binary fold's `nestedGroupDecls` answer; a leaf declared k times is
+  # `onRedeclare.mixed` (where the caller's record supplies one, else `onRedeclare`) over the binary
+  # fold's `nestedGroupDecls` answer; a leaf declared k times is
   # `onRedeclare lk ys`, one call over the loc's k declarations: `redeclareDecl` folds its step from
   # the left there, as the binary fold does. The binary `mergeOptionDecls` stays the lint's fold, and
   # applies `onRedeclare lk av bv`.
@@ -2113,7 +2114,7 @@ let
                 !leaf
             ) ys)
           then
-            onRedeclare lk (nestedGroupDecls lk (map (validateDeclSubtree lk) ys))
+            (onRedeclare.mixed or onRedeclare) lk (nestedGroupDecls lk (map (validateDeclSubtree lk) ys))
           else if leaf then
             onRedeclare lk ys
           else
@@ -7840,7 +7841,13 @@ let
         )
       else
         let
-          options = mergeOptionDeclTrees (onRedeclare sitesAt) prefix trees;
+          options = mergeOptionDeclTrees {
+            __functor = _: onRedeclare sitesAt;
+            # A leaf/group mix keeps the last record, which leafness reads, and takes its type from the value
+            # plane's own join over every operand (`redeclareDecl`), so a later pass reading the submodule
+            # sees each declaring module. The type is a thunk: a reader that only tests `? type` forces none.
+            mixed = lk: ys: (prelude.last ys) // { type = (redeclareDecl sitesAt lk ys).type; };
+          } prefix trees;
         in
         {
           inherit declEntries sitesAt options;
