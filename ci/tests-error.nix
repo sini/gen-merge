@@ -35,6 +35,7 @@
     ./tests-error/eval-and-submodules.nix
     ./tests-error/foreign-checks.nix
     ./tests-error/freeform-and-anything.nix
+    ./tests-error/freeform-type-not-a-type.nix
     ./tests-error/hot-path-spellings.nix
     ./tests-error/interface-and-functor-names.nix
     ./tests-error/module-options.nix
