@@ -570,13 +570,15 @@ or deeper refuses, a sibling read does not, and neither does an `apply` that dis
 A lax tree under a strict carrier refuses as
 `` gen-merge: option `nest.z' is not declared by the nested tree that owns it ``; a tree at
 `check = true` refuses in nixpkgs' words, `` The option `nest.z' does not exist. Definition values: ``
-followed by the one definition's `` - In `file': value `` line, the value pretty-printed as nixpkgs'
-`showDefs` prints it (its first 5 lines, nested deeper than 10 as `"<unevaluated>"`; a value whose print
-throws is omitted), then nixpkgs' `` Did you mean `x'? `` over the sibling option names and, where the
-evaluation declares no option, its hint paragraph. That print renders deeper than gen-prelude's
-`renderValue`, whose WHNF-only contract the conflict refusal keeps: a nested `abort`, missing attribute,
-type error, infinite recursion or missing import in the misplaced value aborts the refusal, as in
-nixpkgs, with nixpkgs' two trace lines naming the option and the defining file.
+followed by the one definition's `` - In `file': value `` line, then nixpkgs' `` Did you mean `x'? `` over
+the sibling option names and, where the evaluation declares no option, its hint paragraph. A value that
+is a set or a list prints as `<a set>` or `<a list>`; every other value prints as nixpkgs' `showDefs`
+prints it, and a value whose own top level throws is omitted, as in nixpkgs. So the text forces no
+member of the misplaced value, and a nested `abort`, missing attribute, type error, infinite recursion
+or missing import in it leaves the refusal named and catchable. Only a value that aborts at its own top
+level still aborts the refusal, as in nixpkgs, with nixpkgs' two trace lines naming the option and the
+defining file. This is a stated shortfall in refusal text; see
+[Stated shortfall in refusal text](#stated-shortfall-in-refusal-text).
 The domain is exactly
 the leaves whose declared type carries `mergeDefs.reported`; a nested tree inside a wrapper (an `attrsOf`
 of a moduleTree) has no report channel, so it refuses its own level's findings by name when that level
@@ -621,6 +623,28 @@ bare (`test-a-config-derived-bare-leaf-type-reads-at-check`) and wrapped in `att
 (`test-a-config-derived-leaf-type-is-a-declared-divergence`, which pins the wrapper shape), and so does
 a nested `mkIf` reading the tree's own config
 (`test-a-bare-tree-reads-a-self-referential-nested-mkif`), as in nixpkgs.
+
+### Stated shortfall in refusal text
+
+The undeclared-option refusal (`` The option `x' does not exist. Definition values: ``) prints a
+definition whose value is an attribute set or a list as `<a set>` or `<a list>`, where nixpkgs'
+`showDefs` pretty-prints up to five lines. Every other value keeps nixpkgs' bytes: numbers, strings,
+Booleans, null, paths and functions, and a value whose own evaluation throws is omitted, as in nixpkgs.
+This holds on every surface, the bridge that runs nixpkgs' own `modules.sh` included.
+
+The ground: building the refusal text never forces a value below its top level outside a `tryEval`, so
+the refusal stays a named refusal a caller's `tryEval` can catch. nixpkgs' print forces every member,
+and a member that aborts turns its refusal into an uncatchable abort. Moving such a case from an abort
+to a named refusal is a move up the severity ladder, and the parity bar measures the refusal's class,
+not its text. Residue: a definition whose value aborts at its own top level still aborts the refusal,
+as in nixpkgs.
+
+The covered cells are the 31 `ci/tests-error` cells that pin the kind text (in
+`undeclared-diagnostics.nix`, the `expectEngine` entries; in `refusal-messages.nix`,
+`test-module-misspelt-args-refused-by-name` and `test-module-unknown-key-under-mkif-false-refused-by-name`;
+in `module-reader.nix`, `test-submodule-config-key-is-an-undeclared-option` and
+`test-submodule-imports-key-is-an-undeclared-option`), and no other. `ci/tests/undeclared-refusal-catchable.nix`
+pins the catchable refusal over an aborting member, on this engine and on the bridge.
 
 ## Deprecated types
 

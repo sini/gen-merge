@@ -386,7 +386,7 @@ in
         type = "ThrownError";
         msg =
           orphanMsg "_module\\.arg" "/g/A.nix"
-            ":\n    {\n      pkgs = 1;\n    }\n\nDid you mean `_module.args', `_module.check' or `_module.specialArgs'?";
+            ": <a set>\n\nDid you mean `_module.args', `_module.check' or `_module.specialArgs'?";
       };
     };
     test-module-unknown-key-under-mkif-false-refused-by-name = {
@@ -397,7 +397,7 @@ in
         type = "ThrownError";
         msg =
           orphanMsg "_module\\.bogus" "/g/B.nix"
-            ":\n    {\n      _type = \"if\";\n      condition = false;\n      content = 1;\n    }\n\nDid you mean `_module.args', `_module.check' or `_module.specialArgs'?";
+            ": <a set>\n\nDid you mean `_module.args', `_module.check' or `_module.specialArgs'?";
       };
     };
     test-module-unknown-key-beside-args-refused-by-name = {

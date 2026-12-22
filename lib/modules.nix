@@ -174,7 +174,8 @@ let
           #
           # `showDefLine` is the "- In `file'" line, shared with the undeclared-option refusal (`_orphanCheck`,
           # `lib/undeclared-text.nix`), which names ONE definition as nixpkgs' `showDefs [ firstDef ]` does and
-          # renders its value as nixpkgs' `showDefs` does, not through `showValue`.
+          # renders a set or a list by its kind and any other value as nixpkgs' `showDefs` does, not through
+          # `showValue`.
           showValue = v: if builtins.isList v then "<a list>" else prelude.renderValue v;
           showDefs = defs: concatStringsSep "" (map (d: showDefLine d ": ${showValue d.value}") defs);
         in
@@ -10196,7 +10197,7 @@ let
                 # the option and its file in the trace
                 defText = builtins.addErrorContext "while evaluating the error message for definitions for `${optText}', which is an option that does not exist" (
                   builtins.addErrorContext "while evaluating a definition from `${file}'" (
-                    undeclaredText.showDef first
+                    undeclaredText.showDefTotal first
                   )
                 );
                 parent = prelude.init first.path;

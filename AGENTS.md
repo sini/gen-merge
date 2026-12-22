@@ -511,6 +511,19 @@ process cells `one-eval-*` and `candidate-modules*` (`ci/tests-process.nix`).
   den-ag-design `specs/2026-11-19-gen-merge-raw-structure-copy-interop-note.md`; cells:
   `ci/tests/raw-structure-copy-interop.nix`.
 
+- **Stated shortfall in refusal text (den-hoag-3o8ak).** gen-merge's undeclared-option refusal prints a
+  definition whose value is an attribute set or a list as `<a set>` or `<a list>`, where nixpkgs' `showDefs`
+  pretty-prints up to five lines. Every other value keeps nixpkgs' bytes: numbers, strings, booleans, null,
+  paths and functions, and a value whose own evaluation throws (omitted, as in nixpkgs). This holds on every
+  surface. Ground: building the refusal text never forces a value below its top level outside a `tryEval`
+  (den-hoag-ys48b's rule), so the refusal stays a named, catchable refusal (ADR-0025 item 1). The abort →
+  refusal moves are up the ADR-0039 parity-defect rule (3) ladder, and ADR-0039's replacement bar measures
+  the refusal class, not its text. Residue: a definition whose value aborts at its top level still aborts
+  the refusal, as in nixpkgs. Covered cells: the 31 `ci/tests-error` cells re-pinned to the kind text (the
+  prototype's `fails-A2.txt` less `test-vthrow-engine` and
+  `test-a-throwing-value-is-omitted-and-the-key-is-still-named`); no other cell. Symbol: `showDefTotal`
+  (`lib/undeclared-text.nix`). Gate: den-ag-design `reports/den-hoag-3o8ak-arm-gate-v0.md` §6.
+
 ## Theory
 
 `README.md` states its claims as one flat **Theoretical foundations** list (no Implements /

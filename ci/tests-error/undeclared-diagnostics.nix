@@ -14,6 +14,7 @@
   genLinkset,
   genScope,
   prelude,
+  modulesShLib,
   ...
 }:
 let
@@ -30,7 +31,8 @@ in
   # The undeclared-option refusal's text beyond its defs block is nixpkgs': the `Did you mean`
   # suggestion, the two hint paragraphs, and the pretty-printed definition value.
   # Every fixture is evaluated by this engine AND by nixpkgs' `lib.evalModules`
-  # against the one expected text.
+  # against the one expected text, except where the value is a set or a list: this engine prints
+  # that as `<a set>` or `<a list>` (den-hoag-3o8ak, `expectEngine`), the rest of the text unchanged.
   flake.testsError.undeclared-diagnostic =
     let
       # The fixtures are engine-neutral: `L` is the engine's own library (`mkOption`, `types`,
@@ -623,6 +625,40 @@ in
         vthrow = "The option `y' does not exist. Definition values:\n- In `/virtual/d.nix'\n\nDid you mean `x'?";
         vlist = "The option `y' does not exist. Definition values:\n- In `/virtual/d.nix'\n\nDid you mean `x'?";
       };
+      # den-hoag-3o8ak's stated shortfall: a set or a list prints its kind, since printing its members
+      # could force one that aborts. Every other line of the text is nixpkgs'.
+      kindY =
+        k:
+        "The option `y' does not exist. Definition values:\n- In `/virtual/d.nix': <a ${k}>\n\nDid you mean `x'?";
+      expectEngine = expect // {
+        attrv = kindY "set";
+        deep = kindY "set";
+        mkif = kindY "set";
+        mkdef = kindY "set";
+        mod_arg = "The option `_module.arg' does not exist. Definition values:\n- In `/virtual/d.nix': <a set>\n\nDid you mean `_module.args', `_module.check' or `_module.specialArgs'?";
+        noopts_deep = "The option `y' does not exist. Definition values:\n- In `/virtual/d.nix': <a set>\n\nIt seems as if you're trying to declare an option by placing it into `config' rather than `options'!\n";
+        v_emptyset = kindY "set";
+        v_emptylist = kindY "list";
+        v_functor = kindY "set";
+        v_functorargs = kindY "set";
+        v_drv = kindY "set";
+        v_long = kindY "set";
+        v_five = kindY "set";
+        v_six = kindY "set";
+        v_deep11 = kindY "set";
+        v_deeplist = kindY "list";
+        v_cyc = kindY "set";
+        v_names = kindY "set";
+        v_listsets = kindY "list";
+        v_throwin = kindY "set";
+        v_listthrowin = kindY "list";
+        v_special = kindY "set";
+        v_nestdeep = "The option `s.bogus' does not exist. Definition values:\n- In `/virtual/d.nix': <a set>\n\nDid you mean `s.k'?";
+        v_dthrow10 = kindY "set";
+        v_dthrow11 = kindY "set";
+        v_dthrowlist = kindY "list";
+        vlist = kindY "list";
+      };
       # The whole message, anchored. A hint paragraph ends in a newline, which nix-unit reads in the
       # thrown message and `ci --tests-error` cannot (it reads stderr, trailing whitespace stripped),
       # so that one newline is optional; the differential sweep holds it byte for byte.
@@ -649,7 +685,28 @@ in
             });
         expectedError = {
           type = "ThrownError";
-          msg = anchored expect.${n};
+          msg = anchored expectEngine.${n};
+        };
+      };
+      # The stock surface (the replacement bar's bridge) runs this engine's refusal too, so it prints
+      # the same text: a value whose top level throws is omitted as nixpkgs omits it, a set prints
+      # its kind, a scalar keeps nixpkgs' bytes.
+      seamCell = n: {
+        expr =
+          withControl
+            (builtins.deepSeq
+              (modulesShLib.evalModules {
+                modules = (fixtures modulesShLib).${n} ++ [ { _module.check = false; } ];
+              }).config
+              null
+            )
+            null
+            (
+              builtins.deepSeq (modulesShLib.evalModules { modules = (fixtures modulesShLib).${n}; }).config null
+            );
+        expectedError = {
+          type = "ThrownError";
+          msg = anchored expectEngine.${n};
         };
       };
       npCell = n: {
@@ -680,6 +737,17 @@ in
           value = npCell n;
         }
       ]) (builtins.attrNames expect)
+      ++
+        map
+          (n: {
+            name = "test-${n}-seam";
+            value = seamCell n;
+          })
+          [
+            "vthrow"
+            "v_throwin"
+            "v_int"
+          ]
     );
   # The undeclared-option refusal names ONE definition's file, as nixpkgs' `showDefs [ firstDef ]`
   # does: the root's LAST module definition of a name, a submodule's FIRST, and

@@ -51,6 +51,7 @@ let
     stringLength
     substring
     tryEval
+    typeOf
     ;
   inherit (prelude) isFunction functionArgs;
 
@@ -305,7 +306,8 @@ let
   # nixpkgs `showDefs [ def ]`, verbatim: the value is pretty-printed under `tryEval` and omitted when
   # that fails; a multi-line print goes on its own lines, the first 5 of them, then `...`. `tryEval`
   # catches a `throw` or a failed `assert` in the value, not an `abort`, a missing attribute, a type
-  # error, infinite recursion or a missing import: those abort the refusal, as in nixpkgs.
+  # error, infinite recursion or a missing import. Reached only through `showDefTotal`, never for a
+  # set or a list, so only a value that aborts at its own top level aborts the refusal, as in nixpkgs.
   showDef =
     def:
     let
@@ -321,7 +323,22 @@ let
           ": " + value;
     in
     showDefLine def result;
+
+  # den-hoag-3o8ak: a set or a list prints its kind, since printing its members could force one that
+  # aborts and turn this named refusal into an uncatchable abort (ADR-0025 item 1). Every other value,
+  # and one whose own top level throws, takes nixpkgs' `showDef` bytes, which force nothing below it.
+  showDefTotal =
+    def:
+    let
+      k = tryEval (typeOf def.value);
+    in
+    if k.success && k.value == "list" then
+      showDefLine def ": <a list>"
+    else if k.success && k.value == "set" then
+      showDefLine def ": <a set>"
+    else
+      showDef def;
 in
 {
-  inherit suggestion showDef;
+  inherit suggestion showDefTotal;
 }

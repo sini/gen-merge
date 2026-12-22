@@ -814,14 +814,14 @@ in
         expr = builtins.deepSeq (valueAt sub { config.a = 2; }) null;
         expectedError = {
           type = "ThrownError";
-          msg = undeclaredMsg "config" ":\n    {\n      a = 2;\n    }\n\nDid you mean `t.a'?";
+          msg = undeclaredMsg "config" ": <a set>\n\nDid you mean `t.a'?";
         };
       };
       test-submodule-imports-key-is-an-undeclared-option = {
         expr = builtins.deepSeq (valueAt sub { imports = [ { a = 4; } ]; }) null;
         expectedError = {
           type = "ThrownError";
-          msg = undeclaredMsg "imports" ":\n    [\n      {\n        a = 4;\n      }\n    ]\n\nDid you mean `t.a'?";
+          msg = undeclaredMsg "imports" ": <a list>\n\nDid you mean `t.a'?";
         };
       };
       test-submodule-functor-key-is-an-undeclared-option = {
