@@ -2262,19 +2262,20 @@ let
                 &&
                   (
                     let
-                      sameClosures =
+                      # every name below is one this file already binds: this file is parsed by every evaluation, so a new name costs each one a symbol
+                      same =
                         a: b:
                         isAttrs a
                         && builtins.catAttrs "check" [ a ] == builtins.catAttrs "check" [ b ]
                         && builtins.catAttrs "merge" [ a ] == builtins.catAttrs "merge" [ b ]
                         && attrNames a == attrNames b;
                       # the helpers stand outside the per-node test, so a test that answers early allocates nothing
-                      knotKeys = x: attrNames (x.nestedTypes or { });
+                      keys = x: attrNames (x.nestedTypes or { });
                       # `nullOr` over the union: the nullable form (`types.json`), whose element is the `nullOr` itself
-                      knotNullable = x: isAttrs x && (x.name or null) == "nullOr" && knotKeys x == [ "elemType" ];
+                      nullOr = x: isAttrs x && (x.name or null) == "nullOr" && keys x == [ "elemType" ];
                       # the union's members, `null` past a bound or off the either spine's shape: an `either` stating
                       # exactly `left` and `right`, nothing else it carries
-                      knotMembers =
+                      members =
                         d: x:
                         if !(isAttrs x) || x ? declaresNesting || x ? carries || isNesting x then
                           null
@@ -2283,7 +2284,7 @@ let
                         else if
                           d == 0
                           ||
-                            knotKeys x != [
+                            keys x != [
                               "left"
                               "right"
                             ]
@@ -2292,57 +2293,57 @@ let
                           null
                         else
                           let
-                            l = knotMembers (d - 1) x.nestedTypes.left;
-                            r = knotMembers (d - 1) x.nestedTypes.right;
+                            l = members (d - 1) x.nestedTypes.left;
+                            r = members (d - 1) x.nestedTypes.right;
                           in
                           if l == null || r == null then null else l ++ r;
-                      knotLeaf = m: declaredWrapped m == [ ] && !(((m.functor or { }).payload or null) ? elemType);
-                      knotContainer =
+                      leaf = m: declaredWrapped m == [ ] && !(((m.functor or { }).payload or null) ? elemType);
+                      container =
                         m:
                         builtins.elem (m.name or null) [
                           "attrsOf"
                           "lazyAttrsOf"
                           "listOf"
                         ]
-                        && knotKeys m == [ "elemType" ]
+                        && keys m == [ "elemType" ]
                         && builtins.length (declaredWrapped m) == 1;
                       # the element is the root itself, read by closure over one unroll: its own closures, and its spine
                       # member by member, are the root's. A copy keeping the root's closures but carrying other members
                       # is not the root and is walked
-                      knotCore =
+                      spine =
                         n: ms: e:
-                        sameClosures e n
+                        same e n
                         && (
                           let
-                            em = knotMembers 16 e;
+                            es = members 16 e;
                           in
-                          em != null
-                          && builtins.length em == builtins.length ms
-                          && prelude.all (i: sameClosures (builtins.elemAt em i) (builtins.elemAt ms i)) (
+                          es != null
+                          && builtins.length es == builtins.length ms
+                          && prelude.all (i: same (builtins.elemAt es i) (builtins.elemAt ms i)) (
                             builtins.genList (i: i) (builtins.length ms)
                           )
                         );
-                      knotRoot =
+                      node =
                         n: ms: e:
-                        knotCore n ms e || knotNullable e && knotCore n ms e.nestedTypes.elemType;
-                      knotEdge =
+                        spine n ms e || nullOr e && spine n ms e.nestedTypes.elemType;
+                      member =
                         n: ms: m:
-                        knotContainer m && knotRoot n ms (builtins.head (declaredWrapped m));
-                      knotLast =
+                        container m && node n ms (builtins.head (declaredWrapped m));
+                      tail =
                         d: x:
-                        if d > 0 && isAttrs x && x ? nestedTypes.right then knotLast (d - 1) x.nestedTypes.right else x;
+                        if d > 0 && isAttrs x && x ? nestedTypes.right then tail (d - 1) x.nestedTypes.right else x;
                       # the cheap test first: the spine's last member, where nixpkgs' `oneOf` puts it, is a container whose
                       # element carries the root's closures (or is `nullOr` over a record that does)
-                      knotBackEdge = n: e: sameClosures e n || knotNullable e && sameClosures e.nestedTypes.elemType n;
+                      answers = n: e: same e n || nullOr e && same e.nestedTypes.elemType n;
                     in
                     n:
-                    knotBackEdge n (((knotLast 16 n).nestedTypes or { }).elemType or null)
+                    answers n (((tail 16 n).nestedTypes or { }).elemType or null)
                     && (n.name or null) == "either"
                     && (
                       let
-                        ms = knotMembers 16 n;
+                        ms = members 16 n;
                       in
-                      ms != null && prelude.any (knotEdge n ms) ms && prelude.all (m: knotLeaf m || knotEdge n ms m) ms
+                      ms != null && prelude.any (member n ms) ms && prelude.all (m: leaf m || member n ms m) ms
                     )
                   )
                     t
