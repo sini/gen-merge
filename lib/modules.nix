@@ -9355,7 +9355,8 @@ let
                 knot.served or (
                   let
                     # level l's evaluation (l = 1 .. n), driven as an inner knot on the root's guard, and its own
-                    # declaration tree, folded from its `_flat` as the body folds `allOptions`
+                    # declaration tree, read as that evaluation's `levels.raw`: the guard is an open set's (it holds
+                    # `pending`, never `flat`), so the inner evaluation folds the same entries and sites this level would
                     steps = builtins.genList (
                       l:
                       let
@@ -9385,11 +9386,8 @@ let
                                 ;
                             }
                         );
-                        entries = prelude.imap0 declEntry below._flat;
                       in
-                      mergeOptionDeclTrees (redeclareDecl (declaringSitesAt (length prefix) entries)) prefix (
-                        builtins.catAttrs "options" entries
-                      )
+                      below._raw
                     ) n;
                     # tried.l.i: node i read in level l's evaluation, under `tryEval`, for whether it states a type gen
                     # constructs; row 0 is never read
@@ -11245,6 +11243,8 @@ let
           # THE MODULE GRAPH OF THIS TREE: the closure the family `nta.modules` mints
           # from, one node per entry, and only when the family is read (`knotModules`).
           _flat = flat;
+          # this evaluation's declaration tree, read by the resolution level that drives it (`steps`)
+          _raw = levels.raw;
           _modList = modList;
           # The top level as the `_module.args` record groups it, read by the record and by the published
           # module set (`typeOver`), so the two place the name modules by one derivation: how many leading
