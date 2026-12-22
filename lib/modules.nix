@@ -1988,9 +1988,26 @@ let
                 r = through modIndex;
               in
               if r.upTo ? refused then
-                throw "gen-merge: option `${showOption lk}' is declared with types that do not merge (${declaredRefusalText r.upTo}); declared in ${
-                  concatStringsSep ", " (map (s: s.file) sites)
-                }"
+                throw (
+                  # The stock surface words it as nixpkgs' `mergeOptionDecls`, which folds the declarations last module
+                  # first, each into the later ones' type, and refuses at the first that does not merge: the
+                  # declaration opening the shortest refusing suffix, against every later declaration, latest first.
+                  if stockSurface then
+                    let
+                      at = head (
+                        filter (s: mergeDeclaredTypes (map (t: t.decl.type) (filter (t: t.idx >= s.idx) typed)) ? refused) (
+                          reverse typed
+                        )
+                      );
+                    in
+                    "gen-merge: The option `${showOption lk}' in `${at.file}' is already declared in ${
+                      concatStringsSep " and " (map (s: "`${s.file}'") (reverse (filter (s: s.idx > at.idx) sites)))
+                    }."
+                  else
+                    "gen-merge: option `${showOption lk}' is declared with types that do not merge (${declaredRefusalText r.upTo}); declared in ${
+                      concatStringsSep ", " (map (s: s.file) sites)
+                    }"
+                )
               else
                 merged
                 // {
