@@ -552,6 +552,32 @@ in
         }
       ) (lib.range 1 8)
     ) (c: c.${nm 8});
+    # a level decides a node off that level's evaluation's own declaration tree: `a` answers at level 1 and
+    # `b`, which reads it, at level 2, so each decision reads a level's tree, and both match nixpkgs' one fold
+    test-a-node-decided-at-level-2-reads-that-levels-own-tree =
+      cell
+        [
+          v
+          ({ config, ... }: {
+            options.a =
+              mkOption {
+                type = types.int;
+                default = config.v + 1;
+              }
+              // optionalAttrs (config.v >= 0) { };
+          })
+          ({ config, ... }: {
+            options.b =
+              mkOption {
+                type = types.int;
+                default = config.a + 1;
+              }
+              // optionalAttrs (config.a >= 0) { };
+          })
+        ]
+        (c: {
+          inherit (c) a b;
+        });
     # chains of declaration-time reads, longer than 300 staged passes would reach
     test-a-chain-of-290-declaration-reads = cell (fanChain 290) (c: c.${nm 290});
     test-a-chain-of-310-declaration-reads = cell (fanChain 310) (c: c.${nm 310});
