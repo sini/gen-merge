@@ -11243,6 +11243,8 @@ let
           # THE MODULE GRAPH OF THIS TREE: the closure the family `nta.modules` mints
           # from, one node per entry, and only when the family is read (`knotModules`).
           _flat = flat;
+          # this evaluation's declaration-site trie, which the published `options` serve from
+          _sitesAt = sitesAt;
           # this evaluation's resolution levels, whose `raw` the level that drives it reads (`steps`); the
           # record holds `levels` itself, since a selection here would cost a thunk on every evaluation
           _levels = levels;
@@ -11455,14 +11457,10 @@ let
             )
           );
         options =
-          let
-            entries = prelude.imap0 declEntry result._flat;
-          in
           # Read through this evaluation's refusal, as nixpkgs' `options = checked options`: `result.config`'s
           # WHNF is `_orphanCheck`.
           builtins.seq result.config moduleOwn.serve prefix result.optionDefs.moduleOwn (
-            serveOptions (declaringSitesAt (length prefix) entries) [ ] prefix result.provenance
-              result.optionDefs.defs
+            serveOptions result._sitesAt [ ] prefix result.provenance result.optionDefs.defs
               (builtins.seq result.identityHeld result.optionDefs.values)
               result.options
           );
