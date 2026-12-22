@@ -791,7 +791,12 @@ a different effective strictness, or records none, as a result from an evaluator
 regime's. With that clause a warm evaluation equals the cold one across a change of `check`, under the
 warm plane's standing assumption that `specialArgs` are unchanged between evaluations (below): a nested
 tree whose own `check` is derived from a `specialArg` changes underneath a warm evaluation invisibly,
-as any other `specialArg`-derived value does. Whether an override *reduces* to a modules-append at all is the caller's call
+as any other `specialArg`-derived value does. Warm is also REFUSED (cold fallback,
+`reason = "warmFrom was evaluated on the other surface (warm refused)"`) when `warmFrom` was evaluated on
+the other surface: the native door (`evalModuleTree`) against a prior from nixpkgs' `lib.evalModules` on the
+seam instance, or the reverse. The two surfaces refuse different module sets, so a prior's `config` holds
+the other surface's outcomes; the door evaluates cold on its own surface, and that cold result is the
+value. Whether an override *reduces* to a modules-append at all is the caller's call
 (the `override` handle — the hub's `lib.compose`, formerly gen-flake's); the engine just splices when handed a `warmFrom`.
 
 **The contribution relation (the FACT) and gen-memo's decision.** A module entry is
@@ -880,7 +885,7 @@ that adds no path level (`nullOr`) holds its instance at its own position. Pinne
 {
   mode     = "warm" | "cold";                     # ADMISSION: cold = the fallback fired (reason stated)
   inert    = <bool>;                              # warm admitted, but no non-edited module is clean ⇒ reuses nothing
-  reason   = <string|null>;                       # why cold (no warmFrom / check differs from warmFrom's / disabledModules names a module / disabledModules on an edited module / an edited module reaches a base node)
+  reason   = <string|null>;                       # why cold (no warmFrom / check differs from warmFrom's / warmFrom on the other surface / disabledModules names a module / disabledModules on an edited module / an edited module reaches a base node)
   strict   = <bool>;                              # the effective strictness this result was evaluated under; the next warm admission reads it
   reused   = [ <loc-string> … ];                  # the spliced declared leaves (dot-joined)
   remerged = { <loc-string> = <reason>; };        # "edited-def" | "dirty-def <file>" | "dirty-decl <file>" | "freeform-dirty <file>"

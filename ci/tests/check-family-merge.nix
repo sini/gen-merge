@@ -2318,7 +2318,7 @@ in
             '') scope;
           };
         joinRenames = spelling ../../lib/interface.nix;
-        relation = spelling ../../lib/default.nix;
+        relation = spelling ../../lib/instance.nix;
         # which record a spelling names: the carrier's name, how many meets it still records, and
         # whether its `check` is still rewritten
         meets = r: if r ? __meetJoin then 1 + meets r.__meetJoin else 0;
