@@ -2253,11 +2253,14 @@ let
                 && (t.nestedTypes.right.nestedTypes.elemType.getSubModules or null) == null
                 && (
                   t ? nestedTypes.right.nestedTypes.elemType.nestedTypes.left
-                  && (t.nestedTypes.right.nestedTypes.elemType.nestedTypes.right.name or null) == (t.nestedTypes.right.name or null)
+                  &&
+                    (t.nestedTypes.right.nestedTypes.elemType.nestedTypes.right.name or null)
+                    == (t.nestedTypes.right.name or null)
                   && t.nestedTypes.right.nestedTypes.elemType.check == t.check
                   ||
                     t ? nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.nestedTypes.left
-                    && (t.nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.nestedTypes.right.name or null)
+                    &&
+                      (t.nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.nestedTypes.right.name or null)
                       == (t.nestedTypes.right.name or null)
                     && t.nestedTypes.right.nestedTypes.elemType.nestedTypes.elemType.check == t.check
                 )
@@ -2333,8 +2336,7 @@ let
                         n: ms: m:
                         container m && node n ms (builtins.head (declaredWrapped m));
                       tail =
-                        d: x:
-                        if d > 0 && isAttrs x && x ? nestedTypes.right then tail (d - 1) x.nestedTypes.right else x;
+                        d: x: if d > 0 && isAttrs x && x ? nestedTypes.right then tail (d - 1) x.nestedTypes.right else x;
                       # the cheap test first: the spine's last member, where nixpkgs' `oneOf` puts it, is a container whose
                       # element carries the root's closures (or is `nullOr` over a record that does)
                       answers = n: e: same e n || nullOr e && same e.nestedTypes.elemType n;
