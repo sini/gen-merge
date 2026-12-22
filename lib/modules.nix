@@ -8660,7 +8660,7 @@ let
   # The stock surface is this root's knot with `stock = true`: the door of a `stockSurface` instance, and every
   # evaluation an evaluation on it constructs for nixpkgs' contract (its `extendModules`, and its own module
   # type's folds, `typeOver`). A nested evaluation a gen constructor makes (`types.submodule`, a gen `nests`
-  # record) is never on it. Spelled at its stock-only use sites, not bound here: a binding is a thunk per engine.
+  # record) is never on it by itself; a join of it with a stock-surface or foreign partner is that partner's. Spelled at its stock-only use sites, not bound here: a binding is a thunk per engine.
   # THE ONE WAY a tree is closed by the name placeholder: its module set gains `namePlaceholder` last and its knot
   # states it, in one act, so `_own.holds` reads the knot and compares no module value.
   # Applied to its knot once, at a binding below, so a call pays no knot of its own.
@@ -9089,12 +9089,13 @@ let
                   {
                     # the later declaration's instance, where the partner states one too (lib/types.nix
                     # `mkSubmodule`'s union); a partner stating none keeps this engine's
-                    # stock only when BOTH partners' evaluations were constructed on the stock surface: a native
-                    # partner's modules keep their strata whichever declaration comes first
+                    # stock when EITHER partner's evaluation was constructed on the stock surface, in both orders: the
+                    # stock partner's relation answers the mixed join as a foreign nixpkgs partner's does (the join is
+                    # the partner's construction, `interface.joinInStatedRelation`), so the stock spelling decides nothing
                     merged =
                       (
                         (
-                          if knot.stock or false && (other.nests or { }).__stockSurface or false then
+                          if knot.stock or false || (other.nests or { }).__stockSurface or false then
                             evalModuleTreeWith (knotRoot // { stock = true; }) true false
                           else
                             evalModuleTreeUnchecked
