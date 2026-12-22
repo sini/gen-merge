@@ -1,8 +1,9 @@
-# THE SERVED AND STAMPED TREES' DECLARING SITES. The entries `declaringSitesAt` builds for the served `options` and for
-# the stratum-1 door carry each module's `content`, and the trie and `declarationPositions` read the options off it, so
-# those entries allocate no `options` thunk (`lib/modules.nix`). Each cell reads what those readers produce, on the
-# engine and on nixpkgs' `evalModules` over the same modules, so a reader that loses an entry's options, or reads the
-# wrong ones, reds here:
+# THE SERVED TREE'S DECLARING SITES. The entries `declaringSitesAt` builds for the served `options` and for the
+# stratum-1 door carry each module's `content`, and the trie and `declarationPositions` read the options off it, so
+# those entries allocate no `options` thunk (`lib/modules.nix`). Each cell reads what those readers produce for the
+# served `options`, on the engine and on nixpkgs' `evalModules` over the same modules, so a served-tree reader that
+# loses an entry's options, or reads the wrong ones, reds here. The stratum-1 door's stamped tree is not read here; its
+# oracle is `declared-options-door.nix`:
 #   redeclared-leaf   a leaf two modules declare: its `declarations` and `declarationPositions` (one per declaring
 #                     module, in nixpkgs' order) and the value the two declarations fold
 #   stock-root        a stock submodule root one module declares, beside a leaf: the root's positions, declarations
