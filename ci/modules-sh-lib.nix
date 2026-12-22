@@ -28,6 +28,8 @@ orig.extend (
     gen = import libSrc {
       inherit prelude;
       lib = self;
+      # nixpkgs' `lib.evalModules` is served on this instance, so its door serves nixpkgs' contract
+      stockSurface = true;
       types = import "${genTypesSrc}/lib" { inherit algebra identity prelude; };
       memo = import "${genMemoSrc}/lib" { inherit graph prelude; };
       scope = import "${genScopeSrc}/lib" {

@@ -69,6 +69,9 @@
   memo,
   scope,
   lib ? null,
+  # The surface the instance's `evalModuleTree` door serves (lib/modules.nix `stockSurface`): `true` only for
+  # the instance that replaces nixpkgs' `lib.evalModules`. The published instance (flake.nix) is built without it.
+  stockSurface ? false,
 }@args:
 let
   # ── THE EVALUATOR DOOR, TOTAL, ONCE PER CONSTRUCTION ──────────────────────────────────────────
@@ -346,6 +349,7 @@ let
             scope = checkedScope;
             types = checkedTypes;
             leaves = completedLeaves;
+            inherit stockSurface;
           }
         else
           {
@@ -358,6 +362,7 @@ let
             scope = checkedScope;
             types = checkedTypes;
             leaves = completedLeaves;
+            inherit stockSurface;
           }
       )
     )
