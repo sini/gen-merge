@@ -1,4 +1,5 @@
-# The refusing twins of `../tests/staged-nested-pending.nix`: the pending declaration sits at `g.p` beside a resolved
+# The refusing twins of `../tests/staged-nested-pending.nix`, on the native surface (`evalModuleTree`); through
+# nixpkgs' `lib.evalModules` (the seam) the same sets take nixpkgs' own outcome (`../tests/staged-stock-surface.nix`): the pending declaration sits at `g.p` beside a resolved
 # `g.r`, and the staged passes must find it under group `g` to raise its own refusal. A walk that skips the group
 # raises the guard's "no declaration node is unresolved" instead, under both seeds named there (skip-every-group,
 # last-child).
@@ -38,7 +39,7 @@ let
   read =
     mods:
     let
-      c = (modulesShLib.evalModules { modules = mods; }).config;
+      c = (gm.evalModuleTree { } mods).config;
     in
     builtins.deepSeq {
       inherit (c.g) p r;
