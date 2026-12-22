@@ -1,12 +1,12 @@
 # A STAGED DECLARATION VIEW SERVES THE WHOLE LEAF-AND-GROUP REDECLARATION. A group declared at a loc another module
 # declares as a `submodule` leaf is one more declaration of that option (`nestedGroupDecls`), and a later staged pass
 # that reads the loc's type at declaration time must see every declaring module, as nixpkgs' `evalModules` does: the
-# staged view fold's mixed handler (`onRedeclare.mixed`, the staged `optionsView` with-args branch of
+# staged view fold's mixed handler (`onRedeclare.nested`, the staged `optionsView` with-args branch of
 # `lib/modules.nix`) types the loc by the value plane's own `redeclareDecl` join over every operand. Each cell reads
 # the loc through a declaration-time reader whose own declaration is gen's (the branch the staged view serves) and
 # compares the answer with nixpkgs' `evalModules` on the same modules.
 # Seeds that red the cells here (each measured, with the cells it reds):
-#   last-only     the handler answers the last operand alone (`mixed = _: prelude.last`, the fold before this
+#   last-only     the handler answers the last operand alone (`nested = _: prelude.last`, the fold before this
 #                 handler): group-last, leaf-last, both four-operand orders, specialargs-group-last and the unread
 #                 sibling's cell, which reads one operand's keys
 #   one-leaf-type a single leaf's loc typed over its sites by `fixupModuleSets` with `upTo.merged` the last operand's
