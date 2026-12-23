@@ -180,6 +180,12 @@ in
         plain = 0;
       }
       {
+        file = "bench/priority-pushdown-cost.sh";
+        counted = 1;
+        keyed = 0;
+        plain = 0;
+      }
+      {
         file = "bench/redeclaration-cost.sh";
         counted = 1;
         keyed = 0;

@@ -36,6 +36,7 @@
         "elided-application-cost"
         "interface-cost"
         "leaf-context-cost"
+        "priority-pushdown-cost"
         "redeclaration-cost"
         "reserved-scope-cost"
         "selfmerge-totality"
