@@ -275,10 +275,32 @@ in
             )
           )
         );
+        # a condition above the override wraps the joined key; the override below it is distributed
+        expected = {
+          x = priority.mkIf true (
+            priority.mkMerge [
+              (priority.mkOverride 73 1)
+              (priority.mkOverride 73 (priority.mkIf false 2))
+            ]
+          );
+        };
+      };
+      # the override outermost: the condition below it composes inside, per branch
+      test-construction-an-override-carries-the-conditions-below-it = {
+        expr = pushed (
+          priority.mkOverride 73 (
+            priority.mkIf true (
+              priority.mkMerge [
+                { x = 1; }
+                { x = 2; }
+              ]
+            )
+          )
+        );
         expected = {
           x = priority.mkMerge [
-            (priority.mkIf true (priority.mkOverride 73 1))
-            (priority.mkIf true (priority.mkOverride 73 (priority.mkIf false 2)))
+            (priority.mkOverride 73 (priority.mkIf true 1))
+            (priority.mkOverride 73 (priority.mkIf true 2))
           ];
         };
       };

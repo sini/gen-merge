@@ -375,20 +375,26 @@ let
   # conditions dropped, and the reader that expected definitions refuses it by name, naming the
   # module and the option path (`lib/modules.nix`, `mergeTree`).
   #
-  # From the first property met, the properties on the way down compose into one `wrap`, outermost
+  # From the first override met, the properties on the way down compose into one `wrap`, outermost
   # first, and `wrap` is mapped onto each branch's own keys BEFORE the branches join (nixpkgs'
   # `concatMap` over `pushDownContent`). So `mkForce (mkMerge [ { x = a; } { x = b; } ])` pushes to
   # `x = mkMerge [ (mkForce a) (mkForce b) ]`, two definitions at 50, and never to
   # `x = mkForce (mkMerge [ a b ])`: discharge peels one override and would serve the merge marker
-  # itself as the value. Above the first property nothing is wrapped, so a value with no `_type` is
-  # returned untouched and a merge of plain branches joins them as they stand, on the path that
-  # allocates nothing for the wrapper.
+  # itself as the value. A condition with no override above it wraps the joined keys instead: discharge
+  # descends a condition's content and a merge's contents alike, so `mkIf c (mkMerge [ a b ])` and
+  # `mkMerge [ (mkIf c a) (mkIf c b) ]` discharge to the same definitions in the same order, and the join
+  # builds one condition per key where distributing builds one per branch per key.
   pushDownProperties =
     v:
     if v ? _type then
       if v._type == "merge" then
         foldl' mergeConfigAttrs { } (map pushDownProperties v.contents)
-      else if v._type == "if" || v._type == "override" then
+      else if v._type == "if" then
+        let
+          c = pushDownProperties v.content;
+        in
+        if !(isAttrs c) then c else mapAttrs (_: val: mkIf v.condition val) c
+      else if v._type == "override" then
         let
           wrapOf = u: if u._type == "if" then mkIf u.condition else mkOverride u.priority;
           go =
@@ -405,7 +411,7 @@ let
             else
               u;
         in
-        go (wrapOf v) v.content
+        go (mkOverride v.priority) v.content
       else
         v
     else
