@@ -234,6 +234,50 @@ let
         ]))
         { _module.args.l = "b"; }
       ]);
+      # a branch wrapped in turn: nixpkgs maps the outer force onto the branch's own wrapper and discharges one
+      # layer, so the value is a record carrying the inner wrapper's keys beside the other branch's
+      e1-forced-branch-in-a-forced-merge-anything = cfgx [
+        anyO
+        {
+          config = mkForce (mkMerge [
+            (mkForce { x.p = 1; })
+            { x.q = 2; }
+          ]);
+        }
+      ];
+      e2-conditioned-branch-in-a-forced-merge-anything = cfgx [
+        anyO
+        {
+          config = mkForce (mkMerge [
+            (mkIf true { x.p = 1; })
+            { x.q = 2; }
+          ]);
+        }
+      ];
+      e3-named-merge-under-default-anything =
+        let
+          m = mkMerge [
+            { x.p = 1; }
+            { x.q = 2; }
+          ];
+        in
+        cfgx [
+          anyO
+          { config = mkDefault m; }
+        ];
+      e4-forced-merge-in-an-imported-module-anything = cfgx [
+        anyO
+        {
+          imports = [
+            {
+              config = mkForce (mkMerge [
+                { x.p = 1; }
+                { x.q = 2; }
+              ]);
+            }
+          ];
+        }
+      ];
       # the basis rows the gate's set does not repeat
       basis-force-around-one-conditional-branch = go (mkForce (mkMerge [
         (mkIf true (x "a"))
