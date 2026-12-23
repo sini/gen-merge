@@ -7496,6 +7496,8 @@ let
                 optDecl.type
               else
                 threadedIn mode loc optDecl.type
+            else if optDecl ? type && interface.homedLeaf optDecl.type then
+              optDecl.type
             else
               threadedIn mode loc (
                 # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
