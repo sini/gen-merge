@@ -1,39 +1,69 @@
-# `prefix` as a readable module argument — a module can read its own option path (= the merge `loc`).
-#
-# WHY: gen-merge's `submodule.merge` already passes `prefix = loc` into the nested eval (types.nix) and
-# threads `name = last loc` to bodies via specialArgs — but `prefix` (the full path) was internal
-# plumbing only (option-location math, modules.nix), never surfaced to bodies. Surfacing it lets a type's
-# submodule body know its own location intrinsically (gen-aspects A-IDENT: `meta.aspect-chain = init
-# prefix`). Additive: modules that don't declare a `prefix` formal are unaffected (function modules bind
-# only their declared formals).
+# The request's prefix sets the structural path. Bare prefix is ordinary caller data.
 { genMerge, ... }:
 let
-  gm = genMerge;
-  inherit (gm) evalModuleTree mkOption submodule;
-
-  # A submodule at option `sub` — its body reads `prefix`, which must be its option path `[ "sub" ]`.
-  nested = evalModuleTree { } [
-    {
-      options.sub = mkOption {
-        type = submodule ({ prefix, ... }: { options.p = mkOption { default = prefix; }; });
-        default = { };
+  inherit (genMerge) evalModuleTree mkOption submodule;
+  read = args: {
+    options.p = mkOption {
+      default = {
+        inherit (args) _prefix;
+        bare = args ? prefix;
       };
-    }
-    { config.sub = { }; }
-  ];
-
-  # A root module reads `prefix == [ ]` (no throw — the additive arg is present at the root too).
-  root = evalModuleTree { } [
-    ({ prefix, ... }: { options.q = mkOption { default = prefix; }; })
-  ];
+    };
+  };
+  formal = { prefix, ... }: { options.p = mkOption { default = prefix; }; };
+  supplied = {
+    _module.args.prefix = "module";
+  };
+  nested =
+    modules:
+    (evalModuleTree { } [
+      {
+        options.sub = mkOption {
+          type = submodule modules;
+          default = { };
+        };
+      }
+    ]).config.sub.p;
+  root = opts: modules: (evalModuleTree opts modules).config.p;
 in
 {
-  flake.tests.prefix.test-submodule-reads-own-prefix = {
-    expr = nested.config.sub.p;
-    expected = [ "sub" ];
-  };
-  flake.tests.prefix.test-root-prefix-empty = {
-    expr = root.config.q;
-    expected = [ ];
+  flake.tests.prefix = {
+    test-submodule-reads-own-prefix = {
+      expr = nested [ read ];
+      expected = {
+        _prefix = [ "sub" ];
+        bare = false;
+      };
+    };
+    test-root-prefix-empty = {
+      expr = root { } [ read ];
+      expected = {
+        _prefix = [ ];
+        bare = false;
+      };
+    };
+    test-module-args-prefix-reaches-formals = {
+      expr = [
+        (root { } [
+          supplied
+          formal
+        ])
+        (nested [
+          supplied
+          formal
+        ])
+      ];
+      expected = [
+        "module"
+        "module"
+      ];
+    };
+    test-special-args-prefix-wins = {
+      expr = root { specialArgs.prefix = "special"; } [
+        supplied
+        formal
+      ];
+      expected = "special";
+    };
   };
 }

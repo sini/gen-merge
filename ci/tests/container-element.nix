@@ -176,7 +176,7 @@ in
                 default = "c";
               };
             }
-            ({ prefix, ... }: { config.c = builtins.concatStringsSep "." prefix; })
+            ({ _prefix, ... }: { config.c = builtins.concatStringsSep "." _prefix; })
             { config.zz = 1; }
           ]).type;
         e = evalModuleTree { check = false; } [ { options.o = mkOption { type = zzTree; }; } ];

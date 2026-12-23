@@ -416,10 +416,9 @@ in
     test-the-engine-keys-state-control = {
       expr = force (
         assert
-          (gm.refusingSubmodule null [ "prefix" "config" "options" "config" ] [ ]).refusedArgs == [
+          (gm.refusingSubmodule null [ "options" "config" "config" ] [ ]).refusedArgs == [
             "config"
             "options"
-            "prefix"
           ];
         assert
           (gm.refusingSubmodule null genMergeCore.baseArgNames [ ]).refusedArgs == genMergeCore.baseArgNames;
