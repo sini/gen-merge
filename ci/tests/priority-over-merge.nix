@@ -134,6 +134,24 @@ let
     d2-module-arg-overlap-force = "REFUSED";
     d3-module-arg-force-over-bare = [ "f" ];
     d4-module-arg-forced-pair-over-bare = [ "f" ];
+    e1-forced-branch-in-a-forced-merge-anything = {
+      _type = "override";
+      priority = 50;
+      content = {
+        p = 1;
+      };
+      q = 2;
+    };
+    e2-conditioned-branch-in-a-forced-merge-anything = {
+      _type = "if";
+      condition = true;
+      content = {
+        p = 1;
+      };
+      q = 2;
+    };
+    e3-named-merge-under-default-anything = pq;
+    e4-forced-merge-in-an-imported-module-anything = pq;
     basis-force-around-one-conditional-branch = "REFUSED";
     basis-force-around-if-false = "REFUSED";
     basis-losing-default-with-throwing-branch = [ "win" ];
