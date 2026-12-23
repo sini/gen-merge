@@ -7,7 +7,15 @@
 #
 # A file of its own, never an arm of `tests-process-cells.nix`: every arm there is one attribute of one record that
 # every counted cell's process builds, so an arm added there moves every counted cell's thunks.
-{ seamSrc, stagedSetsSrc }:
+#
+# The `stock-frame-*` cells are nixpkgs' `applyModuleArgs` frame on the stock surface, read from the trace by
+# `tests-process.nix`'s `stock-frame` block: a missing formal of a file module, named by path and by its path's text,
+# and of an inline one, which nixpkgs does not frame.
+{
+  seamSrc,
+  stagedSetsSrc,
+  frameModsSrc,
+}:
 {
   arm,
   libSrc,
@@ -277,6 +285,7 @@ let
           (L.evalModules { modules = ms; }).config;
     in
     builtins.deepSeq c.s null;
+  frame = m: builtins.deepSeq (L.evalModules { modules = [ m ]; }).config.r null;
   aborting = [
     "valcyc"
     "gcyc"
@@ -326,6 +335,14 @@ let
       stock-abort-pending-own-value = pendingRead pending.own-value;
       # the control: a set the stock surface serves, through the same reader
       stock-abort-control = root sets.gctrl;
+      stock-frame-path-nope = frame (frameModsSrc + "/e-nope.nix");
+      stock-frame-pathstring-nope = frame (toString frameModsSrc + "/e-nope.nix");
+      stock-frame-inline-nope = frame (
+        { lib, nope, ... }:
+        {
+          options.r = lib.mkOption { default = nope; };
+        }
+      );
     };
 in
 cells.${arm}
