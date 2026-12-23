@@ -10,9 +10,10 @@
 #   fn - attrs          > 0                                          — the applications really ran
 #   fn - attrs          <= BOUND                                     — the elided application's cost property
 #
-# BOUND is the reading at the landing, alike on Nix 2.36.0, Determinate 3.24.3 and Lix 2.96.0: 7 thunks
+# BOUND is the reading at the landing, alike on Nix 2.36.0, Determinate 3.24.3 and Lix 2.96.0: 4 thunks
 # per function entry. An application whose every formal the evaluation holds binds no slot for the set
-# it would otherwise serve, in either stratum; a let-bound served set in `callM` or `callD` reads 8.
+# it would otherwise serve, in either stratum. Of the 4, one is `callM`'s argument thunk: its one
+# application chooses `baseArgs` or the served set inside the argument (3 where the bare variable is passed).
 # `nrThunks` only; no cpu row is read.
 # Exit status is read UNPIPED.
 set -u
@@ -30,7 +31,7 @@ echo "elided-application-cost: serial options: ${SERIAL_EVAL[*]:-(none)}"
 
 STATS_DIR=$(mktemp -d)
 trap 'rm -rf "$STATS_DIR"' EXIT
-BOUND=7
+BOUND=4
 
 value() {
   nix-instantiate --eval --strict --json \
