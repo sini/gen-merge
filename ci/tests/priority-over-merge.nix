@@ -1,5 +1,5 @@
-# A PRIORITY OR CONDITION OVER A CONFIG-LEVEL `mkMerge` IS MAPPED ONTO EACH BRANCH BEFORE THE BRANCHES JOIN
-# (lib/priority.nix, `pushDownProperties`). nixpkgs' `pushDownProperties` returns the branches as a list and
+# A PRIORITY OVER A CONFIG-LEVEL `mkMerge` IS MAPPED ONTO EACH BRANCH BEFORE THE BRANCHES JOIN; A CONDITION ALONE
+# STILL WRAPS THE JOINED KEYS, WHICH DISCHARGES TO THE SAME DEFINITIONS (lib/priority.nix, `pushDownProperties`). nixpkgs' `pushDownProperties` returns the branches as a list and
 # `pushDownContent` maps the outer property onto each one, so `config = mkForce (mkMerge [ { x = a; } { x = b; } ])`
 # is two definitions of `x` at 50. Joining first and wrapping the join gives `x = mkForce (mkMerge [ a b ])`, one
 # definition whose winning payload is the merge marker: `anything` served the marker, a list refused it, a
