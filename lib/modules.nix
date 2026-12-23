@@ -274,7 +274,7 @@ let
   # `isPathString`, so this domain is nixpkgs `pathWith { absolute = true; }` beside attrsets and
   # functions, context irrelevant. It lives here rather than in `./types.nix` because the tree reads
   # it too, and this file is below that one.
-  isModuleValue = v: isAttrs v || isFunction v || builtins.isPath v || isPathString v;
+  isModuleValue = v: isAttrs v || isFunction v || builtins.isPath v || (builtins.isString v && builtins.substring 0 1 v == "/");
 
   # A STRUCTURAL FOLD IS TOTAL OVER ITS INPUT: a definition outside the type's stated domain is
   # refused catchably, naming the option, the type and the files, BEFORE the fold runs — otherwise
@@ -358,7 +358,7 @@ let
     else
       map (
         y:
-        if isOptLeaf y then
+        if ((y._type or null) == "option") then
           y
         else
           {
@@ -448,7 +448,7 @@ let
       let
         lk = loc ++ [ k ];
       in
-      if isOptLeaf v then
+      if ((v._type or null) == "option") then
         let
           # the reference's declaration order: its module list reversed once, as its definitions are
           sites = reverse (sitesAt lk);
@@ -580,12 +580,12 @@ let
     loc: v:
     if !(isAttrs v) then
       v
-    else if v ? _type && isOptLeaf v then
+    else if v ? _type && ((v._type or null) == "option") then
       v
     else if v ? _type && declPlaneMisuseTag v != null then
       throw (declPlaneMisuseMessage loc v (declPlaneMisuseTag v))
     else
-      mapAttrs (k: c: if isOptLeaf c then c else validateDeclSubtree (loc ++ [ k ]) c) v;
+      mapAttrs (k: c: if ((c._type or null) == "option") then c else validateDeclSubtree (loc ++ [ k ]) c) v;
 
   # ── fixed-input core marker (design spec §2.5) ────────────────────────────
   # A def value that CARRIES an already-merged subtree: `mkCoreValue digest values` tags
@@ -1761,7 +1761,7 @@ let
       node = xs: {
         sites =
           let
-            ls = filter ({ o, ... }: isOptLeaf o) xs;
+            ls = filter ({ o, ... }: ((o._type or null) == "option")) xs;
             cs = if ls == [ ] || length ls == length xs then null else nestedGroupDecls null (map (x: x.o) xs);
           in
           if cs == null then
@@ -1810,13 +1810,13 @@ let
       # only body tries reach it: it reads `e.options` bare, which the served and stamped trees' entries do not state
       file =
         let
-          declaring = filter (e: isAttrs e.options && !(isOptLeaf e.options) && e.options != { }) entries;
+          declaring = filter (e: isAttrs e.options && !(((e.options._type or null) == "option")) && e.options != { }) entries;
           go =
             o: path:
             if path == [ ] then
-              isOptLeaf o && o ? type
+              ((o._type or null) == "option") && o ? type
             else
-              isAttrs o && !(isOptLeaf o) && o ? ${head path} && go o.${head path} (tail path);
+              isAttrs o && !(((o._type or null) == "option")) && o ? ${head path} && go o.${head path} (tail path);
         in
         if length declaring == 1 then
           lk: if go (head declaring).options (drop depth lk) then (head declaring).file else null
@@ -2066,8 +2066,8 @@ let
       if a ? ${k} then
         let
           av = a.${k};
-          aLeaf = isOptLeaf av;
-          bLeaf = isOptLeaf bv;
+          aLeaf = ((av._type or null) == "option");
+          bLeaf = ((bv._type or null) == "option");
         in
         if aLeaf && bLeaf then
           onRedeclare lk av bv
@@ -2109,8 +2109,8 @@ let
       # a module's whole `options` (the fold recurses into groups alone), so a leaf here is a misuse.
       xs = filter (
         v:
-        if v ? _type && (isOptLeaf v || declPlaneMisuseTag v != null) then
-          throw (declPlaneMisuseMessage loc v (if isOptLeaf v then "option" else declPlaneMisuseTag v))
+        if v ? _type && (((v._type or null) == "option") || declPlaneMisuseTag v != null) then
+          throw (declPlaneMisuseMessage loc v (if ((v._type or null) == "option") then "option" else declPlaneMisuseTag v))
         else
           v ? type || v != { }
       ) trees;
@@ -2134,7 +2134,7 @@ let
           if
             !(all (
               y:
-              if isOptLeaf y then
+              if ((y._type or null) == "option") then
                 leaf
               else if y ? _type && declPlaneMisuseTag y != null then
                 throw (declPlaneMisuseMessage lk y (declPlaneMisuseTag y))
@@ -2175,7 +2175,7 @@ let
             # `isOptLeaf`'s test read off the head in place: the call's argument would be a thunk
             leaf = (head ys)._type or null == "option";
           in
-          if !(all (y: isOptLeaf y == leaf) ys) then
+          if !(all (y: ((y._type or null) == "option") == leaf) ys) then
             onRedeclare lk (nestedGroupDecls lk ys)
           else if leaf then
             onRedeclare lk ys
@@ -2517,7 +2517,7 @@ let
               valueMeta = throw "gen-merge: the option `${showOption lk}' does not answer `valueMeta': it is the reference engine's v2-merge metadata, whose records carry that engine's own type objects and evaluations";
             };
         in
-        if isOptLeaf user then
+        if ((user._type or null) == "option") then
           served
         else
           served
@@ -2532,7 +2532,7 @@ let
         let
           user = stamped._module or { };
         in
-        if isOptLeaf user then
+        if ((user._type or null) == "option") then
           stamped
         else
           stamped
@@ -2752,8 +2752,8 @@ let
       leafFiles = map (s: s.file) (sitesAt (prefix ++ [ "_module" ]));
       sub = if leafSub != null then leafSub else moduleLeafSubOptions m.type (prefix ++ [ "_module" ]);
     in
-    if !(isOptLeaf m) then
-      if m ? ${k} && !(isOptLeaf m.${k}) then
+    if !(((m._type or null) == "option")) then
+      if m ? ${k} && !(((m.${k}._type or null) == "option")) then
         [
           {
             file = concatStringsSep ", " (
@@ -2820,7 +2820,7 @@ let
     let
       own = moduleOwnDecls.${k};
       files = concatStringsSep ", " (map (s: s.file) sites);
-      group = filter (s: !isOptLeaf s.decl) sites;
+      group = filter (s: !((s.decl._type or null) == "option")) sites;
       # A record nixpkgs has judged against its own declarations already (`judged`) states theirs too.
       unjudged = filter (s: !(s.judged or false)) sites;
       unread =
@@ -3235,7 +3235,7 @@ let
   # holds as text: the spelling is the path, the same as the equivalent path value's `toString`.
   moduleKeyOf =
     importer: i: m0: m:
-    if builtins.isPath m0 || isPathString m0 then
+    if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
       "k" + builtins.unsafeDiscardStringContext (toString (m.key or m0))
     else if (m0.__moduleKey or null) != null then
       "k" + builtins.unsafeDiscardStringContext (toString m0.__moduleKey)
@@ -3332,7 +3332,7 @@ let
         {
           inherit m0;
           _file =
-            if builtins.isPath m0 || isPathString m0 then
+            if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
               toString (m._file or m0)
             else
               toString (m0._file or (m._file or "<unknown-file>"));
@@ -3345,7 +3345,7 @@ let
         {
           inherit m0;
           _file =
-            if builtins.isPath m0 || isPathString m0 then
+            if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
               toString (m._file or m0)
             else
               toString (m0._file or (m._file or importer._file));
@@ -3355,7 +3355,7 @@ let
         {
           inherit m0;
           _file =
-            if builtins.isPath m0 || isPathString m0 then
+            if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
               toString (m._file or m0)
             else
               toString (m0._file or (m._file or importer._file));
@@ -3373,7 +3373,7 @@ let
   nodeKeyOf =
     { m0, content, ... }:
     # a path module's key read by presence: `toString`'s argument is then a variable for one stating none
-    if builtins.isPath m0 || isPathString m0 then
+    if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
       if content ? key then
         "k" + builtins.unsafeDiscardStringContext (toString content.key)
       else
@@ -3403,7 +3403,7 @@ let
         if builtins.match parts n == null then n else "m" + builtins.head (builtins.match parts n);
     in
     { m0, content, ... }:
-    if builtins.isPath m0 || isPathString m0 then
+    if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
       meetOf (
         if content ? key then
           "k" + builtins.unsafeDiscardStringContext (toString content.key)
@@ -3428,7 +3428,7 @@ let
   # need carry no `key`. Bound here, never per level: `moduleLevels` runs once per level of every tree.
   # Every other dropped occurrence is a different module, which the reference loads before it drops it,
   # so it is decided by `removal.walk.lost`.
-  isPathModule = m0: builtins.isPath m0 || isPathString m0;
+  isPathModule = m0: builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/");
   # ONE binding, so a tree that never meets a refined key pays one thunk.
   # An occurrence's REFINEMENT is its reference key's text after its last `#`. Two occurrences of one
   # meeting whose refinements differ are two keys; both compose, each under the meeting refined by its
@@ -3839,7 +3839,7 @@ let
         if root ? collected then moduleEntries callM root root.collected else moduleEntries callM root mods;
     in
     if
-      all (m0: !(builtins.isPath m0 || isPathString m0)) mods
+      all (m0: !(builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/"))) mods
       && all (
         e:
         !(
@@ -4278,7 +4278,7 @@ let
     let
       moduleShape =
         m0:
-        if builtins.isPath m0 || isPathString m0 then
+        if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
           "p" + builtins.unsafeDiscardStringContext (toString m0)
         else if isAttrs m0 then
           "a" + concatStringsSep "," (attrNames m0)
@@ -4449,7 +4449,7 @@ let
             v = t.${k};
             lk = loc ++ [ k ];
           in
-          if isOptLeaf v then
+          if ((v._type or null) == "option") then
             [
               {
                 path = lk;
@@ -4486,7 +4486,7 @@ let
             lk = loc ++ [ k ];
             v = attrs.${k};
           in
-          if (opts ? ${k}) && !(isOptLeaf opts.${k}) then
+          if (opts ? ${k}) && !(((opts.${k}._type or null) == "option")) then
             let
               pv = pushDownProperties v;
             in
@@ -6015,7 +6015,7 @@ let
           v:
           isAttrs v
           && (
-            if isOptLeaf v then
+            if ((v._type or null) == "option") then
               isAttrs (v.type or null) && interface.foreignValueMeta.own v.type
             else
               prelude.any own (builtins.attrValues v)
@@ -7654,8 +7654,8 @@ let
         # is, so the body reads `options` instead of copying the tree again
         trees = filter (
           v:
-          if v ? _type && (isOptLeaf v || declPlaneMisuseTag v != null) then
-            throw (declPlaneMisuseMessage prefix v (if isOptLeaf v then "option" else declPlaneMisuseTag v))
+          if v ? _type && (((v._type or null) == "option") || declPlaneMisuseTag v != null) then
+            throw (declPlaneMisuseMessage prefix v (if ((v._type or null) == "option") then "option" else declPlaneMisuseTag v))
           else
             v ? type || v != { }
         ) (builtins.catAttrs "options" declEntries);
@@ -7850,7 +7850,7 @@ let
               )
           else if isAttrs m then
             if m ? __functor then callD (m.__functor m) else m
-          else if isPathString m then
+          else if (builtins.isString m && builtins.substring 0 1 m == "/") then
             callD (import m)
           else
             notAModule m;
@@ -9503,7 +9503,7 @@ let
                 )
             else if isAttrs m then
               if m ? __functor then callM (m.__functor m) else m
-            else if isPathString m then
+            else if (builtins.isString m && builtins.substring 0 1 m == "/") then
               (
                 if knot.stock or false then
                   (
@@ -10382,7 +10382,7 @@ let
             )
               (
                 if allOptions ? _module then
-                  if isOptLeaf allOptions._module then
+                  if ((allOptions._module._type or null) == "option") then
                     if all (s: (s.decl.type.name or null) == "submodule") (sitesAt (prefix ++ [ "_module" ])) then
                       let
                         # The leaf's sub-options are a nested evaluation: read once for the four keys.
@@ -11170,9 +11170,9 @@ let
                 # absent instance.
                 go =
                   loc: d: v:
-                  if isOptLeaf d then
+                  if ((d._type or null) == "option") then
                     below loc (d.type or null) v
-                  else if isAttrs d && d ? id_hash && isOptLeaf d.id_hash then
+                  else if isAttrs d && d ? id_hash && ((d.id_hash._type or null) == "option") then
                     # The value contradicting its declaration is refused by name, in the VALUE position
                     # so the refusal fires exactly where `v.id_hash` was forced: gen-memo forces a new
                     # position's key, never its value.
@@ -11678,7 +11678,7 @@ let
             let
               lk = loc ++ [ k ];
             in
-            if isOptLeaf v then v // { type = servedType (reverse (sitesAt lk)) v; } else serveStampedTypes lk v
+            if ((v._type or null) == "option") then v // { type = servedType (reverse (sitesAt lk)) v; } else serveStampedTypes lk v
           ) tree;
         # the four `_module` records typed as `moduleOwn.serve` types them: the engine's stated type, else a
         # re-declaration's, else nixpkgs' `fixupOptionType` default
@@ -11790,7 +11790,7 @@ let
               parent: n:
               let
                 m = result._callM n.m0;
-                isPath = builtins.isPath n.m0 || isPathString n.m0;
+                isPath = builtins.isPath n.m0 || (builtins.isString n.m0 && builtins.substring 0 1 n.m0 == "/");
                 file = toString (m._file or (if isPath then n.m0 else parent.file));
                 key = toString (
                   m.key or (if isPath then toString n.m0 else "${parent.key}:anon-${toString (n.i + 1)}")
