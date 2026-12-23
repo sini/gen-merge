@@ -326,6 +326,12 @@ let
 
   # An option-decl LEAF is a `mkOption` descriptor (tagged `_type = "option"` by `lib/types.nix` `mkOption`).
   # Anything else inside the `options` tree is an option-GROUP: a plain attrset of sub-declarations.
+  # THE TWO LEAF PREDICATES' LAW, stated once for both. `isOptLeaf v` is `(v._type or null) == "option"` on every
+  # value (a non-attrset's `._type or null` is null on every evaluator, `test-leaf-test-on-non-attrsets`), and
+  # `isPathString m` is its own body. At the hot sites (the per-module path test of the collector, the per-key leaf
+  # test of the declaration walks) each is spelled in place with that exact text, so the site pays no call; every
+  # other site, and every use as a function value, calls the definition. A spelling in place keeps `or null`:
+  # without it a group child throws (the `or null` red, 214 cells).
   isOptLeaf = v: isAttrs v && (v._type or null) == "option";
 
   # A GROUP declared at a loc another module declares as a LEAF (nixpkgs `mergeModules'`'s
@@ -450,7 +456,7 @@ let
       let
         lk = loc ++ [ k ];
       in
-      if isOptLeaf v then
+      if ((v._type or null) == "option") then
         let
           # the reference's declaration order: its module list reversed once, as its definitions are
           sites = reverse (sitesAt lk);
@@ -587,7 +593,7 @@ let
     else if v ? _type && declPlaneMisuseTag v != null then
       throw (declPlaneMisuseMessage loc v (declPlaneMisuseTag v))
     else
-      mapAttrs (k: c: if isOptLeaf c then c else validateDeclSubtree (loc ++ [ k ]) c) v;
+      mapAttrs (k: c: if ((c._type or null) == "option") then c else validateDeclSubtree (loc ++ [ k ]) c) v;
 
   # ── fixed-input core marker (design spec §2.5) ────────────────────────────
   # A def value that CARRIES an already-merged subtree: `mkCoreValue digest values` tags
@@ -1763,7 +1769,7 @@ let
       node = xs: {
         sites =
           let
-            ls = filter ({ o, ... }: isOptLeaf o) xs;
+            ls = filter ({ o, ... }: ((o._type or null) == "option")) xs;
             cs = if ls == [ ] || length ls == length xs then null else nestedGroupDecls null (map (x: x.o) xs);
           in
           if cs == null then
@@ -2136,7 +2142,7 @@ let
           if
             !(all (
               y:
-              if isOptLeaf y then
+              if ((y._type or null) == "option") then
                 leaf
               else if y ? _type && declPlaneMisuseTag y != null then
                 throw (declPlaneMisuseMessage lk y (declPlaneMisuseTag y))
@@ -2177,7 +2183,7 @@ let
             # `isOptLeaf`'s test read off the head in place: the call's argument would be a thunk
             leaf = (head ys)._type or null == "option";
           in
-          if !(all (y: isOptLeaf y == leaf) ys) then
+          if !(all (y: ((y._type or null) == "option") == leaf) ys) then
             onRedeclare lk (nestedGroupDecls lk ys)
           else if leaf then
             onRedeclare lk ys
@@ -3375,7 +3381,7 @@ let
   nodeKeyOf =
     { m0, content, ... }:
     # a path module's key read by presence: `toString`'s argument is then a variable for one stating none
-    if builtins.isPath m0 || isPathString m0 then
+    if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
       if content ? key then
         "k" + builtins.unsafeDiscardStringContext (toString content.key)
       else
@@ -3405,7 +3411,7 @@ let
         if builtins.match parts n == null then n else "m" + builtins.head (builtins.match parts n);
     in
     { m0, content, ... }:
-    if builtins.isPath m0 || isPathString m0 then
+    if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
       meetOf (
         if content ? key then
           "k" + builtins.unsafeDiscardStringContext (toString content.key)
@@ -3841,7 +3847,7 @@ let
         if root ? collected then moduleEntries callM root root.collected else moduleEntries callM root mods;
     in
     if
-      all (m0: !(builtins.isPath m0 || isPathString m0)) mods
+      all (m0: !(builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/"))) mods
       && all (
         e:
         !(
