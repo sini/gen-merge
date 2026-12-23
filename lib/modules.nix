@@ -3611,7 +3611,24 @@ let
   # to answer it. A level reads that text only once it is keyed, in `first` (`meetKeyOf`), as a record's reference key
   # is read only at a meeting. Every other entry is asked by `nodeKeyOf`, whose text forces a path's or a content
   # `key`'s as nixpkgs' `unifyModuleSyntax` does.
-  namesNodeKey = e: (e.m0.__moduleKey or null) != null || nodeKeyOf e != null;
+  # `nodeKeyOf`'s arms are spelled in place (a call per entry allocates an environment per entry), its record arm
+  # answered by the first test; the key text is still built and compared, so it forces what `nodeKeyOf` forces.
+  namesNodeKey =
+    e:
+    (e.m0.__moduleKey or null) != null
+    || (
+      if builtins.isPath e.m0 || isPathString e.m0 then
+        (
+          if e.content ? key then
+            "k" + builtins.unsafeDiscardStringContext (toString e.content.key)
+          else
+            "k" + builtins.unsafeDiscardStringContext (toString e.m0)
+        ) != null
+      else
+        isAttrs e.content
+        && e.content ? key
+        && ("k" + builtins.unsafeDiscardStringContext (toString e.content.key)) != null
+    );
   # Whether a keyed level holds exactly one entry naming a node key. The level's head decides the scan, so no level is
   # copied once per entry: a keyed head whose successor visibly names a key (a content `key` or a `__moduleKey`, read
   # by presence alone; `filter`'s path forces both texts in `first`) answers at once, with no copy of a long keyed
