@@ -408,4 +408,232 @@
       ];
     }
   ];
+
+  # A priority over a config-level `mkMerge` whose branches share a key is mapped onto each branch before
+  # the join (nixpkgs' `pushDownContent`), so it is one definition per branch at that priority, never one
+  # definition whose payload is the merge. Attr-valued, under force, default and 73, at each type the merge
+  # serves: the value is the two branches merged, never the marker, and `attrsOf int` serves.
+  priority-over-merge-attrs =
+    P:
+    let
+      types = {
+        anything = P.types.anything;
+        attrs = P.types.attrs;
+        attrsOfAnything = P.types.attrsOf P.types.anything;
+        attrsOfInt = P.types.attrsOf P.types.int;
+        lazyAttrsOfRaw = P.types.lazyAttrsOf P.types.raw;
+        unspecified = P.types.unspecified;
+      };
+      every = v: builtins.mapAttrs (_: _: v) types;
+      under = name: wrap: [
+        { options.${name} = builtins.mapAttrs (_: type: P.mkOption { inherit type; }) types; }
+        {
+          config = wrap (
+            P.mkMerge [
+              { ${name} = every { p = 1; }; }
+              { ${name} = every { q = 2; }; }
+            ]
+          );
+        }
+      ];
+    in
+    [
+      { options.x = P.mkOption { type = P.types.anything; }; }
+      {
+        config = P.mkForce (
+          P.mkMerge [
+            { x.p = 1; }
+            { x.q = 2; }
+          ]
+        );
+      }
+    ]
+    ++ under "force" P.mkForce
+    ++ under "default" P.mkDefault
+    ++ under "o73" (P.mkOverride 73);
+  # The same distribution at list-valued options, one option per shape, so each wrapper applies to its own
+  # option only. The value is every surviving branch in branch order; a priority's losers lose to it, and a
+  # wrapper outside the forced merge (`mkIf true`) composes outside it.
+  priority-over-merge-lists =
+    P:
+    let
+      lst = P.mkOption {
+        type = P.types.listOf P.types.str;
+        default = [ ];
+      };
+      two =
+        k: a: b:
+        P.mkMerge [
+          { ${k} = [ a ]; }
+          { ${k} = [ b ]; }
+        ];
+    in
+    [
+      {
+        options = builtins.listToAttrs (
+          map
+            (name: {
+              inherit name;
+              value = lst;
+            })
+            [
+              "forced"
+              "defaulted"
+              "o73"
+              "weak"
+              "nested"
+              "tie70"
+              "force73"
+              "pairOverBare"
+              "ifAroundForce"
+              "ifOnly"
+              "offPoisoned"
+              "distinctA"
+              "distinctB"
+              "preDistributed"
+            ]
+        );
+      }
+      {
+        options.g.x = lst;
+        options.h.x = lst;
+        options.k = P.mkOption { type = P.types.attrsOf (P.types.listOf P.types.str); };
+        options.s = P.mkOption {
+          type = P.types.submodule { options.x = lst; };
+          default = { };
+        };
+      }
+      { config = P.mkForce (two "forced" "a" "b"); }
+      { config = P.mkDefault (two "defaulted" "a" "b"); }
+      { config = P.mkOverride 73 (two "o73" "a" "b"); }
+      { o73 = [ "lose" ]; }
+      { config = P.mkDefault (two "weak" "a" "b"); }
+      { weak = [ "win" ]; }
+      {
+        config = P.mkForce (
+          P.mkMerge [
+            { nested = [ "a" ]; }
+            (two "nested" "b" "c")
+          ]
+        );
+      }
+      {
+        config = P.mkMerge [
+          (P.mkOverride 70 (two "tie70" "a" "b"))
+          (P.mkOverride 70 { tie70 = [ "c" ]; })
+        ];
+      }
+      {
+        config = P.mkMerge [
+          (P.mkOverride 73 (two "force73" "a" "b"))
+          (P.mkForce { force73 = [ "c" ]; })
+        ];
+      }
+      {
+        config = P.mkMerge [
+          (P.mkForce (two "pairOverBare" "a" "b"))
+          { pairOverBare = [ "c" ]; }
+        ];
+      }
+      { config = P.mkIf true (P.mkForce (two "ifAroundForce" "a" "b")); }
+      { config = P.mkIf true (two "ifOnly" "a" "b"); }
+      {
+        config = P.mkIf false (
+          P.mkForce (
+            P.mkMerge [
+              { offPoisoned = throw "poison"; }
+              { offPoisoned = [ "b" ]; }
+            ]
+          )
+        );
+      }
+      {
+        config = P.mkForce (
+          P.mkMerge [
+            { distinctA = [ "a" ]; }
+            { distinctB = [ "b" ]; }
+          ]
+        );
+      }
+      {
+        preDistributed = P.mkMerge [
+          (P.mkForce [ "a" ])
+          (P.mkForce [ "b" ])
+        ];
+      }
+      {
+        config = P.mkForce (
+          P.mkMerge [
+            { g.x = [ "a" ]; }
+            { g.x = [ "b" ]; }
+          ]
+        );
+      }
+      {
+        config.h = P.mkForce (
+          P.mkMerge [
+            { x = [ "a" ]; }
+            { x = [ "b" ]; }
+          ]
+        );
+      }
+      {
+        config = P.mkForce (
+          P.mkMerge [
+            { k.e = [ "a" ]; }
+            { k.e = [ "b" ]; }
+          ]
+        );
+      }
+      # a submodule's list is served in the order nixpkgs' submodule serves its definitions, `[ "b" "a" ]`
+      {
+        config = P.mkForce (
+          P.mkMerge [
+            { s.x = [ "a" ]; }
+            { s.x = [ "b" ]; }
+          ]
+        );
+      }
+    ];
+  # Module arguments set by the branches of a forced, or a conditioned, config-level merge are each served.
+  priority-over-merge-module-args-forced = P: [
+    { options.out = P.mkOption { type = P.types.listOf P.types.str; }; }
+    {
+      config = P.mkForce (
+        P.mkMerge [
+          { _module.args.l = "l"; }
+          { _module.args.r = "r"; }
+        ]
+      );
+    }
+    (
+      { l, r, ... }:
+      {
+        out = [
+          l
+          r
+        ];
+      }
+    )
+  ];
+  priority-over-merge-module-args-conditioned = P: [
+    { options.out = P.mkOption { type = P.types.listOf P.types.str; }; }
+    {
+      config = P.mkIf true (
+        P.mkMerge [
+          { _module.args.l = "l"; }
+          { _module.args.r = "r"; }
+        ]
+      );
+    }
+    (
+      { l, r, ... }:
+      {
+        out = [
+          l
+          r
+        ];
+      }
+    )
+  ];
 }

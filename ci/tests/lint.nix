@@ -94,6 +94,24 @@ let
       ];
     }
   ];
+  # An order marker in one branch of a forced config-level merge: the force is mapped onto each branch, so the
+  # branch's own definition is `mkForce (mkAfter …)`, discharged to the marker the order pass reads.
+  orderUnderForcedMergeMods = [
+    {
+      options.xs = mkOption {
+        type = t.listOf t.str;
+        default = [ ];
+      };
+    }
+    {
+      config = gm.mkForce (
+        gm.mkMerge [
+          { xs = mkAfter [ "a" ]; }
+          { xs = [ "b" ]; }
+        ]
+      );
+    }
+  ];
   optionsArgMods = [ ({ options, ... }: { }) ];
   typeMergeMods = [
     { options.a = mkOption { type = t.str; }; }
@@ -265,6 +283,16 @@ in
     # order marker discharged out of mkMerge/mkIf-true (engine-faithful discharge).
     test-reject-order-pass-under-merge = {
       expr = proj (lint orderUnderMergeMods);
+      expected = [
+        {
+          kind = "order-pass";
+          loc = [ "xs" ];
+          file = "<unknown-file>";
+        }
+      ];
+    };
+    test-reject-order-pass-under-a-forced-merge = {
+      expr = proj (lint orderUnderForcedMergeMods);
       expected = [
         {
           kind = "order-pass";

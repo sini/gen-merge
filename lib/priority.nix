@@ -373,27 +373,32 @@ let
   # A property wrapping something that is not an attrset (`mkIf c true`) has no keys to distribute
   # into, so that value is returned as it stands (nixpkgs' `mapAttrsIfAttrs`), with any of its
   # conditions dropped, and the reader that expected definitions refuses it by name, naming the
-  # module and the option path (`lib/modules.nix`, `mergeTree`). The pushed content is bound once and
-  # read twice, so the test costs no evaluation the distribution did not already pay for.
+  # module and the option path (`lib/modules.nix`, `mergeTree`).
+  #
+  # The properties met on the way down compose into one `wrap`, outermost first, and `wrap` is
+  # mapped onto each branch's own keys BEFORE the branches join (nixpkgs' `concatMap` over
+  # `pushDownContent`). So `mkForce (mkMerge [ { x = a; } { x = b; } ])` pushes to
+  # `x = mkMerge [ (mkForce a) (mkForce b) ]`, two definitions at 50, and never to
+  # `x = mkForce (mkMerge [ a b ])`: discharge peels one override and would serve the merge marker
+  # itself as the value. `wrap` is `null` until a property is met, so a merge of plain branches joins
+  # them as they stand, and a value with no `_type` is returned untouched.
   pushDownProperties =
-    v:
-    if v ? _type then
-      if v._type == "merge" then
-        foldl' mergeConfigAttrs { } (map pushDownProperties v.contents)
-      else if v._type == "if" || v._type == "override" then
-        let
-          c = pushDownProperties v.content;
-        in
-        if !(isAttrs c) then
-          c
-        else if v._type == "if" then
-          mapAttrs (_: val: mkIf v.condition val) c
+    let
+      go =
+        wrap: v:
+        if v ? _type && v._type == "merge" then
+          foldl' mergeConfigAttrs { } (map (go wrap) v.contents)
+        else if v ? _type && (v._type == "if" || v._type == "override") then
+          let
+            inner = if v._type == "if" then mkIf v.condition else mkOverride v.priority;
+          in
+          go (if wrap == null then inner else x: wrap (inner x)) v.content
+        else if wrap != null && isAttrs v then
+          mapAttrs (_: wrap) v
         else
-          mapAttrs (_: val: mkOverride v.priority val) c
-      else
-        v
-    else
-      v;
+          v;
+    in
+    v: if v ? _type then go null v else v;
 
   # Combine two config attrsets; a key present in both becomes an mkMerge of the two. An operand that
   # is not an attrset is the join's result as it stands (the first one met), for the reader that
