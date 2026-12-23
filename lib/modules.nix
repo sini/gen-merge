@@ -9499,8 +9499,8 @@ let
               # Every formal in `baseArgs` (`{ options, ... }`): the served set `// baseArgs` IS
               # `baseArgs`, key for key and slot for slot, so it is passed as it stands, without building
               # the served set or the `//` — one attrset pair per application that the hub perf-bench's
-              # schemaHosts and entityMatch alloc rows priced. The other branch's served set is spelled
-              # at its one use, so an elided application binds no slot for it.
+              # schemaHosts and entityMatch alloc rows priced. The other branch's served set is
+              # `servedArgs`, called only on that branch, so an elided application builds none of it.
               # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
               # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
               if
