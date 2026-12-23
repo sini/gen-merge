@@ -3076,7 +3076,8 @@ let
     {
       idx = i;
       file = _file;
-      options = optionsOf content;
+      # `optionsOf` in place: the field is a thunk either way, and the call an environment per module
+      options = content.options or { };
     };
   # The freeform declarations by KEY, value unforced: a top-level `freeformType` and each module's
   # `_module.freeformType`, one entry per contribution.
