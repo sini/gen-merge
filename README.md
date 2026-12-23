@@ -3265,11 +3265,6 @@ These are open defects against nixpkgs parity, not accepted boundaries. Each is 
 its entry removed when tests cover it. They were found on upstream Nix; Lix and Determinate Nix are
 untested.
 
-- **`mkForce` or `mkDefault` around a config-level `mkMerge` whose branches set the same option.**
-  nixpkgs merges the branches; here the value is an internal marker, or the definition is refused.
-  A `mkMerge` bound to a name and a wrapper module both reach it. The defect is in the merge engine,
-  so it appears with nixpkgs' own types as well as gen's. nixpkgs itself returns a marker when a
-  branch of the merge is wrapped in turn, so the repair has to match that too.
 - **`nullOr`: `mkForce` around another priority or condition** can give a value, or drop one, where
   nixpkgs refuses. This is gen's `nullOr` only; nixpkgs' `nullOr` through this engine behaves as
   nixpkgs does in the cases tried.
