@@ -142,9 +142,101 @@ let
     )
   );
   at = n: (builtins.head (builtins.filter (r: r.at == n) readings)).homed;
+  # `homedLeaf`'s records: what `modules.mergeOptionWith` takes as declared, ahead of `threadedIn` over `homedRootAt`
+  leafRoots = roots // {
+    int = np.int;
+    str = np.str;
+    bool = np.bool;
+    float = np.float;
+    path = np.path;
+    port = np.port;
+    anything = np.anything;
+    raw = np.raw;
+    unspecified = np.unspecified;
+    package = np.package;
+    nonEmptyStr = np.nonEmptyStr;
+    between = np.ints.between 0 9;
+    strMatching = np.strMatching "a.*";
+    separated = np.separatedString ":";
+    enum = np.enum [ "a" ];
+    deferred = np.deferredModule;
+    optionType = nl.mkOptionType { name = "plain"; };
+    npSubmodule = npSub;
+    genInt = t.int;
+    genStr = t.str;
+    leafCanNest = np.str // {
+      canNest = false;
+    };
+    leafElemType = np.str // {
+      elemType = np.int;
+    };
+    leafSubstructure = np.str // {
+      substructure = { };
+    };
+    leafNestedTypes = np.str // {
+      nestedTypes.elemType = np.int;
+    };
+    leafSubmoduleName = np.str // {
+      name = "submodule";
+    };
+  };
+  # a record whose roles throw throws here as at `homedRootAt`'s first test, which reads the same field
+  homedLeaves = builtins.filter (
+    n:
+    let
+      r = builtins.tryEval (interface.homedLeaf leafRoots.${n});
+    in
+    r.success && r.value
+  ) (builtins.attrNames leafRoots);
+  asItIs =
+    s:
+    let
+      x = builtins.tryEval (
+        let
+          o = reading s (interface.homedRootAt "evalModuleTree" [ "h" ] { } s);
+        in
+        builtins.deepSeq o o
+      );
+      c = builtins.tryEval (interface.canNest s);
+    in
+    x.success && x.value.identical or false && x.value.held == "none" && c.success && !c.value;
 in
 {
   flake.tests.homed-leaf-pass = {
+    # `homedLeaf t` implies `homedRootAt` returns `t` as it is and `canNest t` is `false`: the arm the declared-option
+    # site takes in their place answers what they answer (`lib/interface.nix`, `homedLeaf`, change the two together).
+    # It reds where `homedLeaf` widens past them (a leaf stating `elemType` taken as plain). Narrowing `homedRootAt`'s
+    # plain-leaf test, alone or with `homedAt`'s twin, moves no value: the later arms return a plain leaf as it is, so
+    # that direction is a cost the process plane's counts guard, not a value any cell can see
+    test-homed-leaf-is-the-root-as-it-is = {
+      expr = builtins.filter (n: !(asItIs leafRoots.${n})) homedLeaves;
+      expected = [ ];
+    };
+    # the implication is not vacuous: the plain leaves hold `homedLeaf`, and the containers, gen leaves, a stock
+    # submodule, `deferredModule` (a module set) and a leaf stating each field `homedLeaf` reads as "not a plain leaf"
+    # do not
+    test-homed-leaf-meets-the-plain-leaves = {
+      expr = homedLeaves;
+      expected = [
+        "anything"
+        "between"
+        "bool"
+        "enum"
+        "float"
+        "int"
+        "nonEmptyStr"
+        "npLeaf"
+        "optionType"
+        "package"
+        "path"
+        "port"
+        "raw"
+        "separated"
+        "str"
+        "strMatching"
+        "unspecified"
+      ];
+    };
     test-the-presence-pass-returns-what-the-walks-return = {
       expr = map (r: r.at) (builtins.filter (r: identity r.homed != identity r.walked) readings);
       expected = [ ];

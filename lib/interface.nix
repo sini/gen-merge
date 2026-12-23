@@ -922,13 +922,23 @@ let
         else
           v
       )
-    else if adHocChecked t then
-      adHocFold t
-    else if isV2 t && (t.getSubModules or null) == null then
-      v2Fold t
-    # a foreign `check` beside a stated `admits` judges each definition with it, as the import's domain conjoins them
-    # (`importedAdmits`). `modules.nix` `ownFold` restates the arm for a record stating neither `admits` nor a gen field
-    else if checksDefs t then
+    else if isV2 t then
+      (
+        if !(t.check.isV2MergeCoherent or false) && (t.getSubModules or null) == null then
+          adHocFold t
+        else if (t.getSubModules or null) == null then
+          v2Fold t
+        else
+          importedFoldRest t
+      )
+    else
+      importedFoldRest t;
+  # the checked or raw arm of `importedFold`, below its v2 arms. A foreign `check` beside a stated `admits` judges each
+  # definition with it, as the import's domain conjoins them (`importedAdmits`). `modules.nix` `ownFold` restates the
+  # arm for a record stating neither `admits` nor a gen field
+  importedFoldRest =
+    t:
+    if checksDefs t then
       (if t ? admits then checkedFold (t // { check = v: t.check v && t.admits v; }) else checkedFold t) (
         importedRawFold t
       )
@@ -3481,6 +3491,8 @@ let
       || (t.getSubModules or null) == null
       || !(isList (t.getSubModules or null))
     then
+      # the plain-leaf test: `homedLeaf` below restates it with `canNest`'s `false` arm, so change the two together
+      # (`ci/tests/homed-leaf-pass.nix`, test-homed-leaf-is-the-root-as-it-is)
       if
         isAttrs t
         && !(t ? verify || t ? carries || t ? __threadedForeign || t ? importedTypeWalkFuel || t ? nests)
@@ -3495,6 +3507,25 @@ let
         homedAt door loc t
     else
       homedRootFixed door loc site t;
+  # A plain foreign leaf: `homedRootAt` answers it unchanged and `canNest` answers false, so a declared option's site
+  # takes it as declared (`modules.mergeOptionWith`).
+  homedLeaf =
+    t:
+    isAttrs t
+    && !(
+      t ? verify
+      || t ? carries
+      || t ? substructure
+      || t ? __threadedForeign
+      || t ? importedTypeWalkFuel
+      || t ? nests
+      || t ? canNest
+      || t ? elemType
+    )
+    && (t.getSubModules or null) == null
+    && (t.nestedTypes or { }) == { }
+    && (t ? getSubModules || !(((t.functor or { }).payload or null) ? elemType))
+    && (t.name or null) != "submodule";
   # Does this gen record state a `mount` (a module set that crossed the `mkOptionType` door,
   # `importType`), or carry an element that does? Its root is mounted as a foreign one is. A
   # container's module set IS its element's (`listOf`, `attrsOf`, `nullOr`), so it forwards the
@@ -10820,6 +10851,7 @@ in
     homedAt
     owesThroughForeign
     homedRootAt
+    homedLeaf
     crossedRoot
     reachesModuleSet
     mayFoldNested
