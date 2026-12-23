@@ -3075,7 +3075,8 @@ let
     {
       idx = i;
       file = _file;
-      options = optionsOf content;
+      # `optionsOf` in place: the field is a thunk either way, and the call an environment per module
+      options = content.options or { };
     };
   # The freeform declarations by KEY, value unforced: a top-level `freeformType` and each module's
   # `_module.freeformType`, one entry per contribution.
@@ -3610,7 +3611,25 @@ let
   # to answer it. A level reads that text only once it is keyed, in `first` (`meetKeyOf`), as a record's reference key
   # is read only at a meeting. Every other entry is asked by `nodeKeyOf`, whose text forces a path's or a content
   # `key`'s as nixpkgs' `unifyModuleSyntax` does.
-  namesNodeKey = e: (e.m0.__moduleKey or null) != null || nodeKeyOf e != null;
+  # `nodeKeyOf`'s arms are spelled in place over the same destructured entry (a call per entry allocates an environment
+  # per entry), its record arm answered by the first test; the key text is still built and compared, so it forces what
+  # `nodeKeyOf` forces.
+  namesNodeKey =
+    { m0, content, ... }:
+    (m0.__moduleKey or null) != null
+    || (
+      if builtins.isPath m0 || isPathString m0 then
+        (
+          if content ? key then
+            "k" + builtins.unsafeDiscardStringContext (toString content.key)
+          else
+            "k" + builtins.unsafeDiscardStringContext (toString m0)
+        ) != null
+      else
+        isAttrs content
+        && content ? key
+        && ("k" + builtins.unsafeDiscardStringContext (toString content.key)) != null
+    );
   # Whether a keyed level holds exactly one entry naming a node key. The level's head decides the scan, so no level is
   # copied once per entry: a keyed head whose successor visibly names a key (a content `key` or a `__moduleKey`, read
   # by presence alone; `filter`'s path forces both texts in `first`) answers at once, with no copy of a long keyed
@@ -9384,164 +9403,134 @@ let
           # Apply a module by its declared formals, sourcing each from baseArgs then the dynamic
           # module-args set. Using `functionArgs` (static) is what breaks the spine cycle.
           # A path leaf (`./foo.nix`) — or a path inside another module's `imports` — is `import`ed
-          # then re-entered (nixpkgs imports path modules), so a consumer can load a module tree from
-          # `(import-tree ./dir).files`, a BARE PATH LIST. `callM` is already self-recursive, so an
-          # imported path yielding a function / `__functor` / attrset is handled uniformly below.
-          # nixpkgs' `applyModuleArgs` frame, on the stock surface only, for a module loaded from a file: each
-          # formal it reads is evaluated under "while evaluating the module argument `<name>' in \"<file>\":",
-          # so an abort there carries nixpkgs' frame. A lambda is re-presented as a functor stating its own
-          # formals, which `callM` applies by them; any other value is `callM`'s as it stands.
+          # (nixpkgs imports path modules), so a consumer can load a module tree from
+          # `(import-tree ./dir).files`, a BARE PATH LIST. A file and a function are one arm: it normalizes
+          # the module function (a file's value, else the module), applies it by the ONE served set below,
+          # and on the stock surface decorates a file's lambda with nixpkgs' frame. A file whose value is not
+          # a lambda re-enters `callM`, which is self-recursive.
           callM =
             m:
-            if builtins.isPath m then
-              (
-                if knot.stock or false then
-                  (
-                    key: m:
-                    if isFunction m then
-                      callM {
-                        __functionArgs = functionArgs m;
-                        __functor =
-                          _: args:
-                          let
-                            configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
-                          in
-                          m (
-                            args
-                            // mapAttrs (
-                              name: v:
-                              builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" (
-                                # nixpkgs' two further contexts: an argument no caller supplies is `_module.args`'s, read
-                                # through `config`, and `config` carries the imports hint
-                                if name == "config" then
-                                  builtins.addErrorContext configHint v
-                                else if baseArgs ? ${name} then
-                                  v
-                                else
-                                  builtins.addErrorContext "noting that argument `${name}` is not externally provided, so querying `_module.args` instead, requiring `config`" (
-                                    builtins.addErrorContext configHint v
-                                  )
-                              )
-                            ) (builtins.intersectAttrs (functionArgs m) args)
-                          );
-                      }
-                    else
-                      callM m
-                  )
-                    (toString m)
-                else
-                  callM
-              )
-                (import m)
-            else if isFunction m || m ? __functor && isFunction m.__functor && isFunction (m.__functor m) then
+            # One arm for a module that is applied: a path or a string naming an absolute path (tested first, as
+            # before; the string test runs only for a value that is neither a function nor an attribute set), a
+            # lambda, or a functor record whose functor yields a function.
+            if
+              builtins.isPath m
+              || isFunction m
+              || m ? __functor && isFunction m.__functor && isFunction (m.__functor m)
+              || !(isAttrs m) && isPathString m
+            then
               let
+                # The module function is read in place at each use, with no binding for it: a file's value (`import`
+                # is cached), else the module itself. In this arm a value that is neither a function nor an attribute
+                # set names a file.
                 formals =
-                  if m ? __functor then m.__functionArgs or (functionArgs (m.__functor m)) else functionArgs m;
-              in
-              # Every formal in `baseArgs` (`{ options, ... }`): the served set `// baseArgs` IS
-              # `baseArgs`, key for key and slot for slot, so it is passed as it stands, without building
-              # the served set or the `//` — one attrset pair per application that the hub perf-bench's
-              # schemaHosts and entityMatch alloc rows priced. The other branch's served set is spelled
-              # at its one use, so an elided application binds no slot for it.
-              # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
-              # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
-              if
-                (
-                  if m ? __functor then
-                    all (name: baseArgs ? ${name}) (attrNames formals)
+                  if isFunction m then
+                    functionArgs m
+                  else if isAttrs m then
+                    m.__functionArgs or (functionArgs (m.__functor m))
                   else
-                    formals == builtins.intersectAttrs baseArgs formals
-                )
-              then
-                m baseArgs
+                    functionArgs (import m);
+              in
+              # a file whose value is not a lambda (a record, a functor record, a further path) is `callM`'s as it stands
+              if !(isFunction m || isAttrs m) && !(isFunction (import m)) then
+                callM (import m)
               else
-                # `baseArgs` is the RIGHT operand, so a formal it holds (specialArgs, `config`,
-                # `options`, `_prefix`) binds to `baseArgs`' OWN attribute: every module sees one value
-                # slot and `==` answers alike on the three evaluators (see `slotsDiffer`). This
-                # departs from nixpkgs' `applyModuleArgs`, which copies every formal: `[ fa ] == box`
-                # reads true on every evaluator here. The answer is `baseArgs // served //
-                # intersectAttrs formals baseArgs` with the middle set elided, at no thunk and no
-                # allocation beyond the one `//` every application already paid; the three-operand
-                # spelling allocates the intersection per application and reds the hub perf-bench's
-                # entityMatch alloc rows, and a `removeAttrs formals names` operand reds its kindMatch
-                # thunk rows. A `_module.args` formal stays a per-application copy (a priced residue,
-                # README "Known byte-mode boundaries").
-                m (
-                  mapAttrs (
-                    name: _:
-                    baseArgs.${name} or ((
-                      # nixpkgs looks an unsupplied formal up in the argument set's `config`, so a caller's
-                      # `specialArgs.config` is the one read, never this evaluation's. `lib` is nixpkgs' base
-                      # argument, never looked up there: an engine built with none keeps its own route.
-                      if specialArgs ? config && name != "lib" then
-                        specialArgs.config._module.args or { }
-                      else if name == "extendModules" || name == "moduleType" then
-                        result.moduleConfig._module.args
-                      else
-                        result.moduleArgs
-                    ).${name} or (
-                      # A resolution level's evaluation (`knot.level`) runs at its root's declaration time, so a miss there is a
-                      # declaration-time miss and says so, from this lookup: the argument is unavailable in this declaration
-                      # context, with the remedy the lookup's own route names (a no-lib engine's `lib`, the caller's
-                      # `specialArgs.config`, or neither `specialArgs' nor `_module.args'). At value time it is the plain one
-                      if knot ? level then
-                        throw "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not available in this declaration context. ${
-                          if name == "lib" && !(request ? instance) && !(engine ? lib) then
-                            "This engine was instantiated without a `lib', so it serves none: pass `lib' through `specialArgs'"
-                          else if specialArgs ? config && name != "lib" then
-                            "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
+                (
+                  # nixpkgs' `applyModuleArgs` frame, on the stock surface only, for a lambda loaded from a file: each
+                  # formal it reads is evaluated under "while evaluating the module argument `<name>' in \"<file>\":",
+                  # so an abort there carries nixpkgs' frame. Every other application takes the served set as it is.
+                  if (knot.stock or false) && !(isFunction m || isAttrs m) then
+                    args:
+                    let
+                      configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
+                    in
+                    (import m) (
+                      args
+                      // mapAttrs (
+                        name: v:
+                        builtins.addErrorContext "while evaluating the module argument `${name}' in \"${toString m}\":" (
+                          # nixpkgs' two further contexts: an argument no caller supplies is `_module.args`'s, read
+                          # through `config`, and `config` carries the imports hint
+                          if name == "config" then
+                            builtins.addErrorContext configHint v
+                          else if baseArgs ? ${name} then
+                            v
                           else
-                            "Neither its `specialArgs' nor any module's `_module.args' defines it: define it, or pass `${name}' through `specialArgs'"
-                        }"
-                      else
-                        throw "gen-merge: module argument `${name}' is not defined"
+                            builtins.addErrorContext "noting that argument `${name}` is not externally provided, so querying `_module.args` instead, requiring `config`" (
+                              builtins.addErrorContext configHint v
+                            )
+                        )
+                      ) (builtins.intersectAttrs formals args)
                     )
-                    )
-                  ) formals
-                  // baseArgs
+                  else if isFunction m || isAttrs m then
+                    m
+                  else
+                    import m
                 )
+                  (
+                    # Every formal in `baseArgs` (`{ options, ... }`): the served set `// baseArgs` IS
+                    # `baseArgs`, key for key and slot for slot, so it is passed as it stands, without building
+                    # the served set or the `//` — one attrset pair per application that the hub perf-bench's
+                    # schemaHosts and entityMatch alloc rows priced. The other branch's served set is spelled
+                    # at its one use, so an elided application binds no slot for it.
+                    # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
+                    # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
+                    if
+                      (
+                        if isAttrs m then
+                          all (name: baseArgs ? ${name}) (attrNames formals)
+                        else
+                          formals == builtins.intersectAttrs baseArgs formals
+                      )
+                    then
+                      baseArgs
+                    else
+                      # `baseArgs` is the RIGHT operand, so a formal it holds (specialArgs, `config`,
+                      # `options`, `_prefix`) binds to `baseArgs`' OWN attribute: every module sees one value
+                      # slot and `==` answers alike on the three evaluators (see `slotsDiffer`). This
+                      # departs from nixpkgs' `applyModuleArgs`, which copies every formal: `[ fa ] == box`
+                      # reads true on every evaluator here. The answer is `baseArgs // served //
+                      # intersectAttrs formals baseArgs` with the middle set elided, at no thunk and no
+                      # allocation beyond the one `//` every application already paid; the three-operand
+                      # spelling allocates the intersection per application and reds the hub perf-bench's
+                      # entityMatch alloc rows, and a `removeAttrs formals names` operand reds its kindMatch
+                      # thunk rows. A `_module.args` formal stays a per-application copy (a priced residue,
+                      # README "Known byte-mode boundaries").
+                      mapAttrs (
+                        name: _:
+                        baseArgs.${name} or ((
+                          # nixpkgs looks an unsupplied formal up in the argument set's `config`, so a caller's
+                          # `specialArgs.config` is the one read, never this evaluation's. `lib` is nixpkgs' base
+                          # argument, never looked up there: an engine built with none keeps its own route.
+                          if specialArgs ? config && name != "lib" then
+                            specialArgs.config._module.args or { }
+                          else if name == "extendModules" || name == "moduleType" then
+                            result.moduleConfig._module.args
+                          else
+                            result.moduleArgs
+                        ).${name} or (
+                          # A resolution level's evaluation (`knot.level`) runs at its root's declaration time, so a miss there is a
+                          # declaration-time miss and says so, from this lookup: the argument is unavailable in this declaration
+                          # context, with the remedy the lookup's own route names (a no-lib engine's `lib`, the caller's
+                          # `specialArgs.config`, or neither `specialArgs' nor `_module.args'). At value time it is the plain one
+                          if knot ? level then
+                            throw "gen-merge: a module read the module argument `${name}' while its own declarations were being folded, and `${name}' is not available in this declaration context. ${
+                              if name == "lib" && !(request ? instance) && !(engine ? lib) then
+                                "This engine was instantiated without a `lib', so it serves none: pass `lib' through `specialArgs'"
+                              else if specialArgs ? config && name != "lib" then
+                                "Under the caller's `specialArgs.config' it is looked up in that set's `_module.args', which does not define it: define it there, or pass `${name}' through `specialArgs'"
+                              else
+                                "Neither its `specialArgs' nor any module's `_module.args' defines it: define it, or pass `${name}' through `specialArgs'"
+                            }"
+                          else
+                            throw "gen-merge: module argument `${name}' is not defined"
+                        )
+                        )
+                      ) formals
+                      // baseArgs
+                  )
             else if isAttrs m then
               if m ? __functor then callM (m.__functor m) else m
-            else if isPathString m then
-              (
-                if knot.stock or false then
-                  (
-                    key: m:
-                    if isFunction m then
-                      callM {
-                        __functionArgs = functionArgs m;
-                        __functor =
-                          _: args:
-                          let
-                            configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
-                          in
-                          m (
-                            args
-                            // mapAttrs (
-                              name: v:
-                              builtins.addErrorContext "while evaluating the module argument `${name}' in \"${key}\":" (
-                                # nixpkgs' two further contexts: an argument no caller supplies is `_module.args`'s, read
-                                # through `config`, and `config` carries the imports hint
-                                if name == "config" then
-                                  builtins.addErrorContext configHint v
-                                else if baseArgs ? ${name} then
-                                  v
-                                else
-                                  builtins.addErrorContext "noting that argument `${name}` is not externally provided, so querying `_module.args` instead, requiring `config`" (
-                                    builtins.addErrorContext configHint v
-                                  )
-                              )
-                            ) (builtins.intersectAttrs (functionArgs m) args)
-                          );
-                      }
-                    else
-                      callM m
-                  )
-                    m
-                else
-                  callM
-              )
-                (import m)
             else
               notAModule m;
 
@@ -9559,7 +9548,8 @@ let
             # the stock surface's open set: no guard collected, so the body collects and runs the module
             # syntax checks the guard would have (its declarationGuard is `{ }`, so it holds no closure)
             if (knot.stock or false) && !(declarationGuard ? flat) then
-              (f: builtins.seq (all (e: isAttrs (moduleSyntaxChecked e)) f) f) (
+              # `!= null` reads the checked entry in place, where `isAttrs` would take it as an argument thunk
+              (f: builtins.seq (all (e: moduleSyntaxChecked e != null) f) f) (
                 if class == null then
                   moduleClosure specialArgs callM root modList
                 else
