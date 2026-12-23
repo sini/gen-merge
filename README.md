@@ -89,6 +89,13 @@ deliberately absent — zero uses across the surface. Equal-priority definitions
 to nixpkgs (observable in list-typed options: three modules contributing `[a]` `[b]` `[c]` merge to
 `[c b a]`; a single module's `[a b]` beside another's `[c]` merges to `[c a b]`).
 
+A property around a config-level `mkMerge` is mapped onto each branch before the branches join, as
+nixpkgs' `pushDownProperties` does: `config = mkForce (mkMerge [ { x = a; } { x = b; } ])` is two
+definitions of `x` at `mkForce`'s priority, in branch order, never one definition whose value is the
+merge itself. A property directly around a condition or another property is discharged one layer
+only, as in nixpkgs, so `config = mkForce (mkIf true { x = [ "a" ]; })` reaches a `listOf` `x` as a
+condition and is refused there on both engines (`ci/tests/priority-over-merge.nix`).
+
 ### The order pass
 
 The nixpkgs **order pass** (`mkOrder` / `mkBefore` / `mkAfter`, plus `sortProperties` behind them) is
