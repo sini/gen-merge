@@ -3481,6 +3481,8 @@ let
       || (t.getSubModules or null) == null
       || !(isList (t.getSubModules or null))
     then
+      # the plain-leaf test: `homedLeaf` below restates it with `canNest`'s `false` arm, so change the two together
+      # (`ci/tests/homed-leaf-pass.nix`, test-homed-leaf-is-the-root-as-it-is)
       if
         isAttrs t
         && !(t ? verify || t ? carries || t ? __threadedForeign || t ? importedTypeWalkFuel || t ? nests)
@@ -3495,6 +3497,25 @@ let
         homedAt door loc t
     else
       homedRootFixed door loc site t;
+  # A plain foreign leaf: `homedRootAt` answers it unchanged and `canNest` answers false, so a declared option's site
+  # takes it as declared (`modules.mergeOptionWith`).
+  homedLeaf =
+    t:
+    isAttrs t
+    && !(
+      t ? verify
+      || t ? carries
+      || t ? substructure
+      || t ? __threadedForeign
+      || t ? importedTypeWalkFuel
+      || t ? nests
+      || t ? canNest
+      || t ? elemType
+    )
+    && (t.getSubModules or null) == null
+    && (t.nestedTypes or { }) == { }
+    && (t ? getSubModules || !(((t.functor or { }).payload or null) ? elemType))
+    && (t.name or null) != "submodule";
   # Does this gen record state a `mount` (a module set that crossed the `mkOptionType` door,
   # `importType`), or carry an element that does? Its root is mounted as a foreign one is. A
   # container's module set IS its element's (`listOf`, `attrsOf`, `nullOr`), so it forwards the
@@ -10820,6 +10841,7 @@ in
     homedAt
     owesThroughForeign
     homedRootAt
+    homedLeaf
     crossedRoot
     reachesModuleSet
     mayFoldNested

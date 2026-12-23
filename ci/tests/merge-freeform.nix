@@ -1,7 +1,9 @@
 {
   evalRequest,
   genMerge,
+  genMergeCore,
   genTypes,
+  nixpkgsLib,
   ...
 }:
 let
@@ -320,6 +322,111 @@ in
         ];
         throws = false;
       };
+    };
+  # The two leaf predicates' law (`lib/modules.nix`, above `isOptLeaf`): the spelling each hot site uses in place answers
+  # what the definition answers, read differentially at each predicate's boundary, a throw read as "throws" on both
+  # sides. `isOptLeaf` is read beside nixpkgs' own leaf test (`lib.isOption`), the twin its walks mirror; a value
+  # tagged `option` through `or ""` rather than `or null` answers alike, so the twin pins the domain, not the spelling.
+  flake.tests.leaf-test.test-leaf-predicates-in-place-answer-as-defined =
+    let
+      read =
+        f: v:
+        let
+          r = builtins.tryEval (f v);
+        in
+        if r.success then r.value else "throws";
+      leafBoundary = [
+        1
+        "option"
+        null
+        [ { _type = "option"; } ]
+        (x: x)
+        ./.
+        { _type = "option"; }
+        { _type = "Option"; }
+        { _type = "option "; }
+        { _type = "if"; }
+        { _type = null; }
+        { }
+        { type = "option"; }
+        (genMerge.mkOption { })
+        (nixpkgsLib.mkOption { })
+        { _type = throw "the tag"; }
+        (throw "the value")
+      ];
+      pathBoundary = [
+        "/"
+        "/a"
+        "//"
+        ""
+        "a"
+        "a/"
+        "./a"
+        " /a"
+        ./.
+        (toString ./.)
+        null
+        1
+        { outPath = "/a"; }
+        [ "/a" ]
+        (throw "the value")
+      ];
+      inPlaceLeaf = v: ((v._type or null) == "option");
+      inPlacePath = m: (builtins.isString m && builtins.substring 0 1 m == "/");
+    in
+    {
+      expr = {
+        leaf = map (read genMergeCore.isOptLeaf) leafBoundary;
+        leafInPlace = map (read inPlaceLeaf) leafBoundary;
+        leafNixpkgs = map (read nixpkgsLib.isOption) leafBoundary;
+        path = map (read genMergeCore.isPathString) pathBoundary;
+        pathInPlace = map (read inPlacePath) pathBoundary;
+      };
+      expected =
+        let
+          leaf = [
+            false
+            false
+            false
+            false
+            false
+            false
+            true
+            false
+            false
+            false
+            false
+            false
+            false
+            true
+            true
+            "throws"
+            "throws"
+          ];
+          path = [
+            true
+            true
+            true
+            false
+            false
+            false
+            false
+            false
+            false
+            true
+            false
+            false
+            false
+            false
+            "throws"
+          ];
+        in
+        {
+          inherit leaf path;
+          leafInPlace = leaf;
+          leafNixpkgs = leaf;
+          pathInPlace = path;
+        };
     };
   flake.tests.freeform.test-mergeOneOption = {
     expr = genMerge.mergeOneOption [ "x" ] [ { value = "solo"; } ];
