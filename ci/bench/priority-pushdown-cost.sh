@@ -56,7 +56,7 @@ import re, sys
 
 p = sys.argv[1]
 s = open(p).read()
-arm = re.compile(r"\n  pushDownProperties =\n    let\n      go =\n.*?\n    v: if v \? _type then go null v else v;\n", re.S)
+arm = re.compile(r"\n  pushDownProperties =\n    v:\n    if v \? _type then\n.*?\n        go \(wrapOf v\) v\.content\n      else\n        v\n    else\n      v;\n", re.S)
 base = """
   pushDownProperties =
     v:
