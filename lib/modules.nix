@@ -3626,12 +3626,12 @@ let
   # `key`'s as nixpkgs' `unifyModuleSyntax` does.
   # `nodeKeyOf`'s arms are spelled in place over the same destructured entry (a call per entry allocates an environment
   # per entry), its record arm answered by the first test; the key text is still built and compared, so it forces what
-  # `nodeKeyOf` forces.
+  # `nodeKeyOf` forces. Its path test is a hot site of the leaf predicates' law: `isPathString` spelled in place.
   namesNodeKey =
     { m0, content, ... }:
     (m0.__moduleKey or null) != null
     || (
-      if builtins.isPath m0 || isPathString m0 then
+      if builtins.isPath m0 || (builtins.isString m0 && builtins.substring 0 1 m0 == "/") then
         (
           if content ? key then
             "k" + builtins.unsafeDiscardStringContext (toString content.key)
