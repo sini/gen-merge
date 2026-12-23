@@ -17,7 +17,8 @@ post-merge.
 *Byte-mode* names the design's one yardstick: nixpkgs `lib.evalModules` is the reference, and the
 same modules must yield the same `config`, down to the priority-resolved winner at every option. Every
 place gen-merge departs from it on purpose is listed under
-[Known byte-mode boundaries](#known-byte-mode-boundaries-deliberate).
+[Known byte-mode boundaries](#known-byte-mode-boundaries-deliberate). Places it departs from it by
+defect, still to be repaired, are listed under [Known open defects](#known-open-defects).
 
 ## Layering
 
@@ -3250,6 +3251,23 @@ same modules.
   `disabledModules` is its own collection, as before. Any other list is walked as before and then read
   once for a list; only a list that names modules pays for the removal. A `graph` read binds the key
   set once.
+
+## Known open defects
+
+These are open defects against nixpkgs parity, not accepted boundaries. Each is to be repaired, and
+its entry removed when tests cover it. They were found on upstream Nix; Lix and Determinate Nix are
+untested.
+
+- **`mkForce` or `mkDefault` around a config-level `mkMerge` whose branches set the same option.**
+  nixpkgs merges the branches; here the value is an internal marker, or the definition is refused.
+  A `mkMerge` bound to a name and a wrapper module both reach it. The defect is in the merge engine,
+  so it appears with nixpkgs' own types as well as gen's. nixpkgs itself returns a marker when a
+  branch of the merge is wrapped in turn, so the repair has to match that too.
+- **`nullOr`: `mkForce` around another priority or condition** can give a value, or drop one, where
+  nixpkgs refuses. This is gen's `nullOr` only; nixpkgs' `nullOr` through this engine behaves as
+  nixpkgs does in the cases tried.
+- **`anything` joins two equal list definitions twice.** nixpkgs' `anything` keeps one list where the
+  definitions are equal; this one concatenates them (see [`anything`'s fold](#the-types-namespace)).
 
 ## Known byte-mode boundaries (deliberate)
 
