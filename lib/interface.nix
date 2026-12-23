@@ -2507,6 +2507,9 @@ let
                   ) t.functor.payload.tags;
                 }
               )
+            # the stock owner judges a copy at demand, along the record's frontier, and walks no type for it
+            else if door ? stock && t ? merge.v2 then
+              frontierCompleted loc t
             else if prelude.any staleCopyAt (declaredWrapped t) then
               throw (owedCopyRefusal door loc t)
             # a stock module set below a v2 record no rebuild above reaches (`either`, `coercedTo`, `attrListOf`): its fold
@@ -2716,8 +2719,37 @@ let
                   { inherit check merge; }
               )
             )
-          else if declaresNestingAt door loc t then
-            threadedForeign door loc t
+          else if
+            door ? stock && hold && r == null && !(builtins.tryEval (declaresNestingAt door loc t)).success
+          then
+            (frontierCompleted loc (t // { importedTypeWalkFuel = if canNest t then { } else { fuel = 0; }; }))
+          else if
+            (
+              if door ? stock then
+                (
+                  let
+                    d = builtins.tryEval (declaresNestingAt door loc t);
+                  in
+                  d.success && d.value
+                )
+              else
+                declaresNestingAt door loc t
+            )
+          then
+            (
+              if
+                door ? stock
+                && !(
+                  let
+                    s = builtins.tryEval (threadsAt door loc t);
+                  in
+                  s.success && s.value
+                )
+              then
+                (if hold && r == null then (frontierCompleted loc (t // { importedTypeWalkFuel = { }; })) else t)
+              else
+                threadedForeign door loc t
+            )
           # ★ A RECORD RETURNED AS IT IS HOLDS THE WALK'S ANSWER (`importedTypeWalkFuel`, read by `canNest`). A
           # recognised container's (`r`) is past the arm above only where `canNest` walked it to `false`, so it is not
           # walked again. It is held only where it is deep (an element that is not a leaf: the walk's own reading at
@@ -2881,6 +2913,7 @@ let
         else
           prelude.all (d: m.check d.value) defs;
     in
+    # an `either` member admits exactly where one of its own members does, so it is asked by its own choice, once
     if admits l then
       (if isEither l then eitherChosen loc l defs else l)
     else if admits r then
@@ -2950,9 +2983,13 @@ let
       !(builtins.isString n && sameValue.foreignForwarding ? ${n})
       ||
         !(t ? merge.v2)
+        # the constructor's own rebuild says whether it ships a v2 merge (`unique` ships none on 26.05 and states its
+        # element's coherent check); where it rebuilds no record (`coercedTo`), the coherent check does
         && (
-          t.check.isV2MergeCoherent or false
-          || isFunction (t.functor.type or null) && isV2 (t.functor.type t.functor.payload)
+          let
+            rb = if isFunction (t.functor.type or null) then t.functor.type t.functor.payload else null;
+          in
+          if isAttrs rb then isV2 rb else t.check.isV2MergeCoherent or false
         )
     then
       [ ]
@@ -2996,13 +3033,42 @@ let
       # `r`'s fold, its merged value judged along `e`'s frontier (`guardedJudged`)
       judgedBelow =
         let
+          priority = import ./priority.nix { inherit prelude; };
           # a merged value refused by name where a copy on `e`'s frontier rejects it: through the `either` member nixpkgs'
           # merge chose for it, and into a stock container's elements, each judged only when it is read
+          # `ps`: the definition values the fold merged at this position, before any coercion below the root, or `null`
+          # where they are not known (a definition stating a property, a coercion already applied above)
           guardedJudged =
-            l: e: v:
+            l: e: v: ps0:
             let
-              n = e.name or null;
-              x = head (frontierOf e);
+              fo = frontierOf e;
+              # the definitions at this position as nixpkgs' `mergeDefinitions` reads them: properties discharged,
+              # overrides filtered, order markers sorted (the lazyAttrsOf split's `dischargeDefAt` pass)
+              ps =
+                if ps0 == null || prelude.all (p: !(isAttrs p && p ? _type)) ps0 then
+                  ps0
+                else
+                  let
+                    w = priority.filterOverrides (
+                      builtins.concatMap priority.dischargeDefAt (
+                        map (p: {
+                          file = "<definition>";
+                          value = p;
+                          at = [ ];
+                        }) ps0
+                      )
+                    );
+                  in
+                  map (d: d.value) (
+                    if builtins.any (d: priority.isOrderMarker d.value) w then priority.sortProperties w else w
+                  );
+              pl = ps != null && prelude.all (p: !(isAttrs p && p ? _type)) ps;
+              at =
+                k:
+                if pl && prelude.all isAttrs ps then
+                  prelude.concatMap (p: if p ? ${k} then [ p.${k} ] else [ ]) ps
+                else
+                  null;
             in
             if replacesVerify e then
               guardedVerify l (e.verify v) v
@@ -3016,18 +3082,94 @@ let
                     }
                   ];
                 in
-                if c == null then v else guardedJudged l c v
+                if c == null then v else guardedJudged l c v ps
               )
-            else if frontierOf e == [ ] then
+            else if fo == [ ] then
               v
-            else if (n == "listOf" || n == "unique") && isList v then
-              map (guardedJudged l x) v
-            else if (n == "attrsOf" || n == "lazyAttrsOf") && isAttrs v then
-              builtins.mapAttrs (_: guardedJudged l x) v
-            else if n == "nullOr" && v != null then
-              guardedJudged l x v
             else
-              v;
+              let
+                w = sameValue.foreignForwarding.${e.functor.name};
+                x = if w.forward == "elemType" then head fo else e.nestedTypes.${w.forward};
+              in
+              if w.forward == null then
+                (
+                  if isAttrs v then
+                    builtins.mapAttrs (
+                      k: u: if e.nestedTypes ? ${k}.type then guardedJudged l e.nestedTypes.${k}.type u (at k) else u
+                    ) v
+                  else
+                    v
+                )
+              # `coercedTo`: a definition the fold coerced (its own test: the coercion side's v2 merge admits it alone) is
+              # judged by a copy on that side, at the definition the fold consumed; the merged value then at `finalType`
+              else if e.functor.name == "coercedTo" then
+                (
+                  let
+                    k = e.nestedTypes.coercedType;
+                    coerces =
+                      p:
+                      if k.merge ? v2 then
+                        (k.merge.v2 {
+                          loc = l;
+                          defs = [
+                            {
+                              file = "<definition>";
+                              value = p;
+                            }
+                          ];
+                        }).headError == null
+                      else
+                        k.check p;
+                    bad =
+                      if replacesVerify k && pl then
+                        prelude.foldl' (
+                          a: p:
+                          if a != null then
+                            a
+                          else if coerces p then
+                            k.verify p
+                          else
+                            null
+                        ) null ps
+                      else
+                        null;
+                  in
+                  if bad != null then
+                    guardedVerify l bad v
+                  else if x.check v then
+                    guardedJudged l x v (if pl && !(prelude.any coerces ps) then ps else null)
+                  else
+                    v
+                )
+              else if !w.level then
+                (if x.check v then guardedJudged l x v ps else v)
+              else if isList v then
+                (
+                  let
+                    # an element nixpkgs' listOf drops (a property discharging to nothing) is dropped here too
+                    flat =
+                      if pl && prelude.all isList ps then
+                        builtins.filter (p: !(isAttrs p && p ? _type) || priority.dischargeProperties p != [ ]) (
+                          builtins.concatLists ps
+                        )
+                      else
+                        null;
+                  in
+                  if flat != null && builtins.length flat == builtins.length v then
+                    builtins.genList (i: guardedJudged l x (builtins.elemAt v i) [ (builtins.elemAt flat i) ]) (
+                      builtins.length v
+                    )
+                  else
+                    map (u: guardedJudged l x u null) v
+                )
+              else if isFunction v then
+                (a: guardedJudged l x (v a) null)
+              else if isAttrs v && v ? __functor then
+                v // { __functor = _: a: guardedJudged l x (v a) null; }
+              else if isAttrs v then
+                builtins.mapAttrs (k: u: guardedJudged l x u (at k)) v
+              else
+                v;
           judgedBelow =
             e: r:
             r
@@ -3038,7 +3180,7 @@ let
                   let
                     x = r.merge.v2 args;
                   in
-                  x // { value = guardedJudged args.loc e x.value; };
+                  x // { value = guardedJudged args.loc e x.value (map (d: d.value) args.defs); };
               };
             };
         in
@@ -3268,7 +3410,7 @@ let
           )
       )
     else
-      homedAt door loc e;
+      (if door ? stock then homedAt "evalModuleTree" else homedAt door) loc e;
   # a merged value as a copy's `verify` judges it, through the `either` member nixpkgs' merge chose for it: the message
   # of the first rejection, or `null`
   judgedAt = x: replacesVerify x || isEither x;
@@ -3496,7 +3638,11 @@ let
       else
         homedAt door loc t
     else
-      homedRootFixed door loc site t;
+      # a gen root (one stating `carries`) is native-owned on the stock entry: the strip is the presence test the
+      # branch above already took for every other gen vocabulary
+      (if door ? stock && t ? carries then homedRootFixed "evalModuleTree" else homedRootFixed door) loc
+        site
+        t;
   # A plain foreign leaf: `homedRootAt` answers it unchanged and `canNest` answers false, so a declared option's site
   # takes it as declared (`modules.mergeOptionWith`).
   homedLeaf =
@@ -3754,13 +3900,42 @@ let
     # the rebuild first, before any read of the record's own roles (never take a read nixpkgs
     # never takes): at an option root, a rebuild that is an option type declaring no gen nesting
     # element is mounted, an ad-hoc `check` riding on it as any `check` does
-    if isOptionRoot site && mountable && !(declaresNestingAt door loc fixed) then
+    if
+      isOptionRoot site
+      && mountable
+      && !(
+        if door ? stock then
+          (
+            let
+              d = builtins.tryEval (declaresNestingAt door loc fixed);
+            in
+            d.success && d.value
+          )
+        else
+          declaresNestingAt door loc fixed
+      )
+    then
       mounted
     else if t ? carries && !(crossedRoot t) then
       # unmounted, a gen root is folded as the record it is, as one carrying no foreign set is
       # (`modules.nix`, the presence tests before `homedRootAt`)
       t
-    else if !(statesWrapped t && declaresNestingAt door loc t) then
+    else if
+      !(
+        statesWrapped t
+        && (
+          if door ? stock then
+            (
+              let
+                d = builtins.tryEval (declaresNestingAt door loc t);
+              in
+              d.success && d.value
+            )
+          else
+            declaresNestingAt door loc t
+        )
+      )
+    then
       # no gen nesting element: a rebuild that is not an option type is refused by name
       (
         if !(isOptionRoot site) then
@@ -3774,7 +3949,17 @@ let
       homedAt door loc t
     else
       let
-        threads = threadsAt door loc t;
+        threads = (
+          if door ? stock then
+            (
+              let
+                d = builtins.tryEval (threadsAt door loc t);
+              in
+              d.success && d.value
+            )
+          else
+            threadsAt door loc t
+        );
       in
       if threads then
         # one verdict for the root: an unrecognised container threads with it, a recognised one is
@@ -3785,7 +3970,21 @@ let
           else
             homedAt door loc t
         )
-      else if isAttrs fixed && fixed ? merge && !(declaresNestingAt door loc fixed) then
+      else if
+        isAttrs fixed
+        && fixed ? merge
+        && !(
+          if door ? stock then
+            (
+              let
+                d = builtins.tryEval (declaresNestingAt door loc fixed);
+              in
+              d.success && d.value
+            )
+          else
+            declaresNestingAt door loc fixed
+        )
+      then
         homedAt door loc fixed
       else
         homedAt door loc t;
@@ -5367,7 +5566,7 @@ let
               if isAttrs (e.functor.payload.elemType or null) then
                 selfAnsweringOver door loc e
               else
-                homedAt door loc e
+                (if door ? stock then homedAt "evalModuleTree" else homedAt door) loc e
             )
           else
             null;
@@ -5956,7 +6155,10 @@ let
           && rehomed != null
         then
           {
-            over = (constructors.attrsOf (homedAt door loc0 inner)).split;
+            over =
+              (constructors.attrsOf (
+                (if door ? stock then homedAt "evalModuleTree" else homedAt door) loc0 inner
+              )).split;
             inherit (lv) step next;
           }
         else

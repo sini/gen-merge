@@ -269,40 +269,53 @@ let
     builtins.seq checkedTypes (
       # The core sees a `lib` only where one was given, decided by the key (`lib` above).
       import ./modules.nix (
-        if args ? lib then
-          {
-            inherit
-              prelude
-              priority
-              memo
-              strategies
-              ;
-            # nixpkgs' module system aborts over a null instance `lib`, because it reads its `lib` as a set
-            # itself; here a module's read is the only use, so the refusal sits there and the engine never
-            # forces a given `lib`
-            lib =
-              if lib == null then
-                throw "gen-merge: a module read the module argument `lib', and this engine was instantiated with `lib = null', a null instance the module system it replaces refuses: instantiate it with a library set, or omit `lib' for an engine that hands its modules none"
-              else
-                lib;
-            scope = checkedScope;
-            types = checkedTypes;
-            leaves = completedLeaves;
-            inherit stockSurface;
-          }
-        else
-          {
-            inherit
-              prelude
-              priority
-              memo
-              strategies
-              ;
-            scope = checkedScope;
-            types = checkedTypes;
-            leaves = completedLeaves;
-            inherit stockSurface;
-          }
+        (
+          if args ? lib then
+            {
+              inherit
+                prelude
+                priority
+                memo
+                strategies
+                ;
+              # nixpkgs' module system aborts over a null instance `lib`, because it reads its `lib` as a set
+              # itself; here a module's read is the only use, so the refusal sits there and the engine never
+              # forces a given `lib`
+              lib =
+                if lib == null then
+                  throw "gen-merge: a module read the module argument `lib', and this engine was instantiated with `lib = null', a null instance the module system it replaces refuses: instantiate it with a library set, or omit `lib' for an engine that hands its modules none"
+                else
+                  lib;
+              scope = checkedScope;
+              types = checkedTypes;
+              leaves = completedLeaves;
+              inherit stockSurface;
+            }
+          else
+            {
+              inherit
+                prelude
+                priority
+                memo
+                strategies
+                ;
+              scope = checkedScope;
+              types = checkedTypes;
+              leaves = completedLeaves;
+              inherit stockSurface;
+            }
+        )
+        // (
+          if stockSurface then
+            {
+              stockDoor = {
+                __toString = _: "evalModuleTree";
+                stock = true;
+              };
+            }
+          else
+            { }
+        )
       )
     )
   );

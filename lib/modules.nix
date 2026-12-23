@@ -61,6 +61,8 @@
   # door can ask for it. It decides the door's evaluation only; a nested evaluation takes the surface of
   # whoever constructs it (`knot.stock`, below).
   stockSurface ? false,
+  # the stock door record, supplied by the stock-surface instance only (`instance.nix`); `null` elsewhere
+  stockDoor ? null,
 }@engine:
 let
   # The key set a child's request copies `nests.instance` through (`intersectAttrs`, which shares the value):
@@ -6978,6 +6980,7 @@ let
       selfType,
       emptySelf,
       root,
+      stock ? false,
     }:
     let
       optionGroup = l: {
@@ -7090,7 +7093,23 @@ let
                 then
                   g.type
                 else
-                  homedRootEval g.loc g g.type
+                  (
+                    if args.stock or false then
+                      (
+                        if stockDoor != null then
+                          interface.homedRootAt stockDoor
+                        else
+                          interface.homedRootAt {
+                            __toString = _: "evalModuleTree";
+                            stock = true;
+                          }
+                      )
+                    else
+                      homedRootEval
+                  )
+                    g.loc
+                    g
+                    g.type
               )
               [ ]
               g.loc
@@ -7505,9 +7524,41 @@ let
                 # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
                 # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
                 if optDecl ? overridden then
-                  homedRootEval loc (mode // { inherit (optDecl) overridden; }) (optDecl.type or null)
+                  (
+                    if mode.stock or false then
+                      (
+                        if stockDoor != null then
+                          interface.homedRootAt stockDoor
+                        else
+                          interface.homedRootAt {
+                            __toString = _: "evalModuleTree";
+                            stock = true;
+                          }
+                      )
+                    else
+                      homedRootEval
+                  )
+                    loc
+                    (mode // { inherit (optDecl) overridden; })
+                    (optDecl.type or null)
                 else
-                  homedRootEval loc mode (optDecl.type or null)
+                  (
+                    if mode.stock or false then
+                      (
+                        if stockDoor != null then
+                          interface.homedRootAt stockDoor
+                        else
+                          interface.homedRootAt {
+                            __toString = _: "evalModuleTree";
+                            stock = true;
+                          }
+                      )
+                    else
+                      homedRootEval
+                  )
+                    loc
+                    mode
+                    (optDecl.type or null)
               )
           ) withDefault;
     in
@@ -9986,16 +10037,19 @@ let
               else
                 mergeOptionWith
             )
-              {
-                inherit
-                  coreShortCircuit
-                  carried
-                  strict
-                  prefix
-                  ;
-                reader = self;
-                inherit result sitesAt;
-              };
+              (
+                {
+                  inherit
+                    coreShortCircuit
+                    carried
+                    strict
+                    prefix
+                    ;
+                  reader = self;
+                  inherit result sitesAt;
+                }
+                // (if knot.stock or false then { stock = true; } else { })
+              );
           # Reuse the WHOLE prev freeform layer iff the coarse flag holds (§2, soundness-forced: a
           # single edited freeformType flips every freeform loc). Else re-merge cold. Byte-identical
           # either way when the flag holds; the flag exists to keep the SKIP sound.
@@ -10621,10 +10675,29 @@ let
             else
               rawFold (
                 if interface.canNest freeform then
-                  threadedAs (evAt {
-                    reader = self;
-                    inherit result;
-                  } "freeform") (interface.homedAt "evalModuleTree" prefix freeform)
+                  threadedAs
+                    (evAt {
+                      reader = self;
+                      inherit result;
+                    } "freeform")
+                    (
+                      (
+                        if knot.stock or false then
+                          (
+                            if stockDoor != null then
+                              interface.homedAt stockDoor
+                            else
+                              interface.homedAt {
+                                __toString = _: "evalModuleTree";
+                                stock = true;
+                              }
+                          )
+                        else
+                          interface.homedAt "evalModuleTree"
+                      )
+                        prefix
+                        freeform
+                    )
                 else
                   freeform
               ) prefix (coalesceUnmatched false (length topDefs) realized.unmatched);
@@ -10936,7 +11009,25 @@ let
                     );
                 # the type the value fold runs (`freeformConfigCold`), restated here so no evaluation pays a binding for it
                 folding =
-                  if interface.canNest freeform then interface.homedAt "evalModuleTree" prefix freeform else freeform;
+                  if interface.canNest freeform then
+                    (
+                      if knot.stock or false then
+                        (
+                          if stockDoor != null then
+                            interface.homedAt stockDoor
+                          else
+                            interface.homedAt {
+                              __toString = _: "evalModuleTree";
+                              stock = true;
+                            }
+                        )
+                      else
+                        interface.homedAt "evalModuleTree"
+                    )
+                      prefix
+                      freeform
+                  else
+                    freeform;
               in
               # the plane's root selects only as an attribute container: a bare `anything` there is not one
               nest (if keyed folding then folding else null) (
@@ -11623,36 +11714,39 @@ let
           _callM = callM;
           _nested =
             if knot.mints then
-              nestedGroups {
-                inherit
-                  prefix
-                  carried
-                  strict
-                  sitesAt
-                  ;
-                # A child's own run is on its position record; a root counts `0` (item 4).
-                emptyRun = if knot.inner then (self.getHostAt "positions").emptyRun else 0;
-                # This evaluation's own type, the member of its `type` position, and that child read
-                # off this node (`evAt`'s read).
-                selfType = typeOver result;
-                emptySelf = self.getNta "type" "empty" "[]" knotAttr;
-                inherit root;
-                leaves = realizedLeaves realized;
-                normalize =
-                  if coreShortCircuit then
-                    map (d: if isCoreValue d.value then d // { value = d.value.values; } else d)
-                  else
-                    defs: defs;
-                freeform = {
-                  declared = freeformDeclared != [ ];
-                  type = freeform;
-                  defs =
-                    if freeform == null || realized.unmatched == [ ] then
-                      [ ]
+              nestedGroups (
+                {
+                  inherit
+                    prefix
+                    carried
+                    strict
+                    sitesAt
+                    ;
+                  # A child's own run is on its position record; a root counts `0` (item 4).
+                  emptyRun = if knot.inner then (self.getHostAt "positions").emptyRun else 0;
+                  # This evaluation's own type, the member of its `type` position, and that child read
+                  # off this node (`evAt`'s read).
+                  selfType = typeOver result;
+                  emptySelf = self.getNta "type" "empty" "[]" knotAttr;
+                  inherit root;
+                  leaves = realizedLeaves realized;
+                  normalize =
+                    if coreShortCircuit then
+                      map (d: if isCoreValue d.value then d // { value = d.value.values; } else d)
                     else
-                      coalesceUnmatched true (length topDefs) realized.unmatched;
-                };
-              }
+                      defs: defs;
+                  freeform = {
+                    declared = freeformDeclared != [ ];
+                    type = freeform;
+                    defs =
+                      if freeform == null || realized.unmatched == [ ] then
+                        [ ]
+                      else
+                        coalesceUnmatched true (length topDefs) realized.unmatched;
+                  };
+                }
+                // (if knot.stock or false then { stock = true; } else { })
+              )
             else
               null;
         }
