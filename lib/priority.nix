@@ -375,30 +375,41 @@ let
   # conditions dropped, and the reader that expected definitions refuses it by name, naming the
   # module and the option path (`lib/modules.nix`, `mergeTree`).
   #
-  # The properties met on the way down compose into one `wrap`, outermost first, and `wrap` is
-  # mapped onto each branch's own keys BEFORE the branches join (nixpkgs' `concatMap` over
-  # `pushDownContent`). So `mkForce (mkMerge [ { x = a; } { x = b; } ])` pushes to
+  # From the first property met, the properties on the way down compose into one `wrap`, outermost
+  # first, and `wrap` is mapped onto each branch's own keys BEFORE the branches join (nixpkgs'
+  # `concatMap` over `pushDownContent`). So `mkForce (mkMerge [ { x = a; } { x = b; } ])` pushes to
   # `x = mkMerge [ (mkForce a) (mkForce b) ]`, two definitions at 50, and never to
   # `x = mkForce (mkMerge [ a b ])`: discharge peels one override and would serve the merge marker
-  # itself as the value. `wrap` is `null` until a property is met, so a merge of plain branches joins
-  # them as they stand, and a value with no `_type` is returned untouched.
+  # itself as the value. Above the first property nothing is wrapped, so a value with no `_type` is
+  # returned untouched and a merge of plain branches joins them as they stand, on the path that
+  # allocates nothing for the wrapper.
   pushDownProperties =
-    let
-      go =
-        wrap: v:
-        if v ? _type && v._type == "merge" then
-          foldl' mergeConfigAttrs { } (map (go wrap) v.contents)
-        else if v ? _type && (v._type == "if" || v._type == "override") then
-          let
-            inner = if v._type == "if" then mkIf v.condition else mkOverride v.priority;
-          in
-          go (if wrap == null then inner else x: wrap (inner x)) v.content
-        else if wrap != null && isAttrs v then
-          mapAttrs (_: wrap) v
-        else
-          v;
-    in
-    v: if v ? _type then go null v else v;
+    v:
+    if v ? _type then
+      if v._type == "merge" then
+        foldl' mergeConfigAttrs { } (map pushDownProperties v.contents)
+      else if v._type == "if" || v._type == "override" then
+        let
+          wrapOf = u: if u._type == "if" then mkIf u.condition else mkOverride u.priority;
+          go =
+            wrap: u:
+            if u ? _type && u._type == "merge" then
+              foldl' mergeConfigAttrs { } (map (go wrap) u.contents)
+            else if u ? _type && (u._type == "if" || u._type == "override") then
+              let
+                inner = wrapOf u;
+              in
+              go (x: wrap (inner x)) u.content
+            else if isAttrs u then
+              mapAttrs (_: wrap) u
+            else
+              u;
+        in
+        go (wrapOf v) v.content
+      else
+        v
+    else
+      v;
 
   # Combine two config attrsets; a key present in both becomes an mkMerge of the two. An operand that
   # is not an attrset is the join's result as it stands (the first one met), for the reader that
