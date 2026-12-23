@@ -9534,7 +9534,11 @@ let
                     # `baseArgs`, key for key and slot for slot, so it is passed as it stands, without building
                     # the served set or the `//` — one attrset pair per application that the hub perf-bench's
                     # schemaHosts and entityMatch alloc rows priced. The other branch's served set is spelled
-                    # at its one use, so an elided application binds no slot for it.
+                    # at its one use, so an elided application binds no slot for it. The choice is this one
+                    # application's argument, a thunk: 1 thunk and 16 B per application against passing the bare
+                    # variable, read by those rows' thunk axis and by `elided-application-cost`. A second,
+                    # undecorated application for this case passes the variable, but tests the formals again on
+                    # every served application, which costs more bytes than it saves on a NixOS evaluation.
                     # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
                     # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
                     if

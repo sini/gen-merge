@@ -3444,9 +3444,14 @@ same modules.
   function, `[ fa ] == box` in a user module reads true on all three evaluators, where nixpkgs reads
   false on Nix and Determinate and true on Lix. nixpkgs is evaluator-split there, so no single
   answer matches it everywhere; this one is uniform. Precedence (`specialArgs` over `_module.args`),
-  default formals, the missing-argument message and laziness are unchanged. The price is nil:
+  default formals, the missing-argument message and laziness are unchanged. The `//` costs nothing:
   the application's `//` swaps its operands, and the hub perf-bench reads the copying form's thunk
-  and allocation bounds.
+  and allocation bounds. One price remains: `callM`'s one application takes its argument as a thunk
+  (`baseArgs` or the served set, chosen inside it), so an application whose every formal is in
+  `baseArgs` pays one thunk, 16 B, that passing the bare variable would not. A second, undecorated
+  application for that case removes the thunk but tests the formals twice on every served
+  application, which costs more bytes on a NixOS evaluation than it saves
+  (`ci/bench/elided-application-cost.sh` reads 4 thunks per entry, the thunk included).
 
 - **Two structurally equal CYCLIC values abort uncatchably.** Nix `==` is not total, and it recurses without bound on a pair of
   pointer-distinct, structurally equal cyclic values — `{ a = r; }`,`{ a = r'; }` with `r` and `r'`
