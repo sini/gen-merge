@@ -9580,7 +9580,8 @@ let
             # the stock surface's open set: no guard collected, so the body collects and runs the module
             # syntax checks the guard would have (its declarationGuard is `{ }`, so it holds no closure)
             if (knot.stock or false) && !(declarationGuard ? flat) then
-              (f: builtins.seq (all (e: isAttrs (moduleSyntaxChecked e)) f) f) (
+              # `!= null` reads the checked entry in place, where `isAttrs` would take it as an argument thunk
+              (f: builtins.seq (all (e: moduleSyntaxChecked e != null) f) f) (
                 if class == null then
                   moduleClosure specialArgs callM root modList
                 else
