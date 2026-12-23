@@ -9421,15 +9421,20 @@ let
               || !(isAttrs m) && isPathString m
             then
               let
-                # the normalized module function: a file's value, else the module as it stands. In this arm a value
-                # that is neither a function nor an attribute set names a file.
-                f = if isFunction m || isAttrs m then m else import m;
+                # The module function is read in place at each use, with no binding for it: a file's value (`import`
+                # is cached), else the module itself. In this arm a value that is neither a function nor an attribute
+                # set names a file.
                 formals =
-                  if f ? __functor then f.__functionArgs or (functionArgs (f.__functor f)) else functionArgs f;
+                  if isFunction m then
+                    functionArgs m
+                  else if isAttrs m then
+                    m.__functionArgs or (functionArgs (m.__functor m))
+                  else
+                    functionArgs (import m);
               in
               # a file whose value is not a lambda (a record, a functor record, a further path) is `callM`'s as it stands
-              if !(isFunction f || isAttrs m) then
-                callM f
+              if !(isFunction m || isAttrs m) && !(isFunction (import m)) then
+                callM (import m)
               else
                 (
                   # nixpkgs' `applyModuleArgs` frame, on the stock surface only, for a lambda loaded from a file: each
@@ -9440,7 +9445,7 @@ let
                     let
                       configHint = "if you get an infinite recursion here, you probably reference `config` in `imports`. If you are trying to achieve a conditional import behavior dependent on `config`, consider importing unconditionally, and using `mkEnableOption` and `mkIf` to control its effect.";
                     in
-                    f (
+                    (import m) (
                       args
                       // mapAttrs (
                         name: v:
@@ -9458,8 +9463,10 @@ let
                         )
                       ) (builtins.intersectAttrs formals args)
                     )
+                  else if isFunction m || isAttrs m then
+                    m
                   else
-                    f
+                    import m
                 )
                   (
                     # Every formal in `baseArgs` (`{ options, ... }`): the served set `// baseArgs` IS
@@ -9471,7 +9478,7 @@ let
                     # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
                     if
                       (
-                        if f ? __functor then
+                        if isAttrs m then
                           all (name: baseArgs ? ${name}) (attrNames formals)
                         else
                           formals == builtins.intersectAttrs baseArgs formals
