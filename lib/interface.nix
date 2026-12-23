@@ -922,13 +922,21 @@ let
         else
           v
       )
-    else if adHocChecked t then
-      adHocFold t
-    else if isV2 t && (t.getSubModules or null) == null then
-      v2Fold t
-    # a foreign `check` beside a stated `admits` judges each definition with it, as the import's domain conjoins them
-    # (`importedAdmits`). `modules.nix` `ownFold` restates the arm for a record stating neither `admits` nor a gen field
-    else if checksDefs t then
+    else if isV2 t then
+      (
+        if !(t.check.isV2MergeCoherent or false) && (t.getSubModules or null) == null then
+          adHocFold t
+        else if (t.getSubModules or null) == null then
+          v2Fold t
+        else
+          importedFoldRest t
+      )
+    else
+      importedFoldRest t;
+  # the checked or raw arm of `importedFold`, below its v2 arms
+  importedFoldRest =
+    t:
+    if checksDefs t then
       (if t ? admits then checkedFold (t // { check = v: t.check v && t.admits v; }) else checkedFold t) (
         importedRawFold t
       )
