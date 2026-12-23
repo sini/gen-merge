@@ -224,6 +224,8 @@ let
       ;
     constructors = strategies;
   };
+  # the declared-option homing door, applied once per library instance: each option then pays three frames, not four
+  homedRootEval = interface.homedRootAt "evalModuleTree";
 
   reverse =
     xs:
@@ -7080,7 +7082,7 @@ let
                 then
                   g.type
                 else
-                  interface.homedRootAt "evalModuleTree" g.loc g g.type
+                  homedRootEval g.loc g g.type
               )
               [ ]
               g.loc
@@ -7493,11 +7495,11 @@ let
                 # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
                 # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
                 if optDecl ? overridden then
-                  interface.homedRootAt "evalModuleTree" loc (mode // { inherit (optDecl) overridden; }) (
+                  homedRootEval loc (mode // { inherit (optDecl) overridden; }) (
                     optDecl.type or null
                   )
                 else
-                  interface.homedRootAt "evalModuleTree" loc mode (optDecl.type or null)
+                  homedRootEval loc mode (optDecl.type or null)
               )
           ) withDefault;
     in
