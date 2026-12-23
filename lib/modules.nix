@@ -3694,15 +3694,17 @@ let
           level
           ++ moduleLevels class callM seen (
             concatMap (
-              { content, ... }@e:
+              # the entry taken whole, its `content` selected in place: one slot per entry, where the destructured
+              # form binds two
+              e:
               # an entry stating neither `imports` nor `require` imports nothing (`importsOf` is `[ ]`), so no walk is
               # built for it and nothing is bound per entry (nixpkgs 6d6a008, d55f650)
-              if !(content ? imports || content ? require) then
+              if !(e.content ? imports || e.content ? require) then
                 [ ]
               else if e ? dis then
-                removal.walk.keptEntries e.dis callM e (importsOf content)
+                removal.walk.keptEntries e.dis callM e (importsOf e.content)
               else
-                moduleEntries callM e (importsOf content)
+                moduleEntries callM e (importsOf e.content)
             ) level
           )
         else
