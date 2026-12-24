@@ -44,6 +44,7 @@ let
     calledNestingRefusal
     mergeDefs
     mergeDefsThreaded
+    mergeDefsResolved
     slotsDiffer
     isDefinedBy
     showOption
@@ -982,8 +983,11 @@ let
   # arguments in their own call, never through an adapter over the split record: a function whose
   # body is only the next call holds one more evaluator call frame at every level of a nested chain.
   # This is `homedFoldElement` in that form; `foldElement`'s is `mergeDefs`, and `threadElement`'s is
-  # `mergeDefsThreaded ev`, since a step-free element's position is its container's.
+  # `mergeDefsThreaded ev`, since a step-free element's position is its container's. `nullOr` and `either`
+  # take its resolved twin, `homedFoldResolved`, below.
   homedFold = loc: type: mergeDefs loc (interface.homedAt "evalModuleTree" loc type);
+  # `homedFold` over definitions its container's position has already resolved (`mergeDefsResolved`).
+  homedFoldResolved = loc: type: mergeDefsResolved loc (interface.homedAt "evalModuleTree" loc type);
   # The same element through the engine's THREADED twin: the evaluation's
   # accessor `ev` goes with it, its position extended by the element's `step`, so the tree a nesting
   # element reads is the one at that position. It is the called fold's call with `ev` added.
@@ -2375,7 +2379,7 @@ let
   # nullOr — a MERGE-aware nullable (NOT gen-types' verify-only `checkedOption`, which would drop
   # a wrapped merge-type's behaviour, e.g. a ref field's coercion). Every definition null serves
   # null; none null merges through the element type (leaf verify or ref/submodule merge, via
-  # mergeDefs); null beside a value is refused by name, as nixpkgs' `nullOr` refuses it.
+  # mergeDefsResolved, with no second property pass); null beside a value is refused by name, as nixpkgs' `nullOr` refuses it.
   nullOr =
     let
       emptyNull = {
@@ -2414,7 +2418,11 @@ let
               # `loc`, not `e.loc`: the position adds no step, so the two are one value, and a select per link would
               # chain k selections under the leaf's refusal, each a max-call-depth frame on Determinate.
               foldE loc e.type e.defs;
-          called = foldWith (if interface.owesThroughForeign element then homedFold else mergeDefs);
+          # The element folds the definitions as the option's passes resolved them, with no second property pass
+          # (`mergeDefsResolved`): nixpkgs' `elemType.merge loc defs`. The threaded fold keeps its own.
+          called = foldWith (
+            if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved
+          );
         in
         defineType (
           identified "nullOr" [ element ] head [ ] {
@@ -2604,8 +2612,13 @@ let
               else
                 "`${nameOf b}' refuses them whole: ${judged}"
             }";
+          # The chosen member folds the definitions as the option's passes resolved them (`mergeDefsResolved`), as
+          # nixpkgs' `either` calls the member's `merge` on them.
           called = foldWith (
-            if interface.owesThroughForeign a || interface.owesThroughForeign b then homedFold else mergeDefs
+            if interface.owesThroughForeign a || interface.owesThroughForeign b then
+              homedFoldResolved
+            else
+              mergeDefsResolved
           );
         in
         defineType (
