@@ -2455,6 +2455,13 @@ own merged value), `isDefined`, `definitions`, `definitionsWithLocations`, `file
 `declarationPositions` and `options` (`[ ]`, nixpkgs' value), each equal to nixpkgs', on `.options`, on
 `getSubOptions` and on a module's own `options` argument alike (`ci/tests/option-record-keys.nix`); they
 project gen's fold, which puts a declared default first among the definitions, as nixpkgs' does.
+A declaration may ask for one key of gen's own, a declared difference from nixpkgs' record: one that
+states `modIndex = true` is served `definitionModules`, aligned with `definitionsWithLocations`, holding
+each served definition's declaring-module ordinal (`null` for a default). The ordinals rise in the order
+the definitions are served, so a reader can order the definitions of one tree by the module that declared
+them; `definitionsWithLocations` itself keeps nixpkgs' `{ file; value; }`. A declaration that does not ask
+is served nixpkgs' names exactly, and its merge pays nothing for the key (`ci/tests/definition-modules.nix`,
+and `definition-modules-cost` in `ci/tests-process.nix`).
 `valueMeta`, nixpkgs' v2-merge metadata, is nixpkgs' own where the type is foreign and gen folds it by
 that type's own merge (a v2 merge's `valueMeta` with `_internal.type`, `{ }` for a merge stating no `v2`),
 and refused by name, never absent, at every other type: a gen type, or a foreign one holding a gen type.

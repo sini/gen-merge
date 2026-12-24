@@ -111,7 +111,7 @@
           cellBlocks="contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort stock-frame"
+            graph-cost definition-modules-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort stock-frame"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -980,6 +980,35 @@
             per=$(((thunks - t100) / 300))
             [ "$per" -le "$max" ] || die "$cell-400" "a module graph read costs $per thunks per module, over its bound $max"
             echo "$cell: $per thunks per module (bound $max)"
+          done
+          endblk; fi
+
+          if sel definition-modules-cost; then blk definition-modules-cost 4
+          # ADR-0032, den-hoag-0f82s T12: an option merge whose declaration does not state `modIndex` pays nothing
+          # for `definitionModules`, as thunks and bytes (values, environments, sets and lists) per option between
+          # n = 100 and 400, every value and every served record's `definitionsWithLocations` read. The bounds are
+          # gen-merge 82428d47's figures, before the field existed, so serving it on every merge (one thunk per
+          # option, the always-on construction) reds the plain arm. An asking declaration's figure is printed.
+          case $evaluatorFamily in
+            Lix) plainBytes=6216 ;;
+            *) plainBytes=9080 ;;
+          esac
+          for arm in plain asks; do
+            want=200
+            [ "$arm" = plain ] || want=300
+            statsOf "definition-modules-cost-$arm-100"
+            [ "$val" = "$want" ] || die "definition-modules-cost-$arm-100" "expected value $want, got '$val'"
+            t100=$thunks b100=$bytes
+            statsOf "definition-modules-cost-$arm-400"
+            [ "$val" = "$((want * 4))" ] || die "definition-modules-cost-$arm-400" "expected value $((want * 4)), got '$val'"
+            perT=$(((thunks - t100) / 300)) perB=$(((bytes - b100) / 300))
+            if [ "$arm" = plain ]; then
+              [ "$perT" -le 136 ] || die "definition-modules-cost-plain-400" "an option merge that does not ask for definitionModules costs $perT thunks per option, over its bound 136 ($evaluatorFamily)"
+              [ "$perB" -le "$plainBytes" ] || die "definition-modules-cost-plain-400" "an option merge that does not ask for definitionModules allocates $perB bytes per option, over its bound $plainBytes ($evaluatorFamily)"
+              echo "definition-modules-cost plain: $perT thunks, $perB bytes per option (bounds 136, $plainBytes, $evaluatorFamily)"
+            else
+              echo "definition-modules-cost asks: $perT thunks, $perB bytes per option ($evaluatorFamily)"
+            fi
           done
           endblk; fi
 

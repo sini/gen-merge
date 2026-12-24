@@ -502,6 +502,9 @@ let
           # stating no type has nixpkgs' `fixupOptionType` default, whose merge states no `v2`, so `{ }`
           valueMeta = if v ? type then interface.foreignValueMeta true ty lk dwl else { };
         }
+        # A declaration stating `modIndex` is served its definitions' ordinals, which its merge's record
+        # carries under that key (`mergeDefsRichWith`).
+        // (if v ? modIndex then prov.${k}.modIndex else { })
       else
         serveOptions sitesAt (rel ++ [ k ]) lk prov.${k} defs.${k} cfg.${k} v
     ) tree;
@@ -5439,30 +5442,52 @@ let
             )
         else
           throw (declaredTypeRefusal loc type);
+      # A declaration stating `modIndex` (`mergeOptionWith` hands it on in `mode`) asks for each definition's
+      # declaring-module ordinal: its record carries the served field under that key, one lazy re-run of the
+      # discharge, override and order passes over the definitions tagged with their ordinals
+      # (`./definition-modules.nix`, a file only such a declaration loads), so its value path pays nothing for
+      # it and every other merge pays the presence test and nothing else.
       prov =
-        if soleCore then
-          {
-            defs = [
-              {
-                file = (head rawDefs).file;
-                priority = defaultPriority;
-              }
-            ];
-            winners = [ { file = (head rawDefs).file; } ];
-            priority = defaultPriority;
-            defaulted = false;
-          }
-        else
-          {
-            defs = map (d: { inherit (d) file priority; }) discharged;
-            # `sorted`, not `winners`: this field means THE MERGE'S ACTUAL INPUTS, and after the
-            # order pass those are the sorted ones. Identical list on every marker-free loc.
-            winners = map (w: { inherit (w) file; }) sorted;
-            priority = (filterOverridesRich discharged).highestPrio;
-            # The `<default>` sentinel is engine-synthesized (never a real `_file`), so it is a safe
-            # marker for "the option default supplied the value".
-            defaulted = winners != [ ] && all (w: w.file == "<default>") winners;
-          };
+        (
+          if soleCore then
+            {
+              defs = [
+                {
+                  file = (head rawDefs).file;
+                  priority = defaultPriority;
+                }
+              ];
+              winners = [ { file = (head rawDefs).file; } ];
+              priority = defaultPriority;
+              defaulted = false;
+            }
+          else
+            {
+              defs = map (d: { inherit (d) file priority; }) discharged;
+              # `sorted`, not `winners`: this field means THE MERGE'S ACTUAL INPUTS, and after the
+              # order pass those are the sorted ones. Identical list on every marker-free loc.
+              winners = map (w: { inherit (w) file; }) sorted;
+              priority = (filterOverridesRich discharged).highestPrio;
+              # The `<default>` sentinel is engine-synthesized (never a real `_file`), so it is a safe
+              # marker for "the option default supplied the value".
+              defaulted = winners != [ ] && all (w: w.file == "<default>") winners;
+            }
+        )
+        // (
+          if mode ? modIndex then
+            {
+              modIndex = import ./definition-modules.nix {
+                inherit
+                  dischargeIn
+                  filterOverrides
+                  sortProperties
+                  isCoreValue
+                  ;
+              } mode rawDefs;
+            }
+          else
+            { }
+        );
       # The undeclared-report channel (ADR-0025 item 1) — `[ ]` for every ordinary type, the same
       # default posture `coreShortCircuit ? false`/`warmFrom ? null` already take on this file: a
       # type only produces one by carrying `mergeDefs.reported` (today, only `moduleTree`'s nesting
@@ -7480,7 +7505,22 @@ let
               winners = [ ];
               priority = null;
               defaulted = false;
-            };
+            }
+            // (
+              if optDecl ? modIndex then
+                {
+                  modIndex = import ./definition-modules.nix {
+                    inherit
+                      dischargeIn
+                      filterOverrides
+                      sortProperties
+                      isCoreValue
+                      ;
+                  } mode [ ];
+                }
+              else
+                { }
+            );
           }
         else
           # An ABSENT `type` is the untyped option; a `type` STATED as `null` is a value in type
@@ -7501,79 +7541,89 @@ let
           # threaded arm, where `threadedAs` binds that sibling and keeps the `verify` the rich fold applies
           # to the merged value. For a record with no sibling the threaded arm would
           # return it unchanged, so the short cut answers exactly what that arm would.
-          mergeDefsRichWith mode loc (
-            if optDecl ? type && optDecl.type == null then
-              throw (declaredTypeRefusal loc null)
-            else if (optDecl.type or null) ? verify && !(optDecl.type ? mergeDefs.threaded) then
-              optDecl.type
-            # a crossed module set, or a container carrying one, is mounted (`interface.crossedRoot`)
-            else if
-              (optDecl.type or null) ? carries
-              && !(
-                # presence first, so a gen root that crossed nothing pays no call
-                optDecl.type ? substructure.mount
-                ||
-                  (
-                    optDecl.type ? carries.element.substructure.mount
-                    || optDecl.type ? carries.element.carries.element.substructure.mount
-                    || optDecl.type ? carries.element.carries.element.carries.element
-                    || optDecl.type ? carries.element && !(optDecl.type ? carries.element.substructure)
-                    ||
-                      optDecl.type ? carries.element.carries.element
-                      && !(optDecl.type ? carries.element.carries.element.substructure)
-                  )
-                  && interface.reachesModuleSet optDecl.type
-              )
-            then
-              # a container whose element chain ends at a leaf cannot nest, which its record says by presence
-              if optDecl.type ? carries.element && interface.chainEndsAtLeaf optDecl.type then
+          # A declaration stating `modIndex` merges under a `mode` that carries it (`mergeDefsRichWith`); the
+          # branch is in function position, so every other option passes `mode` itself and allocates nothing.
+          (
+            if optDecl ? modIndex then
+              mergeDefsRichWith (mode // { modIndex = true; })
+            else
+              mergeDefsRichWith mode
+          )
+            loc
+            (
+              if optDecl ? type && optDecl.type == null then
+                throw (declaredTypeRefusal loc null)
+              else if (optDecl.type or null) ? verify && !(optDecl.type ? mergeDefs.threaded) then
+                optDecl.type
+              # a crossed module set, or a container carrying one, is mounted (`interface.crossedRoot`)
+              else if
+                (optDecl.type or null) ? carries
+                && !(
+                  # presence first, so a gen root that crossed nothing pays no call
+                  optDecl.type ? substructure.mount
+                  ||
+                    (
+                      optDecl.type ? carries.element.substructure.mount
+                      || optDecl.type ? carries.element.carries.element.substructure.mount
+                      || optDecl.type ? carries.element.carries.element.carries.element
+                      || optDecl.type ? carries.element && !(optDecl.type ? carries.element.substructure)
+                      ||
+                        optDecl.type ? carries.element.carries.element
+                        && !(optDecl.type ? carries.element.carries.element.substructure)
+                    )
+                    && interface.reachesModuleSet optDecl.type
+                )
+              then
+                # a container whose element chain ends at a leaf cannot nest, which its record says by presence
+                if optDecl.type ? carries.element && interface.chainEndsAtLeaf optDecl.type then
+                  optDecl.type
+                else
+                  threadedIn mode loc optDecl.type
+              else if optDecl ? type && interface.homedLeaf optDecl.type then
                 optDecl.type
               else
-                threadedIn mode loc optDecl.type
-            else if optDecl ? type && interface.homedLeaf optDecl.type then
-              optDecl.type
-            else
-              threadedIn mode loc (
-                # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
-                # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
-                if optDecl ? overridden then
-                  (
-                    if mode.stock or false then
-                      (
-                        if stockDoor != null then
-                          interface.homedRootAt stockDoor
-                        else
-                          interface.homedRootAt {
-                            __toString = _: "evalModuleTree";
-                            stock = true;
-                          }
-                      )
-                    else
-                      homedRootEval
-                  )
-                    loc
-                    (mode // { inherit (optDecl) overridden; })
-                    (optDecl.type or null)
-                else
-                  (
-                    if mode.stock or false then
-                      (
-                        if stockDoor != null then
-                          interface.homedRootAt stockDoor
-                        else
-                          interface.homedRootAt {
-                            __toString = _: "evalModuleTree";
-                            stock = true;
-                          }
-                      )
-                    else
-                      homedRootEval
-                  )
-                    loc
-                    mode
-                    (optDecl.type or null)
-              )
-          ) withDefault;
+                threadedIn mode loc (
+                  # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
+                  # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
+                  if optDecl ? overridden then
+                    (
+                      if mode.stock or false then
+                        (
+                          if stockDoor != null then
+                            interface.homedRootAt stockDoor
+                          else
+                            interface.homedRootAt {
+                              __toString = _: "evalModuleTree";
+                              stock = true;
+                            }
+                        )
+                      else
+                        homedRootEval
+                    )
+                      loc
+                      (mode // { inherit (optDecl) overridden; })
+                      (optDecl.type or null)
+                  else
+                    (
+                      if mode.stock or false then
+                        (
+                          if stockDoor != null then
+                            interface.homedRootAt stockDoor
+                          else
+                            interface.homedRootAt {
+                              __toString = _: "evalModuleTree";
+                              stock = true;
+                            }
+                        )
+                      else
+                        homedRootEval
+                    )
+                      loc
+                      mode
+                      (optDecl.type or null)
+                )
+            )
+            withDefault;
     in
     # `apply` and `readOnly` read in place, here and in the wrapping arm, never bound: a binding is a thunk on every
     # declared leaf

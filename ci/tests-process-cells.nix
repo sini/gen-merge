@@ -558,6 +558,34 @@ let
       vs = map (k: cfg.${k}) names;
     in
     builtins.deepSeq vs (builtins.foldl' (s: v: s + leaf v) 0 vs);
+  # n declared options, each defined by one module, every value and every served record's
+  # `definitionsWithLocations` read (den-hoag-0f82s, T12). `asks` declares each with `modIndex` and reads its
+  # `definitionModules` too. The runner reads thunks and bytes per option between n = 100 and 400.
+  definitionModulesCost =
+    asks: n:
+    let
+      names = builtins.genList (i: "o${toString i}") n;
+      decl.options = builtins.listToAttrs (
+        map (k: {
+          name = k;
+          value = m.mkOption (
+            {
+              type = m.types.listOf m.types.str;
+              default = [ ];
+            }
+            // (if asks then { modIndex = true; } else { })
+          );
+        }) names
+      );
+      ev = m.evalModuleTree { } ([ decl ] ++ map (k: { ${k} = [ k ]; }) names);
+    in
+    builtins.foldl' (
+      acc: k:
+      acc
+      + builtins.length ev.config.${k}
+      + builtins.length ev.options.${k}.definitionsWithLocations
+      + (if asks then builtins.length ev.options.${k}.definitionModules else 0)
+    ) 0 names;
   graphCost =
     removal: n:
     let
@@ -1343,6 +1371,12 @@ let
     # A module graph read over n anonymous modules, every node's `disabled` forced,
     # read by the runner as thunks per module: with no removal the key set is bound once per read, so
     # a node costs what it did before removal existed; with one, the marking is one walk.
+    # n option merges, read by the runner as thunks and bytes per option: a declaration that does not state
+    # `modIndex` pays what it paid before the field existed (den-hoag-0f82s, T12).
+    definition-modules-cost-plain-100 = definitionModulesCost false 100;
+    definition-modules-cost-plain-400 = definitionModulesCost false 400;
+    definition-modules-cost-asks-100 = definitionModulesCost true 100;
+    definition-modules-cost-asks-400 = definitionModulesCost true 400;
     graph-cost-100 = graphCost false 100;
     graph-cost-400 = graphCost false 400;
     graph-cost-removal-100 = graphCost true 100;

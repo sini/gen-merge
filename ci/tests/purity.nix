@@ -184,6 +184,7 @@ in
       "lib/carries-text.nix"
       "lib/contribution-relation.nix"
       "lib/default.nix"
+      "lib/definition-modules.nix"
       "lib/instance.nix"
       "lib/interface.nix"
       "lib/linkset.nix"
