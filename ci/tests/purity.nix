@@ -182,6 +182,7 @@ in
     expr = map (s: s.name) sources;
     expected = [
       "lib/carries-text.nix"
+      "lib/contribution-relation.nix"
       "lib/default.nix"
       "lib/instance.nix"
       "lib/interface.nix"

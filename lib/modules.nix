@@ -4671,13 +4671,7 @@ let
       # dependency lists the entries that CONTRIBUTE a decl/def there (`footprint`, above), so
       # gen-graph's reverse index/`dependentsOf` walked from a dirty/edited entry lands exactly on
       # the locations it can perturb — the same set `footprintPaths` used to name directly.
-      entryNodes = prelude.imap0 (i: e: {
-        id = "entry:${toString i}";
-        locs = prelude.unique (map (r: builtins.toJSON r.path) e.footprint);
-      }) allF;
-      depMap = foldl' (
-        acc: en: foldl' (acc2: loc: acc2 // { ${loc} = (acc2.${loc} or [ ]) ++ [ en.id ]; }) acc en.locs
-      ) { } entryNodes;
+      inherit (import ./contribution-relation.nix prelude allF) entryNodes depMap;
       # `nodes` carries BOTH id families, but this justification binds only the LOCATION family:
       # gen-graph's `_reverseIndex` iterates `nodes` as the "from" side of `edges`, so a location
       # absent from `nodes` never contributes a reverse edge and its dirtiness would go unindexed.
@@ -4686,7 +4680,7 @@ let
       # ids reds 17/22 warm cells. `dependencies` answers both families from the ONE map — an entry
       # id is never a `depMap` key, so `or [ ]` correctly answers `[]` for it too.
       accessor = {
-        nodes = (map (e: e.id) entryNodes) ++ (attrNames depMap);
+        nodes = seeds ++ (attrNames depMap);
         dependencies = nid: depMap.${nid} or [ ];
       };
       seeds = map (e: e.id) entryNodes;

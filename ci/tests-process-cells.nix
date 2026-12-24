@@ -1100,7 +1100,41 @@ let
       ];
     in
     builtins.deepSeq r.config r.config;
+  contribution =
+    hot: n:
+    let
+      footprints = builtins.genList (
+        i:
+        let
+          a.path = [
+            "x"
+            (if hot then "all" else toString i)
+          ];
+          b.path = [ "x.y" ];
+        in
+        {
+          footprint = [
+            a
+            b
+            a
+          ];
+          value = throw "forced a module value";
+        }
+      ) n;
+      inherit (import "${libSrc}/contribution-relation.nix" prelude footprints) entryNodes depMap;
+    in
+    builtins.hashString "sha256" (
+      builtins.toJSON {
+        nodes = map (e: e.id) entryNodes ++ builtins.attrNames depMap;
+        dependencies = depMap;
+      }
+    );
   cells = {
+    contribution-empty = contribution false 0;
+    contribution-mixed-1024 = contribution false 1024;
+    contribution-mixed-2048 = contribution false 2048;
+    contribution-hot-1024 = contribution true 1024;
+    contribution-hot-2048 = contribution true 2048;
     # The engine's own option names are read without evaluating a submodule (0),
     # where the same names read off a freeform submodule's `getSubOptions` evaluate it (the control).
     engine-option-names = builtins.deepSeq spied.engineOptionNames spied.engineOptionNames;

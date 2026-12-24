@@ -108,7 +108,7 @@
           # or a cell group (named below, each with its own controls). Unset, every block runs and the plane is
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
-          cellBlocks="outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
+          cellBlocks="contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort stock-frame"
@@ -280,6 +280,37 @@
             read -r calls thunks bytes <<< "$stats" || true
             [ -n "$bytes" ] || die "$1" "the evaluator's statistics in $TMPDIR/stats carry no calls, thunks and bytes: cannot measure"
           }
+
+          if sel contribution-growth; then blk contribution-growth 5
+          # Subtract the same evaluator and fixture at zero entries. The four digests pin the
+          # original ordered relation, including duplicate paths inside each footprint.
+          relationCost() {
+            thunksOf "$1"
+            bytes=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["gc"]["totalBytes"])' "$TMPDIR/stats")
+            [ "$bytes" -gt 0 ] && [ "$thunks" -gt 0 ] || die "$1" "missing allocation counters"
+            if [ "$#" -eq 2 ]; then
+              [ "$val" = "\"$2\"" ] || die "$1" "ordered contribution relation changed: $val"
+            fi
+          }
+          relationCost contribution-empty
+          baseB=$bytes baseT=$thunks
+          for shape in mixed hot; do
+            if [ "$shape" = mixed ]; then
+              small=cb472054f7c61313144022e66a7f834299c7d4efd8c1d9081e72c92d8262dab0
+              large=1492b4c92abcf40c59baf484eedd282e359d020c0068c793b8800cce0237d6c5
+            else
+              small=62c3b8ce250e59f4ebd2ce23846133563ffb5c8ca867090425538c792387cca2
+              large=c6acc2ee572781b5bdddfb497bce2cd79cfd1b27fc40c5f6437c8e9d91c6b39a
+            fi
+            relationCost "contribution-$shape-1024" "$small"
+            b1=$((bytes-baseB)) t1=$((thunks-baseT))
+            relationCost "contribution-$shape-2048" "$large"
+            b2=$((bytes-baseB)) t2=$((thunks-baseT))
+            echo "contribution-$shape net gc.totalBytes $b1 -> $b2, thunks $t1 -> $t2"
+            (( b1 > 0 && b2 > 0 && 4*b2 <= 9*b1 )) || die "$shape" "contribution bytes grew beyond 2.25x"
+            (( t1 > 0 && t2 > 0 && 10*t2 <= 21*t1 )) || die "$shape" "contribution thunks grew beyond 2.1x"
+          done
+          endblk; fi
 
           if sel outer-options-read; then blk outer-options-read 3
           # The outer fixpoint reading the evaluation's own `options` from a
@@ -1102,12 +1133,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "208" ] || die runner "expected 208 evaluations, ran $ran"
-            echo "tests-process: 208 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "213" ] || die runner "expected 213 evaluations, ran $ran"
+            echo "tests-process: 213 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 208 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 213 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
