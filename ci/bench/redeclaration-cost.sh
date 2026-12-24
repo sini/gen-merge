@@ -17,10 +17,13 @@
 # `one-evaluator` stratification cell in `./ci#tests` is its pair.
 #
 # A second row reads BYTES, which a thunk count cannot see: the published `overridden` list
-# (`sameOv`) and the `provenance` of undeclared keys (`provSame`, `provDist`), forced. Each reads
-# `log2(bytes(BIG) / bytes(SMALL))` against XBOUND = 1.1; a `++` per step or a `//` accumulator
-# reads 1.4 to 1.6 there. Determinate's bytes move in ~256 KiB quanta, so read its exponent, never
-# its absolute bytes. Exit status is read UNPIPED.
+# (`sameOv`) and the `provenance` of undeclared keys (`provSame`, `provDist`), forced. Bytes are B,
+# the five-field attributed bytes of `../stats-bytes.bash`, the reader the process plane's runner
+# sources too (den-hoag-trbso); gc.totalBytes is printed as context. Each arm's two readings are
+# pinned exactly and two-sided per evaluator family (above the pin a regression, below it a fall
+# that forces a re-pin), and `log2(B(BIG) / B(SMALL)) <= XBOUND = 1.1` is checked exactly, as
+# `B(BIG)^10 <= 2^11 * B(SMALL)^10` in Python integers; the two-decimal exponent is printed, never
+# compared. A `++` per step in `overridden` reads far above it. Exit status is read UNPIPED.
 set -u
 cd "$(dirname "$0")/../.." || exit 99
 # The counted evaluations are serial (gen-harness `lib.serialEval`, which the ci devshell exports): a thunk
@@ -33,13 +36,18 @@ cd "$(dirname "$0")/../.." || exit 99
 source "$GEN_SERIAL_EVAL"
 serialEvalOptions "$(command -v nix-instantiate)" || exit 2
 echo "redeclaration-cost: serial options: ${SERIAL_EVAL[*]:-(none)}"
+# shellcheck source=../stats-bytes.bash
+source ./ci/stats-bytes.bash
+FAM=$(statsFamily "$(nix-instantiate --version | sed -n 1p)")
+echo "redeclaration-cost: evaluator family $FAM"
 
 STATS_DIR=$(mktemp -d)
 trap 'rm -rf "$STATS_DIR"' EXIT
 BOUND=2
 XBOUND=1.1
 
-# stat <arm> <n> <field>: the field of NIX_SHOW_STATS, or -1 when the arm failed to evaluate
+# stat <arm> <n> <field>: the field of NIX_SHOW_STATS (`bytes`: B, through the shared reader; `total`:
+# gc.totalBytes, context only), -1 when the arm failed to evaluate, -2 when its statistics could not be read
 stat() {
   local sp="$STATS_DIR/$1-$2.json"
   if [ ! -s "$sp" ]; then
@@ -53,7 +61,19 @@ stat() {
       return
     }
   fi
-  python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print(s['gc']['totalBytes'] if sys.argv[2]=='bytes' else s[sys.argv[2]])" "$sp" "$3"
+  case "$3" in
+    bytes)
+      if statsBytes "$sp" "$FAM"; then echo "$statsB"; else
+        echo "redeclaration-cost: $1 n=$2: $statsErr" >&2
+        echo "-2"
+      fi
+      ;;
+    total)
+      statsBytes "$sp" "$FAM" >/dev/null 2>&1 || true
+      echo "${statsTotal:-absent}"
+      ;;
+    *) python3 -c "import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])" "$sp" "$3" ;;
+  esac
 }
 
 SMALL=1600
@@ -90,9 +110,18 @@ if [ "$fail" -eq 0 ]; then
   [ "$lm" -gt 0 ] || note "INVALID: the leafN arm has no per-module cost, so it collected nothing"
 fi
 
+# The byte pins, B at n = SMALL and n = BIG per arm, per family: Nix, Lix, Determinate.
+pinsOf() {
+  case "$1" in
+    sameOv) echo "6877106 4355051 6971184 13577906 8604651 13671984" ;;
+    provSame) echo "3493785 1992978 3586488 6821785 3887378 6914488" ;;
+    provDist) echo "5125251 2882524 5262264 10086851 5668124 10267064" ;;
+  esac
+}
+
 echo
-echo "== gc.totalBytes growth exponent, log2(bytes(n=$BIG) / bytes(n=$SMALL)), bound $XBOUND =="
-over=""
+echo "== B growth exponent, log2(B(n=$BIG) / B(n=$SMALL)), bound $XBOUND; B pinned per family ($FAM) =="
+over="" pinRise="" pinFall=""
 for arm in sameOv provSame provDist; do
   bs=$(stat "$arm" "$SMALL" bytes)
   bb=$(stat "$arm" "$BIG" bytes)
@@ -100,20 +129,41 @@ for arm in sameOv provSame provDist; do
     note "INVALID: $arm failed to evaluate under stats collection"
     continue
   fi
+  if [ "$bs" = "-2" ] || [ "$bb" = "-2" ]; then
+    note "INVALID: $arm's statistics could not be measured (above)"
+    continue
+  fi
   x=$(python3 -c "import math,sys; print('%.2f' % math.log2(int(sys.argv[2]) / int(sys.argv[1])))" "$bs" "$bb")
-  printf '  %-8s n=%-4s %12s   n=%-4s %12s   exponent %s\n' "$arm" "$SMALL" "$bs" "$BIG" "$bb" "$x"
-  python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) <= float(sys.argv[2]) else 1)" "$x" "$XBOUND" ||
+  printf '  %-8s n=%-4s %12s   n=%-4s %12s   exponent %s   (totalBytes %s / %s)\n' "$arm" "$SMALL" "$bs" "$BIG" "$bb" "$x" \
+    "$(stat "$arm" "$SMALL" total)" "$(stat "$arm" "$BIG" total)"
+  python3 -c "import sys; s, b = int(sys.argv[1]), int(sys.argv[2]); sys.exit(0 if b ** 10 <= 2 ** 11 * s ** 10 else 1)" "$bs" "$bb" ||
     over="$over $arm=$x"
+  read -r sn sl sd bn bl bd <<< "$(pinsOf "$arm")"
+  for side in small big; do
+    if [ "$side" = small ]; then r=$bs pn=$sn pl=$sl pd=$sd sz=$SMALL; else r=$bb pn=$bn pl=$bl pd=$bd sz=$BIG; fi
+    if ! statsPin "$arm B at n=$sz" "$r" "$pn" "$pl" "$pd" "$FAM"; then
+      echo "  $statsErr"
+      case "$statsErr" in
+        *" rose to "*) pinRise="$pinRise $arm@$sz" ;;
+        *) pinFall="$pinFall $arm@$sz" ;;
+      esac
+    fi
+  done
 done
 
 echo
 if [ "$fail" -ne 0 ]; then
   echo "INVALID ($fail readings did not hold)"
   exit 1
-elif [ "$d" -gt "$BOUND" ] || [ -n "$over" ]; then
+elif [ "$d" -gt "$BOUND" ] || [ -n "$over" ] || [ -n "$pinRise" ]; then
   [ "$d" -gt "$BOUND" ] && echo "OVER BOUND: a redeclaration costs $d thunks per declaring module, bound $BOUND"
   [ -n "$over" ] && echo "OVER BOUND: bytes grow super-linearly:$over (bound $XBOUND)"
+  [ -n "$pinRise" ] && echo "OVER PIN: B rose above its pin at:$pinRise"
+  [ -n "$pinFall" ] && echo "UNDER PIN: B fell below its pin at:$pinFall; re-pin"
   exit 6
+elif [ -n "$pinFall" ]; then
+  echo "UNDER PIN: B fell below its pin at:$pinFall; re-pin"
+  exit 7
 else
-  echo "WITHIN BOUND: a redeclaration costs $d thunks per declaring module (bound $BOUND), and every bytes exponent is <= $XBOUND"
+  echo "WITHIN BOUND: a redeclaration costs $d thunks per declaring module (bound $BOUND), every B exponent is <= $XBOUND, and every B reading equals its $FAM pin"
 fi
