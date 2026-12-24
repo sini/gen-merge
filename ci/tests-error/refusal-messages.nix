@@ -55,6 +55,19 @@ let
       }
     ];
   };
+  untyped = {
+    options.p = gm.mkOption { default = [ ]; };
+  };
+  typedList = {
+    options.p = gm.mkOption { type = t.listOf t.int; };
+  };
+  blockedNested = leaves: {
+    expr = realize { modules = leaves ++ [ { options.p.w = gm.mkOption { type = t.int; }; } ]; };
+    expectedError = {
+      type = "ThrownError";
+      msg = "^gen-merge: option `p' is declared both as an option and as an option-group, and its type `listOf' admits no nested option$";
+    };
+  };
   # ── the SECOND call site's fixture: a DECLARED-ONLY misuse on the warm path ─────────────────
   # `footOf`'s `declPaths` reads a module's own raw `options`, not `allOptions`, so the fold's guard
   # never reaches it. `moduleDefFootprint` is DEFINITION-driven, so a key that is declared and never
@@ -153,6 +166,14 @@ in
         msg = "^gen-merge: option `thing' is declared both as an option and as an option-group, and its type `string' admits no nested option$";
       };
     };
+    test-untyped-default-before-list-names-the-list = blockedNested [
+      untyped
+      typedList
+    ];
+    test-untyped-default-after-list-names-the-list = blockedNested [
+      typedList
+      untyped
+    ];
     # LIVE CONTROL, same run: the same skeleton and the same stray key, plus a `freeformType`
     # to absorb it, evaluates — and the declared sibling survives alongside the absorbed key.
     # Without it the two cells above are consistent with a surface that refuses everything. It

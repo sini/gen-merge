@@ -345,10 +345,9 @@ let
   # nixpkgs' converted declaration (`specialArgs = { }`, `class = null`, `shorthand = null`) is
   # neutral in every field its relation joins (`interface.importedGroupRebuild`). The leaves'
   # relation folds it in and `fixupModuleSets` unions its module beside theirs, so the nested tree
-  # declares the group's options. Any other leaf admits no nested option: the two declaration folds
-  # (`lk` the loc) refuse naming the first such leaf's type, nixpkgs' ground ("its type … does not
-  # support nested options"), and `declaringSitesAt` (`lk = null`) reads `null`. `ys` keeps its
-  # order; the folds and `declaringSitesAt` read this one answer.
+  # declares the group's options. Any other leaf blocks nesting. The refusal names the first
+  # blocking leaf that states a type, falling back to the untyped message only when none does.
+  # Both declaration folds keep the order of `ys`. `declaringSitesAt` (`lk = null`) reads `null`.
   nestedGroupDecls =
     lk: ys:
     let
@@ -357,8 +356,12 @@ let
         l:
         !((l.type.name or null) == "submodule" && (interface.importedSubstructure l.type).modules != null)
       ) leaves;
-      l = head blocking;
-      ty = if l ? type then "its type `${interface.nameOf l.type}'" else "it states no type, which";
+      typed = filter (leaf: leaf ? type) blocking;
+      ty =
+        if typed == [ ] then
+          "it states no type, which"
+        else
+          "its type `${interface.nameOf (head typed).type}'";
       rebuild = interface.importedGroupRebuild (prelude.last leaves).type;
     in
     if blocking != [ ] then
