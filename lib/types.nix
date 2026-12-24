@@ -2890,12 +2890,13 @@ let
       # to the fold's, as `mergeDefs`' two spines are (lib/modules.nix), and lawful only because cells gate
       # it: `ci/tests/verify-value.nix` pins `null` exactly where the fold serves, cell by cell.
       #
-      # A record publishing no positions is judged by its head alone, and a FOREIGN one (no gen relation)
-      # is also read through its own fold as deep as its value goes: nixpkgs throws a refusal below its
-      # head (its `headError` is shallow and its v1 `check` per definition), so that throw propagates, as
-      # it does from the fold, and never reads as `null`. A gen leaf with several surviving definitions
-      # reads its fold too, which is where they must agree. A payload the type does not judge (`raw`,
-      # `lazyAttrsOf`'s elements) is never forced, and one the fold forces throws its own error.
+      # A record publishing no positions is judged by its head, then through its own fold where it has one, or
+      # where several surviving definitions must agree; one stating no `check` or `verify` judges nothing of a single
+      # definition, which is not read. A gen one is read to the head of its value; a FOREIGN one
+      # (no gen relation) as deep as its value goes: nixpkgs throws a refusal below its head (its `headError` is
+      # shallow and its v1 `check` per definition). A fold's throw propagates, as it does from an option, and
+      # never reads as `null`. A payload the fold forces throws its own error; the README lists what is left
+      # unread and what is read that an option would not.
       judgeAt =
         let
           # The judgement over the definitions the fold reads. Each binding is reached only on the arm that reads
@@ -2965,6 +2966,10 @@ let
                   foldl' (acc: x: builtins.seq (forcedThrough x) acc) v v
                 else
                   v;
+              # nixpkgs' submodule takes its `name` from the last step of its position, so the value itself is given
+              # one. A refusal is read again at the bare position, which its text names relative to the value.
+              judged =
+                loc: at: if loc == [ ] && (builtins.tryEval (at [ "<value>" ])).success then null else at loc;
               judgeSettled =
                 type: loc: defs:
                 if defs == [ ] then
@@ -2991,9 +2996,10 @@ let
                 else if type ? nests then
                   judgeTree type loc defs
                 else if !(type ? typeMergeRel) then
-                  builtins.seq (forcedThrough (mergeDefs loc type defs)) null
-                else if length defs > 1 then
-                  builtins.seq (mergeDefs loc type defs) null
+                  judged loc (loc: builtins.seq (forcedThrough (mergeDefs loc type defs)) null)
+                # gen's own fold is run at a position it can read, once: its text may be built from that position.
+                else if type ? mergeDefs || length defs > 1 then
+                  builtins.seq (mergeDefs (if loc == [ ] then [ "<value>" ] else loc) type defs) null
                 else
                   null;
             in

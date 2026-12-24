@@ -181,9 +181,10 @@ Its bounds, each pinned there:
 
 ### A whole value judged — `verifyValue`
 
-`verifyValue type value` answers whether `value` is a `type` as gen's fold would serve it, in gen-types'
-`verify` shape: `null` where the fold of the one definition `value` at `type`, read to the type's depth,
-serves it, and otherwise a string naming the failing position, relative to the value, and why. A composite's
+`verifyValue type value` is `null` when an ordinary option of that type, holding only that value, can be read whole
+without a refusal. A part of your value that the type hands back untouched is not read. A value it refuses gets a
+string naming the failing position, relative to the value, and why (gen-types' `verify` shape), or, where the type's
+own fold refuses it, that fold's own throw. A composite's
 `check` cannot be that answer: it is nixpkgs' shallow per-definition predicate (`(attrsOf int).check { b = "x"; }`
 is `true`), and it stays equal to nixpkgs'.
 
@@ -201,18 +202,58 @@ tree, evaluated once, whose declared options and freeform definitions are judged
 parallel to the fold's; `ci/tests/verify-value.nix` holds the two to one answer, `null` exactly where the fold
 serves, cell by cell.
 
+What `null` does not mean:
+
+- **That something was offered.** `verifyValue (attrsOf int) (mkIf false { a = 1; })` is `null`: the type has an empty
+  value, and an option serves it.
+- **That every part evaluates.** An untouched part that throws is accepted (`lazyAttrsOf raw` at
+  `{ a = throw …; }`), and its error appears when somebody reads it.
+
+What it reads: a part only where the type's own fold reads it. It never stops on an entry that an ordinary option could
+serve without stopping when that entry is read. So `lazyAttrsOf (mkOptionType nixpkgs' anything)` at
+`{ k.b = throw …; }` throws, though an option still serves the key names: the option throws too once `k` is read. The one
+exception is a bare nixpkgs type, whose value is read to the bottom (known limits, below).
+
 Its bounds:
 
+- A type that states a `check` or a `verify` and has a fold of its own is judged by running it, so a `merge` that
+  changes the definition is judged on the value it makes. A refusal found there is a throw with the fold's own text, as it is out of an option, and not a
+  returned string: a caller that needs an answer reads the judgement through `builtins.tryEval`. The value itself is at
+  the position `<value>` there, so a `merge` whose text reads its position has one to read
+  (`ci/tests-error/carriage-and-verify.nix`, `verify-value`).
 - A foreign (nixpkgs) record's refusal below its head is not a position nixpkgs publishes: its `headError` is
   shallow and its v1 `check` is per definition. The judgement reads the foreign fold to its depth there, and
-  nixpkgs' own throw propagates, never `null` (`ci/tests-error.nix`, `verify-value`).
+  nixpkgs' own throw propagates, never `null` (`ci/tests-error/carriage-and-verify.nix`, `verify-value`).
 - A payload the type's depth forces throws its own error (`attrsOf raw` at `{ a = throw …; }`), as the fold
   does; one it does not force (`lazyAttrsOf raw`, `raw`) is never read.
 - `deferredModule` is judged at its domain only: a deferred module is not evaluated until something imports it.
 
+Known limits, where the answer is not the option's (`ci/tests/verify-value-fold.nix` pins an example of each but the
+abort).
+
+`null` where an option read whole refuses, because a gen record's own fold is read to the head of its value only, or for the
+reason given:
+
+- a nixpkgs container, submodule or `anything` that is refined or imported (`mkOptionType`), alone or inside a gen
+  container, whose refusal is below its head: `attrsOf (refined (nixpkgs' listOf int) …)` at `{ a = [ "x" ]; }`;
+- a type's own `merge` that leaves a refusal inside the value it returns;
+- a type that states no `check` or `verify` (gen's `anything` and `unspecified` among them), whose own `merge` refuses:
+  it cannot be judged without reading an entry nobody asked for, so its one definition is not read;
+- a `postFold` whose function refuses.
+
+A refusal where an option serves:
+
+- a bare nixpkgs type over a payload nothing judges (`raw`, `nullOr raw`, `lazyAttrsOf raw`, a submodule's `raw`
+  option), because its value is read to the bottom. A payload there that contains itself is an abort `tryEval` does not
+  catch;
+- a `lazyAttrsOf` over a type that states a `check` or a `verify`, at an element that throws: the domain is asked of
+  the element, which reads it to its head;
+- a `merge` that turns a definition the type's `verify` rejects into a value it takes, because `verify` is asked of
+  the definition first.
+
 Cost, `NIX_SHOW_STATS` `nrThunks` per key of `attrsOf (listOf E)`, two elements a key, n = 100 to 200: 852
 against the fold's 828 with `E` a submodule (each element's tree is a root evaluation, where the fold's is a
-child of its own), and 64 against 64 with `E = int`.
+child of its own), and 64 against 64 with `E = int`. A bare nixpkgs `attrsOf int` of one key costs 59 a value judged.
 
 ### `mergeDefaultOption` — the shape-directed law (exported beside `mergeLeaf`)
 

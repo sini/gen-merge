@@ -954,16 +954,33 @@ in
     };
   # ── THE WHOLE-VALUE JUDGEMENT'S PROPAGATED THROWS ─────────────────────────────
   # `verifyValue` answers `null` or a refusal string, except where the fold itself throws something no position
-  # publishes: a payload the type's depth forces (G6′, the value's own error), and a foreign nixpkgs record whose
-  # refusal nixpkgs throws below its head (its `headError` is shallow, and its v1 `check` is per definition), which
-  # propagates as nixpkgs' own text rather than reading as `null` (OQ1 as ruled). `ci/tests/verify-value.nix` reads
-  # these as "not served"; here, which throw each is.
+  # publishes: a payload the type's depth forces (G6′, the value's own error), a gen type's own fold refusing the
+  # definition or the value it made of it, and a foreign nixpkgs record whose refusal nixpkgs throws below its head
+  # (its `headError` is shallow, and its v1 `check` is per definition), which propagates as nixpkgs' own text rather
+  # than reading as `null` (OQ1 as ruled). `ci/tests/verify-value.nix` and `verify-value-fold.nix` read these as "not
+  # served"; here, which throw each is.
   # Red at gen-merge main f251ddb: `verifyValue` is absent, so each cell aborts on the missing attribute.
   flake.testsError.verify-value =
     let
       nl = nixpkgsLib;
       nt = nl.types;
       nS = nt.submodule { options.port = nl.mkOption { type = nt.int; }; };
+      only = defs: (builtins.head defs).value;
+      picky = t.mkOptionType {
+        name = "picky";
+        verify = v: if builtins.isInt v then null else "not an int";
+        merge = _: defs: if only defs == 22 then throw "no 22" else only defs;
+      };
+      tenfold = t.mkOptionType {
+        name = "tenfold";
+        verify = v: if builtins.isInt v && v < 100 then null else "must be under 100";
+        merge = _: defs: only defs * 10;
+      };
+      positional = t.mkOptionType {
+        name = "positional";
+        check = builtins.isInt;
+        merge = loc: _: throw "option ${builtins.head loc} is not allowed";
+      };
       judged = T: v: force (gm.verifyValue T v);
     in
     {
@@ -993,6 +1010,38 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "^A definition for option `a\\.port' is not of type `signed integer'\\. Definition values:";
+        };
+      };
+      # Red at gen-merge main 82428d47: one definition never reached a gen type's own fold, so these read `null`.
+      test-a-leaf-merge-refusing-one-definition-propagates-its-own-throw = {
+        expr = judged picky 22;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^no 22$";
+        };
+      };
+      test-a-leaf-merge-refusing-inside-a-submodule-propagates-its-own-throw = {
+        expr = judged (t.attrsOf (t.submodule { options.p = gm.mkOption { type = picky; }; })) {
+          a.p = 22;
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "^no 22$";
+        };
+      };
+      test-a-merged-value-outside-the-type-propagates-the-option-refusal-at-its-path = {
+        expr = judged (t.attrsOf tenfold) { a = 22; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-merge: a definition for option `a' is not of the expected type: must be under 100";
+        };
+      };
+      # the judged value itself is at the position `<value>`, so a text built from the position has one to read
+      test-a-merge-whose-text-reads-its-position-throws-at-the-value = {
+        expr = judged positional 22;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^option <value> is not allowed$";
         };
       };
     };
