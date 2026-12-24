@@ -26,7 +26,7 @@ defect, still to be repaired, are listed under [Known open defects](#known-open-
 gen-prelude → gen-types → gen-merge → { gen-schema, gen-aspects }      (BELOW gen-resolve)
 ```
 
-gen-merge is the *within-node* definition merge; [gen-resolve](https://github.com/sini/gen-resolve)
+gen-merge is the *within-node* definition merge; gen-resolve
 is the *cross-node* D>I>P schedule conductor — a distinct, higher layer. gen-merge builds on
 gen-prelude (pure utilities), and takes gen-types' leaf checkers, gen-memo's reuse plane and
 gen-scope's graph evaluator as **injected** values — one incremental plane, and one evaluator, for
@@ -50,7 +50,6 @@ gen-scope's evaluator and the self-referential `config` knot is an ordinary attr
 | [gen-dispatch](https://github.com/sini/gen-dispatch) | Relational rule dispatch STEP (stratified phases, conflict resolution)                                                                             |
 | [gen-class](https://github.com/sini/gen-class)       | Class-share mechanism (partition / contract / apply / gate), byte-gated; its tier-2 fixed-input path rides this engine's `coreShortCircuit` kernel |
 | [gen-memo](https://github.com/sini/gen-memo)         | The incremental plane — decides reuse, never evaluates (change propagation, AFFECTED set)                                                          |
-| [gen-vars](https://github.com/sini/gen-vars)         | Pure-Nix vars/secrets (den-agnostic)                                                                                                               |
 
 ## The 7-item merge primitive
 
@@ -3198,8 +3197,7 @@ gen-merge because it carries `.merge`; a gen-types checker does **not** run insi
 `lib.evalModules`, because it is verify-only (no `.merge`).
 
 **Purity** — nixpkgs enters here as a VALUE at an option; `lib/` never gains a nixpkgs dependency
-(enforced by `ci/tests/purity.nix`) — the same value-injection philosophy as
-[gen-flake](https://github.com/sini/gen-flake).
+(enforced by `ci/tests/purity.nix`).
 
 ## An output slot that merges by shape, over `raw`
 
