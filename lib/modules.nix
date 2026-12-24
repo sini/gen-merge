@@ -4929,12 +4929,22 @@ let
   #   • core def + ANY other def   → conservative fall-through: unwrap each core marker to its
   #     `values` as a plain def and run the normal spine (correctness over the skip). Byte-identical
   #     to a config that had supplied `values` in place of the marker.
-  mergeDefs = mergeDefsWith false false;
+  mergeDefs = mergeDefsWith false false false;
+  # The fold over definitions a position's passes have ALREADY RESOLVED: a step-free container's element
+  # (`nullOr`, `either` in `./types.nix`), whose position is its container's, so the option-level
+  # `mergeDefsWith` that called the container has discharged, filtered and sorted them once. nixpkgs
+  # discharges properties once per option position and hands the step-free container's element the
+  # resolved definitions (`nullOr`'s merge is `elemType.merge loc defs`), so a value left inside a winning
+  # override, `mkForce (mkIf false m)`'s `mkIf false m`, is the element's to fold or refuse, never
+  # discharged a second time: at a module it is an inert definition, at a leaf it is refused by type. It
+  # is the fast path's body taken unconditionally: the element's own fold, else the leaf fold, the
+  # `emptyValueOr` arm, and the `verify` and `admits` judgements.
+  mergeDefsResolved = mergeDefsWith false false true;
   # The CARRYING fold, nixpkgs' `merge.v2` beside its throwing `merge`: a leaf's refusal is returned as
   # `{ __genHeadError.message; }`, unthrown. Only a `nullOr` chain bound at an option's threaded step enters it
   # (`threadedAsWith`, whose step throws what the chain hands up); every other caller folds through `mergeDefs`,
   # whose leaf throws where it judges, so no container, door or caller's fold ever holds the refusal value.
-  mergeDefsCarrying = mergeDefsWith true false;
+  mergeDefsCarrying = mergeDefsWith true false false;
   # The value fold as published: a caller's definition records are projected to `{ file; value; }`, the shape the
   # spine hands a fold, before they reach it. The spine reads only those two fields of an input record, so the
   # projection is the identity on its answer, and `mergeDefsWith`'s property-free fast path, which hands the engine's
@@ -5054,7 +5064,8 @@ let
   # directly, so the passes' bindings are never allocated. A definition stating its own `priority` (an order the
   # enclosing fold resolved) takes the passes, which drop the field unless this level's sort states one, so it never
   # reaches a fold that reads its records. The records the fast path hands on whole are the engine's own; a caller's,
-  # which may carry any field, are projected where they enter (`mergeDefsPublished`).
+  # which may carry any field, are projected where they enter (`mergeDefsPublished`). With `resolved`
+  # (`mergeDefsResolved`) every list takes this arm: the caller's position has run the passes once already.
   #
   # Each arm folds and judges in this binding's own body, the judgement written out in both. Every
   # container's element fold reaches this spine, so a judgement made in a function of its own would hold
@@ -5065,8 +5076,8 @@ let
   # refusal is a reason: a string, or a vocabulary primitive's lazy `{ message; __toString; }`, so its
   # text is read as `e.message or e`, and is built only where the refusal is thrown.
   mergeDefsWith =
-    carry: coreShortCircuit: loc: type: rawDefs:
-    if !coreShortCircuit && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs then
+    carry: coreShortCircuit: resolved: loc: type: rawDefs:
+    if resolved || !coreShortCircuit && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs then
       let
         sorted = rawDefs;
         typeDefs = rawDefs;
@@ -12193,6 +12204,8 @@ in
     emptyTreeAt
     mergeDefsThreaded
     mergeDefsThreadedPartial
+    # The step-free containers' element fold over resolved definitions (`mergeDefsResolved`).
+    mergeDefsResolved
     readsMintedNode
     calledNestingRefusal
     noCheckForDocsModule

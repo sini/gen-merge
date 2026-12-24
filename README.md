@@ -96,6 +96,16 @@ priority, in branch order, never one definition whose value is the merge itself.
 only, as in nixpkgs, so `config = mkForce (mkIf true { x = [ "a" ]; })` reaches a `listOf` `x` as a
 condition and is refused there on both engines (`ci/tests/priority-over-merge.nix`).
 
+The two step-free containers, `nullOr` and `either`, add no path level, so their element's position is
+the option's own: the element folds the definitions as the option's passes resolved them, with no second
+property pass, as nixpkgs' `nullOr` and `either` call their element's `merge`. A property left inside
+a winning override reaches the element as a value. At a `deferredModule`, `mkForce (mkIf false m)` is
+the inert module `mkIf false m`: it is defined, the evaluation that imports it reads the defaults, and
+it still overrides a live definition beside it. At a leaf, `mkForce (mkIf true "x")` and a doubled
+override such as `mkForce (mkForce [ "a" ])` are refused by type (`ci/tests/step-free-one-pass.nix`).
+This holds for elements that do not nest; a nesting element (`submodule`) folds through the threaded
+twin, which keeps its own passes.
+
 ### The order pass
 
 The nixpkgs **order pass** (`mkOrder` / `mkBefore` / `mkAfter`, plus `sortProperties` behind them) is
@@ -3309,9 +3319,6 @@ These are open defects against nixpkgs parity, not accepted boundaries. Each is 
 its entry removed when tests cover it. They were found on upstream Nix; Lix and Determinate Nix are
 untested.
 
-- **`nullOr`: `mkForce` around another priority or condition** can give a value, or drop one, where
-  nixpkgs refuses. This is gen's `nullOr` only; nixpkgs' `nullOr` through this engine behaves as
-  nixpkgs does in the cases tried.
 - **`anything` joins two equal list definitions twice.** nixpkgs' `anything` keeps one list where the
   definitions are equal; this one concatenates them (see [`anything`'s fold](#the-types-namespace)).
 
