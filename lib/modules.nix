@@ -453,7 +453,7 @@ let
     else
       v.type;
   serveOptions =
-    sitesAt: rel: loc: prov: defs: cfg: tree:
+    sitesAt: rel: loc: prov: defs: mods: cfg: tree:
     mapAttrs (
       k: v:
       let
@@ -478,6 +478,13 @@ let
           declarations = map (s: s.file) sites;
           __toString = _: showOption lk;
           definitionsWithLocations = dwl;
+          # Each served definition's declaring-module ordinal, aligned with `definitionsWithLocations`:
+          # the `modIndex` `declAnchorOf` reads a definition's anchor off. The ordinals rise in the
+          # order definitions are served (module order in a submodule, its reverse at an evaluation's
+          # root, as nixpkgs orders definitions), so a reader orders the definitions of one tree by the
+          # module that declared them. `null` for a default. A field nixpkgs' option record lacks
+          # (ADR-0039, a declared difference); `definitionsWithLocations` keeps nixpkgs' `{ file; value; }`.
+          definitionModules = mods.${k};
           definitions = map (d: d.value) dwl;
           files = map (d: d.file) dwl;
           isDefined = dwl != [ ];
@@ -503,7 +510,7 @@ let
           valueMeta = if v ? type then interface.foreignValueMeta true ty lk dwl else { };
         }
       else
-        serveOptions sitesAt (rel ++ [ k ]) lk prov.${k} defs.${k} cfg.${k} v
+        serveOptions sitesAt (rel ++ [ k ]) lk prov.${k} defs.${k} mods.${k} cfg.${k} v
     ) tree;
   stampOptions =
     sitesAt: loc: tree:
@@ -5349,6 +5356,27 @@ let
             inherit (w) value;
           }
       ) sorted;
+      # Each winner's declaring-module ordinal, aligned with `typeDefs`: served as the option record's
+      # `definitionModules`. A list of its own, never a field of `typeDefs`' records, which a fold reads
+      # and a foreign merge destructures as `{ file, value }`. It re-runs the same passes over the
+      # definitions tagged with their ordinals (a property's discharge keeps its definition's tag, and
+      # the override and order passes keep a winner's record), so it is aligned by construction and the
+      # value path pays nothing for it: only a read of `definitionModules` runs it.
+      typeMods =
+        let
+          tagged =
+            concatMap (d: map (x: x // { modIndex = d.modIndex or null; }) (dischargeIn d.file d.value))
+              (
+                if mode.coreShortCircuit then
+                  map (d: if isCoreValue d.value then d // { value = d.value.values; } else d) rawDefs
+                else
+                  rawDefs
+              );
+          won = filterOverrides tagged;
+        in
+        map (w: w.modIndex) (
+          if any (w: (w.value._type or null) == "order") won then sortProperties won else won
+        );
       # The fold dispatch, exactly as the value path reads it above — the twin stays parallel —
       # except where a report is carried and the type's fold states one (a nesting seam's
       # `mergeDefs.reported`): there ONE application yields `{ value; undeclared; }`, read apart
@@ -5543,8 +5571,14 @@ let
           result;
       # `typeDefs` is carried so the `nested` walk reads the fold's own discharged definitions
       # instead of re-running the passes. THE STATED PRICE: one attribute slot
-      # on every rich record, and no thunk: it binds the fold's existing `typeDefs`.
-      inherit prov undeclared typeDefs;
+      # on every rich record, and no thunk: it binds the fold's existing `typeDefs`. `typeMods`, the
+      # served `definitionModules`, is one slot and one thunk, unforced until an option record is read.
+      inherit
+        prov
+        undeclared
+        typeDefs
+        typeMods
+        ;
     };
 
   # ── A NESTED POSITION, AND THE REPORT MODE IT CARRIES ─────
@@ -7481,6 +7515,7 @@ let
             value = undefined;
             undeclared = undefined;
             typeDefs = [ ];
+            typeMods = [ ];
             prov = {
               defs = [ ];
               winners = [ ];
@@ -7606,6 +7641,7 @@ let
         # `readOnly` must not lose its undeclared report at this second re-wrap seam.
         undeclared = builtins.seq _ro merged.undeclared;
         typeDefs = builtins.seq _ro merged.typeDefs;
+        typeMods = builtins.seq _ro merged.typeMods;
       };
 
   # ── STRATUM 1 — THE DECLARATION FOLD. NOT A FIXPOINT ──────────────────────────────────────────
@@ -9374,7 +9410,8 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.mods
+                        result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9392,7 +9429,8 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.mods
+                        result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9411,7 +9449,8 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.mods
+                        result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9430,7 +9469,8 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.mods
+                      result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -9441,7 +9481,8 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.mods
+                      result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -9453,7 +9494,8 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.mods
+                      result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -9980,6 +10022,7 @@ let
                 prevConfig = warmFrom.warmDecision.uncheckedConfig;
                 prevProv = warmFrom.provenance;
                 prevDefs = warmFrom.optionDefs.defs;
+                prevMods = warmFrom.optionDefs.mods;
                 # The prior eval's OWN undeclared report, read by `mergeTree`'s reused leaf only when
                 # the leaf's type carries `mergeDefs.reported` (see there). Its paths are absolute, the
                 # frame of `mergeTree`'s `reported` channel, so the reader passes them through as is.
@@ -10253,6 +10296,7 @@ let
                           value = getAttrByPath lk warmCtx.prevConfig;
                           prov = getAttrByPath lk warmCtx.prevProv;
                           typeDefs = getAttrByPath lk warmCtx.prevDefs;
+                          typeMods = getAttrByPath lk warmCtx.prevMods;
                           # The reused leaf's findings are the PRIOR eval's report records at and below `abs`,
                           # passed through unchanged: both are in the absolute frame. The same §2 predicate
                           # (decls and defs here come only from clean modules) makes that report the cold
@@ -10332,6 +10376,7 @@ let
               );
               prov = mapAttrs (_: x: x.m.prov) declaredPairs;
               typeDefs = mapAttrs (_: x: x.m.typeDefs) declaredPairs;
+              typeMods = mapAttrs (_: x: x.m.typeMods) declaredPairs;
               # TWO CHANNELS, ONE PER KIND OF RECORD, each in exactly one frame.
               # `unmatched` holds DEFINITIONS this level must dispose of, `{ file; modIndex; path; value; }`
               # with paths RELATIVE to `prefix`: this level's own and a group's. A leaf contributes none.
@@ -11471,6 +11516,7 @@ let
             ;
           optionDefs = {
             defs = realized.typeDefs;
+            mods = realized.typeMods;
             values = realized.value;
             # What the whole-value judgement (`lib/types.nix` `verifyValue`) reads beside them, bound to the
             # evaluation's own values: the declared tree, and the definitions no declared option owns with the
@@ -11913,6 +11959,7 @@ let
           # WHNF is `_orphanCheck`.
           builtins.seq result.config moduleOwn.serve prefix result.optionDefs.moduleOwn (
             serveOptions result._sitesAt [ ] prefix result.provenance result.optionDefs.defs
+              result.optionDefs.mods
               (builtins.seq result.identityHeld result.optionDefs.values)
               result.options
           );
