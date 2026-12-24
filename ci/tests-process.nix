@@ -197,10 +197,14 @@
             echo "tests-process: FAILED at cell $1: $2" >&2
             exit 1
           }
-          # The byte reader (den-hoag-trbso), the one `redeclaration-cost.sh` sources too; `fam` keys its pins.
+          # The byte reader (den-hoag-trbso), the one `redeclaration-cost.sh` sources too; `fam` keys its pins. It is
+          # the one family reading above (`evaluatorFamily`), in the reader's spelling, never a second derivation.
           # shellcheck disable=SC1091
           source ${./stats-bytes.bash}
-          fam=$(statsFamily "$(nix-instantiate --version | sed -n 1p)")
+          fam=$(statsFamily "$evaluatorFamily") || {
+            echo "tests-process: CONTROL FAILED: the byte reader names no family for '$evaluatorFamily'" >&2
+            exit 2
+          }
           # blk <name> <n> … endblk: a cell group and its declared evaluation count, held exactly. A full run
           # checks every declaration, so a selected run's count is one CI has already verified.
           tpsel_blkSeen=0 tpsel_blkWant=0 tpsel_blk=""
@@ -318,19 +322,23 @@
           }
           # refusesStats <case> <family> <text>: the reader refuses $TMPDIR/canned, naming <text>.
           refusesStats() {
+            nref=$((nref + 1))
             statsErr=""
             if statsBytes "$TMPDIR/canned" "$2"; then
               die bytes-reader-refuses "$1: the reader read the file ($statsB B), it did not refuse"
             fi
             [[ $statsErr == *"$3"* ]] || die bytes-reader-refuses "$1: the refusal does not name '$3': $statsErr"
           }
+          # The refusals owed: one per field of B, one duplicated object, and the two values.bytes contradictions.
+          fields="envs list sets values symbols" nref=0
+          wantRef=$(($(echo $fields | wc -w) + 3))
           canned - - 50000 > "$TMPDIR/canned"
           statsBytes "$TMPDIR/canned" nix || die bytes-reader-refuses "the intact file refused under Nix: $statsErr"
           [ "$statsB" = 51234 ] || die bytes-reader-refuses "the intact file reads $statsB B under Nix, not 51234"
           canned - - 0 > "$TMPDIR/canned"
           statsBytes "$TMPDIR/canned" lix || die bytes-reader-refuses "the intact file refused under Lix: $statsErr"
           [ "$statsB" = 1234 ] || die bytes-reader-refuses "the intact file reads $statsB B under Lix, not 1234"
-          for f in envs list sets values symbols; do
+          for f in $fields; do
             canned "$f" - 50000 > "$TMPDIR/canned"
             refusesStats "without $f" nix "could not measure: 0 objects \"$f\""
           done
@@ -340,7 +348,12 @@
           refusesStats "Lix counting values" lix "Lix began counting values (1 B)"
           canned - - 0 > "$TMPDIR/canned"
           refusesStats "Nix counting no values" nix "nix reports values.bytes = 0"
-          echo "bytes-reader-refuses: 8 refusals by name, the intact file read under Nix and Lix"
+          [ "$nref" = "$wantRef" ] || die bytes-reader-refuses "$nref refusals driven, $wantRef owed"
+          # A version line naming no family is refused, never read as Nix.
+          if statsFamily "nix-instantiate (Unknown) 0.0" 2> /dev/null; then
+            die bytes-reader-refuses "a version line naming no family was read as a family"
+          fi
+          echo "bytes-reader-refuses: $nref of $wantRef refusals by name, an unknown family refused, the intact file read under Nix and Lix"
           # bytes-element: one planted element registers, exactly the family's element constant (one Value cell and
           # one list slot: 56 B on Nix and Determinate, 24 B on Lix, which counts no Value cells).
           bytesOf instrumentPlant-0; p0=$bytes p0t=$totalBytes
@@ -368,8 +381,8 @@
           # must refuse as a rise, one under it as a fall.
           ipn=3584 ipl=1536 ipd=3584
           statsPin "the plant at k = 64" "$p64" "$ipn" "$ipl" "$ipd" "$fam" || die bytes-pin "$statsErr"
-          bytesOf instrumentPlant-63; p63=$((bytes - p0))
-          bytesOf instrumentPlant-65; p65=$((bytes - p0))
+          bytesOf instrumentPlant-63; p63=$((bytes - p0)) p63t=$totalBytes
+          bytesOf instrumentPlant-65; p65=$((bytes - p0)) p65t=$totalBytes
           [ "$p63" = $((p64 - pel)) ] && [ "$p65" = $((p64 + pel)) ] \
             || die bytes-pin "k = 63 / 65 read $p63 / $p65 B, not one element under and over $p64 B"
           if statsPin "the plant at k = 65" "$p65" "$ipn" "$ipl" "$ipd" "$fam"; then
@@ -380,17 +393,17 @@
             die bytes-pin "a reading one element under the pin passed ($p63 B)"
           fi
           [[ $statsErr == *"fell to $p63 B"* ]] || die bytes-pin "k = 63 did not refuse as a fall: $statsErr"
-          echo "bytes-pin: $p64 B at k = 64 holds its pin; k = 65 ($p65 B) refuses as a rise, k = 63 ($p63 B) as a fall"
+          echo "bytes-pin: $p64 B at k = 64 holds its pin; k = 65 ($p65 B) refuses as a rise, k = 63 ($p63 B) as a fall (totalBytes $p63t / $p64t / $p65t)"
           # bytes-symbol: one fresh name registers, through symbols.bytes, which B sums and the four-field sum does
           # not: 2 B for its two characters on Nix and Lix, a flat 32 B on Determinate. A name the process had
           # already interned would read 0 there, so freshness is checked first, by name.
-          bytesOf instrumentSymbols-0; y0=$bytes
+          bytesOf instrumentSymbols-0; y0=$bytes y0t=$totalBytes
           statsField "$TMPDIR/stats" symbols || die bytes-symbol "$statsErr"
           ys0=$statsFieldBytes
-          bytesOf instrumentSymbols-1; ys=$((bytes - y0))
+          bytesOf instrumentSymbols-1; ys=$((bytes - y0)) y1t=$totalBytes
           statsField "$TMPDIR/stats" symbols || die bytes-symbol "$statsErr"
           dsym=$((statsFieldBytes - ys0))
-          echo "bytes-symbol: $ys B for one fresh name, $dsym B of it symbols.bytes"
+          echo "bytes-symbol: $ys B for one fresh name, $dsym B of it symbols.bytes (totalBytes $y0t -> $y1t)"
           case "$fam" in
             lix) yc=90 sc=2 ;;
             determinate) yc=200 sc=32 ;;

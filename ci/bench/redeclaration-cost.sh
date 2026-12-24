@@ -38,8 +38,33 @@ serialEvalOptions "$(command -v nix-instantiate)" || exit 2
 echo "redeclaration-cost: serial options: ${SERIAL_EVAL[*]:-(none)}"
 # shellcheck source=../stats-bytes.bash
 source ./ci/stats-bytes.bash
-FAM=$(statsFamily "$(nix-instantiate --version | sed -n 1p)")
+FAM=$(statsFamily "$(nix-instantiate --version | sed -n 1p)") || exit 2
 echo "redeclaration-cost: evaluator family $FAM"
+# The pin judge is armed here, before any reading, so this sweep catches a one-sided judge on its own: a reading
+# one under a pin must refuse as a fall, one over it as a rise, and the pin itself must pass.
+armPin() {
+  if [ "$1" = pass ]; then
+    statsPin "arming" "$2" 6 6 6 "$FAM" || {
+      echo "redeclaration-cost: CONTROL FAILED: the pin judge refused a reading equal to its pin: $statsErr" >&2
+      exit 2
+    }
+  elif statsPin "arming" "$2" 6 6 6 "$FAM"; then
+    echo "redeclaration-cost: CONTROL FAILED: the pin judge passed $2 against the pin 6 (want a $1)" >&2
+    exit 2
+  else
+    case "$statsErr" in
+      *"$1 to $2 B"*) ;;
+      *)
+        echo "redeclaration-cost: CONTROL FAILED: the pin judge's refusal of $2 against 6 is not a $1: $statsErr" >&2
+        exit 2
+        ;;
+    esac
+  fi
+}
+armPin pass 6
+armPin rose 7
+armPin fell 5
+echo "redeclaration-cost: pin judge armed (6 passes, 7 rises, 5 falls)"
 
 STATS_DIR=$(mktemp -d)
 trap 'rm -rf "$STATS_DIR"' EXIT
@@ -142,10 +167,17 @@ for arm in sameOv provSame provDist; do
   for side in small big; do
     if [ "$side" = small ]; then r=$bs pn=$sn pl=$sl pd=$sd sz=$SMALL; else r=$bb pn=$bn pl=$bl pd=$bd sz=$BIG; fi
     if ! statsPin "$arm B at n=$sz" "$r" "$pn" "$pl" "$pd" "$FAM"; then
-      echo "  $statsErr"
       case "$statsErr" in
-        *" rose to "*) pinRise="$pinRise $arm@$sz" ;;
-        *) pinFall="$pinFall $arm@$sz" ;;
+        "could not measure: "*) note "INVALID: $statsErr" ;;
+        *" rose to "*)
+          echo "  $statsErr"
+          pinRise="$pinRise $arm@$sz"
+          ;;
+        *" fell to "*)
+          echo "  $statsErr"
+          pinFall="$pinFall $arm@$sz"
+          ;;
+        *) note "INVALID: the pin judge's refusal is neither a rise nor a fall: $statsErr" ;;
       esac
     fi
   done

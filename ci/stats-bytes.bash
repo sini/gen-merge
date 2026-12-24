@@ -16,12 +16,17 @@
 # Each function returns 0, or returns 1 with the reason in `statsErr` (COULD NOT MEASURE, or a pin's rise or
 # fall); the caller decides whether that dies or is noted. None reads a missing field as a zero.
 
-# statsFamily <`nix-instantiate --version` line>: prints nix, lix or determinate.
+# statsFamily <`nix-instantiate --version` line, or a family name>: prints nix, lix or determinate. Anything naming
+# none of the three is refused (exit 1, the reason on stderr), never read as Nix: its pins would be another family's.
 statsFamily() {
   case "$1" in
     *Lix*) echo lix ;;
     *Determinate*) echo determinate ;;
-    *) echo nix ;;
+    *Nix*) echo nix ;;
+    *)
+      echo "could not measure: no evaluator family of Nix, Lix and Determinate in '$1'" >&2
+      return 1
+      ;;
   esac
 }
 
