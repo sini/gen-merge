@@ -208,10 +208,12 @@ What `null` does not mean:
 - **That every part evaluates.** An untouched part that throws is accepted (`lazyAttrsOf raw` at
   `{ a = throw …; }`), and its error appears when somebody reads it.
 
-What it reads: a part only where the type's own fold reads it. It never stops on an entry that an ordinary option could
-serve without stopping when that entry is read. So `lazyAttrsOf (mkOptionType nixpkgs' anything)` at
-`{ k.b = throw …; }` throws, though an option still serves the key names: the option throws too once `k` is read. The one
-exception is a bare nixpkgs type, whose value is read to the bottom (known limits, below).
+What it reads: a part where the type's own fold reads it, and besides that the head of an element whose type states a
+`check` or a `verify`, also where the fold leaves that element unread (`lazyAttrsOf`; known limits, below). It never
+stops on an entry that an ordinary option could serve without stopping when that entry is read. So
+`lazyAttrsOf (mkOptionType nixpkgs' anything)` at `{ k.b = throw …; }` throws, though an option still serves the key
+names: the option throws too once `k` is read. The one exception is a bare nixpkgs type, whose value is read to the
+bottom (known limits, below).
 
 Its bounds:
 
@@ -252,7 +254,8 @@ A refusal where an option serves:
 
 Cost, `NIX_SHOW_STATS` `nrThunks` per key of `attrsOf (listOf E)`, two elements a key, n = 100 to 200: 852
 against the fold's 828 with `E` a submodule (each element's tree is a root evaluation, where the fold's is a
-child of its own), and 64 against 64 with `E = int`. A bare nixpkgs `attrsOf int` of one key costs 59 a value judged.
+child of its own), and 64 against 64 with `E = int`. A bare nixpkgs `attrsOf int` of one key
+costs 76 for each value judged, and 57 where the type is built once and shared by the values.
 
 ### `mergeDefaultOption` — the shape-directed law (exported beside `mergeLeaf`)
 

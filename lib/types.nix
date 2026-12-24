@@ -2890,6 +2890,9 @@ let
       # to the fold's, as `mergeDefs`' two spines are (lib/modules.nix), and lawful only because cells gate
       # it: `ci/tests/verify-value.nix` pins `null` exactly where the fold serves, cell by cell.
       #
+      # It reads one thing the fold may not: an element whose type states a `check` or a `verify` is read to its
+      # head by that question, also under `lazyAttrsOf`. The README lists where the two answers differ.
+      #
       # A record publishing no positions is judged by its head, then through its own fold where it has one, or
       # where several surviving definitions must agree; one stating no `check` or `verify` judges nothing of a single
       # definition, which is not read. A gen one is read to the head of its value; a FOREIGN one
