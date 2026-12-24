@@ -2382,9 +2382,10 @@ growth exponent over `n = 1600 → 6400` is 0.93 / 0.96 / 0.93 (thunks / calls /
 never the merged record, so one option declared in `n` modules costs 2 thunks per module beyond `n`
 options declared once each. The published `overridden` list is threaded as a chain and listed once, at
 the last step, and the `provenance` of undeclared keys is grouped once and nested by a trie, so both
-read linear in BYTES when forced: exponents 0.97 (`overridden`), 0.95 (one undeclared key in `n`
-modules) and 0.96 (`n` distinct keys) over `n = 1600 → 3200`, on Nix 2.34.8, where the `++` chain and
-the `//` accumulator they replace read 1.51, 1.69 and 1.47 (`ci/bench/redeclaration-cost.sh`). **What is not linear:** every provisional prefix type
+read linear in BYTES when forced: exponents 0.98 (`overridden`), 0.97 (one undeclared key in `n`
+modules) and 0.98 (`n` distinct keys) over `n = 1600 → 3200` in attributed bytes (`ci/stats-bytes.bash`)
+on Nix 2.36.0, each reading pinned per evaluator family, where the `++` chain and the `//` accumulator
+they replace read 1.51, 1.69 and 1.47 in `gc.totalBytes` on Nix 2.34.8 (`ci/bench/redeclaration-cost.sh`). **What is not linear:** every provisional prefix type
 (`overridden[].declaration.type`) is quadratic when forced, because `⊳` is not associative; that is
 inherent to keeping the provenance. `n` distinct submodule-typed options, one
 per module, read 1.49 in bytes (nixpkgs 1.61) with thunks and calls at 0.98.

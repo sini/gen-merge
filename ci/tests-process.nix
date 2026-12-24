@@ -47,6 +47,8 @@
         cp ${../flake.lock} $out/flake.lock
         cp ${./flake.lock} $out/ci/flake.lock
         cp -r ${./bench} $out/ci/bench
+        # the ONE byte reader, which `redeclaration-cost.sh` sources as the runner does
+        cp ${./stats-bytes.bash} $out/ci/stats-bytes.bash
         # `leaf-context-cost` mounts the README's output slot and its twin from the cells' own fixtures
         mkdir -p $out/ci/tests/_fixtures
         cp ${./tests/_fixtures/output-slot-over-raw.nix} $out/ci/tests/_fixtures/output-slot-over-raw.nix
@@ -108,7 +110,7 @@
           # or a cell group (named below, each with its own controls). Unset, every block runs and the plane is
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
-          cellBlocks="contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
+          cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort stock-frame"
@@ -195,6 +197,10 @@
             echo "tests-process: FAILED at cell $1: $2" >&2
             exit 1
           }
+          # The byte reader (den-hoag-trbso), the one `redeclaration-cost.sh` sources too; `fam` keys its pins.
+          # shellcheck disable=SC1091
+          source ${./stats-bytes.bash}
+          fam=$(statsFamily "$(nix-instantiate --version | sed -n 1p)")
           # blk <name> <n> … endblk: a cell group and its declared evaluation count, held exactly. A full run
           # checks every declaration, so a selected run's count is one CI has already verified.
           tpsel_blkSeen=0 tpsel_blkWant=0 tpsel_blk=""
@@ -281,32 +287,153 @@
             [ -n "$bytes" ] || die "$1" "the evaluator's statistics in $TMPDIR/stats carry no calls, thunks and bytes: cannot measure"
           }
 
+          # bytesOf <arm>: as thunksOf, leaving the process's B in `bytes` and its gc.totalBytes in `totalBytes`.
+          bytesOf() {
+            thunksOf "$1"
+            statsBytes "$TMPDIR/stats" "$fam" || die "$1" "$statsErr"
+            bytes=$statsB totalBytes=$statsTotal
+          }
+
+          if sel bytes-instrument; then blk bytes-instrument 9
+          # THE INSTRUMENT'S CELLS (den-hoag-trbso §3a.2, §3a.4), through the one reader both byte gates read.
+          # bytes-reader-refuses: the reader over canned statistics, no evaluation. Each field's object removed, one
+          # object twice, a Lix file counting values and a Nix file counting none each refuse by name; the intact
+          # file under each family reads its sum, so the refusals are not the reader failing on everything.
+          canned() {
+            local f b
+            echo "{"
+            for f in envs list sets symbols values; do
+              [ "$f" != "$1" ] || continue
+              case "$f" in
+                envs) b=1000 ;;
+                list) b=200 ;;
+                sets) b=30 ;;
+                symbols) b=4 ;;
+                values) b=$3 ;;
+              esac
+              printf '  "%s": {\n    "bytes": %s,\n    "number": 7\n  },\n' "$f" "$b"
+              [ "$f" != "$2" ] || printf '  "%s": {\n    "bytes": %s,\n    "number": 7\n  },\n' "$f" "$b"
+            done
+            printf '  "gc": {\n    "totalBytes": 99\n  }\n}\n'
+          }
+          # refusesStats <case> <family> <text>: the reader refuses $TMPDIR/canned, naming <text>.
+          refusesStats() {
+            statsErr=""
+            if statsBytes "$TMPDIR/canned" "$2"; then
+              die bytes-reader-refuses "$1: the reader read the file ($statsB B), it did not refuse"
+            fi
+            [[ $statsErr == *"$3"* ]] || die bytes-reader-refuses "$1: the refusal does not name '$3': $statsErr"
+          }
+          canned - - 50000 > "$TMPDIR/canned"
+          statsBytes "$TMPDIR/canned" nix || die bytes-reader-refuses "the intact file refused under Nix: $statsErr"
+          [ "$statsB" = 51234 ] || die bytes-reader-refuses "the intact file reads $statsB B under Nix, not 51234"
+          canned - - 0 > "$TMPDIR/canned"
+          statsBytes "$TMPDIR/canned" lix || die bytes-reader-refuses "the intact file refused under Lix: $statsErr"
+          [ "$statsB" = 1234 ] || die bytes-reader-refuses "the intact file reads $statsB B under Lix, not 1234"
+          for f in envs list sets values symbols; do
+            canned "$f" - 50000 > "$TMPDIR/canned"
+            refusesStats "without $f" nix "could not measure: 0 objects \"$f\""
+          done
+          canned - list 50000 > "$TMPDIR/canned"
+          refusesStats "list twice" nix "could not measure: 2 objects \"list\""
+          canned - - 1 > "$TMPDIR/canned"
+          refusesStats "Lix counting values" lix "Lix began counting values (1 B)"
+          canned - - 0 > "$TMPDIR/canned"
+          refusesStats "Nix counting no values" nix "nix reports values.bytes = 0"
+          echo "bytes-reader-refuses: 8 refusals by name, the intact file read under Nix and Lix"
+          # bytes-element: one planted element registers, exactly the family's element constant (one Value cell and
+          # one list slot: 56 B on Nix and Determinate, 24 B on Lix, which counts no Value cells).
+          bytesOf instrumentPlant-0; p0=$bytes p0t=$totalBytes
+          bytesOf instrumentPlant-0; p0b=$bytes
+          bytesOf instrumentPlant-1; pel=$((bytes - p0)) p1t=$totalBytes
+          echo "bytes-element: $pel B for one planted element over B(0) = $p0 B (totalBytes $p0t -> $p1t)"
+          [ "$pel" -gt 0 ] || die bytes-element "could not measure: one planted element reads $pel B"
+          case "$fam" in
+            lix) ec=24 ;;
+            *) ec=56 ;;
+          esac
+          [ "$pel" = "$ec" ] || die bytes-element "one planted element reads $pel B on $fam, not its $ec B"
+          # bytes-null: the same cell in two processes reads the same B exactly, so no reading carries a time, a
+          # PID or an address. Its discrimination is bytes-element firing in this run.
+          [ "$p0b" = "$p0" ] || die bytes-null "one cell read $p0 B and $p0b B in two processes"
+          echo "bytes-null: B(0) = $p0 B in two processes"
+          # bytes-linear: B(k) - B(0) = k times the element, at k = 64 and 128. Monotone alone would pass
+          # gc.totalBytes on this fixture; exactly linear does not.
+          bytesOf instrumentPlant-64; p64=$((bytes - p0)) p64t=$totalBytes
+          bytesOf instrumentPlant-128; p128=$((bytes - p0)) p128t=$totalBytes
+          echo "bytes-linear: $p64 / $p128 B at k = 64 / 128 (totalBytes $p64t / $p128t)"
+          [ "$p64" = $((64 * pel)) ] && [ "$p128" = $((128 * pel)) ] \
+            || die bytes-linear "B is not linear in the planted list: $p64 / $p128 B at k = 64 / 128, element $pel B"
+          # bytes-pin: the plant at k = 64 under the exact, two-sided pin every byte gate uses; one element over it
+          # must refuse as a rise, one under it as a fall.
+          ipn=3584 ipl=1536 ipd=3584
+          statsPin "the plant at k = 64" "$p64" "$ipn" "$ipl" "$ipd" "$fam" || die bytes-pin "$statsErr"
+          bytesOf instrumentPlant-63; p63=$((bytes - p0))
+          bytesOf instrumentPlant-65; p65=$((bytes - p0))
+          [ "$p63" = $((p64 - pel)) ] && [ "$p65" = $((p64 + pel)) ] \
+            || die bytes-pin "k = 63 / 65 read $p63 / $p65 B, not one element under and over $p64 B"
+          if statsPin "the plant at k = 65" "$p65" "$ipn" "$ipl" "$ipd" "$fam"; then
+            die bytes-pin "a reading one element over the pin passed ($p65 B)"
+          fi
+          [[ $statsErr == *"rose to $p65 B"* ]] || die bytes-pin "k = 65 did not refuse as a rise: $statsErr"
+          if statsPin "the plant at k = 63" "$p63" "$ipn" "$ipl" "$ipd" "$fam"; then
+            die bytes-pin "a reading one element under the pin passed ($p63 B)"
+          fi
+          [[ $statsErr == *"fell to $p63 B"* ]] || die bytes-pin "k = 63 did not refuse as a fall: $statsErr"
+          echo "bytes-pin: $p64 B at k = 64 holds its pin; k = 65 ($p65 B) refuses as a rise, k = 63 ($p63 B) as a fall"
+          # bytes-symbol: one fresh name registers, through symbols.bytes, which B sums and the four-field sum does
+          # not: 2 B for its two characters on Nix and Lix, a flat 32 B on Determinate. A name the process had
+          # already interned would read 0 there, so freshness is checked first, by name.
+          bytesOf instrumentSymbols-0; y0=$bytes
+          statsField "$TMPDIR/stats" symbols || die bytes-symbol "$statsErr"
+          ys0=$statsFieldBytes
+          bytesOf instrumentSymbols-1; ys=$((bytes - y0))
+          statsField "$TMPDIR/stats" symbols || die bytes-symbol "$statsErr"
+          dsym=$((statsFieldBytes - ys0))
+          echo "bytes-symbol: $ys B for one fresh name, $dsym B of it symbols.bytes"
+          case "$fam" in
+            lix) yc=90 sc=2 ;;
+            determinate) yc=200 sc=32 ;;
+            *) yc=170 sc=2 ;;
+          esac
+          [ "$dsym" = "$sc" ] \
+            || die bytes-symbol "fixture name not fresh: symbols.bytes moved $dsym B, not $sc B on $fam; the name the fixture interns is already interned in this process"
+          [ "$ys" = "$yc" ] || die bytes-symbol "one fresh name reads $ys B on $fam, not its $yc B"
+          endblk; fi
+
           if sel contribution-growth; then blk contribution-growth 5
           # Subtract the same evaluator and fixture at zero entries. The four digests pin the
           # original ordered relation, including duplicate paths inside each footprint.
+          # Bytes are B (den-hoag-trbso), each net figure pinned exactly per family; 2.25x stays as the law.
           relationCost() {
-            thunksOf "$1"
-            bytes=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["gc"]["totalBytes"])' "$TMPDIR/stats")
+            bytesOf "$1"
             [ "$bytes" -gt 0 ] && [ "$thunks" -gt 0 ] || die "$1" "missing allocation counters"
             if [ "$#" -eq 2 ]; then
               [ "$val" = "\"$2\"" ] || die "$1" "ordered contribution relation changed: $val"
             fi
           }
           relationCost contribution-empty
-          baseB=$bytes baseT=$thunks
+          baseB=$bytes baseT=$thunks baseX=$totalBytes
           for shape in mixed hot; do
             if [ "$shape" = mixed ]; then
               small=cb472054f7c61313144022e66a7f834299c7d4efd8c1d9081e72c92d8262dab0
               large=1492b4c92abcf40c59baf484eedd282e359d020c0068c793b8800cce0237d6c5
+              # B net of contribution-empty at 1024 and 2048 entries: Nix, Lix, Determinate
+              p1="1354809 715769 1392808" p2="2710585 1432569 2785448"
             else
               small=62c3b8ce250e59f4ebd2ce23846133563ffb5c8ca867090425538c792387cca2
               large=c6acc2ee572781b5bdddfb497bce2cd79cfd1b27fc40c5f6437c8e9d91c6b39a
+              p1="1229066 639130 1229128" p2="2457866 1278106 2457928"
             fi
             relationCost "contribution-$shape-1024" "$small"
-            b1=$((bytes-baseB)) t1=$((thunks-baseT))
+            b1=$((bytes-baseB)) t1=$((thunks-baseT)) x1=$totalBytes
             relationCost "contribution-$shape-2048" "$large"
-            b2=$((bytes-baseB)) t2=$((thunks-baseT))
-            echo "contribution-$shape net gc.totalBytes $b1 -> $b2, thunks $t1 -> $t2"
+            b2=$((bytes-baseB)) t2=$((thunks-baseT)) x2=$totalBytes
+            echo "contribution-$shape net B $b1 -> $b2, thunks $t1 -> $t2 (totalBytes $baseX / $x1 / $x2)"
+            # shellcheck disable=SC2086 # each pin list is three words, Nix Lix Determinate
+            statsPin "contribution-$shape net B at 1024" "$b1" $p1 "$fam" || die "contribution-$shape-1024" "$statsErr"
+            # shellcheck disable=SC2086
+            statsPin "contribution-$shape net B at 2048" "$b2" $p2 "$fam" || die "contribution-$shape-2048" "$statsErr"
             (( b1 > 0 && b2 > 0 && 4*b2 <= 9*b1 )) || die "$shape" "contribution bytes grew beyond 2.25x"
             (( t1 > 0 && t2 > 0 && 10*t2 <= 21*t1 )) || die "$shape" "contribution thunks grew beyond 2.1x"
           done
@@ -1133,12 +1260,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "213" ] || die runner "expected 213 evaluations, ran $ran"
-            echo "tests-process: 213 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "222" ] || die runner "expected 222 evaluations, ran $ran"
+            echo "tests-process: 222 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 213 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 222 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

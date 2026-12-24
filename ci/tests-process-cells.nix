@@ -1129,7 +1129,29 @@ let
         dependencies = depMap;
       }
     );
+  # THE BYTE INSTRUMENT'S OWN FIXTURES (den-hoag-trbso §3a.2), library-free so the instrument's properties do
+  # not move with the library. `instrumentPlant k`: k forced list elements, each one Value cell and one list
+  # slot. `instrumentSymbols k`: k attributes, each interning one fresh name, the letter s then the element's
+  # index; no identifier in this file may be that name, or the cell's process has interned it before the fixture
+  # runs. Each value is k.
+  instrumentPlant = k: builtins.deepSeq (builtins.genList (i: i) k) k;
+  instrumentSymbols =
+    k:
+    builtins.deepSeq (builtins.listToAttrs (
+      builtins.genList (i: {
+        name = "s" + toString i;
+        value = i;
+      }) k
+    )) k;
   cells = {
+    instrumentPlant-0 = instrumentPlant 0;
+    instrumentPlant-1 = instrumentPlant 1;
+    instrumentPlant-63 = instrumentPlant 63;
+    instrumentPlant-64 = instrumentPlant 64;
+    instrumentPlant-65 = instrumentPlant 65;
+    instrumentPlant-128 = instrumentPlant 128;
+    instrumentSymbols-0 = instrumentSymbols 0;
+    instrumentSymbols-1 = instrumentSymbols 1;
     contribution-empty = contribution false 0;
     contribution-mixed-1024 = contribution false 1024;
     contribution-mixed-2048 = contribution false 2048;
