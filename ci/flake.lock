@@ -569,11 +569,11 @@
     "hercules-ci-effects": {
       "flake": false,
       "locked": {
-        "lastModified": 1794718771,
-        "narHash": "sha256-3edxvSEsSydCs3FH3m0BQswY/84BhJeDdD4JVEVJmNY=",
+        "lastModified": 1797310776,
+        "narHash": "sha256-PQ1qpiIxrwuVJ7BLNrNbhMs9uAclCsR9Lb+tlP1kA3s=",
         "owner": "hercules-ci",
         "repo": "hercules-ci-effects",
-        "rev": "eb94ef1ca6da1029c0435cdb09fe269ddb5075cd",
+        "rev": "6caf6f3f9e7352a8dff0b8cd83f9ae998e0d5a60",
         "type": "github"
       },
       "original": {
@@ -585,11 +585,11 @@
     "home-manager": {
       "flake": false,
       "locked": {
-        "lastModified": 1797138132,
-        "narHash": "sha256-Pxvay1c8AFqkWxksNkV3MF1vt8HlNSbP+hqBeVnub4U=",
+        "lastModified": 1798081427,
+        "narHash": "sha256-jG8yArUAT/y+3AZhlIkb5jQvKiLwk5zS7Osvq5U5FvY=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "e07373d2912055ee814b53067971ab098ac153d6",
+        "rev": "46141248e1f027240150fe3c140c25ec66523efa",
         "type": "github"
       },
       "original": {
@@ -657,11 +657,11 @@
     "nix-fast-build": {
       "flake": false,
       "locked": {
-        "lastModified": 1797165130,
-        "narHash": "sha256-j5RzaUkp9w8CRl3pdPDAf0FH5irD39oBWUZhSxq2lUY=",
+        "lastModified": 1797769929,
+        "narHash": "sha256-Mgm25hbdzQrcAsaibhgkeejqd6PurVzrBwYvtNSZxwM=",
         "owner": "Mic92",
         "repo": "nix-fast-build",
-        "rev": "3a7c919a5b51a119f00d0daea08468803e2a6526",
+        "rev": "72da815c591922647edee3bd1b118813a458ddc1",
         "type": "github"
       },
       "original": {
@@ -976,11 +976,11 @@
     },
     "nixpkgs_6": {
       "locked": {
-        "lastModified": 1796840808,
-        "narHash": "sha256-/BtPGTioJrhfoKmAmXocXl74Wx/yhWGm0HCiJ/Fvmmk=",
-        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
+        "lastModified": 1797460341,
+        "narHash": "sha256-vaHcLEvJYSWZxA8JACbMyoInlrige/XJbC8mJBsitds=",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1139489.a349d4b3ce42/nixexprs.tar.xz"
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1143916.23bf3288d87f/nixexprs.tar.xz"
       },
       "original": {
         "type": "tarball",
