@@ -6139,7 +6139,14 @@ let
           m.inherited
           (
             {
-              modules = site.nests.modules ++ map site.nests.entry site.defs;
+              modules =
+                site.nests.modules
+                ++ (
+                  if site.nests.index or false then
+                    prelude.imap0 (index: d: site.nests.entry (d // { inherit index; })) site.defs
+                  else
+                    map site.nests.entry site.defs
+                );
               prefix = site.loc;
               inherit (site.nests) specialArgs check coreShortCircuit;
             }
@@ -8704,11 +8711,19 @@ let
               let
                 declAts = seedDeclAts.seedsOf ra self id p;
                 seeds = prelude.imap0 (
-                  k: d:
-                  n.entry {
-                    inherit (d) file value;
-                    declAt = builtins.elemAt declAts k;
-                  }
+                  if n.index or false then
+                    index: d:
+                    n.entry {
+                      inherit (d) file value;
+                      declAt = builtins.elemAt declAts index;
+                      inherit index;
+                    }
+                  else
+                    k: d:
+                    n.entry {
+                      inherit (d) file value;
+                      declAt = builtins.elemAt declAts k;
+                    }
                 ) p.defs;
               in
               (
@@ -8755,7 +8770,19 @@ let
                 )
             else
               let
-                seeds = map (d: n.entry { inherit (d) file value; }) p.defs;
+                # A nesting type that states `nests.index` is handed each seed's index among the
+                # definitions its fold receives, so a fold can tell which definition a value came from.
+                seeds =
+                  if n.index or false then
+                    prelude.imap0 (
+                      index: d:
+                      n.entry {
+                        inherit (d) file value;
+                        inherit index;
+                      }
+                    ) p.defs
+                  else
+                    map (d: n.entry { inherit (d) file value; }) p.defs;
               in
               (
                 if n.__stockSurface or false then

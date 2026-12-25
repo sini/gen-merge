@@ -2487,6 +2487,11 @@ module order). A child over several seeds (one key defined by two modules) keeps
 `prefix` is a rendering only: the knot's node identity reads the child's `id`, never its `prefix`, so no
 node moves (`ci/tests/declaration-address.nix`, `test-locOf-names-a-single-seed-tree-and-not-a-multi-seed-one`).
 
+**A nesting type may ask which definition a seed is (`nests.index`).** A nesting type that states
+`nests.index = true` is handed, on each seed, its index in the definition list the type's fold receives, in
+gen's engine and through the export bridge alike, with or without `declAt`. A type that does not state it is
+handed no such field (`ci/tests/seed-index.nix`).
+
 **A once-declared nesting type's own modules are read before its definitions, as nixpkgs reads them.**
 nixpkgs hands each module of a type it locates (`getSubModules` non-null, so never through `either` or
 `oneOf`) through `setDefaultModuleLocation`, one breadth-first level below the definitions, and an
