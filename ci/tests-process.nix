@@ -112,7 +112,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost childfold-cost decl-share-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort stock-frame"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -1054,6 +1054,25 @@
           echo "empty-read-cost: $per thunks per key (bound $max; $t100 at n = 100, $thunks at n = 400)"
           endblk; fi
 
+          if sel decl-sites-cost; then blk decl-sites-cost 4
+          # ADR-0032: a leaf's served declaring sites, as calls and thunks per option between n = 100 and 400, at depth 2
+          # and 12. The served tree descends the declaring-sites trie with the key (`serveOptions`), so a leaf's sites are
+          # its node's and the cost per option is flat in depth: the bound on the growth from depth 2 to 12 is 0. A leaf
+          # walking the trie from its root (gen-merge f154f4e9) grows by 3 calls and 2 thunks per step, +30 calls and +20
+          # thunks per option at depth 12 on Nix.
+          for d in d2 d12; do
+            statsOf "decl-sites-cost-$d-100"
+            [ "$val" = "100" ] || die "decl-sites-cost-$d-100" "expected value 100, got '$val'"
+            c100=$calls t100=$thunks
+            statsOf "decl-sites-cost-$d-400"
+            [ "$val" = "400" ] || die "decl-sites-cost-$d-400" "expected value 400, got '$val'"
+            eval "dsc_calls_$d=$(((calls - c100) / 300)) dsc_thunks_$d=$(((thunks - t100) / 300))"
+          done
+          grewCalls=$((dsc_calls_d12 - dsc_calls_d2)) grewThunks=$((dsc_thunks_d12 - dsc_thunks_d2))
+          [ "$grewCalls" -le 0 ] && [ "$grewThunks" -le 0 ] || die decl-sites-cost-d12-400 "a leaf's served declaring sites cost $dsc_calls_d2 calls and $dsc_thunks_d2 thunks per option at depth 2 and $dsc_calls_d12 and $dsc_thunks_d12 at depth 12: +$grewCalls calls and +$grewThunks thunks, over the bound 0; is a leaf walking the trie from its root?"
+          echo "decl-sites-cost: per option $dsc_calls_d2 calls, $dsc_thunks_d2 thunks at depth 2; $dsc_calls_d12 calls, $dsc_thunks_d12 thunks at depth 12 (growth bound 0)"
+          endblk; fi
+
           if sel childfold-cost; then blk childfold-cost 6
           # ADR-0032: a refined element read through the shared-loc arm (`entriesRead`, `childFold`), as thunks per key
           # pair between n = 100 and 300 pairs, at depth 1, 2 and 4: each read walks the forwarding chain to the
@@ -1273,12 +1292,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "222" ] || die runner "expected 222 evaluations, ran $ran"
-            echo "tests-process: 222 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "226" ] || die runner "expected 226 evaluations, ran $ran"
+            echo "tests-process: 226 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 222 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 226 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

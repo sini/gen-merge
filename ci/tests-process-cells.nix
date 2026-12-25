@@ -572,6 +572,34 @@ let
       ++ [ (if removal then { disabledModules = [ { key = ":anon-2"; } ]; } else { }) ];
     in
     builtins.length (builtins.filter (g: g.disabled) (m.evalModuleTree { } mods).graph);
+  # n options one module declares at depth d (`p0` … `p<d-1>` . `o<i>`), every option's served `declarations` read:
+  # each leaf's sites are the trie node the served tree descends (`serveOptions`), never a walk from the trie's root.
+  # The runner reads the process's calls and thunks at n = 100 and 400, at d = 2 and 12.
+  declSitesCost =
+    d: n:
+    let
+      spine = builtins.genList (i: "p${toString i}") d;
+      names = builtins.genList (i: "o${toString i}") n;
+      nest = ks: v: if ks == [ ] then v else { ${builtins.head ks} = nest (builtins.tail ks) v; };
+      grp =
+        builtins.foldl' (o: k: o.${k})
+          (eval [
+            {
+              _file = "decl.nix";
+              options = nest spine (
+                builtins.listToAttrs (
+                  map (k: {
+                    name = k;
+                    value = opt;
+                  }) names
+                )
+              );
+            }
+          ]).options
+          spine;
+      files = builtins.concatMap (k: grp.${k}.declarations) names;
+    in
+    builtins.deepSeq files (builtins.length files);
   # n keys of a DECLARED `lazyAttrsOf (listOf submodule)` option, each defined only under `mkIf false`, every key read:
   # each read is the element's empty value, asked of the evaluation's accessor (`evAt`'s container half).
   # The runner reads the process's thunks at n = 100 and 400.
@@ -1372,6 +1400,11 @@ let
     # A discharged read of a declared option's key, read by the runner as thunks per key.
     empty-read-cost-100 = emptyReadCost 100;
     empty-read-cost-400 = emptyReadCost 400;
+    # A leaf's served declaring sites, read by the runner as calls and thunks per option at depth 2 and 12.
+    decl-sites-cost-d2-100 = declSitesCost 2 100;
+    decl-sites-cost-d2-400 = declSitesCost 2 400;
+    decl-sites-cost-d12-100 = declSitesCost 12 100;
+    decl-sites-cost-d12-400 = declSitesCost 12 400;
     # A refined element read through the shared-loc arm, read by the runner as thunks per key pair at depth 1, 2
     # and 4.
     childfold-cost-d1-100 = childFoldCost 1 100;
