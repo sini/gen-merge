@@ -152,6 +152,14 @@ pkgs.writeShellApplication {
       if [ "$#" -ne 3 ] || [ "$(jq -c sort <<<"$fams")" != '["Determinate","Lix","Nix"]' ]; then
         control "--fold reads one log from each evaluator family, Nix, Determinate and Lix: $# logs name $(jq -sc 'group_by(.) | map({evaluator: .[0], logs: length})' "$tmp/cols.jsonl"); missing: ''${missing:-none}"
       fi
+      for log in "$@"; do
+        jq -nrR --arg bar "modules-sh" -f ${./bar-fold-membership.jq} "$log" >>"$tmp/membership" || control "cannot read membership lines of $log"
+      done
+      if [ -s "$tmp/membership" ]; then
+        echo "modules-sh: membership lines --fold does not adopt:" >&2
+        cat "$tmp/membership" >&2
+        exit 5
+      fi
       jq -rn --arg mode fold --slurpfile base "$base" --slurpfile perf "$tmp/perf.jsonl" \
         --slurpfile moves "$tmp/moves.jsonl" --argjson columns "$cols" --slurpfile refusals "$tmp/refusals.jsonl" \
         --argjson cols "$(jq -sc unique "$tmp/cols.jsonl")" -f ${./modules-sh-compare.jq} >"$out.fold.$$" || {

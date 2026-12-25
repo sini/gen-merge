@@ -4274,6 +4274,11 @@ as none). A text other than the committed one is `REFUSAL-MOVED`, and a refusing
 the evaluator `UNRECORDED-REFUSAL`, each a disagreement whose cure, for a pinned evaluator, is the fold in the same change. The
 ratchet guard reads verdicts and perf only, so a moved text on an unchanged verdict needs no trailer.
 
+For all four bars, `--fold` refuses membership changes before writing the register. Exit 5 lists
+each `MISSING` or `UNBASELINED` line with its log path. Keep the evaluator headers in combined
+logs so each bar reads its own section. A membership line outside a marked section also refuses
+the fold. Review the membership change and update the verdict baseline before folding fresh logs.
+
 The register's perf is written from CI's own columns and nowhere else: `--write-baseline` keeps every
 perf entry as committed, so `--write-baseline` never writes a local evaluator's `--version` line, which
 no CI column re-reads, into a register. `--fold` checks only that its three logs name the three evaluator

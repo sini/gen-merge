@@ -125,3 +125,20 @@ say refused "$([ "$rc" != 0 ] && grep -q 'verdict lines --fold does not adopt' "
 # column, refused by the family it lacks, and the register untouched.
 fold fam "$w/c0.log" "$w/det2.log" "$w/c1.log"
 say fam "$([ "$rc" = 2 ] && grep -q 'missing: Nix$' "$w/fam.err" && [ "$got" = "$want" ] && echo ok || echo "not refused naming the missing Nix family with the register untouched")"
+
+# A new row cannot be found by looking up its id in the old register.
+cp "$w/c1.log" "$w/membership.log"
+printf 'MISSING PASS %s\n2026-11-03T00:00:00.0000000Z UNBASELINED %sPASS new-id\n' "$pass" "$pre" >>"$w/membership.log"
+fold membership "$w/c0.log" "$w/membership.log" "$w/c2.log"
+say membership "$([ "$rc" = 5 ] && [ "$got" = "$want" ] && grep -Fq "MISSING PASS $pass" "$w/membership.err" && grep -Fq "UNBASELINED ${pre}PASS new-id" "$w/membership.err" && echo ok || echo "missing refusal, diagnostic or unchanged register")"
+other=hm-bar
+if [ "$name" = hm-bar ]; then other=nixos-bar; fi
+cp "$w/c0.log" "$w/other.log"
+echo "$other: evaluator other" >>"$w/other.log"
+echo "MISSING PASS foreign" >>"$w/other.log"
+fold other "$w/other.log" "$w/c1.log" "$w/c2.log"
+say other "$([ "$rc" = 0 ] && [ "$got" = "$want" ] && echo ok || echo "another stage blocked this fold")"
+echo "$name: evaluator local" >>"$w/other.log"
+echo "UNBASELINED ${pre}PASS local" >>"$w/other.log"
+fold local "$w/other.log" "$w/c1.log" "$w/c2.log"
+say local "$([ "$rc" = 5 ] && [ "$got" = "$want" ] && grep -Fq "UNBASELINED ${pre}PASS local" "$w/local.err" && ! grep -Fq foreign "$w/local.err" && echo ok || echo "wrong stage attribution")"
