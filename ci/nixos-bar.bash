@@ -86,6 +86,15 @@ if [ "${1:-}" = --fold ]; then
   if [ "$#" -ne 3 ] || [ "$(jq -c sort <<<"$fams")" != '["Determinate","Lix","Nix"]' ]; then
     control "--fold reads one log from each evaluator family, Nix, Determinate and Lix: $# logs name $(jq -sc 'group_by(.) | map({evaluator: .[0], logs: length})' "$tmp/cols.jsonl"); missing: ${missing:-none}"
   fi
+  for log in "$@"; do
+    jq -nrR --arg bar "$BAR_NAME" -f "$BAR_MEMBERSHIP" "$log" >>"$tmp/membership" || control "cannot read membership lines of $log"
+  done
+  if [ -s "$tmp/membership" ]; then
+    echo "$BAR_NAME: membership lines --fold does not adopt:" >&2
+    cat "$tmp/membership" >&2
+    echo "to adopt: run $BAR_NAME --write-baseline F, review and commit the register with required trailers, then --fold fresh CI logs" >&2
+    exit 5
+  fi
   jq -rn --arg mode fold --slurpfile base "$base" --slurpfile perf "$tmp/perf.jsonl" \
     --slurpfile moves "$tmp/moves.jsonl" --argjson columns "$cols" --slurpfile refusals "$tmp/refusals.jsonl" \
     --argjson cols "$(jq -sc unique "$tmp/cols.jsonl")" -f "$BAR_COMPARE" >"$out.fold.$$" || {
