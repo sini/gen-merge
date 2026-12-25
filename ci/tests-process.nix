@@ -112,7 +112,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost childfold-cost decl-share-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost served-group-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort stock-frame"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -1073,6 +1073,23 @@
           echo "decl-sites-cost: per option $dsc_calls_d2 calls, $dsc_thunks_d2 thunks at depth 2; $dsc_calls_d12 calls, $dsc_thunks_d12 thunks at depth 12 (growth bound 0)"
           endblk; fi
 
+          if sel served-group-cost; then blk served-group-cost 2
+          # ADR-0032, and the R1 admission on den-hoag-6hfcj: a served option group whose declaring sites are never
+          # read, as thunks per group between n = 100 and 400. The served tree carries the declaring-sites trie node
+          # down with the key (`serveOptions`), one suspension per group it forces, which a group whose sites are read
+          # repays (`decl-sites-cost`). The bound is the landed figure, in THUNKS, equal under Nix, Determinate and Lix:
+          # a second suspension per group reds it. An optimization lowers it in the same change.
+          max=40
+          thunksOf served-group-cost-100
+          [ "$val" = "100" ] || die served-group-cost-100 "expected value 100, got '$val'"
+          t100=$thunks
+          thunksOf served-group-cost-400
+          [ "$val" = "400" ] || die served-group-cost-400 "expected value 400, got '$val'"
+          per=$(((thunks - t100) / 300))
+          [ "$per" -le "$max" ] || die served-group-cost-400 "a served option group whose sites are never read costs $per thunks, over its bound $max; ADR-0032: a rise is authorized only after a minimality attempt, re-anchored in the landing commit"
+          echo "served-group-cost: $per thunks per group (bound $max; $t100 at n = 100, $thunks at n = 400)"
+          endblk; fi
+
           if sel childfold-cost; then blk childfold-cost 6
           # ADR-0032: a refined element read through the shared-loc arm (`entriesRead`, `childFold`), as thunks per key
           # pair between n = 100 and 300 pairs, at depth 1, 2 and 4: each read walks the forwarding chain to the
@@ -1292,12 +1309,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "226" ] || die runner "expected 226 evaluations, ran $ran"
-            echo "tests-process: 226 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "228" ] || die runner "expected 228 evaluations, ran $ran"
+            echo "tests-process: 228 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 226 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 228 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
