@@ -642,6 +642,7 @@
 {"key":{"kind":"doc","set":"hm","name":"programs.aerc.extraAccounts","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.aerc.extraBinds","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.aerc.extraConfig","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.aerc.includeDefaultBinds","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.aerc.package","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.aerc.stylesets","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.aerc.templates","n":0},"verdict":"PASS"}
@@ -1810,6 +1811,9 @@
 {"key":{"kind":"doc","set":"hm","name":"programs.hstr.package","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.htop.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.htop.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.htop.screens","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.htop.screens.*.fields","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.htop.screens.*.name","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.htop.settings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.hwatch.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.hwatch.extraArgs","n":0},"verdict":"PASS"}
@@ -3864,6 +3868,10 @@
 {"key":{"kind":"doc","set":"hm","name":"programs.z-lua.enableZshIntegration","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.z-lua.options","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.z-lua.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.zapfast.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.zapfast.mutableSettings","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.zapfast.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"programs.zapfast.settings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.zapzap.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.zapzap.package","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"programs.zapzap.settings","n":0},"verdict":"PASS"}
@@ -4321,6 +4329,7 @@
 {"key":{"kind":"doc","set":"hm","name":"services.home-manager.autoUpgrade.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"services.home-manager.autoUpgrade.flags","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"services.home-manager.autoUpgrade.flakeDir","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","set":"hm","name":"services.home-manager.autoUpgrade.flakeUrl","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"services.home-manager.autoUpgrade.frequency","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"services.home-manager.autoUpgrade.preSwitchCommands","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","set":"hm","name":"services.home-manager.autoUpgrade.useFlake","n":0},"verdict":"PASS"}
@@ -5755,6 +5764,9 @@
 {"key":{"kind":"test","name":"activitywatch-empty-server-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"aerc-assertion"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"aerc-encode-url"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"aerc-include-default-binds"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"aerc-include-default-binds-lines"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"aerc-include-default-binds-null-package"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"aerc-noSettings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"aerc-notmuch-legacy"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"aerc-notmuch-null-package"},"verdict":"PASS"}
@@ -5843,7 +5855,7 @@
 {"key":{"kind":"test","name":"asciinema-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ashell-basic-toml"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ashell-empty-settings"},"verdict":"PASS"}
-{"key":{"kind":"test","name":"ashell-systemd-service"},"verdict":"PASS-CLASS","refusal":{"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":"error: getExe: Package \"ashell-0.5.0\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Lix, like Nix) 2.96.0":"error: getExe: Package \"ashell-0.5.0\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Nix) 2.36.0":"error: getExe: Package \"ashell-0.5.0\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\"."}}
+{"key":{"kind":"test","name":"ashell-systemd-service"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"ashell-unsupported-version"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"astroid-controls"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"astroid-disabled"},"verdict":"PASS"}
@@ -6205,6 +6217,7 @@
 {"key":{"kind":"test","name":"firefoxpwa-assertions"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"firefoxpwa-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"fish-abbrs"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"fish-aliases"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"fish-binds"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"fish-completions"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"fish-format-scripts"},"verdict":"PASS"}
@@ -6220,7 +6233,7 @@
 {"key":{"kind":"test","name":"flameshot-empty-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"flameshot-example-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"flameshot-service"},"verdict":"PASS"}
-{"key":{"kind":"test","name":"floorp-final-package"},"verdict":"PASS-CLASS","refusal":{"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":"error: 'floorp-bin' has been removed due to limited maintainer capacity to keep up with updates, as well as no committer being listed as maintainer.","nix-instantiate (Lix, like Nix) 2.96.0":"error: 'floorp-bin' has been removed due to limited maintainer capacity to keep up with updates, as well as no committer being listed as maintainer.","nix-instantiate (Nix) 2.36.0":"error: 'floorp-bin' has been removed due to limited maintainer capacity to keep up with updates, as well as no committer being listed as maintainer."}}
+{"key":{"kind":"test","name":"floorp-final-package"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"floorp-global-extensions-assertions"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"floorp-null-package"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"floorp-policies"},"verdict":"PASS"}
@@ -6505,6 +6518,7 @@
 {"key":{"kind":"test","name":"home-manager-auto-upgrade-deprecated-flake-configuration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"home-manager-auto-upgrade-flake-configuration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"home-manager-auto-upgrade-nix-package"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"home-manager-auto-upgrade-remote-flake-configuration"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"home-nixpkgs-release-check-pkgs"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"home-services-basic"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"home-services-configdata"},"verdict":"PASS"}
@@ -6519,6 +6533,13 @@
 {"key":{"kind":"test","name":"htop-empty-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"htop-example-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"htop-header_layout"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"htop-screens"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"htop-screens-config-reader-min-version"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"htop-screens-legacy-keys"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"htop-screens-legacy-keys-min-version"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"htop-screens-legacy-keys-old-version"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"htop-screens-only"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"htop-screens-tabs-disabled"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"htop-settings-without-fields"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"hwatch-empty-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"hwatch-example-config"},"verdict":"PASS"}
@@ -6856,7 +6877,7 @@
 {"key":{"kind":"test","name":"neovim-extra-lua-default"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-extra-lua-empty-plugin"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-extra-lua-init"},"verdict":"PASS"}
-{"key":{"kind":"test","name":"neovim-fennel-plugin-config"},"verdict":"PASS-CLASS","refusal":{"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":"error: getExe: Package \"luajit2.1-fennel-1.6.1-1\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Lix, like Nix) 2.96.0":"error: getExe: Package \"luajit2.1-fennel-1.6.1-1\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\".","nix-instantiate (Nix) 2.36.0":"error: getExe: Package \"luajit2.1-fennel-1.6.1-1\" does not have the meta.mainProgram attribute. If the package has a main program, please set `meta.mainProgram` in its definition to make this error go away. Otherwise, if the package does not have a main program, or if you don't control its definition, use getExe' (prime) to specify the name to the program, such as lib.getExe' foo \"bar\"."}}
+{"key":{"kind":"test","name":"neovim-fennel-plugin-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-no-init-lua"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-plugin-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"neovim-plugin-type-warning"},"verdict":"PASS"}
@@ -7636,6 +7657,9 @@
 {"key":{"kind":"test","name":"yt-dlp-config"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"yubikey-agent-service"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"yubikey-agent-sshAuthSock"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"zapfast-empty-settings"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"zapfast-mutable-settings"},"verdict":"PASS"}
+{"key":{"kind":"test","name":"zapfast-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"zapzap-settings"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"zed-debug"},"verdict":"PASS"}
 {"key":{"kind":"test","name":"zed-debug-empty"},"verdict":"PASS"}
