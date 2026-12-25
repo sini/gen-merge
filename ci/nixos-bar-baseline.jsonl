@@ -397,6 +397,7 @@
 {"key":{"kind":"doc","name":"boot.loader.limine.extraInstallCommands","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"boot.loader.limine.force","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"boot.loader.limine.forceMbr","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"boot.loader.limine.installDeviceTree","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"boot.loader.limine.maxGenerations","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"boot.loader.limine.package","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"boot.loader.limine.panicOnChecksumMismatch","n":0},"verdict":"PASS"}
@@ -692,6 +693,8 @@
 {"key":{"kind":"doc","name":"environment.cinnamon.excludePackages","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"environment.corePackages","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"environment.cosmic.excludePackages","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"environment.createBinSh","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"environment.createUsrBinEnv","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"environment.debuginfodServers","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"environment.defaultPackages","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"environment.enableAllTerminfo","n":0},"verdict":"PASS"}
@@ -3295,6 +3298,7 @@
 {"key":{"kind":"doc","name":"security.acme.certs.<name>._module.check","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.certs.<name>._module.freeformType","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.certs.<name>._module.specialArgs","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"security.acme.certs.<name>.accountKeyType","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.certs.<name>.allowKeysForGroup","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.certs.<name>.assertions","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.certs.<name>.credentialFiles","n":0},"verdict":"PASS"}
@@ -3337,6 +3341,7 @@
 {"key":{"kind":"doc","name":"security.acme.defaults._module.check","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.defaults._module.freeformType","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.defaults._module.specialArgs","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"security.acme.defaults.accountKeyType","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.defaults.assertions","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.defaults.credentialFiles","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"security.acme.defaults.dnsAuthoritativePropagationCheck","n":0},"verdict":"PASS"}
@@ -10552,6 +10557,13 @@
 {"key":{"kind":"doc","name":"services.garage.settings.metadata_dir","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.garm.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.garm.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.garm.provision.drainTimeout","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.garm.provision.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.garm.provision.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.garm.provision.prune","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.garm.provision.settings","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.garm.provision.stateFile","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.garm.provision.url","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.garm.settings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.garm.settings._module.args","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.garm.settings._module.check","n":0},"verdict":"PASS"}
@@ -12368,11 +12380,6 @@
 {"key":{"kind":"doc","name":"services.headplane.settings._module.check","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings._module.freeformType","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings._module.specialArgs","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.headscale","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.headscale._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.headscale._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.headscale._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.headscale._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.headscale.api_key_path","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.headscale.config_path","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.headscale.config_strict","n":0},"verdict":"PASS"}
@@ -12380,32 +12387,12 @@
 {"key":{"kind":"doc","name":"services.headplane.settings.headscale.public_url","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.headscale.tls_cert_path","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.headscale.url","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration._module.specialArgs","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.agent","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.agent._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.agent._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.agent._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.agent._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.integration.agent.cache_ttl","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.integration.agent.enabled","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.integration.agent.executable_path","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.integration.agent.host_name","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.integration.agent.work_dir","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.proc","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.proc._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.proc._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.proc._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.integration.proc._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.integration.proc.enabled","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.oidc","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.oidc._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.oidc._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.oidc._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.oidc._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.oidc.authorization_endpoint","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.oidc.client_id","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.oidc.client_secret_path","n":0},"verdict":"PASS"}
@@ -12419,11 +12406,6 @@
 {"key":{"kind":"doc","name":"services.headplane.settings.oidc.token_endpoint_auth_method","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.oidc.use_pkce","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.oidc.userinfo_endpoint","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.base_url","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.cookie_domain","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.cookie_max_age","n":0},"verdict":"PASS"}
@@ -12432,11 +12414,6 @@
 {"key":{"kind":"doc","name":"services.headplane.settings.server.data_path","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.host","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.port","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth.allowed_cidrs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth.email_header","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.headplane.settings.server.proxy_auth.enabled","n":0},"verdict":"PASS"}
@@ -22026,6 +22003,9 @@
 {"key":{"kind":"doc","name":"services.plausible.server.secretKeybaseFile","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.playerctld.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.playerctld.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.playit.enable","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.playit.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.playit.secretPath","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.pleroma.configs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.pleroma.enable","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.pleroma.group","n":0},"verdict":"PASS"}
@@ -29893,11 +29873,6 @@
 {"key":{"kind":"doc","name":"services.tautulli.user","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.dataDir","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.enable","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv4","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv4._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv4._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv4._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv4._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv4.address","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv4.pool","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv4.pool._module.args","n":0},"verdict":"PASS"}
@@ -29907,11 +29882,6 @@
 {"key":{"kind":"doc","name":"services.tayga.ipv4.pool.address","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv4.pool.prefixLength","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv4.router.address","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv6","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv6._module.args","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv6._module.check","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv6._module.freeformType","n":0},"verdict":"PASS"}
-{"key":{"kind":"doc","name":"services.tayga.ipv6._module.specialArgs","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv6.address","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv6.pool","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.ipv6.pool._module.args","n":0},"verdict":"PASS"}
@@ -29924,6 +29894,21 @@
 {"key":{"kind":"doc","name":"services.tayga.log","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.mappings","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.package","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings._module.args","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings._module.check","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings._module.freeformType","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings._module.specialArgs","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.data-dir","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.dynamic-pool","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.ipv4-addr","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.ipv6-addr","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.log","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.map","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.prefix","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.tun-device","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.udp-cksum-mode","n":0},"verdict":"PASS"}
+{"key":{"kind":"doc","name":"services.tayga.settings.wkpf-strict","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.tunDevice","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tayga.wkpfStrict","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"services.tcsd.conformanceCred","n":0},"verdict":"PASS"}
@@ -34957,13 +34942,13 @@
 {"key":{"kind":"doc","name":"zramSwap.priority","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"zramSwap.swapDevices","n":0},"verdict":"PASS"}
 {"key":{"kind":"doc","name":"zramSwap.writebackDevice","n":0},"verdict":"PASS"}
-{"key":{"kind":"docs-walk"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":9753700,"bytes":529175786,"ms":4439},"ref":{"thunks":9155168,"bytes":477910819,"ms":3859}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":9755266,"bytes":690003339,"ms":5936},"ref":{"thunks":9156738,"bytes":627666228,"ms":4987}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":9755266,"bytes":695230672,"ms":3947},"ref":{"thunks":9156738,"bytes":631421144,"ms":3615}}}}
-{"key":{"kind":"options"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":1673206,"bytes":157602034,"ms":1318},"ref":{"thunks":1617430,"bytes":149120758,"ms":1208}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":1673868,"bytes":178187635,"ms":1640},"ref":{"thunks":1618092,"bytes":167217719,"ms":1477}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":1673868,"bytes":180867072,"ms":1163},"ref":{"thunks":1618092,"bytes":169680848,"ms":1065}}}}
-{"key":{"kind":"toplevel","cfg":"ec2"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":5402579,"bytes":404002495,"ms":2873},"ref":{"thunks":5448281,"bytes":394352266,"ms":2612}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":5403763,"bytes":472857176,"ms":3773},"ref":{"thunks":5449284,"bytes":464347819,"ms":3266}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":5403763,"bytes":477322048,"ms":2681},"ref":{"thunks":5449284,"bytes":468597264,"ms":2362}}}}
-{"key":{"kind":"toplevel","cfg":"gnome"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6467471,"bytes":485110092,"ms":3705},"ref":{"thunks":6525507,"bytes":475489893,"ms":3451}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6468883,"bytes":556614469,"ms":4822},"ref":{"thunks":6526737,"bytes":548678918,"ms":4324}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6468884,"bytes":560209992,"ms":3271},"ref":{"thunks":6526738,"bytes":552059264,"ms":2991}}}}
-{"key":{"kind":"toplevel","cfg":"kde"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6439681,"bytes":492506283,"ms":3777},"ref":{"thunks":6507686,"bytes":483604418,"ms":3428}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6440883,"bytes":562474108,"ms":4902},"ref":{"thunks":6508706,"bytes":555526475,"ms":4467}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6440883,"bytes":565658488,"ms":3378},"ref":{"thunks":6508706,"bytes":558495744,"ms":2956}}}}
-{"key":{"kind":"toplevel","cfg":"lapp"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":5308936,"bytes":400232568,"ms":2900},"ref":{"thunks":5349207,"bytes":390625648,"ms":2601}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":5310118,"bytes":466601057,"ms":3713},"ref":{"thunks":5350207,"bytes":457955073,"ms":3284}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":5310118,"bytes":471071136,"ms":2635},"ref":{"thunks":5350207,"bytes":462209848,"ms":2360}}}}
-{"key":{"kind":"toplevel","cfg":"pantheon"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6468635,"bytes":489940057,"ms":3777},"ref":{"thunks":6530717,"bytes":480582730,"ms":3454}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6470070,"bytes":560628882,"ms":4854},"ref":{"thunks":6531970,"bytes":553017803,"ms":4529}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6470071,"bytes":564154440,"ms":3253},"ref":{"thunks":6531971,"bytes":556328224,"ms":2924}}}}
-{"key":{"kind":"toplevel","cfg":"smallContainer"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":4073381,"bytes":327768144,"ms":2443},"ref":{"thunks":4134213,"bytes":321682784,"ms":2107}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":4075004,"bytes":370050521,"ms":3179},"ref":{"thunks":4135654,"bytes":365697793,"ms":2775}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":4075004,"bytes":374411272,"ms":2110},"ref":{"thunks":4135654,"bytes":369925016,"ms":1887}}}}
-{"key":{"kind":"toplevel","cfg":"tinyContainer"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":3957465,"bytes":322929922,"ms":2372},"ref":{"thunks":4014217,"bytes":316853604,"ms":2107}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":3959092,"bytes":362719563,"ms":3113},"ref":{"thunks":4015662,"bytes":358224565,"ms":2606}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":3959092,"bytes":367103128,"ms":2102},"ref":{"thunks":4015662,"bytes":362474576,"ms":1878}}}}
-{"key":{"kind":"toplevel","cfg":"xfce"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6322604,"bytes":476838794,"ms":3717},"ref":{"thunks":6386802,"bytes":467887355,"ms":3341}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6324010,"bytes":546511683,"ms":4698},"ref":{"thunks":6388026,"bytes":539413132,"ms":4265}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6324010,"bytes":550123504,"ms":3233},"ref":{"thunks":6388026,"bytes":542809776,"ms":2863}}}}
+{"key":{"kind":"docs-walk"},"verdict":"PASS","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":9749526,"bytes":529129950,"ms":5990},"ref":{"thunks":9151275,"bytes":477878531,"ms":5195}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":9751096,"bytes":689927391,"ms":3599},"ref":{"thunks":9152849,"bytes":627577796,"ms":3057}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":9751096,"bytes":695142400,"ms":6050},"ref":{"thunks":9152849,"bytes":631326760,"ms":5106}}}}
+{"key":{"kind":"options"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":1676707,"bytes":157919999,"ms":1766},"ref":{"thunks":1620937,"bytes":149430511,"ms":1591}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":1677370,"bytes":178537632,"ms":1056},"ref":{"thunks":1621600,"bytes":167556992,"ms":933}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":1677370,"bytes":181211960,"ms":1643},"ref":{"thunks":1621600,"bytes":170014952,"ms":1554}}}}
+{"key":{"kind":"toplevel","cfg":"ec2"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":5409461,"bytes":404558611,"ms":3882},"ref":{"thunks":5455041,"bytes":394882834,"ms":3434}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":5410646,"bytes":473497420,"ms":2296},"ref":{"thunks":5456045,"bytes":464949075,"ms":2072}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":5410646,"bytes":477960296,"ms":3922},"ref":{"thunks":5456045,"bytes":469196464,"ms":3469}}}}
+{"key":{"kind":"toplevel","cfg":"gnome"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6474224,"bytes":485658974,"ms":5058},"ref":{"thunks":6532138,"bytes":476013291,"ms":4560}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6475637,"bytes":557249239,"ms":3008},"ref":{"thunks":6533369,"bytes":549274732,"ms":2733}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6475638,"bytes":560844008,"ms":4940},"ref":{"thunks":6533370,"bytes":552654264,"ms":4420}}}}
+{"key":{"kind":"toplevel","cfg":"kde"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6453965,"bytes":494246736,"ms":5223},"ref":{"thunks":6521850,"bytes":485319443,"ms":4590}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6455178,"bytes":563778241,"ms":3059},"ref":{"thunks":6522881,"bytes":556791772,"ms":2785}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6455178,"bytes":566962016,"ms":5031},"ref":{"thunks":6522881,"bytes":559760376,"ms":4366}}}}
+{"key":{"kind":"toplevel","cfg":"lapp"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":5315836,"bytes":400788804,"ms":3956},"ref":{"thunks":5355985,"bytes":391156400,"ms":3460}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":5317019,"bytes":467241789,"ms":2332},"ref":{"thunks":5356986,"bytes":458556849,"ms":2077}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":5317019,"bytes":471709856,"ms":3960},"ref":{"thunks":5356986,"bytes":462809552,"ms":3498}}}}
+{"key":{"kind":"toplevel","cfg":"pantheon"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6479753,"bytes":490649004,"ms":5133},"ref":{"thunks":6541662,"bytes":481248281,"ms":4597}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6481189,"bytes":561535189,"ms":3069},"ref":{"thunks":6542916,"bytes":553862794,"ms":2633}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6481190,"bytes":565058792,"ms":5021},"ref":{"thunks":6542917,"bytes":557171200,"ms":4398}}}}
+{"key":{"kind":"toplevel","cfg":"smallContainer"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":4083533,"bytes":328419787,"ms":3303},"ref":{"thunks":4144477,"bytes":322311887,"ms":2920}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":4085157,"bytes":370864228,"ms":1916},"ref":{"thunks":4145919,"bytes":366483888,"ms":1693}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":4085157,"bytes":375222784,"ms":3215},"ref":{"thunks":4145919,"bytes":370708856,"ms":2832}}}}
+{"key":{"kind":"toplevel","cfg":"tinyContainer"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":3967617,"bytes":323581525,"ms":3200},"ref":{"thunks":4024481,"bytes":317482667,"ms":2835}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":3969245,"bytes":363533262,"ms":1893},"ref":{"thunks":4025927,"bytes":359010652,"ms":1608}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":3969245,"bytes":367914632,"ms":3147},"ref":{"thunks":4025927,"bytes":363258408,"ms":2771}}}}
+{"key":{"kind":"toplevel","cfg":"xfce"},"verdict":"PASS","claim":"identity","perf":{"nix-instantiate (Lix, like Nix) 2.96.0":{"gen":{"thunks":6329474,"bytes":477393908,"ms":4965},"ref":{"thunks":6393550,"bytes":468416985,"ms":4458}},"nix-instantiate (Nix) 2.36.0":{"gen":{"thunks":6330881,"bytes":547153917,"ms":3051},"ref":{"thunks":6394775,"bytes":540016410,"ms":2748}},"nix-instantiate (Determinate Nix 3.24.3) 2.35.6":{"gen":{"thunks":6330881,"bytes":550764472,"ms":4882},"ref":{"thunks":6394775,"bytes":543411728,"ms":4242}}}}
