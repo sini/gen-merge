@@ -455,8 +455,15 @@ let
         v.type
     else
       v.type;
+  # The served and stamped trees descend `declaringSitesAt`'s trie with the key (`trie`, the node at `loc`), so a
+  # leaf's sites are its node's, one select per key: a loc the trie does not hold has no sites (`noSites`), as the
+  # trie's own walk answers it.
+  noSites = {
+    sites = [ ];
+    under = { };
+  };
   serveOptions =
-    sitesAt: rel: loc: prov: defs: cfg: tree:
+    trie: rel: loc: prov: defs: cfg: tree:
     mapAttrs (
       k: v:
       let
@@ -465,7 +472,7 @@ let
       if ((v._type or null) == "option") then
         let
           # the reference's declaration order: its module list reversed once, as its definitions are
-          sites = reverse (sitesAt lk);
+          sites = reverse (trie.under.${k} or noSites).sites;
           # A `definition` record (`mkDefinition`) is served as the definition it is, `{ file; value; }`;
           # nixpkgs serves the record itself, so its entry also carries `_type = "definition"`. Equal
           # file and value, not equal records, and the difference is observable: nixos'
@@ -506,10 +513,10 @@ let
           valueMeta = if v ? type then interface.foreignValueMeta true ty lk dwl else { };
         }
       else
-        serveOptions sitesAt (rel ++ [ k ]) lk prov.${k} defs.${k} cfg.${k} v
+        serveOptions (trie.under.${k} or noSites) (rel ++ [ k ]) lk prov.${k} defs.${k} cfg.${k} v
     ) tree;
   stampOptions =
-    sitesAt: loc: tree:
+    trie: loc: tree:
     mapAttrs (
       k: v:
       let
@@ -522,11 +529,11 @@ let
         // {
           options = [ ];
           loc = lk;
-          declarations = map (s: s.file) (reverse (sitesAt lk));
+          declarations = map (s: s.file) (reverse (trie.under.${k} or noSites).sites);
           __toString = _: showOption lk;
         }
       else
-        stampOptions sitesAt lk v
+        stampOptions (trie.under.${k} or noSites) lk v
     ) tree;
 
   # ── isOptLeaf's missing THIRD arm: a declaration-plane misuse ─────────────
@@ -1821,6 +1828,9 @@ let
       # past the end (`drop`'s empty arm) decided once per query, so the walk's end test is `==`, which is evaluated
       # in place, where a comparison's operand is a thunk per step
       __functor = _: lk: if depth < length lk then at root lk depth else root.sites;
+      # the trie's node at the loc of length `depth`: a reader already descending the tree key by key (the served and
+      # stamped trees) carries the node down with the key and reads a leaf's `sites` there, so no leaf walks from here
+      inherit root;
       # an evaluation whose options ONE module declares: the trie is that module's tree, so the first typed site's
       # file is read off the tree, the trie never built (the mount's label, `homedRootFixed`)
       # only body tries reach it: it reads `e.options` bare, which the served and stamped trees' entries do not state
@@ -6004,13 +6014,13 @@ let
           in
           if (s0.closure or null) != null && !s0.closure.located then
             {
-              options = stampOptions prev.sitesAt prefix prev.options;
+              options = stampOptions prev.sitesAt.root prefix prev.options;
               args = prev;
               inherit (s0) closure;
             }
           else
             {
-              options = stampOptions prev.sitesAt prefix prev.options;
+              options = stampOptions prev.sitesAt.root prefix prev.options;
               args = prev;
             };
       # G = 300: no count of the tree bounds the passes a resolvable read needs, so G is a constant, and a cycle
@@ -8104,7 +8114,7 @@ let
     let
       s = declarationStratum o;
     in
-    moduleOwn.stamp (o.prefix or [ ]) (stampOptions s.sitesAt (o.prefix or [ ]) s.options);
+    moduleOwn.stamp (o.prefix or [ ]) (stampOptions s.sitesAt.root (o.prefix or [ ]) s.options);
   # THE STRATUM-1 ENTRY, published beside `evalModuleTree`: a consumer wanting DECLARATIONS without
   # values (gen-schema's kind introspection and identity key set) reads the evaluation's own declared
   # records, without its `config` or the unmatched-definition check. They are the value path's
@@ -9382,7 +9392,8 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                      serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
+                        result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9400,7 +9411,8 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                      serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
+                        result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9419,7 +9431,8 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                      serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
+                        result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9438,7 +9451,8 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                    serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
+                      result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -9449,7 +9463,8 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                    serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
+                      result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -9461,7 +9476,8 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt [ ] prefix result.provenance result.optionDefs.defs result.optionDefs.values
+                    serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
+                      result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -11807,7 +11823,7 @@ let
             };
       in
       typed (
-        moduleOwn.stamp prefix (serveStampedTypes prefix (stampOptions sitesAt prefix result.options))
+        moduleOwn.stamp prefix (serveStampedTypes prefix (stampOptions sitesAt.root prefix result.options))
       )
     else
       {
@@ -11920,7 +11936,7 @@ let
           # Read through this evaluation's refusal, as nixpkgs' `options = checked options`: `result.config`'s
           # WHNF is `_orphanCheck`.
           builtins.seq result.config moduleOwn.serve prefix result.optionDefs.moduleOwn (
-            serveOptions result._sitesAt [ ] prefix result.provenance result.optionDefs.defs
+            serveOptions result._sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
               (builtins.seq result.identityHeld result.optionDefs.values)
               result.options
           );
