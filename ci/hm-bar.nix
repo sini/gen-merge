@@ -127,6 +127,7 @@ pkgs.writeShellApplication {
     source ${./bar-budget.bash}
     # shellcheck disable=SC1091
     source ${inputs.gen-harness.lib.serialEval { inherit pkgs; }}
+    export BAR_MEMBERSHIP=${./bar-fold-membership.jq}
     # shellcheck disable=SC1091
     source ${./nixos-bar.bash}
   '';

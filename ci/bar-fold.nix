@@ -29,7 +29,7 @@
           register = ./fp-bar-baseline.jsonl;
         }
       ];
-      cells = 8 * builtins.length bars;
+      cells = 11 * builtins.length bars;
     in
     {
       checks.bar-fold = pkgs.runCommand "gen-merge-bar-fold-cells" { nativeBuildInputs = [ pkgs.jq ]; } ''
