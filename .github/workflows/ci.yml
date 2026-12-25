@@ -12,7 +12,7 @@ jobs:
   # gen-harness rev locked in ci/flake.lock, so one harness identity governs the run; `relock`
   # rewrites it when that lock moves.
   evaluators:
-    uses: sini/gen-harness/.github/workflows/evaluators.yml@e7e7a33235482f6cb595f34b40a3787aca45d413
+    uses: sini/gen-harness/.github/workflows/evaluators.yml@edcdbe7f79ac9517d025317f2366126b762ac761
     with:
       split-planes: true
       # The quick jobs run on the uplink-dev runners; the Determinate checks job and the process jobs stay hosted.
