@@ -76,6 +76,8 @@
           export cells=${./tests-process-cells.nix} libSrc=${../lib}
           # the staged witnesses' stock-abort twins, a cells file of its own over the seam and the shared fixture
           export stockCells=${pkgs.writeText "tests-process-stock-cells.nix" "import ${./tests-process-stock-cells.nix} { seamSrc = ${./modules-sh-lib.nix}; stagedSetsSrc = ${./tests/_fixtures/staged-nested-sets.nix}; frameModsSrc = ${./tests/_fixtures/stock-frame}; }"}
+          # the recursive union's fold cost and its stock twin, a cells file of its own over the seam
+          export foldCells=${pkgs.writeText "tests-process-fold-cells.nix" "import ${./tests-process-fold-cells.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
           export genPreludeSrc=${inputs.gen-prelude} genIdentitySrc=${inputs.gen-scope.inputs.gen-identity}
           export genGraphSrc=${inputs.gen-scope.inputs.gen-graph} genTypesSrc=${inputs.gen-types}
           export genAlgebraSrc=${inputs.gen-types.inputs.gen-algebra}
@@ -113,7 +115,7 @@
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost either-chain nullor-tail nullor-first-force stock-abort stock-frame"
+            graph-cost reuse-cost either-gate-cost door-cost union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -277,18 +279,19 @@
             [ -n "$bytes" ] || die "$1" "the evaluator wrote no list.bytes to $TMPDIR/stats: cannot measure"
           }
 
-          # statsOf <arm>: as callsOf, leaving the process's own nrFunctionCalls in `calls`, nrThunks in `thunks` and
-          # allocated bytes (values, environments, sets and lists) in `bytes`, all from one evaluation.
+          # statsOf <arm>: as callsOf, leaving the process's own nrFunctionCalls in `calls`, nrThunks in `thunks`,
+          # allocated bytes (values, environments, sets and lists) in `bytes` and nrPrimOpCalls in `primops`, all from one
+          # evaluation. A statistics file missing any of the four is a broken instrument and dies as one, never a zero.
           statsOf() {
             export NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$TMPDIR/stats"
             rm -f "$TMPDIR/stats"
             evalArm "$1"
             unset NIX_SHOW_STATS NIX_SHOW_STATS_PATH
             [ "$rc" -eq 0 ] || die "$1" "expected exit 0, got $rc"
-            calls="" thunks="" bytes=""
-            stats=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["nrFunctionCalls"], s["nrThunks"], sum(s[k]["bytes"] for k in ("values","envs","sets","list")))' "$TMPDIR/stats" || true)
-            read -r calls thunks bytes <<< "$stats" || true
-            [ -n "$bytes" ] || die "$1" "the evaluator's statistics in $TMPDIR/stats carry no calls, thunks and bytes: cannot measure"
+            calls="" thunks="" bytes="" primops=""
+            stats=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["nrFunctionCalls"], s["nrThunks"], sum(s[k]["bytes"] for k in ("values","envs","sets","list")), s["nrPrimOpCalls"])' "$TMPDIR/stats" || true)
+            read -r calls thunks bytes primops <<< "$stats" || true
+            [ -n "$primops" ] || die "$1" "the evaluator's statistics in $TMPDIR/stats carry no calls, thunks, bytes and primop calls: cannot measure"
           }
 
           # bytesOf <arm>: as thunksOf, leaving the process's B in `bytes` and its gc.totalBytes in `totalBytes`.
@@ -1247,6 +1250,91 @@
           echo "door-cost gen: second differences calls $rCalls (bound 2304), thunks $rThunks (bound 768), bytes $rBytes; calls per declaration $(((c64 - c32) / 32))"
           endblk; fi
 
+          if sel union-fold; then blk union-fold 19
+          # THE RECURSIVE UNION'S FOLD (den-hoag-6hfcj; the union-fold cost spec, §3a-C2): Home Manager's `languages`
+          # shape, nixpkgs' toml value type under `addCheck … isAttrs`, folded by this engine on the seam and by nixpkgs
+          # itself over the same value (`tests-process-fold-cells.nix`). Every point reports calls, thunks, bytes and primop
+          # calls. A re-homed record holds its type-only answers (`homedTypeAnswers`), so the value-node walk asks no
+          # type-only predicate per node: the pin holds what that removed, and the sweeps hold that nothing it does grows.
+          cells_native=$cells cells=$foldCells
+          # ufFam <Nix> <Lix> <Determinate>: this column's word of the three
+          ufFam() {
+            case "$fam" in
+              lix) echo "$2" ;;
+              determinate) echo "$3" ;;
+              *) echo "$1" ;;
+            esac
+          }
+          # ufInt <what> <word>: a pin that is not an integer is an uncalibrated instrument, never a pass
+          ufInt() {
+            case "$2" in
+              "" | *[!0-9]*) die union-fold "could not measure: $1 is '$2', not an integer" ;;
+            esac
+          }
+          for e in gen stk; do
+            for p in w0-n15 w0-n30 w0-n60 w0-n120 w1-n60 w2-n60 w4-n60 w8-n60; do
+              statsOf "uf-$e-$p"
+              want="\"ok-''${p#*-n}\""
+              [ "$val" = "$want" ] || die "uf-$e-$p" "expected value $want, got '$val'"
+              q=''${p//-/_}
+              eval "uc_''${e}_$q=$calls ut_''${e}_$q=$thunks ub_''${e}_$q=$bytes up_''${e}_$q=$primops"
+              echo "union-fold $e $p: calls $calls, thunks $thunks, bytes $bytes, primops $primops"
+            done
+          done
+          # union-fold-pin: the diagnosis micro (lead 0, n = 60), nrFunctionCalls and nrThunks pinned exactly per family.
+          # Each pin is below this point's figure at the base without held answers (Nix 835659 calls and 529677 thunks), where every type-only
+          # predicate was asked once per value node.
+          pc=$(ufFam 692028 692028 692029) pt=$(ufFam 498771 498771 498771)
+          ufInt "the $fam calls pin" "$pc"
+          ufInt "the $fam thunks pin" "$pt"
+          [ "$uc_gen_w0_n60" = "$pc" ] || die uf-gen-w0-n60 "union-fold-pin: $uc_gen_w0_n60 calls on $fam, pinned at $pc"
+          [ "$ut_gen_w0_n60" = "$pt" ] || die uf-gen-w0-n60 "union-fold-pin: $ut_gen_w0_n60 thunks on $fam, pinned at $pt"
+          # ufFlat <cell> <point>…: each increment ratio to stock, (gen[i+1] - gen[i]) / (stk[i+1] - stk[i]), is at most
+          # 1.02 times the one before it, on all four counters: a growing ratio blocks (DISPATCH, "Flat in clause (3)")
+          ufFlat() {
+            local cell=$1 k i a b c g0 g1 g2 s0 s1 s2
+            shift
+            local pts=("$@")
+            for k in uc ut ub up; do
+              for ((i = 0; i + 2 < ''${#pts[@]}; i++)); do
+                a=''${pts[i]} b=''${pts[i + 1]} c=''${pts[i + 2]}
+                eval "g0=\$''${k}_gen_$a g1=\$''${k}_gen_$b g2=\$''${k}_gen_$c s0=\$''${k}_stk_$a s1=\$''${k}_stk_$b s2=\$''${k}_stk_$c"
+                [ $((s1 - s0)) -gt 0 ] && [ $((s2 - s1)) -gt 0 ] || die "$cell" "could not measure: stock's $k does not rise over $a, $b, $c"
+                [ $((100 * (g2 - g1) * (s1 - s0))) -le $((102 * (g1 - g0) * (s2 - s1))) ] \
+                  || die "$cell" "the $k increment ratio to stock grows over $a, $b, $c: $(((g1 - g0) * 1000 / (s1 - s0))) then $(((g2 - g1) * 1000 / (s2 - s1))) per mille"
+              done
+            done
+            echo "$cell: every increment ratio to stock flat or falling over $*"
+          }
+          # union-fold-nodes: linear in the value's nodes (each doubling's increment under 3x the one before: linear growth
+          # reads 2x, a quadratic term 4x), at a ratio to stock that does not grow
+          for k in uc ut ub up; do
+            eval "a=\$''${k}_gen_w0_n15 b=\$''${k}_gen_w0_n30 c=\$''${k}_gen_w0_n60 d=\$''${k}_gen_w0_n120"
+            [ $((c - b)) -lt $((3 * (b - a))) ] && [ $((d - c)) -lt $((3 * (c - b))) ] \
+              || die union-fold-nodes "$k grows faster than linear in the value's nodes: $a / $b / $c / $d"
+          done
+          ufFlat union-fold-nodes w0_n15 w0_n30 w0_n60 w0_n120
+          # union-fold-width: duplicate members leading the union, at a ratio to stock that does not grow
+          ufFlat union-fold-width w0_n60 w1_n60 w2_n60 w4_n60 w8_n60
+          # (l3) one leaf read alone, the rest of the value unforced: at or under the base's thunks (Nix 19508), so a
+          # held answer is forced only where a per-node reader called its predicate before
+          statsOf uf-leaf-gen
+          [ "$val" = "3" ] || die uf-leaf-gen "expected value 3, got '$val'"
+          lt=$(ufFam 19508 19508 19508)
+          ufInt "the $fam leaf bound" "$lt"
+          [ "$thunks" -le "$lt" ] || die uf-leaf-gen "one leaf read costs $thunks thunks on $fam, over the base's $lt"
+          echo "union-fold leaf: calls $calls, thunks $thunks (base $lt), bytes $bytes, primops $primops"
+          # (cyc) two self-referential types folded and read whole: a held answer never reads its element's, so neither
+          # black-holes nor descends without end
+          for arm in uf-cyc-toml uf-cyc-nullor; do
+            evalArm "$arm"
+            [ "$rc" -eq 0 ] || die "$arm" "expected exit 0, got $rc: $(grep -m1 'error:' "$TMPDIR/err" || true)"
+            [ "$val" = '"ok"' ] || die "$arm" "expected \"ok\", got '$val'"
+          done
+          echo "union-fold-pin: $uc_gen_w0_n60 calls, $ut_gen_w0_n60 thunks, $ub_gen_w0_n60 bytes, $up_gen_w0_n60 primops on $fam (stock $uc_stk_w0_n60 / $ut_stk_w0_n60 / $ub_stk_w0_n60 / $up_stk_w0_n60)"
+          cells=$cells_native
+          endblk; fi
+
           if sel stock-abort; then blk stock-abort 37
           # The staged witnesses' sets nixpkgs aborts on, through nixpkgs' `lib.evalModules` on the seam (the stock
           # surface), die in the infinite-recursion channel as nixpkgs does, at the root and nested; their native twins
@@ -1309,12 +1397,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "228" ] || die runner "expected 228 evaluations, ran $ran"
-            echo "tests-process: 228 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "247" ] || die runner "expected 247 evaluations, ran $ran"
+            echo "tests-process: 247 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 228 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 247 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

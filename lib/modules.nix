@@ -223,6 +223,7 @@ let
       emptyTreeAt
       types
       mergeDefsThreaded
+      containerAt
       ;
     constructors = strategies;
   };
@@ -6654,9 +6655,40 @@ let
   # elements itself, and every other container's fold reads what the walk minted at its position
   # (`readsMintedNode`, at the `defineType` door). `nullOr` at the position itself adds no step and is
   # looked through by both, never promoted.
+  # The predicate's member test reads a member's held answer (`homedTypeAnswers`, `homedAt`'s rebuild arm, which
+  # holds this predicate's answer through interface.nix's `containerAt` formal). THE WALK AND THE FOLD READ IT
+  # IDENTICALLY: the key walk reads a re-homed record's held answer, and the fold (`threadedWith`, `unionNodeAt`,
+  # `readsMintedNode`) asks the predicate, whose own walk over the same record is what that answer holds, so the two
+  # cannot disagree; were they to, the key walk's invariant refusals (`stepContainerInvariantRefusal`,
+  # `unionStepContainerInvariantRefusal`) are raised. A held answer in a shape the engine does not write is refused by
+  # one text, written at each of its six reading sites (two here, four in `keyWalk`) so that no library instance binds
+  # a name for it.
   containerAt =
     let
-      containerMemberAt = throughNullOr containerAt;
+      # the member test, `throughNullOr containerAt` with the member's held answer read in place of its walk
+      # (`homedTypeAnswers`, `homedAt`'s rebuild arm): a union's members are its alternatives, and this
+      # walk never descends a container's element (it stops at `t ? split`), so a held answer it reads is a
+      # member's, never an element's, and no cycle through `carries.element` reaches it
+      containerMemberAt =
+        loc: t0:
+        # a member holding its answers is gen's own record (`carries`), which homing returns unchanged, so it is read
+        # without the call; a `nullOr` is looked through first, as below
+        if
+          t0 ? homedTypeAnswers && !((t0.mergeDefs.container or null) == "nullOr" && t0 ? carries.element)
+        then
+          t0.homedTypeAnswers.containerAt
+            or (throw "gen-merge: the option type `${t0.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states")
+        else
+          let
+            m = interface.homedAt "evalModuleTree" loc t0;
+          in
+          if isAttrs m && (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
+            containerMemberAt loc m.carries.element
+          else if isAttrs m && m ? homedTypeAnswers then
+            m.homedTypeAnswers.containerAt
+              or (throw "gen-merge: the option type `${m.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states")
+          else
+            containerAt loc m;
       containerAt =
         loc: t:
         isAttrs t
@@ -6712,6 +6744,19 @@ let
       stepContainerInvariantRefusal =
         group: under: t:
         "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${t.name or "<container>"}' of nested trees below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
+      # WHERE HOMING RETURNS A TYPE UNCHANGED, read off the type alone: `interface.homedAt`'s first arm, its tests in
+      # its order (gen's own record, a nesting one, or a record holding an answer the engine writes). Its `loc` reaches
+      # only refusal text, and this arm raises none, so a walk passing the type itself where this holds reads what the
+      # per-key call returns, and a walk calling `homedAt` where it fails names the key in any refusal
+      # (`ci/tests-error/union-fold.nix`, the key walk's homing refusal; `tests-process.nix`'s `union-fold` pin).
+      homedAsIs =
+        e:
+        !(isAttrs e)
+        || e ? verify
+        || e ? carries
+        || e ? __threadedForeign
+        || e ? importedTypeWalkFuel && (e.importedTypeWalkFuel == { } || e.importedTypeWalkFuel ? fuel)
+        || interface.isNesting e;
       # A definition a FOREIGN merge built (the threaded split's site, below a nixpkgs container's own
       # merge) has no declaration address: the merge may reorder, filter, merge or construct its
       # definitions, and hands each only nixpkgs' `{ file; value; }`, so no declaring position survives
@@ -6808,9 +6853,27 @@ let
         unionKeys;
       keyWalk =
         under: group: t: pos: loc: defs:
-        if !(isAttrs t) || !(interface.canNest t) then
+        if !(isAttrs t) then
           [ ]
-        else if interface.isNesting t then
+        else if
+          !(
+            if t ? homedTypeAnswers then
+              t.homedTypeAnswers.canNest
+                or (throw "gen-merge: the option type `${t.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states")
+            else
+              interface.canNest t
+          )
+        then
+          [ ]
+        else if
+          (
+            if t ? homedTypeAnswers then
+              t.homedTypeAnswers.isNesting
+                or (throw "gen-merge: the option type `${t.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states")
+            else
+              interface.isNesting t
+          )
+        then
           [
             {
               key = pos;
@@ -6826,7 +6889,16 @@ let
           # not (ADR-0039). It is walked as the root is. Below a step it is a container
           # node (the next arm).
           keyWalk null group t pos loc defs
-        else if pos != [ ] && containerAt loc t then
+        else if
+          pos != [ ]
+          && (
+            if t ? homedTypeAnswers then
+              t.homedTypeAnswers.containerAt
+                or (throw "gen-merge: the option type `${t.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states")
+            else
+              containerAt loc t
+          )
+        then
           # Below the walk's own root (`pos != [ ]`, which `under != null` implies past the arm above).
           if under == null && keyedOverAt loc t then
             # KEYED OVER-APPROXIMATELY: an attribute-keyed container at an exact container's element. Its
@@ -6851,12 +6923,17 @@ let
                     }) d.value
                   ) defs
                 );
+                # the element homed once for every key where homing returns it unchanged (`homedAsIs`), so no key
+                # allocates its `loc` for a refusal that cannot be raised; elsewhere each key homes it at `loc.k`, so a
+                # homing refusal names the key. Bound lazily: a container with no key forces no element
+                element = t.carries.element;
+                asIs = homedAsIs element;
               in
               concatMap (
                 k:
-                keyWalk "lazyAttrsOf" group (interface.homedAt "evalModuleTree" (loc ++ [ k ]) t.carries.element) (
-                  pos ++ [ k ]
-                ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
+                keyWalk "lazyAttrsOf" group (
+                  if asIs then element else interface.homedAt "evalModuleTree" (loc ++ [ k ]) element
+                ) (pos ++ [ k ]) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
               ) (attrNames defsByKey)
             else
               [ ]
@@ -6877,7 +6954,17 @@ let
                 inherit loc defs;
               }
             ]
-        else if under == null && t ? choose && containerAt loc t then
+        else if
+          under == null
+          && t ? choose
+          && (
+            if t ? homedTypeAnswers then
+              t.homedTypeAnswers.containerAt
+                or (throw "gen-merge: the option type `${t.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states")
+            else
+              containerAt loc t
+          )
+        then
           # At the walk's own root (an option's position, or a node's) the position IS the one read, and
           # a union holding a container member is keyed by the member its `choose` takes, as its fold is.
           let
@@ -6898,9 +6985,12 @@ let
         else if under != null then
           (
             if (t.mergeDefs.container or null) == "nullOr" && t ? carries.element then
-              keyWalk under group (interface.homedAt "evalModuleTree" loc t.carries.element) pos loc (
-                filter (d: d.value != null) defs
-              )
+              keyWalk under group (
+                if homedAsIs t.carries.element then
+                  t.carries.element
+                else
+                  interface.homedAt "evalModuleTree" loc t.carries.element
+              ) pos loc (filter (d: d.value != null) defs)
             else
               throw (stepContainerInvariantRefusal group under t)
           )
@@ -6913,7 +7003,8 @@ let
           in
           concatMap (
             e:
-            keyWalk (if exact then null else name) group (interface.homedAt "evalModuleTree" e.loc e.type)
+            keyWalk (if exact then null else name) group
+              (if homedAsIs e.type then e.type else interface.homedAt "evalModuleTree" e.loc e.type)
               (pos ++ e.step)
               e.loc
               (
