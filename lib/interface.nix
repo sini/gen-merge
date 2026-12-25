@@ -66,6 +66,9 @@
   emptyTreeAt,
   mergeDefsThreaded,
   constructors,
+  # The engine's container-node predicate (`modules.containerAt`), whose answer a re-homed record holds
+  # (`homedTypeAnswers`, `homedAt`'s rebuild arm); read lazily, as the two above are.
+  containerAt,
   # gen-types' library, for the check-witness protocol it owns (`witnessRecord`, `rewritesCheck`):
   # this unit builds and reads the witness through it and defines neither.
   types,
@@ -2708,15 +2711,44 @@ let
               # is `unstated`, the walk with a stated bool read as a throw, which answered the arm's `canNest t` where it
               # met none; a `false` (re-homed for an owed copy below alone) holds nothing either
               # (`ci/tests/cannest-rehomed.nix`)
-              rebuilt
-              // (
-                if hold && unstated.success && unstated.value then
-                  {
-                    inherit check merge;
-                    importedTypeWalkFuel = { };
-                  }
+              # ★ A RECORD THIS ARM WRITES UNDER `hold` HOLDS ITS TYPE-ONLY ANSWERS (`homedTypeAnswers`): what `canNest`,
+              # `containerAt` and `isNesting` answer of the record itself, each a lazy field computed by that predicate over
+              # this record. None reads this record's own answers, and `containerAt`'s member test reads a member's (an
+              # alternative's, never an element's: it stops at `t ? split`), so no answer reads its element's and a cycle
+              # through `carries.element` cannot black-hole. The answers depend on the type alone: `loc` reaches only
+              # refusal text, and every child this record carries was homed at this `loc` already. The key walk
+              # (`modules.keyWalk`) and the member test read them in place of a walk per value node. Engine-internal, as
+              # `importedTypeWalkFuel` is: no public accessor hands one of these records out (`hold`), and no engine
+              # reader compares whole re-homed records or enumerates their attributes (`ci/tests/union-fold.nix`, the
+              # census), so the field is seen by its readers alone. Its price is one lazy field per record this arm
+              # writes, and the binding that names the record
+              (
+                if hold then
+                  let
+                    homed =
+                      rebuilt
+                      // (
+                        if unstated.success && unstated.value then
+                          {
+                            inherit check merge;
+                            importedTypeWalkFuel = { };
+                            homedTypeAnswers = answers;
+                          }
+                        else
+                          {
+                            inherit check merge;
+                            homedTypeAnswers = answers;
+                          }
+                      );
+                    answers = {
+                      canNest = canNest homed;
+                      containerAt = containerAt loc homed;
+                      isNesting = isNesting homed;
+                    };
+                  in
+                  homed
                 else
-                  { inherit check merge; }
+                  rebuilt // { inherit check merge; }
               )
             )
           else if

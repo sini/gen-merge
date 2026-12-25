@@ -459,6 +459,7 @@ in
           nestedTreeAt = unused;
           emptyTreeAt = unused;
           mergeDefsThreaded = unused;
+          containerAt = unused;
           constructors = unused;
         };
         walk = copy.threadedForeignWith "keyed-walk" copy.importedTypeWalkFuel;
