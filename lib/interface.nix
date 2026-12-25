@@ -2071,6 +2071,53 @@ let
     in
     go importedTypeWalkFuel;
 
+  # ── THE CONTAINER NODE's PREDICATE (`modules.containerAt`, where the key walk and the fold read it) ──
+  # Is this type a container the key walk keys where it is read: a container that is not itself a nested tree, or a
+  # union with such a member, looked through `nullOr`? `modules.nix` states the rule it serves, at its `containerAt`.
+  containerAt =
+    let
+      # the member test, `throughNullOr containerAt` with the member's held answer read in place of its walk
+      # (`homedTypeAnswers`, `homedAt`'s rebuild arm): a union's members are its alternatives, and this
+      # walk never descends a container's element (it stops at `t ? split`), so a held answer it reads is a
+      # member's, never an element's, and no cycle through `carries.element` reaches it
+      containerMemberAt =
+        loc: t0:
+        # a member holding its answers is gen's own record (`carries`), which homing returns unchanged, so it is read
+        # without the call; a `nullOr` is looked through first, as below
+        if
+          t0 ? homedTypeAnswers && !((t0.mergeDefs.container or null) == "nullOr" && t0 ? carries.element)
+        then
+          t0.homedTypeAnswers.containerAt or (throw (homedAnswersRefusal t0))
+        else
+          let
+            m = homedAt "evalModuleTree" loc t0;
+          in
+          if isAttrs m && (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
+            containerMemberAt loc m.carries.element
+          else if isAttrs m && m ? homedTypeAnswers then
+            m.homedTypeAnswers.containerAt or (throw (homedAnswersRefusal m))
+          else
+            containerAt loc m;
+      containerAt =
+        loc: t:
+        isAttrs t
+        && !(isNesting t)
+        && canNest t
+        && (
+          if t ? choose then
+            prelude.any (containerMemberAt loc) (t.carries.alternatives or [ ])
+          else
+            !((t.mergeDefs.container or null) == "nullOr" && t ? carries.element) && t ? split
+        );
+    in
+    containerAt;
+  # The answers a re-homed record holds (`homedTypeAnswers`, `homedAt`'s rebuild arm) in a shape the engine does not
+  # write: the field is engine-internal, as `importedTypeWalkFuel` is, so it is refused by name wherever a reader meets
+  # it, never read as an answer. One text for every reader (`containerAt`'s member test, `modules.keyWalk`)
+  homedAnswersRefusal =
+    t:
+    "gen-merge: the option type `${t.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states";
+
   # Does this container's element chain end at a leaf? `canNest`'s `false`, read off the record by presence: each level
   # carries one element and states no other role and no nesting (`nests`, `__threadedForeign`), and the last element
   # declares nothing it wraps, read as `declaredWrapped` reads it and in its order (`carries`, then `nestedTypes` unless
@@ -2708,15 +2755,44 @@ let
               # is `unstated`, the walk with a stated bool read as a throw, which answered the arm's `canNest t` where it
               # met none; a `false` (re-homed for an owed copy below alone) holds nothing either
               # (`ci/tests/cannest-rehomed.nix`)
-              rebuilt
-              // (
-                if hold && unstated.success && unstated.value then
-                  {
-                    inherit check merge;
-                    importedTypeWalkFuel = { };
-                  }
+              # ★ A RECORD THIS ARM WRITES UNDER `hold` HOLDS ITS TYPE-ONLY ANSWERS (`homedTypeAnswers`): what `canNest`,
+              # `containerAt` and `isNesting` answer of the record itself, each a lazy field computed by that predicate over
+              # this record. None reads this record's own answers, and `containerAt`'s member test reads a member's (an
+              # alternative's, never an element's: it stops at `t ? split`), so no answer reads its element's and a cycle
+              # through `carries.element` cannot black-hole. The answers depend on the type alone: `loc` reaches only
+              # refusal text, and every child this record carries was homed at this `loc` already. The key walk
+              # (`modules.keyWalk`) and the member test read them in place of a walk per value node. Engine-internal, as
+              # `importedTypeWalkFuel` is: no public accessor hands one of these records out (`hold`), and no engine
+              # reader compares whole re-homed records or enumerates their attributes (`ci/tests/union-fold.nix`, the
+              # census), so the field is seen by its readers alone. Its price is one lazy field per record this arm
+              # writes, and the binding that names the record
+              (
+                if hold then
+                  let
+                    homed =
+                      rebuilt
+                      // (
+                        if unstated.success && unstated.value then
+                          {
+                            inherit check merge;
+                            importedTypeWalkFuel = { };
+                            homedTypeAnswers = answers;
+                          }
+                        else
+                          {
+                            inherit check merge;
+                            homedTypeAnswers = answers;
+                          }
+                      );
+                    answers = {
+                      canNest = canNest homed;
+                      containerAt = containerAt loc homed;
+                      isNesting = isNesting homed;
+                    };
+                  in
+                  homed
                 else
-                  { inherit check merge; }
+                  rebuilt // { inherit check merge; }
               )
             )
           else if
@@ -11039,6 +11115,8 @@ in
     keyedUnderEmbedding
     moduleSetPayload
     canNest
+    containerAt
+    homedAnswersRefusal
     chainEndsAtLeaf
     homedAt
     owesThroughForeign
