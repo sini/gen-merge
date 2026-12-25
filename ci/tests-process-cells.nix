@@ -572,6 +572,28 @@ let
       ++ [ (if removal then { disabledModules = [ { key = ":anon-2"; } ]; } else { }) ];
     in
     builtins.length (builtins.filter (g: g.disabled) (m.evalModuleTree { } mods).graph);
+  # n option groups (`g<i>`), each holding one leaf `x`, one declaring module, every leaf's served `loc` read and no
+  # declaring site read: the served tree forces each group and reads none of its sites. The runner reads the
+  # process's thunks at n = 100 and 400.
+  servedGroupCost =
+    n:
+    let
+      names = builtins.genList (i: "g${toString i}") n;
+      o =
+        (eval [
+          {
+            _file = "decl.nix";
+            options = builtins.listToAttrs (
+              map (k: {
+                name = k;
+                value.x = opt;
+              }) names
+            );
+          }
+        ]).options;
+      locs = builtins.concatMap (k: o.${k}.x.loc) names;
+    in
+    builtins.deepSeq locs n;
   # n options one module declares at depth d (`p0` … `p<d-1>` . `o<i>`), every option's served `declarations` read:
   # each leaf's sites are the trie node the served tree descends (`serveOptions`), never a walk from the trie's root.
   # The runner reads the process's calls and thunks at n = 100 and 400, at d = 2 and 12.
@@ -1405,6 +1427,9 @@ let
     decl-sites-cost-d2-400 = declSitesCost 2 400;
     decl-sites-cost-d12-100 = declSitesCost 12 100;
     decl-sites-cost-d12-400 = declSitesCost 12 400;
+    # A served option group whose sites are never read, read by the runner as thunks per group.
+    served-group-cost-100 = servedGroupCost 100;
+    served-group-cost-400 = servedGroupCost 400;
     # A refined element read through the shared-loc arm, read by the runner as thunks per key pair at depth 1, 2
     # and 4.
     childfold-cost-d1-100 = childFoldCost 1 100;
