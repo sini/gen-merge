@@ -336,7 +336,7 @@ let
   # other site, and every use as a function value, calls the definition. A spelling in place keeps `or null`:
   # without it a group child throws (the `or null` red). `test-leaf-predicates-in-place-answer-as-defined` reads both
   # spellings against the definitions, and `isOptLeaf` against nixpkgs' `isOption`, at each predicate's boundary.
-  isOptLeaf = v: isAttrs v && (v._type or null) == "option";
+  isOptLeaf = v: (v._type or null) == "option";
 
   # A GROUP declared at a loc another module declares as a LEAF (nixpkgs `mergeModules'`'s
   # `optionTreeToOption`, the `nix.settings` shape). Where every leaf there is typed `submodule`, which
@@ -3653,9 +3653,8 @@ let
             "k" + builtins.unsafeDiscardStringContext (toString m0)
         ) != null
       else
-        isAttrs content
-        && content ? key
-        && ("k" + builtins.unsafeDiscardStringContext (toString content.key)) != null
+        # `content ? key` is total (false on a value that is not an attribute set), so it is the record test
+        content ? key && ("k" + builtins.unsafeDiscardStringContext (toString content.key)) != null
     );
   # Whether a keyed level holds exactly one entry naming a node key. The level's head decides the scan, so no level is
   # copied once per entry: a keyed head whose successor visibly names a key (a content `key` or a `__moduleKey`, read
@@ -9602,12 +9601,14 @@ let
             m:
             # One arm for a module that is applied: a path or a string naming an absolute path (tested first, as
             # before; the string test runs only for a value that is neither a function nor an attribute set), a
-            # lambda, or a functor record whose functor yields a function.
+            # lambda, or a functor record whose functor yields a function. A value that is none of these and not an
+            # attribute set is refused where the attribute-set test reads it, so the test is made once and the
+            # else-arm below holds attribute sets only.
             if
               builtins.isPath m
               || isFunction m
               || m ? __functor && isFunction m.__functor && isFunction (m.__functor m)
-              || !(isAttrs m) && isPathString m
+              || !(isAttrs m) && (isPathString m || notAModule m)
             then
               let
                 # The module function is read in place at each use, with no binding for it: a file's value (`import`
@@ -9723,10 +9724,12 @@ let
                       ) formals
                       // baseArgs
                   )
-            else if isAttrs m then
-              if m ? __functor then callM (m.__functor m) else m
+            # an attribute set (the condition refused every other value): a functor record re-enters with its
+            # functor's value, any other is the module itself
+            else if m ? __functor then
+              callM (m.__functor m)
             else
-              notAModule m;
+              m;
 
           # THE GUARD IS INTERPOSED HERE, and the position is the whole of its reach: every field
           # this engine publishes is derived from `flat`, so no path into the result can get past
