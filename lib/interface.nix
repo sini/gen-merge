@@ -986,14 +986,22 @@ let
         valueMeta,
       }:
       if headError != null then
-        throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
-          if t ? __stockKnot then nameOf t else describe t
-        }'. TypeError: ${
-          if t ? __stockKnot then
-            "its description is not rendered: the engine's walk of the type did not complete (it nests deeper than the walk's fuel of ${toString importedTypeWalkFuel}, or the walk refused it), and the description of such a type need not terminate; nor is the stock merge's message, which renders it"
-          else
-            headError.message
-        }"
+        # a record whose walk did not complete (`__stockKnot`: `true` from the B3 hold, the B4a write's lazy answer, forced
+        # only here) is refused without its description. The text is spelled again in `metaGuarded`'s knot arm, and
+        # `ci/tests/stock-knot-copies.nix` pins both copies
+        (
+          let
+            k = t.__stockKnot or false;
+          in
+          throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
+            if k then nameOf t else describe t
+          }'. TypeError: ${
+            if k then
+              "its description is not rendered: the engine's walk of the type did not complete (it nests deeper than the walk's fuel of ${toString importedTypeWalkFuel}, or the walk refused it), and the description of such a type need not terminate; nor is the stock merge's message, which renders it"
+            else
+              headError.message
+          }"
+        )
       else
         value
     )
@@ -2791,7 +2799,33 @@ let
                   s.success && s.value
                 )
               then
-                (if hold && r == null then (frontierCompleted loc (t // { importedTypeWalkFuel = { }; })) else t)
+                # B4a: a record that declares nesting it cannot thread holds, lazily, whether its declared structure
+                # exhausts the walk's fuel (`__stockKnot`, the B3 hold's field, here the answer and not `true`), read by
+                # `v2Fold`'s refusal alone: `declaresNestingAt`'s walk asked where it exhausts, a leaf ending it at any fuel,
+                # crossing a `declaresNesting` record as `describe` does. Spelled again in `metaGuarded`'s knot arm
+                # (`ci/tests/stock-knot-copies.nix`). No name is new to the file: an interned symbol costs every evaluation
+                (
+                  if hold && r == null then
+                    (frontierCompleted loc (
+                      t
+                      // {
+                        importedTypeWalkFuel = { };
+                        __stockKnot =
+                          let
+                            go =
+                              fuel: x:
+                              isAttrs x
+                              && !(isNesting x)
+                              && (
+                                if fuel <= 0 then declaredWrapped x != [ ] else prelude.any (go (fuel - 1)) (declaredWrapped x)
+                              );
+                          in
+                          go importedTypeWalkFuel t;
+                      }
+                    ))
+                  else
+                    t
+                )
               else
                 threadedForeign door loc t
             )
@@ -3498,6 +3532,51 @@ let
               # the chosen member holds a copy or an `either` on its frontier: folded again by that member completed
               else if c != null && frontierAt judgedAt c then
                 foldCompleted args.loc c args.defs
+              # ★ BELOW A RECORD HOLDING `__stockKnot` (the B3 hold's `true` or the B4a write's lazy answer; presence only,
+              # no walk forced), the stock fold's own refusal at a position is refused by name where the position's type exhausts
+              # the walk's fuel: nixpkgs' message there renders that type's description, which need not terminate. A
+              # position whose metadata states `headError` (nixpkgs `either`'s both-fail arm, the v2 protocol's channel
+              # `v2Fold` reads at the root) is judged by the same walk as the B4a probe; within the fuel its value is
+              # returned as it is, so forcing it raises the stock fold's own finite refusal. Every other position is
+              # walked as `guardedMeta` walks it, an `attrList` element by `guardedMeta` itself. The refusal names the
+              # option, not the position: a located one costs every served position below a knot a thunk and a call.
+              # The walk and the text are the B4a write's and `v2Fold`'s, spelled again so no binding is added where native
+              # evaluation allocates, under names the file already holds (`ci/tests/stock-knot-copies.nix` pins both copies)
+              else if t ? __stockKnot then
+                (
+                  let
+                    walk =
+                      let
+                        go =
+                          fuel: x:
+                          isAttrs x
+                          && !(isNesting x)
+                          && (
+                            if fuel <= 0 then declaredWrapped x != [ ] else prelude.any (go (fuel - 1)) (declaredWrapped x)
+                          );
+                      in
+                      go importedTypeWalkFuel;
+                    guarded =
+                      m: v:
+                      if m ? headError && walk (m._internal.type or { }) then
+                        throw "gen-merge: a definition below option `${showOption args.loc}' is not of type `${nameOf m._internal.type}'. TypeError: its description is not rendered: the engine's walk of the type did not complete (it nests deeper than the walk's fuel of ${toString importedTypeWalkFuel}, or the walk refused it), and the description of such a type need not terminate; nor is the stock merge's message, which renders it"
+                      else if m ? headError then
+                        v
+                      else if m ? configuration then
+                        guardedConfig (m.configuration.options or { }) v
+                      else if m ? attrs && isAttrs v then
+                        builtins.mapAttrs (k: x: if m.attrs ? ${k} then guarded m.attrs.${k} x else x) v
+                      else if m ? list && isList v && length m.list == length v then
+                        prelude.genList (i: guarded (elemAt m.list i) (elemAt v i)) (length v)
+                      else if m ? attrList && isList v && length m.attrList == length v then
+                        prelude.genList (i: builtins.mapAttrs (_: guardedMeta (elemAt m.attrList i)) (elemAt v i)) (
+                          length v
+                        )
+                      else
+                        v;
+                  in
+                  guarded (r.valueMeta or { }) r.value
+                )
               else
                 guardedMeta (r.valueMeta or { }) r.value;
           };
