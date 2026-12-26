@@ -990,7 +990,7 @@ let
           if t ? __stockKnot then nameOf t else describe t
         }'. TypeError: ${
           if t ? __stockKnot then
-            "the type is self-referential, and the stock merge's message, which renders its description, is not shown"
+            "its description is not rendered: the engine's walk of the type did not complete (it nests deeper than the walk's fuel of ${toString importedTypeWalkFuel}, or the walk refused it), and the description of such a type need not terminate; nor is the stock merge's message, which renders it"
           else
             headError.message
         }"
