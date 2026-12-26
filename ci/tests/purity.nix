@@ -190,7 +190,9 @@ in
       "lib/lint.nix"
       "lib/module-own-text.nix"
       "lib/modules.nix"
+      "lib/positions.nix"
       "lib/priority.nix"
+      "lib/safe-route.nix"
       "lib/types-allowlist.nix"
       "lib/types-link.nix"
       "lib/types.nix"
@@ -278,17 +280,21 @@ in
     expected = [ "<in-string-hash>:1" ];
   };
 
-  # The declared surface: the files the line-local predicate cannot conclude about. An indented
-  # multi-line string block carries string content across line boundaries, where a per-line quote
-  # count cannot follow it, so those files are written down rather than trusted in silence. The first
-  # file to grow one arrives as a red that has to be READ, exactly as a new library file arrives as a
-  # red on a membership manifest.
+  # Pin both single-line separators. Any further indented string in the decoder must be read.
   flake.tests.purity.test-strip-premise-multiline-strings = {
-    expr = map (s: lib.removePrefix "${toString ../..}/" s.name) (
-      lib.filter (s: genPrelude.hasInfix "''" s.text) rawSources
-    );
+    expr = lib.concatMap (
+      src:
+      if src.name == "lib/safe-route.nix" then
+        map (line: src.name + ": " + line) (
+          lib.filter (genPrelude.hasInfix "''") (lib.splitString "\n" src.text)
+        )
+      else
+        lib.optional (genPrelude.hasInfix "''" src.text) src.name
+    ) rawSources;
     expected = [
       "lib/module-own-text.nix"
+      "lib/safe-route.nix:       parts = b.split ''\",\"'' (mask body);"
+      "lib/safe-route.nix:     if b.concatStringsSep ''\",\"'' (map (b.replaceStrings raw codes) steps) != body then null else steps"
       "lib/undeclared-text.nix"
     ];
   };

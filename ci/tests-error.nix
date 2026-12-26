@@ -44,6 +44,7 @@
     ./tests-error/module-reader.nix
     ./tests-error/nesting-declaration-and-placement.nix
     ./tests-error/nesting-keys-and-closure.nix
+    ./tests-error/nta-cursor.nix
     ./tests-error/nesting-threaded.nix
     ./tests-error/priority-over-merge.nix
     ./tests-error/redeclared-type-already-declared.nix

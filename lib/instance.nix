@@ -49,6 +49,7 @@ let
           ++ (if s ? mkKind then [ ] else [ "mkKind" ])
           ++ (if s ? mintNtaId then [ ] else [ "mintNtaId" ])
           ++ (if s ? decodeNta then [ ] else [ "decodeNta" ])
+          ++ (if s ? ntaCursor then [ ] else [ "ntaCursor" ])
           ++ (if s ? graph.empty then [ ] else [ "graph.empty" ]);
         # The gen-scope DOORS are functors, which `builtins.isFunction` reads as `false`; the
         # prelude's reader is the functor-aware one.
@@ -59,7 +60,8 @@ let
           ++ (if prelude.isFunction s.mkKinds then [ ] else [ "mkKinds" ])
           ++ (if prelude.isFunction s.mkKind then [ ] else [ "mkKind" ])
           ++ (if prelude.isFunction s.mintNtaId then [ ] else [ "mintNtaId" ])
-          ++ (if prelude.isFunction s.decodeNta then [ ] else [ "decodeNta" ]);
+          ++ (if prelude.isFunction s.decodeNta then [ ] else [ "decodeNta" ])
+          ++ (if prelude.isFunction s.ntaCursor then [ ] else [ "ntaCursor" ]);
         terms = builtins.concatStringsSep ", ";
       in
       if missing != [ ] then
@@ -73,7 +75,7 @@ let
     let
       defect = scopeDefect scope;
     in
-    if defect == null then scope else throw "gen-merge: ${defect}";
+    if defect != null then throw "gen-merge: ${defect}" else scope;
 
   # ── THE VOCABULARY DOOR — `scopeDefect`'s shape, over the one fact this library demands of `types`
   # before the per-member import: that it is a RECORD OF NAMES. A non-attrset aborted `mapAttrs`

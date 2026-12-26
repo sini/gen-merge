@@ -2229,7 +2229,7 @@ let
   # nixpkgs' freeformType option receives a FEW WIDE defs — one per module, each carrying that
   # module's WHOLE unmatched-config subtree — so the `attrsOf`/`lazyAttrsOf` key-union and per-key
   # folds run linear in sibling-key count. The realizer instead bubbles undeclared keys up ONE def
-  # PER KEY (`mergeTree`'s `ownUnmatched`), so handing them straight to `freeform.merge` would give it
+  # PER KEY (`mergeTree`'s `unmatched`), so handing them straight to `freeform.merge` would give it
   # n single-key defs → its `foldl' (//)` key-union and per-key `concatMap` both go O(n²). Coalescing
   # rebuilds the per-module shape (byte-identical output): group the unmatched defs by originating
   # MODULE INSTANCE (a threaded index — NOT `_file`: distinct anonymous modules share the
@@ -6561,37 +6561,46 @@ let
   # (one declaration) or rebuilt (several; `mergeTypeDefs` mirrors it), so every position on its plane holds the
   # record written there. It is read off records the walk already holds, so the accessor carries
   # nothing for it, and a position read with a definition never asks.
-  evAt = host: group: {
+  evAt = host: arg: {
     position = [ ];
     containerNodes = true;
     child =
       site:
       if site ? __genMergeMinted then
         let
-          r = host.result._nested.positions.${group}.${builtins.toJSON site.position} or null;
+          r =
+            ((import ./positions.nix).at host.result._nested.positions (
+              if !(arg ? read) then arg else arg.name
+            )).${builtins.toJSON site.position} or null;
         in
         if r == null then null else r.mode == "container"
       else if site ? positions then
-        host.result._nested.positions.${group}
+        (import ./positions.nix).at host.result._nested.positions (if !(arg ? read) then arg else arg.name)
       else if site ? containerNodes then
         # the group's fields bound as formals: the root test is asked of a variable, so a read allocates no thunk
         (
           {
-            name ? group,
+            name ? (if !(arg ? read) then arg else arg.name),
             type,
             ...
           }:
           name != "freeform" && (type == null || interface.rebuildsRecord type)
         )
           (
-            if group == "container" then
+            if arg == "container" then
               (host.reader.getHostAt "positions").group
             else
-              (host.result._nested.positions.${group}.${builtins.toJSON site.position} or { group.type = null; })
-              .group
+              (((import ./positions.nix).at host.result._nested.positions (
+                if !(arg ? read) then arg else arg.name
+              )).${builtins.toJSON site.position} or {
+                group.type = null;
+              }
+              ).group
           )
+      else if !(arg ? read) then
+        host.reader.getNta "nested" arg (builtins.toJSON site.position) knotAttr
       else
-        host.reader.getNta "nested" group (builtins.toJSON site.position) knotAttr;
+        arg.read (builtins.toJSON site.position) knotAttr;
   };
   # A type bound at a declared option or at the freeform plane, threaded where it may nest and the
   # evaluation reads its nested trees as children (`mode.reader`). The public `mergeOption` carries
@@ -6600,9 +6609,14 @@ let
   # the process plane's counts are its only oracle. The group (the option's path below the tree's prefix, `toJSON`-encoded)
   # is spelled in the threaded arm, the only one that reads it, so an option that does not nest builds no key.
   threadedIn =
-    mode: loc: type:
+    mode: parent: key: type:
     if mode ? reader && isAttrs type && interface.canNest type then
-      threadedAsStep (evAt mode (builtins.toJSON (drop (length mode.prefix) loc))) type
+      threadedAsStep (evAt mode {
+        name = builtins.toJSON ((if parent == null then [ ] else builtins.head parent) ++ [ key ]);
+        read =
+          (if parent == null then scope.ntaCursor mode.reader "nested" else builtins.elemAt parent 1) key
+            null;
+      }) type
     else
       type;
 
@@ -6973,9 +6987,11 @@ let
         "a container type that holds itself grows undefined container nodes"
     } without end, and the walk refuses past its fuel of ${toString interface.importedTypeWalkFuel} rather than hang. Define the position, or reach the recursion through a container whose keys are data (`attrsOf', `listOf')";
 
+  # ── α PROTOTYPE: the `nested` family's groups by path (gen-scope's GROUPS-AT record) ──
+  # a group name back to its trie path: the freeform plane at the root, an option group by its JSON path
   # The declared options of a tree, in declaration order, each with the definitions the realizer
   # routed to it. ONE ROUTING: `mergeTree` already ran this descent once to
-  # build `declaredConfig`, so this reads its result's exposed `declaredPairs` / `subDefs` / `opts`
+  # build `declaredConfig`, so this reads its result's exposed `declaredPairs` / `defsByKey` / `opts`
   # / `loc` instead of re-running `pushDownProperties` and the key walk a second time. `r` is a
   # `mergeTree` result record; a declared GROUP's own result (`x.m`) carries the same shape, so the
   # recursion below is the same walk `mergeTree` already performed, read rather than repeated.
@@ -6988,9 +7004,9 @@ let
       else
         [
           {
-            path = r.loc ++ [ x.name ];
+            path = (if r.parent == null then [ ] else builtins.head r.parent) ++ [ x.name ];
             opt = r.opts.${x.name};
-            defs = r.subDefs x.name;
+            defs = r.defsByKey.${x.name} or [ ];
             inherit (x) m;
           }
         ]
@@ -7010,7 +7026,7 @@ let
       carried,
       strict,
       sitesAt,
-      leaves,
+      tree,
       normalize,
       freeform,
       emptyRun,
@@ -7065,20 +7081,73 @@ let
       # this list's spine, so a value test would force a freeform type written through `config` on
       # every child read. The `canNest` filter over the option groups is NOT taken, for the same
       # reason: it makes the group set a function of every declared option's type.
-      groups =
-        map optionGroup leaves
-        ++ optional freeform.declared {
-          name = "freeform";
-          loc = prefix;
-          inherit (freeform) type;
-          root = null;
-          # Every freeform-plane position folds by the CALLED form.
-          hostMode = {
-            carried = false;
-            inherit strict;
-          };
-          definitions = map (d: { inherit (d) file value; }) freeform.defs;
+      freeformGroup = {
+        name = "freeform";
+        loc = prefix;
+        inherit (freeform) type;
+        root = null;
+        # Every freeform-plane position folds by the CALLED form.
+        hostMode = {
+          carried = false;
+          inherit strict;
         };
+        definitions = map (d: { inherit (d) file value; }) freeform.defs;
+      };
+      # one group's records: its option-group record, the leaf it came from, and its positions by key
+      groups = map optionGroup (realizedLeaves tree) ++ optional freeform.declared freeformGroup;
+      ordinals = listToAttrs (
+        prelude.imap0 (i: g: {
+          inherit (g) name;
+          value = i;
+        }) groups
+      );
+      groupRec = l: g: {
+        inherit l;
+        inherit (g) name;
+
+        positions = listToAttrs (
+          map (p: {
+            name = builtins.toJSON p.key;
+            value = p;
+          }) (positionsOf ordinals.${g.name} g)
+        );
+      };
+      leafNode = l: {
+        g =
+          let
+            g = optionGroup l;
+          in
+          {
+            inherit l;
+            name = g.name;
+            positions = listToAttrs (
+              map (p: {
+                name = builtins.toJSON p.key;
+                value = p;
+              }) (positionsOf ordinals.${g.name} g)
+            );
+          };
+        u = { };
+      };
+      # a declared GROUP's (or the root's) node: one entry per declared key, decided where it is read
+      treeNode = r: {
+        g = null;
+        u = mapAttrs (
+          k: x:
+          if x ? group then
+            treeNode x.m
+          else
+            leafNode {
+              path = (if r.parent == null then [ ] else builtins.head r.parent) ++ [ k ];
+              opt = r.opts.${k};
+              defs = r.defsByKey.${k} or [ ];
+              inherit (x) m;
+            }
+        ) r.declaredPairs;
+      };
+      trie = treeNode tree // {
+        g = if freeform.declared then groupRec null freeformGroup else null;
+      };
       positionsOf =
         j: g:
         map
@@ -7163,24 +7232,15 @@ let
                 ) g.definitions
               )
           );
-      positions = listToAttrs (
-        prelude.imap0 (j: g: {
-          inherit (g) name;
-          value = listToAttrs (
-            map (p: {
-              name = builtins.toJSON p.key;
-              value = p;
-            }) (positionsOf j g)
-          );
-        }) groups
-      );
+      positions = (import ./positions.nix).build (import ./safe-route.nix) trie;
     in
     # Every field is a binding the walk already holds, so the record costs no thunk: the per-group
     # `definitions` (`nestedDefinitions`) and the `nta.nested` product are derived where they are
     # read, and `inputs`, the groups' own inputs, is read back by `seedDeclAts` alone
     # (`nestedDeclAts`).
     {
-      inherit groups positions emptySelf;
+      inherit trie positions emptySelf;
+      inherit groups;
       inputs = args;
       # THE EVALUATION'S OWN TYPE'S EMPTY VALUE: one empty-seed position,
       # the `type` NTA's only child, whose member is the tree's own type, so its child is the tree
@@ -7470,15 +7530,21 @@ let
       coreShortCircuit = false;
       carried = true;
       strict = false;
-    } loc optDecl rawDefs).value;
+    } null loc optDecl rawDefs).value;
   # `mode` = `{ coreShortCircuit; carried; strict; }`, one record rather than three arguments: an
   # argument added here is an environment allocated on every declared leaf, and the record is built
   # once per evaluation. `carried` says whether this evaluation's undeclared report is read by anyone;
   # `strict` is this evaluation's effective strictness, which the reporting fold hands down to the
   # nested tree whose report it carries.
   mergeOptionWith =
-    mode: loc: optDecl: rawDefs:
+    mode: parent: key: optDecl: rawDefs:
     let
+      # Only the public value-only call supplies an absolute location as its key.
+      loc =
+        if !(mode ? reader) then
+          key
+        else
+          mode.prefix ++ (if parent == null then [ ] else builtins.head parent) ++ [ key ];
       withDefault = withDeclaredDefault optDecl rawDefs;
       merged =
         # An empty-able type is NOT an error when undefined — fall through to the fold, whose
@@ -7553,11 +7619,11 @@ let
               if optDecl.type ? carries.element && interface.chainEndsAtLeaf optDecl.type then
                 optDecl.type
               else
-                threadedIn mode loc optDecl.type
+                threadedIn mode parent key optDecl.type
             else if optDecl ? type && interface.homedLeaf optDecl.type then
               optDecl.type
             else
-              threadedIn mode loc (
+              threadedIn mode parent key (
                 # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
                 # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
                 if optDecl ? overridden then
@@ -8199,7 +8265,17 @@ let
             || interface.isNesting (self.getHostAt "positions").member
             || (self.getHostAt "positions").mode == "container"
           then
-            mapAttrs (_: mapAttrs (_: q: q.address)) (self.get id knotAttr)._nested.positions
+            let
+              n = (self.get id knotAttr)._nested;
+            in
+            if n ? trie then
+              [
+                "indexed-groups/1"
+                "positions"
+                (_: q: q.address)
+              ]
+            else
+              mapAttrs (_: mapAttrs (_: q: q.address)) n.positions
           else
             { };
         # ITS MODULE GRAPH: every tree, the root and each nested one, mints the
@@ -8279,7 +8355,15 @@ let
       r = self.get id knotAttr;
     in
     {
-      nested = r._nested.positions;
+      nested =
+        if r._nested ? trie then
+          [
+            "indexed-groups/1"
+            "json-path"
+            r._nested.trie
+          ]
+        else
+          r._nested.positions;
       modules = if r ? _flat then (knotModules self id).positions else { };
       type.empty."[]" = r._nested.typePosition;
     };
@@ -8322,7 +8406,23 @@ let
       ra = seedDeclAts.addrsFor ra evaluation knotId null [ ];
       childOf = childTree ra;
     in
-    if exposes then r // { _evaluation = evaluation; } else r;
+    if exposes then
+      r
+      // {
+        _evaluation = evaluation // {
+          get =
+            id: attr:
+            let
+              v = evaluation.get id attr;
+            in
+            if attr == "positions" then
+              v // { nested = (import ./positions.nix).all (evaluation.get id knotAttr)._nested.positions; }
+            else
+              v;
+        };
+      }
+    else
+      r;
 
   # ── A CHILD'S EVALUATION ─────────────────────────────────────────────────
   # The call a nesting type's called form made, field for field, with each field read from the
@@ -8525,9 +8625,20 @@ let
       # Each group's seed declaration addresses, aligned with `definitions`, given
       # the tree's module anchors (`declAnchorOf`).
       nestedDeclAts =
-        inputs: anchorOf:
-        map (declAtsOfGroup inputs.normalize anchorOf) inputs.leaves
-        ++ optional inputs.freeform.declared (map (d: anchorOf d.modIndex) inputs.freeform.defs);
+        n: anchorOf:
+        let
+          go = t: {
+            d =
+              if t.g == null then
+                null
+              else if t.g.l == null then
+                map (d: anchorOf d.modIndex) n.inputs.freeform.defs
+              else
+                declAtsOfGroup n.inputs.normalize anchorOf t.g.l;
+            u = mapAttrs (_: go) t.u;
+          };
+        in
+        go n.trie;
       # ONE OPTION GROUP'S DECLARATION ADDRESSES, aligned with its `definitions`: the
       # same discharge, priority and order passes in their path-carrying twin (`addressedDefs`), seeded
       # with each definition's declaring module's anchor (`anchorOf modIndex`; `anchorOf null` for the
@@ -8556,8 +8667,8 @@ let
             let
               r = self.get id knotAttr;
             in
-            nestedDeclAts r._nested.inputs (declAnchorOf r p seeds);
-        children = mapAttrs (
+            nestedDeclAts r._nested (declAnchorOf r p seeds);
+        children = (import ./positions.nix).map (
           group:
           mapAttrs (
             key: q:
@@ -8567,7 +8678,7 @@ let
               inherit group key;
             }) q (seedsFrom ra self id q)
           )
-        ) (self.get id "positions").nested;
+        ) (self.get id knotAttr)._nested.positions;
       };
       # The entry of `id`, reached from the root `ra` down the coordinates its identifier decodes to.
       # Only the `nested` family hosts a nested tree (a module node holds no child), so any other
@@ -8585,13 +8696,22 @@ let
           else if c.name != "nested" then
             throw "gen-merge: `seedDeclAts': node `${c.group}.${c.key}' of family `${c.name}' holds no nested tree, so it has no declaration addresses (only the `nested' and `type' families do)"
           else
-            (addrsOf ra self c.host).children.${c.group}.${c.key};
+            ((import ./positions.nix).at (addrsOf ra self c.host).children c.group).${c.key};
       seedsFrom =
         ra: self: host: p:
         let
           groups = (addrsOf ra self host).groups;
+          atGroup =
+            if isList groups then
+              null
+            else
+              (builtins.foldl' (t: k: t.u.${k}) groups ((import ./safe-route.nix) p.group.name)).d;
         in
-        map (a: builtins.elemAt (builtins.elemAt groups a.def) (head a.at) ++ drop 2 a.at) p.address;
+        map (
+          a:
+          builtins.elemAt (if isList groups then builtins.elemAt groups a.def else atGroup) (head a.at)
+          ++ drop 2 a.at
+        ) p.address;
     in
     {
       inherit addrsFor;
@@ -10030,9 +10150,9 @@ let
           mergeOption =
             (
               if knot.partial then
-                mode: loc: optDecl: rawDefs:
+                mode: parent: key: optDecl: rawDefs:
                 let
-                  r = mergeOptionWith mode loc optDecl rawDefs;
+                  r = mergeOptionWith mode parent key optDecl rawDefs;
                 in
                 r
                 // {
@@ -10184,8 +10304,10 @@ let
           # freeform descendants when the freeform plane re-merges; at an `isOptLeaf` loc the prev value is
           # declared-only (freeform never wins a declared leaf), so leaf-granularity splicing is sound —
           # untyped declared groups recurse and splice THEIR leaves.
+          # The root has no parent. Each group suspends [relative path, cursor] in the
+          # existing path argument. Inspecting the declaration spine must force neither.
           mergeTree =
-            loc: spine: opts: rawDefs:
+            parent: spine: opts: rawDefs:
             let
               # Push config-node properties down one level (nixpkgs pushes at EACH descent, so a nested
               # `a.b = mkIf c { … }' distributes into `b's keys), yielding plain attrsets per module.
@@ -10206,7 +10328,7 @@ let
               # The DECLARED keys' definitions, grouped once per level (nixpkgs `mergeModules'`'s
               # `pushedDownDefinitionsByName`), so each key is answered by a lookup rather than a scan of
               # `pushed`. Only the declared keys are grouped (`intersectAttrs opts`): the undeclared ones
-              # are grouped by `ownUnmatched` into their own records, so no definition is recorded twice.
+              # are grouped by `unmatched` into their own records, so no definition is recorded twice.
               # Each list keeps `pushed`'s order, the module-union order the merge reads.
               # A definition here is a tree of definitions, so one that is not an attrset once pushed
               # (`config = mkIf c true`, `group = 5` at a declared group) is refused by name, catchable,
@@ -10226,15 +10348,18 @@ let
                     }) (builtins.intersectAttrs opts attrs)
                   else
                     throw "gen-merge: module `${file}' defines ${
-                      if prefix ++ loc == [ ] then
+                      if prefix ++ (if parent == null then [ ] else builtins.head parent) == [ ] then
                         "its configuration"
                       else
-                        "the option group `${showOption (prefix ++ loc)}'"
+                        "the option group `${
+                          showOption (prefix ++ (if parent == null then [ ] else builtins.head parent))
+                        }'"
                     } as a value of type `${builtins.typeOf attrs}', not an attribute set of definitions; a property there (mkIf, mkMerge, mkOverride) wraps an attribute set, and a plain value defines only a declared option"
                 ) pushed
               );
-              subDefs = k: defsByKey.${k} or [ ];
 
+              # Share the partial application across siblings without constructing a reader.
+              mergeHere = warmCtx.mergeOption parent;
               # Each declared name yields BOTH its merged value and its provenance sub-tree from one
               # descent, as a pair `{ name; m; group? }` carrying the merge record whole: a declared LEAF →
               # `m` = the rich option merge `{ value; prov; undeclared }` (prov = the record); a declared
@@ -10252,15 +10377,13 @@ let
                 # `_module` keys) is decided off the merged tree.
                 # isOptLeaf inlined, per key: its argument would be a thunk, and so would `isAttrs`'s. A
                 # non-attrset's `._type or null` is null on every evaluator (`test-leaf-test-on-non-attrsets`).
-                if
-                  ((if loc == [ ] then spine.options or { } else spine).${k} or opts.${k})._type or null == "option"
-                then
+                if (spine.${k} or opts.${k})._type or null == "option" then
                   # A root `_module` leaf never splices: prev's returned `config` is `_module`-free. `lk` and
                   # `abs` are bound on the warm path only, where the decision and the splice share them; a
                   # cold merge binds nothing per key (nixpkgs b59a585).
                   if warmCtx.active then
                     let
-                      lk = loc ++ [ k ];
+                      lk = (if parent == null then [ ] else builtins.head parent) ++ [ k ];
                       abs = prefix ++ lk;
                     in
                     if head lk != "_module" && warmCtx.isClean (builtins.toJSON lk) then
@@ -10294,56 +10417,24 @@ let
                     else
                       {
                         name = k;
-                        m = warmCtx.mergeOption abs o (subDefs k);
+                        m = mergeHere k o (defsByKey.${k} or [ ]);
                       }
                   else
                     {
                       name = k;
-                      m = warmCtx.mergeOption (prefix ++ loc ++ [ k ]) o (subDefs k);
+                      m = mergeHere k o (defsByKey.${k} or [ ]);
                     }
                 else
                   {
                     name = k;
                     group = true;
-                    m = mergeTree (loc ++ [ k ]) ((if loc == [ ] then spine.options or { } else spine).${k} or { }) o (
-                      subDefs k
-                    );
+                    m = mergeTree [
+                      ((if parent == null then [ ] else builtins.head parent) ++ [ k ])
+                      ((if parent == null then scope.ntaCursor self "nested" else builtins.elemAt parent 1) k)
+                    ] (spine.${k} or { }) o (defsByKey.${k} or [ ]);
                   }
               ) opts;
 
-              # Undeclared config keys at THIS level → unmatched defs carrying their full path + value
-              # (+ the originating `modIndex`, for per-module coalescing at the root). Grouped once per
-              # level, like `defsByKey`, over each entry's undeclared keys (its keys less the declared
-              # ones it defines). `attrValues` of the grouping is key order and each group keeps `pushed`'s
-              # order, so the list is key-major; the report and the orphan refusal read that order.
-              # A level whose every definition key is declared groups nothing: the test quantifies over
-              # every key of every definition, so it takes `[ ]` exactly where the grouping would build
-              # it, and it forces each `p.attrs` in `pushed` order as the grouping does. On a level WITH
-              # an undeclared key (a freeform level) the test is paid in front of the grouping, about 8 B
-              # per key.
-              ownUnmatched =
-                if
-                  all (
-                    { attrs, ... }:
-                    if isAttrs attrs then all (k: opts ? ${k}) (attrNames attrs) else builtins.seq defsByKey false
-                  ) pushed
-                then
-                  [ ]
-                else
-                  concatLists (
-                    builtins.attrValues (
-                      builtins.zipAttrsWith (_: us: us) (
-                        map (
-                          p:
-                          mapAttrs (k: value: {
-                            inherit (p) file modIndex;
-                            path = loc ++ [ k ];
-                            inherit value;
-                          }) (builtins.removeAttrs p.attrs (attrNames (builtins.intersectAttrs opts p.attrs)))
-                        ) pushed
-                      )
-                    )
-                  );
             in
             {
               # each value is the bare selection, never a call, so a chain of value reads holds no frame per hop
@@ -10385,18 +10476,51 @@ let
                 if rawDefs == [ ] then
                   [ ]
                 else
-                  ownUnmatched
+                  # Undeclared config keys at THIS level → unmatched defs carrying their full path + value
+                  # (+ the originating `modIndex`, for per-module coalescing at the root). Grouped once per
+                  # level, like `defsByKey`, over each entry's undeclared keys (its keys less the declared
+                  # ones it defines). `attrValues` of the grouping is key order and each group keeps `pushed`'s
+                  # order, so the list is key-major; the report and the orphan refusal read that order.
+                  # A level whose every definition key is declared groups nothing: the test quantifies over
+                  # every key of every definition, so it takes `[ ]` exactly where the grouping would build
+                  # it, and it forces each `p.attrs` in `pushed` order as the grouping does. On a level WITH
+                  # an undeclared key (a freeform level) the test is paid in front of the grouping, about 8 B
+                  # per key.
+                  (
+                    if
+                      all (
+                        { attrs, ... }:
+                        if isAttrs attrs then all (k: opts ? ${k}) (attrNames attrs) else builtins.seq defsByKey false
+                      ) pushed
+                    then
+                      [ ]
+                    else
+                      concatLists (
+                        builtins.attrValues (
+                          builtins.zipAttrsWith (_: us: us) (
+                            map (
+                              p:
+                              mapAttrs (k: value: {
+                                inherit (p) file modIndex;
+                                path = (if parent == null then [ ] else builtins.head parent) ++ [ k ];
+                                inherit value;
+                              }) (builtins.removeAttrs p.attrs (attrNames (builtins.intersectAttrs opts p.attrs)))
+                            ) pushed
+                          )
+                        )
+                      )
+                  )
                   ++ concatMap (x: if x ? group then x.m.unmatched else [ ]) (builtins.attrValues declaredPairs);
-              # ROUTED-LEAVES EXPOSURE ("one routing"): `declaredPairs`, `subDefs`,
-              # `opts` and `loc` are the descent this walk already ran to route each def to its declared
+              # ROUTED-LEAVES EXPOSURE ("one routing"): `declaredPairs`, `defsByKey`,
+              # `opts` and `parent` are the descent this walk already ran to route each def to its declared
               # name. Exposing them by `inherit` binds an attribute directly to the existing thunk (no
               # new allocation); `realizedLeaves` reads them to derive `_nested`'s leaf list instead of
               # re-running `pushDownProperties` and the key walk a second time.
               inherit
                 declaredPairs
-                subDefs
+                defsByKey
                 opts
-                loc
+                parent
                 rawDefs
                 ;
               reported = concatMap (
@@ -10423,32 +10547,30 @@ let
             (
               if check == null then
                 if declarationGuard ? flat then
-                  mergeTree [ ] declarationGuard
+                  mergeTree null (declarationGuard.options or { })
                 else
-                  mergeTree [ ] {
-                    options =
+                  mergeTree null (
+                    if declarationGuard ? pending then
+                      declarationGuard.spliced (spineFold (spineRedeclare sitesAt) prefix (
+                        builtins.catAttrs "options" declEntries
+                      )) levels.slots
+                    else
+                      spineFold (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries)
+                  )
+              else
+                o: d:
+                (
+                  if declarationGuard ? flat then
+                    mergeTree null (declarationGuard.options or { })
+                  else
+                    mergeTree null (
                       if declarationGuard ? pending then
                         declarationGuard.spliced (spineFold (spineRedeclare sitesAt) prefix (
                           builtins.catAttrs "options" declEntries
                         )) levels.slots
                       else
-                        spineFold (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries);
-                  }
-              else
-                o: d:
-                (
-                  if declarationGuard ? flat then
-                    mergeTree [ ] declarationGuard
-                  else
-                    mergeTree [ ] {
-                      options =
-                        if declarationGuard ? pending then
-                          declarationGuard.spliced (spineFold (spineRedeclare sitesAt) prefix (
-                            builtins.catAttrs "options" declEntries
-                          )) levels.slots
-                        else
-                          spineFold (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries);
-                    }
+                        spineFold (spineRedeclare sitesAt) prefix (builtins.catAttrs "options" declEntries)
+                    )
                 )
                   o
                   (
@@ -10632,7 +10754,7 @@ let
           # is refused, and a discharge filter here would desynchronise the two.
           #
           # Paths are absolute against `prefix`, like the refusal message above, and are CAPTURE
-          # paths — the first undeclared name on each branch (`mergeTree`'s `ownUnmatched`). An
+          # paths — the first undeclared name on each branch (`mergeTree`'s `unmatched`). An
           # undeclared key is captured with its whole subtree, since with no declaration nothing says
           # where the option path ends and an attrset VALUE begins; a path here therefore means "this
           # loc and everything beneath it was not merged".
@@ -11747,7 +11869,7 @@ let
                   selfType = typeOver result;
                   emptySelf = self.getNta "type" "empty" "[]" knotAttr;
                   inherit root;
-                  leaves = realizedLeaves realized;
+                  tree = realized;
                   normalize =
                     if coreShortCircuit then
                       map (d: if isCoreValue d.value then d // { value = d.value.values; } else d)
