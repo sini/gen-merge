@@ -53,6 +53,7 @@
     ./tests-error/staged-syntax-door.nix
     ./tests-error/step-free-one-pass.nix
     ./tests-error/stock-freeform-check.nix
+    ./tests-error/stock-seam-unplaced.nix
     ./tests-error/stock-surface-union.nix
     ./tests-error/tree-type.nix
     ./tests-error/undeclared-diagnostics.nix

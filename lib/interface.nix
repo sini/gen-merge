@@ -2958,7 +2958,8 @@ let
   # `unique`, `functionTo` forward it to their element, `coercedTo` to `finalType` and asserts on `coercedType`,
   # `attrTag` asks every tag's type)? An `either` forwards nothing, so its members are not on it; a record outside
   # that vocabulary is not walked (OPEN DEFECT: a `//` copy below a hand-rolled record whose merge reads it is served,
-  # inside a stock submodule, at a value the copy's `verify` rejects).
+  # inside a stock submodule, at a value the copy's `verify` rejects; on the stock entry a v2 one is refused by name
+  # where its value is read, `judgedAt`).
   #
   # FORCING INCLUSION: a foreign record's `functor` is a field nixpkgs' evaluation of one declaration never forces
   # (`fixupOptionType` reads `getSubModules`; `typeMerge` reads the functor only from a second declaration), so the walk
@@ -3116,8 +3117,23 @@ let
                 in
                 if c == null then v else guardedJudged l c v ps
               )
+            # no forwarding row: a record holding a copy the frontier cannot place refuses the value read here (`judgedAt`),
+            # naming the option and the record. The element below the option is not spelled: a path threaded through
+            # this fold costs every element of every `either` it judges a thunk, copy-free stock evaluations included
             else if fo == [ ] then
-              v
+              (
+                # a leaf states no v2 merge: asked first, so a leaf pays no call
+                if e ? merge.v2 && judgedAt e then
+                  throw (
+                    "gen-merge: a definition for option `${showOption l}' cannot be judged: its type `${nameOf e}' "
+                    + "holds a `//' copy whose `verify' its fold cannot read (it reads the copy's `check', its base's), and "
+                    + "the stock frontier places no copy below a record whose functor it does not walk, so the value read "
+                    + "here is refused rather than served unread. Complete the copy with `types.defineType', which "
+                    + "publishes its `verify' as its `check'"
+                  )
+                else
+                  v
+              )
             else
               let
                 w = sameValue.foreignForwarding.${e.functor.name};
@@ -3307,6 +3323,10 @@ let
             else
               t
           )
+        # past every arm above, a v2 record the frontier holds judged (`frontierAt judgedAt`) with no forwarding row is an
+        # unplaceable position (`judgedAt`): its fold kept, the value it returns refused by name where it is read
+        else if t ? merge.v2 then
+          judgedBelow t t
         else
           t;
     in
@@ -3445,7 +3465,43 @@ let
       (if door ? stock then homedAt "evalModuleTree" else homedAt door) loc e;
   # a merged value as a copy's `verify` judges it, through the `either` member nixpkgs' merge chose for it: the message
   # of the first rejection, or `null`
-  judgedAt = x: replacesVerify x || isEither x;
+  #
+  # ★ AN UNPLACEABLE POSITION. A v2 record that is no copy, no `either` and no stock submodule, that the frontier does not
+  # walk (its functor names no row of `sameValue.foreignForwarding`, the test `frontierOf` answers `[ ]` by), and whose
+  # stated structure (`declaredWrapped`) holds a `//` copy its fold cannot read (`replacesVerify`, its `check` not
+  # rewritten: the copy the native door's type-time refusal names), is judged too, and its judgement is a named refusal:
+  # the frontier states no position for that copy in its value, so no part of the value can be judged by it, and a
+  # value read there is refused by name rather than served unread (ADR-0025 item 1). Only the frontier's own missing row
+  # and the copy's own `verify` are read, never a name or a rebuild taken as the record's identity: a name can only
+  # make a record walked, never refused. A value nobody reads is never judged. The row is asked first and in place, as
+  # the table's eight names compared with `==` (total, and no call), and every exclusion spelled inline: a binding, a
+  # primop's argument or a `frontierOf` call costs every record a frontier walk visits a thunk, and a predicate's call a
+  # call, a copy-free stock evaluation's included. A row added to
+  # `sameValue.foreignForwarding` is added here (`ci/tests/stock-seam-unplaced.nix` pins the table's names).
+  judgedAt =
+    x:
+    replacesVerify x
+    || isEither x
+    ||
+      x ? merge.v2
+      && !(
+        x.functor.name or null == "listOf"
+        || x.functor.name or null == "attrListOf"
+        || x.functor.name or null == "attrsWith"
+        || x.functor.name or null == "nullOr"
+        || x.functor.name or null == "unique"
+        || x.functor.name or null == "functionTo"
+        || x.functor.name or null == "coercedTo"
+        || x.functor.name or null == "attrTag"
+      )
+      # no gen record (`carries`, a `verify`, `isNesting`) and no stock submodule (`isStockSubmodule`), spelled inline
+      && !(
+        x ? carries
+        || x ? verify
+        || x ? nests && x ? mergeDefs.threaded
+        || x.name or null == "submodule" && x ? functor.payload.modules
+      )
+      && prelude.any (copyAt (y: replacesVerify y && !(rewritesCheck y))) (declaredWrapped x);
   judged =
     e: v:
     if replacesVerify e then
@@ -3462,6 +3518,9 @@ let
         in
         if c == null then null else judged c v
       )
+    # an unplaceable position (`judgedAt`): no copy can judge a value there, so it is refused by name
+    else if judgedAt e then
+      "its type `${nameOf e}' holds a `//' copy whose `verify' the stock frontier cannot place"
     else
       null;
   metaGuarded =
