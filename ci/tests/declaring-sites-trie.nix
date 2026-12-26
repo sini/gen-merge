@@ -1,5 +1,5 @@
 # THE SERVED AND STAMPED TREES READ A LEAF'S DECLARING SITES OFF THE TRIE NODE THEY DESCEND
-# (`lib/modules.nix` `serveOptions`, `stampOptions`, `declaringSitesAt`'s `root`). A leaf's sites are the
+# (`lib/modules.nix` `serveOptions`, `stampOptions`, `declaringSitesAt`'s `under`). A leaf's sites are the
 # node the tree walk already holds, so these cells pin that the node is the leaf's own at a deep path:
 #
 # - `twin-*`: one fixture read on both engines, nixpkgs' `mkOption` and types, `expr` gen-merge's reading and

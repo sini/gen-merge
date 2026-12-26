@@ -1066,6 +1066,8 @@
             c100=$calls t100=$thunks
             statsOf "decl-sites-cost-$d-400"
             [ "$val" = "400" ] || die "decl-sites-cost-$d-400" "expected value 400, got '$val'"
+            [ "$((calls - c100))" -le "$((300 * 13))" ] && [ "$((thunks - t100))" -le "$((300 * 18))" ] ||
+              die "decl-sites-cost-$d-400" "300 more declaring sites cost $((calls - c100)) calls and $((thunks - t100)) thunks, over 13 calls or 18 thunks per option"
             eval "dsc_calls_$d=$(((calls - c100) / 300)) dsc_thunks_$d=$(((thunks - t100) / 300))"
           done
           grewCalls=$((dsc_calls_d12 - dsc_calls_d2)) grewThunks=$((dsc_thunks_d12 - dsc_thunks_d2))
@@ -1074,19 +1076,15 @@
           endblk; fi
 
           if sel served-group-cost; then blk served-group-cost 2
-          # ADR-0032, and the R1 admission on den-hoag-6hfcj: a served option group whose declaring sites are never
-          # read, as thunks per group between n = 100 and 400. The served tree carries the declaring-sites trie node
-          # down with the key (`serveOptions`), one suspension per group it forces, which a group whose sites are read
-          # repays (`decl-sites-cost`). The bound is the landed figure, in THUNKS, equal under Nix, Determinate and Lix:
-          # a second suspension per group reds it. An optimization lowers it in the same change.
-          max=40
+          # The parent set replaces the relative path thunk, offsetting the served trie descent.
+          max=39
           thunksOf served-group-cost-100
           [ "$val" = "100" ] || die served-group-cost-100 "expected value 100, got '$val'"
           t100=$thunks
           thunksOf served-group-cost-400
           [ "$val" = "400" ] || die served-group-cost-400 "expected value 400, got '$val'"
           per=$(((thunks - t100) / 300))
-          [ "$per" -le "$max" ] || die served-group-cost-400 "a served option group whose sites are never read costs $per thunks, over its bound $max; ADR-0032: a rise is authorized only after a minimality attempt, re-anchored in the landing commit"
+          [ "$((thunks - t100))" -le "$((300 * max))" ] || die served-group-cost-400 "300 more served groups cost $((thunks - t100)) thunks, over $max per group; ADR-0032: a rise is authorized only after a minimality attempt, re-anchored in the landing commit"
           echo "served-group-cost: $per thunks per group (bound $max; $t100 at n = 100, $thunks at n = 400)"
           endblk; fi
 

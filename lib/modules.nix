@@ -456,14 +456,10 @@ let
     else
       v.type;
   # The served and stamped trees descend `declaringSitesAt`'s trie with the key (`trie`, the node at `loc`), so a
-  # leaf's sites are its node's, one select per key: a loc the trie does not hold has no sites (`noSites`), as the
+  # leaf's sites are its node's, one select per key: a loc the trie does not hold has no sites, as the
   # trie's own walk answers it.
-  noSites = {
-    sites = [ ];
-    under = { };
-  };
   serveOptions =
-    trie: rel: loc: prov: defs: cfg: tree:
+    trie: loc: prov: defs: cfg: tree:
     mapAttrs (
       k: v:
       let
@@ -472,7 +468,7 @@ let
       if ((v._type or null) == "option") then
         let
           # the reference's declaration order: its module list reversed once, as its definitions are
-          sites = reverse (trie.under.${k} or noSites).sites;
+          sites = reverse (trie.under.${k}.sites or [ ]);
           # A `definition` record (`mkDefinition`) is served as the definition it is, `{ file; value; }`;
           # nixpkgs serves the record itself, so its entry also carries `_type = "definition"`. Equal
           # file and value, not equal records, and the difference is observable: nixos'
@@ -496,7 +492,7 @@ let
           declarationPositions = map (
             s:
             let
-              pos = builtins.unsafeGetAttrPos k (getAttrByPath rel (s.options or s.content.options or { }));
+              pos = builtins.unsafeGetAttrPos k s.parent;
             in
             if pos != null then
               pos
@@ -513,7 +509,7 @@ let
           valueMeta = if v ? type then interface.foreignValueMeta true ty lk dwl else { };
         }
       else
-        serveOptions (trie.under.${k} or noSites) (rel ++ [ k ]) lk prov.${k} defs.${k} cfg.${k} v
+        serveOptions (trie.under.${k} or { }) lk prov.${k} defs.${k} cfg.${k} v
     ) tree;
   stampOptions =
     trie: loc: tree:
@@ -529,11 +525,11 @@ let
         // {
           options = [ ];
           loc = lk;
-          declarations = map (s: s.file) (reverse (trie.under.${k} or noSites).sites);
+          declarations = map (s: s.file) (reverse (trie.under.${k}.sites or [ ]));
           __toString = _: showOption lk;
         }
       else
-        stampOptions (trie.under.${k} or noSites) lk v
+        stampOptions (trie.under.${k} or { }) lk v
     ) tree;
 
   # ── isOptLeaf's missing THIRD arm: a declaration-plane misuse ─────────────
@@ -1766,45 +1762,105 @@ let
       else
         "${pair}, whose functors are named `${functorNames.first}' and `${functorNames.second}'";
 
-  # The declaring SITES at one option loc, in authored module order — the entries whose own
-  # `options` tree carries `loc` as a LEAF, each keeping the `idx` it had in the module fold. The
-  # index is what lets a shadow record name the module that actually contributed the field being
-  # shadowed rather than the n-th declarer of the option. Each site also carries its own leaf as
-  # `decl`, lazily.
-  # The entries are grouped ONCE into a lazy trie keyed by path step (`zipAttrsWith`, nixpkgs
-  # `mergeModules'`'s `declsByName`), so a loc is answered by a lookup of `depth` steps, never by a
-  # scan of the module list per loc. `depth` (the caller's prefix length) is applied inside, so each
-  # caller binds the application once. A node forces each entry's subtree at its own depth to WHNF and
-  # reads its `_type`, and nothing deeper. Every per-key list keeps entry order. It is read on the happy path: every redeclaration step where both operands are typed
-  # reads it (`redeclareDecl`), and the declaration fold reads each redeclared leaf's site indices
-  # from it (`mergeOptionDeclTrees`).
+  # Each site keeps its original module index. This identifies the contributor
+  # of a shadowed field, even when earlier modules did not declare this option. The original parent set
+  # gives unsafeGetAttrPos the authored position even when nestedGroupDecls replaces the declaration.
+  # zipAttrsWith keeps module order at each key. A node inspects only its own level and _type.
+  # The caller binds the prefix length once, so a lookup walks the relative path without scanning modules.
+  # redeclareDecl reads the typed sites and mergeOptionDeclTrees reads their indices on the happy path.
   declaringSitesAt =
     depth: entries:
     let
+      # Below a single declaration, every descendant has the same owner.
+      single =
+        item@{
+          idx,
+          file,
+          decl ? item.options or item.content.options or { },
+          ...
+        }:
+        let
+          walk = parent: child: {
+            sites =
+              if (child._type or null) == "option" then
+                [
+                  {
+                    inherit idx file parent;
+                    decl = child;
+                  }
+                ]
+              else
+                [ ];
+            under =
+              if isAttrs child && (child._type or null) != "option" then mapAttrs (_: walk child) child else { };
+          };
+        in
+        if isAttrs decl && (decl._type or null) != "option" then mapAttrs (_: walk decl) decl else { };
+      sites =
+        xs:
+        let
+          ls = filter (x: (x.decl._type or null) == "option") xs;
+          cs =
+            if ls == [ ] || length ls == length xs then null else nestedGroupDecls null (map (x: x.decl) xs);
+        in
+        if cs == null then
+          ls
+        else
+          prelude.genList (i: (prelude.elemAt xs i) // { decl = prelude.elemAt cs i; }) (length xs);
       node = xs: {
-        sites =
-          let
-            ls = filter ({ o, ... }: ((o._type or null) == "option")) xs;
-            cs = if ls == [ ] || length ls == length xs then null else nestedGroupDecls null (map (x: x.o) xs);
-          in
-          if cs == null then
-            map ({ e, o }: e // { decl = o; }) ls
+        sites = sites xs;
+        under =
+          if length xs == 1 then
+            single (head xs)
           else
-            prelude.genList (i: (prelude.elemAt xs i).e // { decl = prelude.elemAt cs i; }) (length xs);
-        under = builtins.zipAttrsWith (_: node) (
-          map (
-            # the record destructured: `e` and `o` are bound to its values, where `x.e` and `x.o` would each be a
-            # select thunk per entry; isOptLeaf inlined past the `isAttrs` already read
-            { e, o }:
-            if isAttrs o && (o._type or null) != "option" then
-              mapAttrs (_: c: {
-                inherit e;
-                o = c;
-              }) o
-            else
-              { }
-          ) xs
-        );
+            let
+              childTree = decl: if isAttrs decl && (decl._type or null) != "option" then decl else { };
+              # A split ends the shared path. Regroup the original owners once for all sibling keys.
+              descend =
+                declEntries: trees: grouped: k: decls:
+                if length decls != length trees then
+                  grouped.${k}
+                else
+                  let
+                    groups = map childTree decls;
+                    values = prelude.genList (
+                      i:
+                      (prelude.elemAt declEntries i)
+                      // {
+                        decl = prelude.elemAt decls i;
+                        parent = prelude.elemAt trees i;
+                      }
+                    ) (length decls);
+                  in
+                  {
+                    sites = sites values;
+                    under = builtins.zipAttrsWith (descend declEntries groups (byGroup declEntries groups)) groups;
+                  };
+              byGroup =
+                declEntries: trees:
+                builtins.zipAttrsWith (_: node) (
+                  prelude.genList (
+                    i:
+                    let
+                      parent = prelude.elemAt trees i;
+                    in
+                    (
+                      { idx, file, ... }:
+                      mapAttrs (_: decl: {
+                        inherit
+                          idx
+                          file
+                          decl
+                          parent
+                          ;
+                      }) parent
+                    )
+                      (prelude.elemAt declEntries i)
+                  ) (length trees)
+                );
+              groups = map (x: childTree x.decl) xs;
+            in
+            builtins.zipAttrsWith (descend xs groups (byGroup xs groups)) groups;
       };
       # `lk` walked by index from `depth`: no `drop` copy of the loc per query, no `tail` copy per step
       at =
@@ -1815,22 +1871,48 @@ let
           at n.under.${builtins.elemAt lk i} lk (i + 1)
         else
           [ ];
-      # an entry states its `options`, or (the served and stamped trees' entries) its module's `content`, whose
-      # `options` is read here, inside this thunk, so those entries allocate none of their own
-      root = node (
-        map (e: {
-          inherit e;
-          o = e.options or e.content.options or { };
-        }) entries
-      );
     in
     {
       # past the end (`drop`'s empty arm) decided once per query, so the walk's end test is `==`, which is evaluated
       # in place, where a comparison's operand is a thunk per step
-      __functor = _: lk: if depth < length lk then at root lk depth else root.sites;
+      __functor =
+        self: lk:
+        if depth < length lk then
+          at self lk depth
+        else
+          sites (
+            map (
+              e@{ idx, file, ... }:
+              {
+                inherit idx file;
+                decl = e.options or e.content.options or { };
+              }
+            ) entries
+          );
       # the trie's node at the loc of length `depth`: a reader already descending the tree key by key (the served and
       # stamped trees) carries the node down with the key and reads a leaf's `sites` there, so no leaf walks from here
-      inherit root;
+      under =
+        if length entries == 1 then
+          single (head entries)
+        else
+          builtins.zipAttrsWith (_: node) (
+            map (
+              e@{
+                idx,
+                file,
+                options ? e.content.options or { },
+                ...
+              }:
+              if isAttrs options && (options._type or null) != "option" then
+                mapAttrs (_: child: {
+                  inherit idx file;
+                  decl = child;
+                  parent = options;
+                }) options
+              else
+                { }
+            ) entries
+          );
       # an evaluation whose options ONE module declares: the trie is that module's tree, so the first typed site's
       # file is read off the tree, the trie never built (the mount's label, `homedRootFixed`)
       # only body tries reach it: it reads `e.options` bare, which the served and stamped trees' entries do not state
@@ -6014,13 +6096,13 @@ let
           in
           if (s0.closure or null) != null && !s0.closure.located then
             {
-              options = stampOptions prev.sitesAt.root prefix prev.options;
+              options = stampOptions prev.sitesAt prefix prev.options;
               args = prev;
               inherit (s0) closure;
             }
           else
             {
-              options = stampOptions prev.sitesAt.root prefix prev.options;
+              options = stampOptions prev.sitesAt prefix prev.options;
               args = prev;
             };
       # G = 300: no count of the tree bounds the passes a resolvable read needs, so G is a constant, and a cycle
@@ -8114,7 +8196,7 @@ let
     let
       s = declarationStratum o;
     in
-    moduleOwn.stamp (o.prefix or [ ]) (stampOptions s.sitesAt.root (o.prefix or [ ]) s.options);
+    moduleOwn.stamp (o.prefix or [ ]) (stampOptions s.sitesAt (o.prefix or [ ]) s.options);
   # THE STRATUM-1 ENTRY, published beside `evalModuleTree`: a consumer wanting DECLARATIONS without
   # values (gen-schema's kind introspection and identity key set) reads the evaluation's own declared
   # records, without its `config` or the unmatched-definition check. They are the value path's
@@ -9392,8 +9474,7 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
-                        result.optionDefs.values
+                      serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9411,8 +9492,7 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
-                        result.optionDefs.values
+                      serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9431,8 +9511,7 @@ let
                     _class = class;
                     _prefix = prefix;
                     options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
-                        result.optionDefs.values
+                      serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
                         result.options
                     );
                     # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
@@ -9451,8 +9530,7 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
-                      result.optionDefs.values
+                    serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -9463,8 +9541,7 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
-                      result.optionDefs.values
+                    serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -9476,8 +9553,7 @@ let
                   _class = class;
                   _prefix = prefix;
                   options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                    serveOptions sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
-                      result.optionDefs.values
+                    serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
                       result.options
                   );
                   config = result.moduleConfig;
@@ -11823,7 +11899,7 @@ let
             };
       in
       typed (
-        moduleOwn.stamp prefix (serveStampedTypes prefix (stampOptions sitesAt.root prefix result.options))
+        moduleOwn.stamp prefix (serveStampedTypes prefix (stampOptions sitesAt prefix result.options))
       )
     else
       {
@@ -11936,7 +12012,7 @@ let
           # Read through this evaluation's refusal, as nixpkgs' `options = checked options`: `result.config`'s
           # WHNF is `_orphanCheck`.
           builtins.seq result.config moduleOwn.serve prefix result.optionDefs.moduleOwn (
-            serveOptions result._sitesAt.root [ ] prefix result.provenance result.optionDefs.defs
+            serveOptions result._sitesAt prefix result.provenance result.optionDefs.defs
               (builtins.seq result.identityHeld result.optionDefs.values)
               result.options
           );
