@@ -96,8 +96,8 @@ let
   # The element type's own module declares an inner element, so every element holds one.
   Own = elemWith true [ { config.inner = [ { tag = "own"; } ]; } ];
   innerSeen = cfg: map (e: map (i: i.seen) e.inner) cfg.xs;
-  # The declaration-address tree's keys: a node's entry sits at its host, group
-  # and key, so a sibling host, a sibling group sharing the key, and a deeper level never stand in.
+  # Each seed reads its own group's anchors, even when siblings share a key
+  # or a nested position uses the same key again.
   withOpts = opts: mods: (gm.evalModuleTree { } ([ { options = opts; } ] ++ mods)).config;
   listOpt = gm.mkOption {
     type = t.listOf E;
