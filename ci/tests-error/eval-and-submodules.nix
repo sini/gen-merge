@@ -58,7 +58,7 @@ in
       expr = builtins.deepSeq (genMergeWithScope { eval = x: x; }).evalModuleTree null;
       expectedError = {
         type = "ThrownError";
-        msg = "^gen-merge: declares a `scope' with no mkRoots, graph.node, mkKinds, mkKind, mintNtaId, decodeNta, graph.empty — the evaluator terms this engine drives the module-tree knot through$";
+        msg = "^gen-merge: declares a `scope' with no mkRoots, graph.node, mkKinds, mkKind, mintNtaId, decodeNta, ntaCursor, graph.empty — the evaluator terms this engine drives the module-tree knot through$";
       };
     };
     # A NESTED term is a path, named as gen-scope publishes it: the real evaluator with one graph
