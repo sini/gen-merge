@@ -2482,9 +2482,13 @@ let
           staleCopyAt = copyAt (x: replacesVerify x && !(rewritesCheck x));
           owedCopyRefusal =
             door: loc: t:
-            "${doorAt door loc}the option type `${nameOf t}' holds a `//' copy whose `verify' its fold cannot read "
-            + "(it reads the copy's `check', its base's), and its functor rebuilds no element to carry it. Complete "
-            + "the copy with `types.defineType', which publishes its `verify' as its `check'";
+            "${doorAt door loc}the option type `${nameOf t}' wraps a copy with a changed `verify'. "
+            + "Gen cannot establish that this fold enforces it or rebuild the wrapper over the checked child here. "
+            + "Use a wrapper that can rebuild over that child. With a pinned gen-merge input, bind "
+            + "`gm = inputs.gen-merge.lib' and apply `gm.types.defineType' to the final copy before constructing the wrapper. "
+            + "If the child is already completed, change the wrapper or nesting while preserving verification. "
+            + "The stock module's `lib' provides `types.addCheck' but lacks `types.defineType'. "
+            + "For a per-definition predicate, consider `types.addCheck' on the original type.";
           completedOver =
             door: loc: t:
             let

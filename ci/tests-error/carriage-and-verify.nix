@@ -3,6 +3,7 @@
   lib,
   genMerge,
   genMergeCore,
+  modulesShLib,
   nixpkgsLib,
   interface,
   genMergeVocab,
@@ -80,6 +81,34 @@ in
         np.str
         np.int
       ];
+      refusal = loc: wrapper: {
+        type = "ThrownError";
+        msg =
+          "^"
+          + nixpkgsLib.escapeRegex (
+            "gen-merge: `evalModuleTree' at option `${loc}': the option type `${wrapper}' wraps a copy with a changed `verify'. "
+            + "Gen cannot establish that this fold enforces it or rebuild the wrapper over the checked child here. "
+            + "Use a wrapper that can rebuild over that child. With a pinned gen-merge input, bind "
+            + "`gm = inputs.gen-merge.lib' and apply `gm.types.defineType' to the final copy before constructing the wrapper. "
+            + "If the child is already completed, change the wrapper or nesting while preserving verification. "
+            + "The stock module's `lib' provides `types.addCheck' but lacks `types.defineType'. "
+            + "For a per-definition predicate, consider `types.addCheck' on the original type."
+          )
+          + "$";
+      };
+      cases = import ../copy-recovery.nix { inherit genMerge modulesShLib nixpkgsLib; };
+      refuses = run: expectedError: {
+        expr = run "a";
+        inherit expectedError;
+      };
+      rejected = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `o[.]k' is not of type `one of \"a\", \"b\"'[.] TypeError: rejected by the copy$";
+      };
+      invalid = {
+        type = "ThrownError";
+        msg = "^A definition for option `o[.]k' is not of type `one of \"a\", \"b\"'[.] Definition values:\n- In `<unknown-file>': \"a\"$";
+      };
       owedCopy = np.attrsOf np.int // {
         verify = v: if v ? a && v.a == 7 then "rejected by the copy" else null;
       };
@@ -103,11 +132,21 @@ in
           opt (np.coercedTo np.bool (_: [ "b" ]) (
             np.listOf (E // { verify = v: if v == "a" then "rejected by the copy" else E.verify v; })
           )) [ "b" ];
-        expectedError = {
-          type = "ThrownError";
-          msg = "^gen-merge: `evalModuleTree' at option `s': the option type `coercedTo' holds a `//' copy whose `verify' its fold cannot read [(]it reads the copy's `check', its base's[)], and its functor rebuilds no element to carry it[.] Complete the copy with `types[.]defineType', which publishes its `verify' as its `check'$";
-        };
+        expectedError = refusal "s" "coercedTo";
       };
+      test-raw-copy-under-null-or = {
+        expr = cases.raw "b";
+        expectedError = refusal "o" "dagOf";
+      };
+      test-completed-copy-under-null-or = {
+        expr = cases.completed "b";
+        expectedError = refusal "o" "dagOf";
+      };
+      test-completed-attrs-rejects = refuses cases.genDirect rejected;
+      test-completed-nested-attrs-rejects = refuses cases.genNested rejected;
+      test-add-check-stock-rejects = refuses cases.stockReference invalid;
+      test-add-check-bridge-rejects = refuses cases.stockBridge invalid;
+      test-add-check-wrapped-rejects = refuses cases.stockWrapped invalid;
       # Re-homed, the refusal is the gen `listOf`'s, so its phrase is `listOf`'s, not the wrapper's.
       test-a-re-homed-non-empty-list-refuses-as-the-checked-fold = {
         expr = opt (np.nonEmptyListOf sub) [ ];
