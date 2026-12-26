@@ -89,7 +89,9 @@ let
     else
       throw "gen-merge.mkDefinition: the argument is not `{ file; value; }', a definition's file and value";
 
-  isProperty = v: isAttrs v && v ? _type;
+  # `v ? _type` is total: on a value that is not an attribute set it answers false, on every evaluator, so the
+  # presence test is the whole predicate and no `isAttrs` guard stands in front of it.
+  isProperty = v: v ? _type;
   isOrderMarker = v: isAttrs v && (v._type or null) == "order";
 
   # ── dischargeIn : a definition's file and (possibly-wrapped) value → [{ file; priority; value }] ──
