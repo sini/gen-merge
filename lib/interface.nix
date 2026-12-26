@@ -986,7 +986,14 @@ let
         valueMeta,
       }:
       if headError != null then
-        throw "gen-merge: a definition for option `${showOption loc}' is not of type `${describe t}'. TypeError: ${headError.message}"
+        throw "gen-merge: a definition for option `${showOption loc}' is not of type `${
+          if t ? __stockKnot then nameOf t else describe t
+        }'. TypeError: ${
+          if t ? __stockKnot then
+            "the type is self-referential, and the stock merge's message, which renders its description, is not shown"
+          else
+            headError.message
+        }"
       else
         value
     )
@@ -2754,7 +2761,13 @@ let
           else if
             door ? stock && hold && r == null && !(builtins.tryEval (declaresNestingAt door loc t)).success
           then
-            (frontierCompleted loc (t // { importedTypeWalkFuel = if canNest t then { } else { fuel = 0; }; }))
+            (frontierCompleted loc (
+              t
+              // {
+                importedTypeWalkFuel = if canNest t then { } else { fuel = 0; };
+                __stockKnot = true;
+              }
+            ))
           else if
             (
               if door ? stock then
