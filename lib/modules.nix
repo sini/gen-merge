@@ -2269,7 +2269,7 @@ let
   # copies the growing value each step (measured: 27× CPU / 52× alloc at a 4× width step, hidden from
   # a thunk count because the copies are lazy). A builtin grouping copies nothing.
   # `withIndex` keeps each module's `modIndex` on its record, for the nested walk's declaration
-  # addresses (`nestedDeclAts`); the freeform fold's own call takes the bare record.
+  # addresses (`declAtsOfGroup`); the freeform fold's own call takes the bare record.
   coalesceUnmatched =
     withIndex: moduleCount: unmatched:
     let
@@ -7078,8 +7078,6 @@ let
         "a container type that holds itself grows undefined container nodes"
     } without end, and the walk refuses past its fuel of ${toString interface.importedTypeWalkFuel} rather than hang. Define the position, or reach the recursion through a container whose keys are data (`attrsOf', `listOf')";
 
-  # ── α PROTOTYPE: the `nested` family's groups by path (gen-scope's GROUPS-AT record) ──
-  # a group name back to its trie path: the freeform plane at the root, an option group by its JSON path
   # The declared options of a tree, in declaration order, each with the definitions the realizer
   # routed to it. ONE ROUTING: `mergeTree` already ran this descent once to
   # build `declaredConfig`, so this reads its result's exposed `declaredPairs` / `defsByKey` / `opts`
@@ -7121,6 +7119,7 @@ let
       normalize,
       freeform,
       emptyRun,
+      anchors,
       selfType,
       emptySelf,
       root,
@@ -7128,6 +7127,7 @@ let
     }:
     let
       optionGroup = l: {
+        anchorDefs = seedDeclAts.declAtsOfGroup normalize anchors l;
         name = builtins.toJSON l.path;
         loc = prefix ++ l.path;
         type = l.opt.type or null;
@@ -7173,6 +7173,7 @@ let
       # every child read. The `canNest` filter over the option groups is NOT taken, for the same
       # reason: it makes the group set a function of every declared option's type.
       freeformGroup = {
+        anchorDefs = map (d: anchors d.modIndex) freeform.defs;
         name = "freeform";
         loc = prefix;
         inherit (freeform) type;
@@ -7184,7 +7185,7 @@ let
         };
         definitions = map (d: { inherit (d) file value; }) freeform.defs;
       };
-      # one group's records: its option-group record, the leaf it came from, and its positions by key
+      # A terminal exposes its canonical name and positions by key.
       groups = map optionGroup (realizedLeaves tree) ++ optional freeform.declared freeformGroup;
       ordinals = listToAttrs (
         prelude.imap0 (i: g: {
@@ -7192,8 +7193,7 @@ let
           value = i;
         }) groups
       );
-      groupRec = l: g: {
-        inherit l;
+      groupRec = g: {
         inherit (g) name;
 
         positions = listToAttrs (
@@ -7204,20 +7204,7 @@ let
         );
       };
       leafNode = l: {
-        g =
-          let
-            g = optionGroup l;
-          in
-          {
-            inherit l;
-            name = g.name;
-            positions = listToAttrs (
-              map (p: {
-                name = builtins.toJSON p.key;
-                value = p;
-              }) (positionsOf ordinals.${g.name} g)
-            );
-          };
+        g = groupRec (optionGroup l);
         u = { };
       };
       # a declared GROUP's (or the root's) node: one entry per declared key, decided where it is read
@@ -7237,7 +7224,7 @@ let
         ) r.declaredPairs;
       };
       trie = treeNode tree // {
-        g = if freeform.declared then groupRec null freeformGroup else null;
+        g = if freeform.declared then groupRec freeformGroup else null;
       };
       positionsOf =
         j: g:
@@ -7325,14 +7312,14 @@ let
           );
       positions = (import ./positions.nix).build (import ./safe-route.nix) trie;
     in
-    # Every field is a binding the walk already holds, so the record costs no thunk: the per-group
-    # `definitions` (`nestedDefinitions`) and the `nta.nested` product are derived where they are
-    # read, and `inputs`, the groups' own inputs, is read back by `seedDeclAts` alone
-    # (`nestedDeclAts`).
     {
       inherit trie positions emptySelf;
+      product = [
+        "indexed-groups/1"
+        "positions"
+        (_: q: q.address)
+      ];
       inherit groups;
-      inputs = args;
       # THE EVALUATION'S OWN TYPE'S EMPTY VALUE: one empty-seed position,
       # the `type` NTA's only child, whose member is the tree's own type, so its child is the tree
       # over no definitions under `nests.empty`'s arguments. The NTA is on demand: never enumerated,
@@ -8356,17 +8343,7 @@ let
             || interface.isNesting (self.getHostAt "positions").member
             || (self.getHostAt "positions").mode == "container"
           then
-            let
-              n = (self.get id knotAttr)._nested;
-            in
-            if n ? trie then
-              [
-                "indexed-groups/1"
-                "positions"
-                (_: q: q.address)
-              ]
-            else
-              mapAttrs (_: mapAttrs (_: q: q.address)) n.positions
+            (self.get id knotAttr)._nested.product
           else
             { };
         # ITS MODULE GRAPH: every tree, the root and each nested one, mints the
@@ -8485,17 +8462,11 @@ let
       evaluation = scope.eval { } {
         children = knotNoChildren;
         imports = knotImports;
-        ${knotAttr} = self: id: if id == knotId then f self (self.get id knotAttr) else childOf self id;
+        ${knotAttr} = self: id: if id == knotId then f self (self.get id knotAttr) else childTree self id;
         definitions = knotDefinitions;
         positions = knotPositions;
       } knotScopeMinting;
       r = evaluation.get knotId knotAttr;
-      # This evaluation's declaration-address tree (`seedDeclAts`), rooted at its knot, and the child
-      # builder that reads it, bound once so that no child pays a partial application. These two are
-      # the tree's whole charge to an evaluation that never reads `declAt`: 2 thunks per minting root
-      # evaluation, none per nested tree.
-      ra = seedDeclAts.addrsFor ra evaluation knotId null [ ];
-      childOf = childTree ra;
     in
     if exposes then
       r
@@ -8561,38 +8532,44 @@ let
           }
         ) defs
       );
-      positions.container = listToAttrs (
-        map (r: {
-          name = builtins.toJSON r.key;
-          value = {
-            inherit (r)
-              key
-              loc
-              member
-              defs
-              ;
-            inherit (p) group;
-            address = map (d: {
-              attr = "definitions";
-              def = 0;
-              inherit (d) at;
-            }) r.defs;
-            # `nestedGroups`' fuel refusal, on the field the dispatch reads before minting this node:
-            # a container node minting one over an empty seed has no tree between to refuse it
-            mode =
-              if r.defs == [ ] && p.emptyRun >= interface.importedTypeWalkFuel then
-                throw (emptyRunRefusal "container node" r.loc)
-              else if r ? container then
-                "container"
-              else
-                positionMode {
-                  carried = false;
-                  strict = false;
-                } r.type r.key;
-            emptyRun = if r.defs == [ ] then p.emptyRun + 1 else 0;
+      positions.container =
+        let
+          group = p.group // {
+            anchorDefs = seedDeclAts.localSeeds p;
           };
-        }) records
-      );
+        in
+        listToAttrs (
+          map (r: {
+            name = builtins.toJSON r.key;
+            value = {
+              inherit (r)
+                key
+                loc
+                member
+                defs
+                ;
+              inherit group;
+              address = map (d: {
+                attr = "definitions";
+                def = 0;
+                inherit (d) at;
+              }) r.defs;
+              # `nestedGroups`' fuel refusal, on the field the dispatch reads before minting this node:
+              # a container node minting one over an empty seed has no tree between to refuse it
+              mode =
+                if r.defs == [ ] && p.emptyRun >= interface.importedTypeWalkFuel then
+                  throw (emptyRunRefusal "container node" r.loc)
+                else if r ? container then
+                  "container"
+                else
+                  positionMode {
+                    carried = false;
+                    strict = false;
+                  } r.type r.key;
+              emptyRun = if r.defs == [ ] then p.emptyRun + 1 else 0;
+            };
+          }) records
+        );
       # the node's own accessor, published beside its value: a foreign chain's one fold, run at its
       # host, threads each element below this node through it (`interface.threadedForeign`)
       accessor = evAt {
@@ -8605,21 +8582,12 @@ let
       inherit accessor;
       _nested = {
         groups = [ { definitions = defs; } ];
+        product.container = mapAttrs (_: q: q.address) positions.container;
         inherit positions;
       };
     };
-  # THE DECLARATION-ADDRESS TREE (specs/2026-10-06-gen-merge-declat-linear-spec.md).
-  # The declaration addresses of the seeds of `id`, the nested node placed by `p`, aligned with
-  # `p.defs` (`seedsOf`): its host's group addresses (`nestedDeclAts`) under the host's own anchors,
-  # the host's seeds' addresses in turn, then the key walk's steps past the group ordinal and
-  # `"value"`. An address is a pure function of the ancestor chain, an inherited attribute of the
-  # nested tree, so each node's is derived ONCE per evaluation (`addrsFor`): a lazy mirror of the
-  # nested tree, rooted at the minting knot's driver (`driveKnotMinting`) and keyed by the
-  # coordinates each child's identifier is minted from. A node's entry is built only when one of its
-  # descendants asks (`addrsOf`), so an evaluation that never reads `declAt` builds none of it, and
-  # the tree holds the addresses alone: it mints nothing. It lives outside the knot's attribute table
-  # because gen-scope charges every attribute to every nested tree, which the bench's
-  # `deepSubmodule` row prices.
+  # Each group holds its own lazy declaration anchors. Reading a seed follows
+  # those positions directly, without resolving the host a second time by id.
   seedDeclAts =
     let
       # ── THE DECLARATION ADDRESS OF A SEED (design 2026-09-30 §1, ADR-0034's rider) ──
@@ -8627,7 +8595,7 @@ let
       # DECLARED: the declaring module's anchor, the option path, and the structural path the discharge
       # took (`declAtsOfGroup`, then the key walk's own steps past the group ordinal and `"value"`). A
       # nesting type that declares `nests.declAt = true` receives its seed's as `declAt` (`childTree`);
-      # nothing else reads them, so every other evaluation pays for none of it.
+      # The other readers leave the group anchor suspended.
       #
       # An anchor is gen-merge's local spelling of a module's identity (`moduleKeyOf`), chained so that it
       # is injective over the whole evaluation, every child tree included, never only within one tree:
@@ -8713,23 +8681,6 @@ let
             i = if fi + k < nTop then fi + k else fi + k - nTop;
           in
           if fi < nTop && topPlain then top i "a:${toString i}" else anch (builtins.elemAt graph fi);
-      # Each group's seed declaration addresses, aligned with `definitions`, given
-      # the tree's module anchors (`declAnchorOf`).
-      nestedDeclAts =
-        n: anchorOf:
-        let
-          go = t: {
-            d =
-              if t.g == null then
-                null
-              else if t.g.l == null then
-                map (d: anchorOf d.modIndex) n.inputs.freeform.defs
-              else
-                declAtsOfGroup n.inputs.normalize anchorOf t.g.l;
-            u = mapAttrs (_: go) t.u;
-          };
-        in
-        go n.trie;
       # ONE OPTION GROUP'S DECLARATION ADDRESSES, aligned with its `definitions`: the
       # same discharge, priority and order passes in their path-carrying twin (`addressedDefs`), seeded
       # with each definition's declaring module's anchor (`anchorOf modIndex`; `anchorOf null` for the
@@ -8747,68 +8698,10 @@ let
               )
             )
           );
-      # The entry of `id`, the node placed by `p` (`null` for the root) whose seeds' addresses are
-      # `seeds`: its group addresses (a container node's one group is its seeds), and one entry per
-      # child, at the coordinates the child's identifier is minted from (`mintNtaId`). Both lazy.
-      addrsFor = ra: self: id: p: seeds: {
-        groups =
-          if p != null && p.mode == "container" then
-            [ seeds ]
-          else
-            let
-              r = self.get id knotAttr;
-            in
-            nestedDeclAts r._nested (declAnchorOf r p seeds);
-        children = (import ./positions.nix).map (
-          group:
-          mapAttrs (
-            key: q:
-            addrsFor ra self (scope.mintNtaId {
-              host = id;
-              name = "nested";
-              inherit group key;
-            }) q (seedsFrom ra self id q)
-          )
-        ) (self.get id knotAttr)._nested.positions;
-      };
-      # The entry of `id`, reached from the root `ra` down the coordinates its identifier decodes to.
-      # Only the `nested` family hosts a nested tree (a module node holds no child), so any other
-      # family refuses by name rather than reading a sibling family's entry.
-      addrsOf =
-        ra: self: id:
-        if id == knotId then
-          ra
-        else
-          let
-            c = scope.decodeNta id;
-          in
-          if c.name == "type" then
-            addrsFor ra self id (self.get c.host "positions").type.${c.group}.${c.key} [ ]
-          else if c.name != "nested" then
-            throw "gen-merge: `seedDeclAts': node `${c.group}.${c.key}' of family `${c.name}' holds no nested tree, so it has no declaration addresses (only the `nested' and `type' families do)"
-          else
-            ((import ./positions.nix).at (addrsOf ra self c.host).children c.group).${c.key};
-      seedsFrom =
-        ra: self: host: p:
-        let
-          groups = (addrsOf ra self host).groups;
-          atGroup =
-            if isList groups then
-              null
-            else
-              (builtins.foldl' (t: k: t.u.${k}) groups ((import ./safe-route.nix) p.group.name)).d;
-        in
-        map (
-          a:
-          builtins.elemAt (if isList groups then builtins.elemAt groups a.def else atGroup) (head a.at)
-          ++ drop 2 a.at
-        ) p.address;
     in
     {
-      inherit addrsFor;
-      seedsOf =
-        ra: self: id: p:
-        seedsFrom ra self (scope.decodeNta id).host p;
+      inherit declAtsOfGroup declAnchorOf;
+      localSeeds = p: map (a: builtins.elemAt p.group.anchorDefs (head a.at) ++ drop 2 a.at) p.address;
     };
   # A child stating `nests.instance` is served it (ADR-0039, the nested evaluation), except the child of an
   # evaluation's own `_module` leaf, the group `nestedGroups` names `["_module"]` (a literal, so no load
@@ -8843,7 +8736,7 @@ let
       closedChild = closedTree knotChild;
       closedChildPartial = closedTree (knotChild // { partial = true; });
       childTree =
-        ra: self: id:
+        self: id:
         let
           p = self.getHostAt "positions";
           member = p.member;
@@ -8923,7 +8816,7 @@ let
           (
             if n.declAt or false then
               let
-                declAts = seedDeclAts.seedsOf ra self id p;
+                declAts = seedDeclAts.localSeeds p;
                 seeds = prelude.imap0 (
                   k: d:
                   n.entry {
@@ -11960,6 +11853,12 @@ let
                   selfType = typeOver result;
                   emptySelf = self.getNta "type" "empty" "[]" knotAttr;
                   inherit root;
+                  anchors =
+                    let
+                      parentPos = if knot.inner then self.getHostAt "positions" else null;
+                      seeds = if knot.positioned then seedDeclAts.localSeeds parentPos else [ ];
+                    in
+                    seedDeclAts.declAnchorOf result parentPos seeds;
                   tree = realized;
                   normalize =
                     if coreShortCircuit then
