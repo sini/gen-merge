@@ -3,8 +3,8 @@
 # (`importedTypeWalkFuel`, 32) on a record that still wraps something, and a leaf ends it at any fuel, so a finite type
 # whose deepest leaf sits at walk depth 32 keeps stock's finite text and one a level deeper is refused without its
 # description. Each site is read one level either side of the boundary, so either copy edited at its boundary (the walk
-# answering `true` on a leaf at fuel 0, as it once did) reds the pair at that site:
-#   - `homedAt`'s B4a write (`__stockKnotProbe`, read by `v2Fold`): an option `coercedTo int toString (either sub
+# answering `true` on a leaf at fuel 0) reds the pair at that site:
+#   - `homedAt`'s B4a write (its `__stockKnot` answer, read by `v2Fold`): an option `coercedTo int toString (either sub
 #     (attrsOf^n enum))`, whose `either` declares a module set it cannot thread. n = 30 puts the leaf at depth 32.
 #   - `metaGuarded`'s knot arm: a root marked by a self-referential sibling (`r`), its failing position `o.k` of type
 #     `either enum (attrsOf^n enum)`. n = 31 puts the leaf at depth 32 below the position.
