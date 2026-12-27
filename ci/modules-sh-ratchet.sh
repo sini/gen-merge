@@ -94,9 +94,9 @@
 #   trailer is admitted too (a `reanchor` is not that wide: it refuses on any gen pin, lib/ or arm-input move);
 # - its own edits: it runs from HEAD's tree, so a commit that weakens this file or
 #   `modules-sh-ratchet.jq`, or moves a register and edits `registers` with it, escapes it. Review reads
-#   every diff to `ci/modules-sh-ratchet.*` and to `registers`.
+#   every diff to `ci/modules-sh-ratchet.*`, `ci/ratchet-index.py` and `registers`.
 #
-# Needs git and jq, never an evaluator. Run from the repository root:  bash ci/modules-sh-ratchet.sh
+# Needs git, jq and Python 3, never an evaluator. Run from the repository root:  bash ci/modules-sh-ratchet.sh
 # EXIT: 0 every fall admitted · 1 REFUSED, naming each key · 2 CONTROL FAILED, history not read.
 set -euo pipefail
 # <register> <id form> <decrease-trailer key> <perf-rise trailer key, or -> <reference lock nodes,> <arm inputs, or ->
@@ -149,7 +149,24 @@ underTestAt() {
     echo "$f ${t:-absent}"
   done
 }
-hashOf() { printf '%s' "$1" | sha256sum | cut -c1-12; }
+# One index per invocation, no persisted state. Fail before comparing if a
+# register read or index step fails. Process substitution would hide its rc.
+tmp=$(mktemp -d) || control "cannot create ratchet scratch"
+trap 'rm -rf "$tmp"' EXIT
+head=$(git rev-parse --verify HEAD) || control "cannot resolve HEAD"
+python3 "$here/ratchet-index.py" build "$tmp/index" "${registers[@]}" || control "cannot index trailers"
+
+# One NUL-framed group per jq row: hash, zero or more ordered candidates, empty terminator.
+nextCandidates() {
+  (( pos < ${#matches[@]} )) || control "missing admission group"
+  h=${matches[pos++]}
+  cands=()
+  while (( pos < ${#matches[@]} )) && [[ -n ${matches[pos]} ]]; do
+    cands+=("${matches[pos++]}")
+  done
+  (( pos < ${#matches[@]} )) || control "incomplete admission group"
+  pos=$((pos + 1))
+}
 refused=0 checked=0
 summary=""
 # The stamps (THE STAMP, above), read once. `unfold` joins a folded trailer value, so a TAB-led continuation line in
@@ -179,32 +196,30 @@ done <<<"$stampLog"
 # judge <label> <old rev> <old register spec> <new rev> <trailer range>…: the falls (and perf rises) from
 # the old register to <new rev>'s, each needing an admission among the trailers of the ranges.
 judge() {
-  local label=$1 old=$2 oldSpec=$3 new=$4 fallen rises trailers="" ptrailers="" r a b ua ub moved same env key was now h adm why c e par above cands
+  local label=$1 old=$2 oldSpec=$3 new=$4 fallen rises matches pos=0 a b ua ub moved same env key was now h adm why c e par above cands
   shift 4
   checked=$((checked + 1))
-  fallen=$(jq -rn --arg keyform "$form" --slurpfile old <(git show "$oldSpec") --slurpfile new <(git show "${new}:$reg") \
-    -f "$here/modules-sh-ratchet.jq")
+  git show "$oldSpec" >"$tmp/old" || control "cannot read $oldSpec"
+  git show "${new}:$reg" >"$tmp/new" || control "cannot read ${new}:$reg"
+  fallen=$(jq -rn --arg keyform "$form" --slurpfile old "$tmp/old" --slurpfile new "$tmp/new" \
+    -f "$here/modules-sh-ratchet.jq") || control "cannot read falls for $label"
   rises=""
   if [ "$rise" != - ]; then
-    rises=$(jq -rn --arg keyform "$form" --arg part rise --slurpfile old <(git show "$oldSpec") \
-      --slurpfile new <(git show "${new}:$reg") -f "$here/modules-sh-ratchet.jq")
+    rises=$(jq -rn --arg keyform "$form" --arg part rise --slurpfile old "$tmp/old" \
+      --slurpfile new "$tmp/new" -f "$here/modules-sh-ratchet.jq") || control "cannot read rises for $label"
   fi
   [ -n "$fallen$rises" ] || return 0
-  for r in "$@"; do
-    # Oldest first, so the first valid candidate below is the admitting change's own trailer.
-    trailers+=$(git log --reverse --format="%(trailers:key=$decrease,valueonly)" "$r")$'\n'
-    [ "$rise" = - ] || ptrailers+=$(git log --reverse --format="%(trailers:key=$rise,valueonly)" "$r")$'\n'
-  done
+  printf '%s\0%s' "$fallen" "$rises" |
+    python3 "$here/ratchet-index.py" emit "$tmp/index" "$row" "$arm" "$decrease" "$rise" "$label" "$old" "$@" \
+      >"$tmp/rows" || control "cannot read admissions for $label"
+  mapfile -d "" -t matches <"$tmp/rows"
   a=$(refsAt "$old") || exit 2
   b=$(refsAt "$new") || exit 2
   moved=no
   [ "$a" = "$b" ] || moved=yes
   if [ -n "$fallen" ]; then
     while IFS=$'\t' read -r key was now; do
-      h=$(hashOf "$key")
-      # Every trailer naming the hash is read, and ANY valid one admits: a later invalid trailer for the
-      # same key (another change's) never shadows a valid one.
-      mapfile -t cands < <(grep -E "^$h (relock $row|correction .+)\$" <<<"$trailers" || true)
+      nextCandidates
       adm="" why="no $decrease: $h trailer in $*"
       for c in "${cands[@]}"; do
         if [[ "$c" == "$h relock "* && "$moved" == no ]]; then
@@ -222,7 +237,10 @@ judge() {
       fi
     done <<<"$fallen"
   fi
-  [ -n "$rises" ] || return 0
+  if [ -z "$rises" ]; then
+    (( pos == ${#matches[@]} )) || control "extra admission group"
+    return 0
+  fi
   # reanchor's environment test: a reference node moved, and nothing under test did (`same`, which `set` needs too).
   ua=$(underTestAt "$old") || exit 2
   ub=$(underTestAt "$new") || exit 2
@@ -231,8 +249,7 @@ judge() {
   env=no
   if [ "$moved" = yes ] && [ "$same" = yes ]; then env=yes; fi
   while IFS=$'\t' read -r key e was now par above setmv; do
-    h=$(hashOf "$key"$'\t'"$e")
-    mapfile -t cands < <(grep -E "^(($h|$arm:\\*) (reanchor|parity|floor $row|owner $row)|$h set)\$" <<<"$ptrailers" || true)
+    nextCandidates
     adm="" why="no $rise: $h (or $arm:*) trailer in $*"
     for c in "${cands[@]}"; do
       if [[ "${c#* }" == set && "$setmv" != yes ]]; then
@@ -255,6 +272,7 @@ judge() {
       echo "admitted $label $h perf rise $was -> $now ($adm)"
     fi
   done <<<"$rises"
+  (( pos == ${#matches[@]} )) || control "extra admission group"
 }
 for spec in "${registers[@]}"; do
   read -r reg form decrease rise refs inputs <<<"$spec"
@@ -264,11 +282,14 @@ for spec in "${registers[@]}"; do
   own=()
   for s in "${stamps[@]}"; do git cat-file -e "${s}:$reg" 2>/dev/null && own+=("$s"); done
   if [ "${#own[@]}" -eq 0 ]; then
-    mapfile -t revs < <(git rev-list --first-parent HEAD -- "$reg")
+    git rev-list --first-parent HEAD -- "$reg" >"$tmp/revisions" || control "cannot list $reg"
+    mapfile -t revs <"$tmp/revisions"
   else
     fp=$(git rev-list --first-parent HEAD) && regRevs=$(git rev-list --first-parent HEAD -- "$reg") ||
       control "cannot list HEAD's first-parent revisions of $reg"
-    mapfile -t revs < <(grep -Fx -f <(printf '%s\n' "$regRevs" "${own[@]}") <<<"$fp")
+    printf '%s\n' "$regRevs" "${own[@]}" >"$tmp/include"
+    grep -Fx -f "$tmp/include" <<<"$fp" >"$tmp/revisions" || control "cannot combine stamps for $reg"
+    mapfile -t revs <"$tmp/revisions"
   fi
   [ "${#revs[@]}" -gt 0 ] || control "no revision of $reg on HEAD's history"
   # revs is newest first; revs[i+1] is the revision revs[i] replaced.
@@ -283,11 +304,21 @@ for spec in "${registers[@]}"; do
       before=$(jq -er '.before | strings' "$GITHUB_EVENT_PATH") || control "a forced push with no .before in $GITHUB_EVENT_PATH"
       git cat-file -e "${before}^{commit}" 2>/dev/null || git fetch --quiet origin "$before" ||
         control "could not fetch the force-pushed-over ${before:0:9}"
-      mb=$(git merge-base "$before" HEAD) && since="${mb}..HEAD" || since=HEAD
-      mapfile -t gone < <(git rev-list --first-parent "$before" -- "$reg")
+      if mb=$(git merge-base "$before" HEAD); then
+        since="${mb}..HEAD"
+      else
+        [[ $? == 1 ]] || control "cannot read replacement merge base"
+        since=HEAD
+      fi
+      git rev-list --first-parent "$before" -- "$reg" >"$tmp/gone" || control "cannot list displaced $reg"
+      mapfile -t gone <"$tmp/gone"
       for ((i = 0; i + 1 < ${#gone[@]}; i++)); do
         new=${gone[i]} old=${gone[i + 1]}
-        git merge-base --is-ancestor "$new" HEAD && continue
+        if git merge-base --is-ancestor "$new" HEAD; then
+          continue
+        else
+          [[ $? == 1 ]] || control "cannot read displaced ancestry"
+        fi
         judge "replaced:${new:0:9}" "$old" "${new}^:$reg" "$new" "${old}..${before}" "$since"
       done
       if [ "${#gone[@]}" -gt 0 ]; then
@@ -297,5 +328,6 @@ for spec in "${registers[@]}"; do
   fi
   summary+="${#revs[@]} revisions of $reg, "
 done
+[[ $(git rev-parse --verify HEAD) == "$head" ]] || control "HEAD moved during traversal"
 echo "modules-sh-ratchet: ${summary}$checked changes read, $refused refused"
 [ "$refused" -eq 0 ] || exit 1
