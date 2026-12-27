@@ -187,6 +187,16 @@
         ''
         + ''
           export NIX_STATE_DIR=$TMPDIR/nix-state NIX_LOG_DIR=$TMPDIR/nix-log
+
+          # Previous source reconstructed from the same input with the sole lib delta reversed.
+          beforeScope=${
+            pkgs.runCommand "source" { } ''
+              mkdir -p "$out"
+              cp -R ${inputs.gen-scope}/lib "$out/lib"
+              chmod -R u+w "$out/lib"
+              ${pkgs.patch}/bin/patch -d "$out" -p1 -F0 <${./b25-scope.patch}
+            ''
+          }
           ran=0 chainK="" maxCallDepth=""
           # The spy's trace label, generated fresh per run and never written down, so no text a cell
           # or a document carries can be mistaken for a firing.
@@ -195,9 +205,11 @@
           traced() {
             grep -c "trace: $label\$" "$TMPDIR/err" || true
           }
+          # Temporary collector. Keep failures across command substitutions.
+          diagnosticFamily=$(nix-instantiate --version | sed -n 1p)
           die() {
             echo "tests-process: FAILED at cell $1: $2" >&2
-            exit 1
+            touch "$TMPDIR/failed"
           }
           # The byte reader (den-hoag-trbso), the one `redeclaration-cost.sh` sources too; `fam` keys its pins. It is
           # the one family reading above (`evaluatorFamily`), in the reader's spelling, never a second derivation.
@@ -228,6 +240,11 @@
           # process's call depth, and a non-empty `showTrace` writes the whole trace to stderr.
           evalArm() {
             rc=0
+            rm -f "$TMPDIR/stats"
+            # Every call in this diagnostic is counted. Set both variables
+            # before the command so the keyed serial options expand in this shell.
+            local NIX_SHOW_STATS NIX_SHOW_STATS_PATH
+            export NIX_SHOW_STATS=1 NIX_SHOW_STATS_PATH="$TMPDIR/stats"
             val=$(nix-instantiate ''${NIX_SHOW_STATS:+"''${SERIAL_EVAL[@]}"} ''${maxCallDepth:+--option max-call-depth "$maxCallDepth"} ''${showTrace:+--show-trace} --eval --strict --readonly-mode \
               --argstr arm "$1" \
               --argstr libSrc "$libSrc" \
@@ -242,6 +259,23 @@
               --argstr nixpkgsSrc "$nixpkgsSrc" \
               --argstr chainK "$chainK" \
               "$cells" 2> "$TMPDIR/err") || rc=$?
+            if [ "$rc" -eq 137 ]; then exit 137; fi
+            printf '%s' "$val" | sha256sum | cut -c1-64 > "$TMPDIR/result"
+            if [ "$rc" -ne 0 ]; then
+              printf 'negative' > "$TMPDIR/result"
+            fi
+            if [ -s "$TMPDIR/stats" ]; then
+              ${pkgs.jq}/bin/jq -cer --arg family "$diagnosticFamily" --arg probe "''${b25probe:-runner}" --arg cell "$1" --arg row "''${2:-0}" \
+                --argjson rc "$rc" --rawfile result "$TMPDIR/result" '
+                "B25 " + ({$probe,$family,$cell,$row,$rc,$result,
+                  T:.nrThunks,C:.nrFunctionCalls,P:.nrPrimOpCalls,
+                  B:(.envs.bytes+.sets.bytes+.list.bytes+.values.bytes),S:.symbols.bytes,G:.gc.totalBytes} | tojson)
+              ' "$TMPDIR/stats" >> "$TMPDIR/readings" || die "$1" "bad stats"
+            elif [ "$rc" -eq 0 ]; then
+              die "$1" "no statistics"
+            else
+              printf 'B25-ERROR %s %s %s rc=%s %s\n' "$diagnosticFamily" "$1" "''${2:-0}" "$rc" "$(cat "$TMPDIR/result")" >> "$TMPDIR/readings"
+            fi
             ran=$((ran + 1))
           }
           # callsOf <arm>: runs one cell with the evaluator's statistics on, requires exit 0, and
@@ -1408,6 +1442,16 @@
           cells=$cells_native showTrace=""
           endblk; fi
 
+          echo "B25 ORIGINAL count=$ran"
+          prior=$ran
+          for probe in uf-gen-w0-n15 uf-gen-w0-n30 uf-gen-w0-n60 uf-gen-w0-n120 uf-leaf-gen; do
+            genScopeSrc="$beforeScope" cells="$foldCells" b25probe=oldScope evalArm "$probe"
+            [ "$rc" = 0 ] || die "$probe" "oldScope rc $rc"
+          done
+          ran=$prior
+          cat "$TMPDIR/readings"
+          echo "B25 END runner=$ran extra=5"
+          if [ -e "$TMPDIR/failed" ]; then exit 1; fi
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"

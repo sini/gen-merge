@@ -232,7 +232,7 @@ tests() {
     local -a f=()
     local p
     while read -r p; do f+=("$tmp/$p.arm"); done
-    if [ "${#f[@]}" -eq 0 ]; then echo null; else jq -sc --argjson set "$set" 'map(.perf) | { thunks: (map(.thunks) | add), bytes: (map(.bytes) | add), ms: (map(.ms) | add), $set }' "${f[@]}"; fi
+    if [ "${#f[@]}" -eq 0 ]; then echo null; else jq -sc --argjson set "$set" 'map(.perf) | { thunks: (map(.thunks) | add), calls: (map(.calls) | add), primops: (map(.primops) | add), symbols: (map(.symbols) | add), bytes: (map(.bytes) | add), ms: (map(.ms) | add), $set }' "${f[@]}"; fi
   }
   jq -cn --argjson ref "$(cut -d' ' -f1 "$tmp/summed" | sum)" --argjson gen "$(cut -d' ' -f2 "$tmp/summed" | sum)" \
     '{ key: { kind: "tests" }, ref: { refused: false, v: null, perf: $ref }, gen: { refused: false, v: null, perf: $gen } }' >>"$tmp/records.jsonl"

@@ -1,0 +1,40 @@
+diff --git a/lib/build-nodes.nix b/lib/build-nodes.nix
+index dbb7ae2..674c600 100644
+--- a/lib/build-nodes.nix
++++ b/lib/build-nodes.nix
+@@ -292,8 +291,0 @@ let
+-      hasValue =
+-        kinds != null && (prelude.any (kd: kd.kindValue != null) (prelude.attrValues kinds.kinds));
+-      # P is stored as parent. Only an index with no other labels can be shared:
+-      # a declared label with no outgoing edges here must still map to [].
+-      # Keep the empty record outside the constructor and write the root label
+-      # in place, so labelled roots need neither a map thunk nor a second record.
+-      emptyLabels = hasValue && edgeIndex == { };
+-      emptyIndex = { };
+@@ -301 +293 @@ let
+-        if !hasValue then
++        if kinds == null || !(prelude.any (kd: kd.kindValue != null) (prelude.attrValues kinds.kinds)) then
+@@ -315,15 +306,0 @@ let
+-        else if emptyLabels then
+-          id: k: {
+-            inherit id;
+-            ${if containedAs ? ${k} then "_containedAs" else null} = containedAs.${k};
+-            kind = kindById.${k} or null;
+-            kindValue =
+-              if (kindById.${k} or null) == null then null else kinds.kinds.${kindById.${k}}.kindValue;
+-            parent = parentIndex.${k} or null;
+-            decls =
+-              if builtins.isAttrs (decls.${k} or { }) then
+-                decls.${k} or { }
+-              else
+-                throw (nonSetDecls "mkRoots" k decls.${k});
+-            ${edgesField} = emptyIndex;
+-          }
+@@ -387,6 +364 @@ let
+-                if emptyLabels then
+-                  nodeOf id k
+-                else if containedAs ? ${k} then
+-                  nodeOf id k // { _containedAs = containedAs.${k}; }
+-                else
+-                  nodeOf id k;
++                if containedAs ? ${k} then nodeOf id k // { _containedAs = containedAs.${k}; } else nodeOf id k;

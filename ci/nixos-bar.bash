@@ -166,7 +166,7 @@ evalArm() {
   if [ "$rc" -eq 0 ]; then
     # A served arm has its stats file and non-zero counters; a refused one writes none (all three evaluators).
     [ -s "$tmp/$n.stats" ] || control "$n exited 0 but wrote no stats file"
-    perf=$(jq -c --argjson ms "$ms" '{thunks: .nrThunks, bytes: ([.envs, .list, .sets, .values, .symbols] | map(.bytes) | add), ms: $ms}
+    perf=$(jq -c --argjson ms "$ms" '{thunks: .nrThunks, calls: .nrFunctionCalls, primops: .nrPrimOpCalls, symbols: .symbols.bytes, bytes: ([.envs, .list, .sets, .values, .symbols] | map(.bytes) | add), ms: $ms}
       | if .thunks > 0 and .bytes > 0 then . else error("a zero counter") end' "$tmp/$n.stats") ||
       control "$n: unreadable stats $tmp/$n.stats"
     # The arm ran the engine it names: gen-merge's evaluation answers a field nixpkgs' does not.

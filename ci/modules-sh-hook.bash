@@ -34,7 +34,7 @@ local-nix-instantiate() {
     # The counter `nixos-bar.bash`'s evalArm reads, or null where the evaluation wrote no stats (a refusal
     # writes none, on all three evaluators); the runner's served-means-measured control reads it.
     if [[ -s "$MODULES_SH_CAP.stats" ]]; then
-      jq -c '{thunks: .nrThunks, bytes: ([.envs, .list, .sets, .values, .symbols] | map(.bytes) | add)}' "$MODULES_SH_CAP.stats" >|"$MODULES_SH_CAP.first.perf"
+      jq -c '{thunks: .nrThunks, calls: .nrFunctionCalls, primops: .nrPrimOpCalls, symbols: .symbols.bytes, bytes: ([.envs, .list, .sets, .values, .symbols] | map(.bytes) | add)}' "$MODULES_SH_CAP.stats" >|"$MODULES_SH_CAP.first.perf"
     else
       echo null >|"$MODULES_SH_CAP.first.perf"
     fi

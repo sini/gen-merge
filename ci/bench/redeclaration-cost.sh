@@ -88,6 +88,7 @@ stat() {
   fi
   case "$3" in
     bytes)
+      python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("B25BENCH",sys.argv[2],sys.argv[3],d["nrThunks"],d["nrFunctionCalls"],d["nrPrimOpCalls"],sum(d[k]["bytes"] for k in ("values","envs","list","sets")),d["symbols"]["bytes"],d["gc"]["totalBytes"])' "$sp" "$1" "$2" >&2
       if statsBytes "$sp" "$FAM"; then echo "$statsB"; else
         echo "redeclaration-cost: $1 n=$2: $statsErr" >&2
         echo "-2"
