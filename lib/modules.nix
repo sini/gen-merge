@@ -2810,13 +2810,21 @@ let
       winners =
         defs:
         let
-          # the rich pass's minimum ranges authored definitions alone (a lift role record carries no
-          # rank), so a role record kept beside the winners never stands for their priority
-          r = filterOverridesRich (concatMap (d: dischargeIn d.file d.value) defs);
+          w = filterOverrides (concatMap (d: dischargeIn d.file d.value) defs);
         in
         {
-          defs = map (x: { inherit (x) file value; }) r.winners;
-          prio = if r.highestPrio == null then 9999 else r.highestPrio;
+          defs = map (x: { inherit (x) file value; }) w;
+          # A retained lift can precede the authored winners, but carries no rank.
+          prio =
+            if w == [ ] then
+              9999
+            else
+              (head w).priority or (
+                let
+                  rest = filter (d: d ? priority) (tail w);
+                in
+                if rest == [ ] then 9999 else (head rest).priority
+              );
         };
     };
   # The option names this engine serves in an evaluation's option tree beside the declared ones,

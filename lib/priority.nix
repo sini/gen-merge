@@ -122,12 +122,12 @@ let
         let
           b = prelude.head v.contents;
           e = builtins.elemAt v.contents 1;
-          pl = builtins.isList b;
+          plain = builtins.isList b;
         in
         (
           if !v.__authored then
             [ ]
-          else if pl then
+          else if plain then
             [
               {
                 inherit file;
@@ -143,7 +143,7 @@ let
             inherit file;
 
             __lift = true;
-            value = (if pl then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
+            value = (if plain then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
           }
         ]
       else
@@ -230,12 +230,12 @@ let
           let
             b = prelude.head v.contents;
             e = builtins.elemAt v.contents 1;
-            pl = builtins.isList b;
+            plain = builtins.isList b;
           in
           (
             if !v.__authored then
               [ ]
-            else if pl then
+            else if plain then
               [
                 {
                   priority = defaultPriority;
@@ -256,9 +256,9 @@ let
             {
 
               __lift = true;
-              value = (if pl then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
+              value = (if plain then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
               path =
-                if pl then
+                if plain then
                   path
                 else
                   path
