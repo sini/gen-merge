@@ -14,6 +14,8 @@
 # the first group's `mkForce` should win (`force`, `nested`), and both groups' content where `mkDefault`
 # should lose (`default`). With no winners, an empty value at the default priority in place of the identity
 # beats the second group's `mkDefault` (`empty`).
+# `partialAttrsOf` built as an overlay on `lazyAttrsOf` gives `declared` for the single declaration alone and the
+# bare value for every rebuilt container, and serves the mixed pair.
 {
   genMerge,
   nixpkgsLib,
@@ -170,6 +172,85 @@ in
           };
           j.z = "Z";
         };
+      };
+      # A partial container is one however it is reached: declared again, joined, re-carried, or rebuilt by a
+      # foreign reader of its functor
+      test-partial-attrs-of-every-rebuild-is-partial = {
+        expr =
+          let
+            t = genMerge.partialAttrsOf genMerge.types.int;
+            read =
+              types:
+              (genMerge.evalModuleTree { } (
+                map (type: { options.o = genMerge.mkOption { inherit type; }; }) types
+                ++ [ { o.k = genMerge.mkForce 5; } ]
+              )).config.o.k;
+          in
+          builtins.mapAttrs (_: read) {
+            once = [ t ];
+            twice = [
+              t
+              t
+            ];
+            thrice = [
+              t
+              t
+              t
+            ];
+            joined = [ (genMerge.mergeTypes t t) ];
+            recarried = [ (t.recarry t.carries) ];
+            functor = [ (t.functor.type t.functor.payload) ];
+          };
+        expected =
+          let
+            partial = {
+              _type = "override";
+              priority = 50;
+              content = 5;
+            };
+          in
+          {
+            once = partial;
+            twice = partial;
+            thrice = partial;
+            joined = partial;
+            recarried = partial;
+            functor = partial;
+          };
+      };
+      # and rebuilt over its element's module set, as a foreign engine's fix-up rebuilds a declared type
+      test-partial-attrs-of-substituted-modules-is-partial = {
+        expr =
+          let
+            t = genMerge.partialAttrsOf (
+              genMerge.types.submodule { options.a = genMerge.mkOption { type = genMerge.types.int; }; }
+            );
+          in
+          (genMerge.evalModuleTree { } [
+            { options.o = genMerge.mkOption { type = t.substSubModules t.getSubModules; }; }
+            { o.k = genMerge.mkForce { a = 5; }; }
+          ]).config.o.k;
+        expected = {
+          _type = "override";
+          priority = 50;
+          content.a = 5;
+        };
+      };
+      # Beside the container it is not, it refuses in both orders, as `partialSubmodule` does beside `submodule`
+      test-partial-attrs-of-refuses-lazy-attrs-of = {
+        expr =
+          let
+            p = genMerge.partialAttrsOf genMerge.types.int;
+            l = genMerge.lazyAttrsOf genMerge.types.int;
+          in
+          [
+            (genMerge.mergeTypes p l)
+            (genMerge.mergeTypes l p)
+          ];
+        expected = [
+          null
+          null
+        ];
       };
     };
 }

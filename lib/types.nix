@@ -1852,7 +1852,8 @@ let
     tyName:
     let
       # the row this constructor states, applied once per constructor rather than per construction
-      row = interface.embeddings.${tyName};
+      # (a partial container is a foreign reader's `lazyAttrsOf`)
+      row = interface.embeddings.${if tyName == "partialAttrsOf" then "lazyAttrsOf" else tyName};
       define = defineEmbedded row;
       rel = elementRelIn null row;
     in
@@ -2031,61 +2032,57 @@ let
         # by a cell (`ci/tests/nesting-declaration.nix`, `lazy-fold-is-the-split's`) rather than by
         # sharing a binding. A nesting element never reaches this fold once the threaded half lands:
         # its option folds through the threaded twin, which reads the split.
-        mergeDefs = {
-          __functor = _: called;
-          container = tyName;
-          inherit threaded;
-        };
+        #
+        # A PARTIAL container folds every key by `mergeDefsPartial`: its value at a key is that key's winning
+        # definitions merged, under the priority that selected them, so a later fold of it with further
+        # definitions is the fold over all of them. The key set and the split are `lazyAttrsOf`'s.
+        mergeDefs =
+          if tyName == "partialAttrsOf" then
+            {
+              # the key walk reads this container as the lazy one it is
+              container = "lazyAttrsOf";
+              __functor =
+                _:
+                refusingOutside tyName admits (
+                  loc: defs:
+                  builtins.mapAttrs (
+                    k:
+                    core.mergeDefsPartial (loc ++ [ k ]) (
+                      if interface.owesThroughForeign element then
+                        interface.homedAt "evalModuleTree" (loc ++ [ k ]) element
+                      else
+                        element
+                    )
+                  ) (defsByKey defs)
+                );
+              threaded =
+                ev:
+                refusingOutside tyName admits (
+                  loc: defs:
+                  listToAttrs (
+                    map (e: {
+                      name = head e.step;
+                      value = core.mergeDefsThreadedPartial (
+                        ev // { position = ev.position ++ e.step; }
+                      ) e.loc e.type e.defs;
+                    }) (split loc defs)
+                  )
+                );
+            }
+          else
+            {
+              __functor = _: called;
+              container = tyName;
+              inherit threaded;
+            };
       }
     );
 
   attrsOf = attrsOfWith "attrsOf";
   lazyAttrsOf = attrsOfWith "lazyAttrsOf";
-  # `lazyAttrsOf` whose every key is folded PARTIALLY: its value at a key is that key's
-  # winning definitions merged, under the priority that selected them (`mergeDefsPartial`), so a later fold
-  # of it with further definitions is the fold over all of them. The key set, the split and the key walk are
-  # `lazyAttrsOf`'s; only the element fold differs.
-  partialAttrsOf =
-    let
-      inherit (core) mergeDefsPartial;
-      inherit (core) mergeDefsThreadedPartial;
-      partialAttrsOf =
-        element:
-        let
-          base = lazyAttrsOf element;
-        in
-        base
-        // {
-          mergeDefs = base.mergeDefs // {
-            __functor =
-              _:
-              refusingOutside "partialAttrsOf" isAttrs (
-                loc: defs:
-                builtins.mapAttrs (
-                  k:
-                  mergeDefsPartial (loc ++ [ k ]) (
-                    if interface.owesThroughForeign element then
-                      interface.homedAt "evalModuleTree" (loc ++ [ k ]) element
-                    else
-                      element
-                  )
-                ) (defsByKey defs)
-              );
-            threaded =
-              ev:
-              refusingOutside "partialAttrsOf" isAttrs (
-                loc: defs:
-                listToAttrs (
-                  map (e: {
-                    name = head e.step;
-                    value = mergeDefsThreadedPartial (ev // { position = ev.position ++ e.step; }) e.loc e.type e.defs;
-                  }) (base.split loc defs)
-                )
-              );
-          };
-        };
-    in
-    partialAttrsOf;
+  # Its own constructor, and not an overlay on `lazyAttrsOf`: the relation, `recarry` and `rebuild` each answer
+  # with a partial container.
+  partialAttrsOf = attrsOfWith "partialAttrsOf";
 
   # attrs — the NULLARY container: an attribute set whose KEYS are its whole content, with no element
   # type to descend into. The injected leaf library answers "is this value an attribute set", which is
