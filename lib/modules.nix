@@ -5581,7 +5581,16 @@ let
           }
         else
           {
-            defs = map (d: { inherit (d) file priority; }) discharged;
+            defs = map (
+              d:
+              if d ? __lift then
+                {
+                  inherit (d) file;
+                  priority = null;
+                }
+              else
+                { inherit (d) file priority; }
+            ) discharged;
             # `sorted`, not `winners`: this field means THE MERGE'S ACTUAL INPUTS, and after the
             # order pass those are the sorted ones. Identical list on every marker-free loc.
             winners = map (w: { inherit (w) file; }) sorted;
@@ -5970,7 +5979,7 @@ let
             else if v._type == "merge" then
               concatMap at v.contents
             else
-              map (d: d.value) (filter (d: d.priority == top) (dischargeIn null v));
+              map (d: d.value) (filter (d: (d.priority or null) == top) (dischargeIn null v));
         in
         map (
           v:

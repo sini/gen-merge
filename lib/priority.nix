@@ -64,18 +64,6 @@ let
     _type = "merge";
     inherit contents;
   };
-  liftedMerge = authored: base: extra: {
-    _type = "merge";
-    contents = [
-      base
-      extra
-    ];
-    __lift = true;
-    __authored = authored;
-  };
-  # the lift role is read off the record discharge itself consumes (a `_type = "merge"` record that
-  # `liftedMerge` built), never off a user value's keys
-  isLifted = v: (v._type or null) == "merge" && v ? __lift && v ? __authored;
   liftPad = mkMerge [ ];
 
   mkIf = condition: content: {
@@ -107,6 +95,8 @@ let
   isProperty = v: v ? _type;
   isOrderMarker = v: isAttrs v && (v._type or null) == "order";
 
+  # A lift has no priority field. Both discharge paths keep it unranked until
+  # provenance exposes the absent rank as null.
   # ── dischargeIn : a definition's file and (possibly-wrapped) value → [{ file; priority; value }] ──
   # Discharge maps a definition to definitions. Flattens mkMerge, resolves mkIf (false ⇒ contributes
   # nothing), and stamps mkOverride's priority onto every discharged sub-def. A property-free value
@@ -151,7 +141,7 @@ let
         ++ [
           {
             inherit file;
-            priority = null;
+
             __lift = true;
             value = (if pl then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
           }
@@ -264,7 +254,7 @@ let
           )
           ++ [
             {
-              priority = null;
+
               __lift = true;
               value = (if pl then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
               path =
@@ -337,12 +327,18 @@ let
     d:
     map (
       x:
-      {
-        file = x.file or d.file;
-        inherit (x) value priority;
-        at = d.at ++ x.path;
-      }
-      // (if x ? __lift then { __lift = true; } else { })
+      if x ? __lift then
+        {
+          file = x.file or d.file;
+          inherit (x) value __lift;
+          at = d.at ++ x.path;
+        }
+      else
+        {
+          file = x.file or d.file;
+          inherit (x) value priority;
+          at = d.at ++ x.path;
+        }
     ) (dischargePropertiesAt d.value);
 
   # ── filterOverrides : keep only the defs of minimum priority-number (highest precedence) ──
@@ -354,12 +350,17 @@ let
       [ ]
     # One definition: the min pass's one comparison is of its priority with itself, and the filter
     # keeps it exactly when that priority equals itself. Both are made here, in the same order, read in place.
+    # Only the self-comparison needs an orderable fallback. [] < [] is false,
+    # and no fallback enters the minimum or competes with an authored rank.
     else if prelude.length defs == 1 then
-      if (prelude.head defs).priority == null then
-        defs
-      else if (prelude.head defs).priority < (prelude.head defs).priority then
-        (if (prelude.head defs).priority == (prelude.head defs).priority then defs else [ ])
-      else if (prelude.head defs).priority == (prelude.head defs).priority then
+      if ((prelude.head defs).priority or [ ]) < ((prelude.head defs).priority or [ ]) then
+        (
+          if ((prelude.head defs).priority or null) == ((prelude.head defs).priority or null) then
+            defs
+          else
+            [ ]
+        )
+      else if ((prelude.head defs).priority or null) == ((prelude.head defs).priority or null) then
         defs
       else
         [ ]
@@ -370,7 +371,10 @@ let
         # with none it is the no-definition answer (`null`), never the role record's tier
         minPrio = foldl' (
           m:
-          { priority, ... }:
+          {
+            priority ? null,
+            ...
+          }:
           if priority == null then
             m
           else if m == null || priority < m then
@@ -379,7 +383,7 @@ let
             m
         ) null defs;
       in
-      filter (d: d.priority == minPrio || d ? __lift) defs;
+      filter (d: d ? __lift || d.priority == minPrio) defs;
 
   # ── filterOverridesRich : the override pass exposing the selected priority alongside the winners ──
   # The nixpkgs `filterOverrides'` analogue (winners PLUS the `highestPrio` it resolved). The
@@ -403,7 +407,10 @@ let
         # with none it is the no-definition answer (`null`), never the role record's tier
         minPrio = foldl' (
           m:
-          { priority, ... }:
+          {
+            priority ? null,
+            ...
+          }:
           if priority == null then
             m
           else if m == null || priority < m then
@@ -413,7 +420,7 @@ let
         ) null defs;
       in
       {
-        winners = filter (d: d.priority == minPrio || d ? __lift) defs;
+        winners = filter (d: d ? __lift || d.priority == minPrio) defs;
         highestPrio = minPrio;
       };
 
@@ -676,6 +683,18 @@ let
       walk result.options [ ] result.provenance;
 in
 {
+  liftedMerge = authored: base: extra: {
+    _type = "merge";
+    contents = [
+      base
+      extra
+    ];
+    __lift = true;
+    __authored = authored;
+  };
+  # the lift role is read off the record discharge itself consumes (a `_type = "merge"` record that
+  # `liftedMerge` built), never off a user value's keys
+  isLifted = v: (v._type or null) == "merge" && v ? __lift && v ? __authored;
   inherit
     priorityBand
     bandedLeaves
@@ -684,7 +703,6 @@ in
     mkDefault
     mkForce
     mkMerge
-    liftedMerge
     mkIf
     mkOrder
     mkBefore
@@ -696,7 +714,6 @@ in
     dischargePropertiesAt
     dischargeIn
     dischargeDefAt
-    isLifted
     liftPad
     filterOverrides
     filterOverridesRich
