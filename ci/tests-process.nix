@@ -77,6 +77,7 @@
           # the staged witnesses' stock-abort twins, a cells file of its own over the seam and the shared fixture
           export stockCells=${pkgs.writeText "tests-process-stock-cells.nix" "import ${./tests-process-stock-cells.nix} { seamSrc = ${./modules-sh-lib.nix}; stagedSetsSrc = ${./tests/_fixtures/staged-nested-sets.nix}; frameModsSrc = ${./tests/_fixtures/stock-frame}; }"}
           # the recursive union's fold cost and its stock twin, a cells file of its own over the seam
+          export roleCells=${pkgs.writeText "tests-process-roles.nix" "import ${./tests-process-roles.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
           export foldCells=${pkgs.writeText "tests-process-fold-cells.nix" "import ${./tests-process-fold-cells.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
           export genPreludeSrc=${inputs.gen-prelude} genIdentitySrc=${inputs.gen-scope.inputs.gen-identity}
           export genGraphSrc=${inputs.gen-scope.inputs.gen-graph} genTypesSrc=${inputs.gen-types}
@@ -115,7 +116,7 @@
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost native-cursor union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame"
+            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -1292,6 +1293,42 @@
             die native-cursor "native cursor slope outside its bound"
           endblk; fi
 
+          if sel role-fold; then blk role-fold 17
+          # den-hoag-kfqv8. Subtract setup on both intervals. A list at the last role
+          # catches a second scan of a non-list prefix even when composite calls fall.
+          cells_native=$cells cells=$roleCells
+          roleSlope() {
+            local shape=$1 t=$2 c=$3 p=$4 b=$5 prev=0 dt dc dp db step
+            if [ "$fam" = lix ]; then b=$6; fi
+            for chainK in 1 8 32; do
+              statsOf "$shape"
+              [ "$val" = true ] || die "$shape" "wrong role-fold answer at $chainK: $val"
+              if [ "$prev" -ne 0 ]; then
+                step=$((chainK - prev))
+                [ "$((thunks - dt))" -eq "$((step * t))" ] &&
+                  [ "$((calls - dc))" -eq "$((step * c))" ] &&
+                  [ "$((primops - dp))" -eq "$((step * p))" ] &&
+                  [ "$((bytes - db))" -eq "$((step * b))" ] ||
+                  die "$shape" "role-fold $prev..$chainK: increments $((thunks-dt))/$((calls-dc))/$((primops-dp))/$((bytes-db)), expected $step times $t/$c/$p/$b"
+              fi
+              prev=$chainK dt=$thunks dc=$calls dp=$primops db=$bytes
+            done
+            echo "role-fold $shape: thunks/calls/primops/bytes per item $t/$c/$p/$b"
+          }
+          roleSlope str 34 47 16 2688 1696
+          roleSlope nullable 64 91 43 4592 2976
+          roleSlope either 85 102 64 5544 3496
+          roleSlope composite 122 160 122 7576 5128
+          roleSlope roles-mixed 4 8 5 352 240
+          chainK=""
+          evalArm roles-carries
+          [ "$rc" -eq 0 ] && [ "$val" = true ] || die roles-carries "edited carries did not replace both alternatives"
+          evalArm roles-edited
+          [ "$rc" -eq 1 ] && grep -Fq 'edited roles demanded' "$TMPDIR/err" ||
+            die roles-edited "expected the edited nestedTypes throw, got exit $rc"
+          cells=$cells_native
+          endblk; fi
+
           if sel union-fold; then blk union-fold 22
           # A second isAttrs on the same homed member costs six primops per item
           # in this union. Pin both increments so fixed setup costs cancel.
@@ -1454,12 +1491,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "262" ] || die runner "expected 262 evaluations, ran $ran"
-            echo "tests-process: 262 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "279" ] || die runner "expected 279 evaluations, ran $ran"
+            echo "tests-process: 279 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 262 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 279 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
