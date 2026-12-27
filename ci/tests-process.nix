@@ -1249,7 +1249,22 @@
           echo "door-cost gen: second differences calls $rCalls (bound 2304), thunks $rThunks (bound 768), bytes $rBytes; calls per declaration $(((c64 - c32) / 32))"
           endblk; fi
 
-          if sel union-fold; then blk union-fold 19
+          if sel union-fold; then blk union-fold 22
+          # A second isAttrs on the same homed member costs six primops per item
+          # in this union. Pin both increments so fixed setup costs cancel.
+          for chainK in 1 4 16; do
+            statsOf container-member
+            [ "$val" = "$chainK" ] || die container-member "expected $chainK items, got '$val'"
+            case "$chainK" in
+              1) cm1=$primops ;;
+              4) cm4=$primops ;;
+              16) cm16=$primops ;;
+            esac
+          done
+          chainK=""
+          echo "container-member: primops $cm1 / $cm4 / $cm16 at 1 / 4 / 16 items"
+          [ "$((cm4 - cm1))" -eq 501 ] && [ "$((cm16 - cm4))" -eq 2004 ] \
+            || die container-member "expected 167 primops per item, got increments $((cm4 - cm1)) and $((cm16 - cm4))"
           # THE RECURSIVE UNION'S FOLD (den-hoag-6hfcj; the union-fold cost spec, §3a-C2): Home Manager's `languages`
           # shape, nixpkgs' toml value type under `addCheck … isAttrs`, folded by this engine on the seam and by nixpkgs
           # itself over the same value (`tests-process-fold-cells.nix`). Every point reports calls, thunks, bytes and primop
@@ -1396,12 +1411,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "247" ] || die runner "expected 247 evaluations, ran $ran"
-            echo "tests-process: 247 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "250" ] || die runner "expected 250 evaluations, ran $ran"
+            echo "tests-process: 250 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 247 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 250 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

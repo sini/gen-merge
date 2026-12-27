@@ -1194,6 +1194,24 @@ let
       }) k
     )) k;
   cells = {
+    # A list of leaf values still asks whether the other union member
+    # carries nested modules. Force every choice and check the answer.
+    container-member =
+      let
+        n = builtins.fromJSON chainK;
+        child = m.types.submodule {
+          key = "container-member-child";
+          options.x = opt;
+        };
+        item = m.types.either m.types.str (m.types.listOf child);
+        values = builtins.genList (i: "p${toString i}") n;
+        result =
+          (eval [
+            { options.items = m.mkOption { type = m.types.listOf item; }; }
+            { items = values; }
+          ]).config.items;
+      in
+      if result == values then n else throw "container-member: changed list";
     instrumentPlant-0 = instrumentPlant 0;
     instrumentPlant-1 = instrumentPlant 1;
     instrumentPlant-63 = instrumentPlant 63;

@@ -6796,9 +6796,11 @@ let
           let
             m = interface.homedAt "evalModuleTree" loc t0;
           in
-          if isAttrs m && (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
+          if !(isAttrs m) then
+            containerAt loc m
+          else if (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
             containerMemberAt loc m.carries.element
-          else if isAttrs m && m ? homedTypeAnswers then
+          else if m ? homedTypeAnswers then
             m.homedTypeAnswers.containerAt
               or (throw "gen-merge: the option type `${m.name or "<type>"}' states `homedTypeAnswers', the type-only answers the engine holds on a re-homed record, in a shape the engine does not write; it is not a field a type states")
           else
