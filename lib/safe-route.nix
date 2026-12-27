@@ -1,30 +1,9 @@
 let
   b = builtins;
-  hex = i: b.substring i 1 "0123456789abcdef";
-  escape = i: "\\u00" + hex (b.div i 16) + hex (i - (b.div i 16) * 16);
-  controls = map escape (
-    b.filter (
-      i:
-      !(b.elem i [
-        8
-        9
-        10
-        12
-        13
-      ])
-    ) (b.genList (j: j + 1) 31)
-  );
-  codes = [
-    "\\\\"
-    "\\\""
-    "\\b"
-    "\\t"
-    "\\n"
-    "\\f"
-    "\\r"
-  ]
-  ++ controls;
-  raw = map (c: b.fromJSON ("\"" + c + "\"")) codes;
+  # Decode two shared tables on demand. Backslash and quote come first,
+  # then b/t/n/f/r and the remaining U+0001..001F in code point order.
+  codes = builtins.fromJSON "[\"\\\\\\\\\", \"\\\\\\\"\", \"\\\\b\", \"\\\\t\", \"\\\\n\", \"\\\\f\", \"\\\\r\", \"\\\\u0001\", \"\\\\u0002\", \"\\\\u0003\", \"\\\\u0004\", \"\\\\u0005\", \"\\\\u0006\", \"\\\\u0007\", \"\\\\u000b\", \"\\\\u000e\", \"\\\\u000f\", \"\\\\u0010\", \"\\\\u0011\", \"\\\\u0012\", \"\\\\u0013\", \"\\\\u0014\", \"\\\\u0015\", \"\\\\u0016\", \"\\\\u0017\", \"\\\\u0018\", \"\\\\u0019\", \"\\\\u001a\", \"\\\\u001b\", \"\\\\u001c\", \"\\\\u001d\", \"\\\\u001e\", \"\\\\u001f\"]";
+  raw = builtins.fromJSON "[\"\\\\\", \"\\\"\", \"\\b\", \"\\t\", \"\\n\", \"\\f\", \"\\r\", \"\\u0001\", \"\\u0002\", \"\\u0003\", \"\\u0004\", \"\\u0005\", \"\\u0006\", \"\\u0007\", \"\\u000b\", \"\\u000e\", \"\\u000f\", \"\\u0010\", \"\\u0011\", \"\\u0012\", \"\\u0013\", \"\\u0014\", \"\\u0015\", \"\\u0016\", \"\\u0017\", \"\\u0018\", \"\\u0019\", \"\\u001a\", \"\\u001b\", \"\\u001c\", \"\\u001d\", \"\\u001e\", \"\\u001f\"]";
   # Mask escaped backslashes and quotes together before looking for boundaries.
   marks = map (i: b.elemAt raw i) [
     7
