@@ -7277,7 +7277,6 @@ let
       anchors,
       selfType,
       emptySelf,
-      keys,
       stock ? false,
     }:
     let
@@ -7479,12 +7478,12 @@ let
           );
       # Never probe a sibling to choose a representation. Only a sole direct
       # leaf without a freeform group has exactly one possible ordinal.
-      # List equality checks lengths before elements, so the head is lazy
-      # even for an empty tree. Never force the group spine to count keys.
+      # The native root holds the keys its config will enumerate. List equality
+      # checks lengths before reading the head, including on an empty root.
       positions =
         if
           !(args.stock or false)
-          && keys == [ (head keys) ]
+          && tree.value == [ (head tree.value) ]
           && !freeform.declared
           && !(head (builtins.attrValues tree.declaredPairs) ? group)
         then
@@ -10114,7 +10113,7 @@ let
                     # pending node is decided when a read reaches it, as nixpkgs forces it
                     eager =
                       if
-                        (realized.value._module or { }).check or (check == null || check)
+                        (declaredConfig._module or { }).check or (check == null || check)
                         && freeform == null
                         && realized.rawDefs != [ ]
                       then
@@ -10649,12 +10648,18 @@ let
             {
               # each value is the bare selection, never a call, so a chain of value reads holds no frame per hop
               # beyond the merge's own (a `mapAttrs` lambda here costs one call per hop under `max-call-depth`)
-              value = listToAttrs (
-                map (k: {
-                  name = k;
-                  value = declaredPairs.${k}.m.value;
-                }) (if parent == null then keys else attrNames opts)
-              );
+              # Only the native root shares its key list with positions. Keep
+              # stock first so it never reads parent or allocates a key cache.
+              value =
+                if !(knot.stock or false) && parent == null then
+                  attrNames opts
+                else
+                  listToAttrs (
+                    map (k: {
+                      name = k;
+                      value = declaredPairs.${k}.m.value;
+                    }) (attrNames opts)
+                  );
               prov = mapAttrs (_: x: x.m.prov) declaredPairs;
               typeDefs = mapAttrs (_: x: x.m.typeDefs) declaredPairs;
               # TWO CHANNELS, ONE PER KIND OF RECORD, each in exactly one frame.
@@ -10860,10 +10865,18 @@ let
                   allOptions
               )
               topDefs;
-          # Share the root value's key list with the native position reader.
-          # Each nested mergeTree still enumerates its own options.
-          keys = attrNames realized.opts;
-          declaredConfig = realized.value;
+          # Project the native root here. Like the stock and nested projections
+          # above, the value of each entry is a lazy selection.
+          declaredConfig =
+            if knot.stock or false then
+              realized.value
+            else
+              listToAttrs (
+                map (k: {
+                  name = k;
+                  value = realized.declaredPairs.${k}.m.value;
+                }) realized.value
+              );
           # This evaluation's strictness for its nested trees, keyed on the door (H′): its own `check`,
           # or a carrying tree's. A module's `_module.check` decides this level's first refusal arm
           # only (`_orphanCheck`). Bound in this `let`, not the outer one, where it costs alloc.
@@ -11830,14 +11843,15 @@ let
             ;
           optionDefs = {
             defs = realized.typeDefs;
-            values = realized.value;
+            # The key list is private. Publish the same declared tree on both doors.
+            realized = if knot.stock or false then realized else realized // { value = declaredConfig; };
+            values = declaredConfig;
             # What the whole-value judgement (`lib/types.nix` `verifyValue`) reads beside them, bound to the
             # evaluation's own values: the declared tree, and the definitions no declared option owns with the
             # freeform type that folds them.
             inherit
               allOptions
               freeform
-              realized
               topDefs
               ;
             # The evaluated half of the engine's own `_module` records (`moduleOwn.serve`), read only
@@ -12081,7 +12095,6 @@ let
                   # off this node (`evAt`'s read).
                   selfType = typeOver result;
                   emptySelf = self.getNta "type" "empty" "[]" knotAttr;
-                  inherit keys;
                   anchors =
                     let
                       parentPos = if knot.inner then self.getHostAt "positions" else null;
