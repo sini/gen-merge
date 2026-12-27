@@ -96,6 +96,9 @@
 #   `modules-sh-ratchet.jq`, or moves a register and edits `registers` with it, escapes it. Review reads
 #   every diff to `ci/modules-sh-ratchet.*`, `ci/ratchet-index.py` and `registers`.
 #
+# Cost: one trailer index per invocation for the linear tail. Ranges crossing a merge
+# and replaced/forced ranges use native Git order. No per-row grep or hash process.
+# The two jq comparisons still parse the register pair separately.
 # Needs git, jq and Python 3, never an evaluator. Run from the repository root:  bash ci/modules-sh-ratchet.sh
 # EXIT: 0 every fall admitted · 1 REFUSED, naming each key · 2 CONTROL FAILED, history not read.
 set -euo pipefail
@@ -193,14 +196,30 @@ while IFS=$'\t' read -r s k v; do
   echo "REFUSED stamp ${s:0:9} ($why)"
   refused=$((refused + 1))
 done <<<"$stampLog"
+# A deleted or renamed register has zero rows. Only a resolved commit
+# with no entry at that path proves absence. Never hide an unreadable blob.
+readRegister() {
+  local spec=$1 dest=$2 rev=${1%%:*} entry
+  if git show "$spec" >"$dest" 2>"$tmp/read-error"; then
+    return 0
+  fi
+  if git rev-parse --verify -q "${rev}^{commit}" >/dev/null &&
+    entry=$(git ls-tree "$rev" -- "$reg") && [[ -z $entry ]]; then
+    : >"$dest"
+    return 0
+  fi
+  cat "$tmp/read-error" >&2
+  control "cannot read $spec"
+}
+
 # judge <label> <old rev> <old register spec> <new rev> <trailer range>…: the falls (and perf rises) from
 # the old register to <new rev>'s, each needing an admission among the trailers of the ranges.
 judge() {
   local label=$1 old=$2 oldSpec=$3 new=$4 fallen rises matches pos=0 a b ua ub moved same env key was now h adm why c e par above cands
   shift 4
   checked=$((checked + 1))
-  git show "$oldSpec" >"$tmp/old" || control "cannot read $oldSpec"
-  git show "${new}:$reg" >"$tmp/new" || control "cannot read ${new}:$reg"
+  readRegister "$oldSpec" "$tmp/old"
+  readRegister "${new}:$reg" "$tmp/new"
   fallen=$(jq -rn --arg keyform "$form" --slurpfile old "$tmp/old" --slurpfile new "$tmp/new" \
     -f "$here/modules-sh-ratchet.jq") || control "cannot read falls for $label"
   rises=""
