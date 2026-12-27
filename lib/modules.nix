@@ -10513,27 +10513,34 @@ let
           # freeform descendants when the freeform plane re-merges; at an `isOptLeaf` loc the prev value is
           # declared-only (freeform never wins a declared leaf), so leaf-granularity splicing is sound —
           # untyped declared groups recurse and splice THEIR leaves.
-          # The root has no parent. Each group suspends [relative path, cursor] in the
+          # Keep the root flag separate so testing it never forces the suspended parent. Each group suspends [relative path, cursor] in the
           # existing path argument. Inspecting the declaration spine must force neither.
+          descend = mergeTree false;
           mergeTree =
-            parent: spine: opts: rawDefs:
+            root: parent: spine: opts: rawDefs:
             let
               # Push config-node properties down one level (nixpkgs pushes at EACH descent, so a nested
               # `a.b = mkIf c { … }' distributes into `b's keys), yielding plain attrsets per module.
               # `modIndex` (the originating module instance, threaded from `topDefs`) rides every def so
               # unmatched keys can be coalesced per module at the root — see `coalesceUnmatched`.
-              pushed = map (
-                {
-                  file,
-                  value,
-                  modIndex,
-                  ...
-                }:
-                {
-                  inherit file modIndex;
-                  attrs = pushDownProperties value;
-                }
-              ) rawDefs;
+              # topDefs already holds the lazy pushed root after moduleRest.
+              # A descent gets fresh properties and still pushes them here.
+              pushed =
+                if root then
+                  rawDefs
+                else
+                  map (
+                    {
+                      file,
+                      value,
+                      modIndex,
+                      ...
+                    }:
+                    {
+                      inherit file modIndex;
+                      value = pushDownProperties value;
+                    }
+                  ) rawDefs;
               # The DECLARED keys' definitions, grouped once per level (nixpkgs `mergeModules'`'s
               # `pushedDownDefinitionsByName`), so each key is answered by a lookup rather than a scan of
               # `pushed`. Only the declared keys are grouped (`intersectAttrs opts`): the undeclared ones
@@ -10547,14 +10554,14 @@ let
               defsByKey = builtins.zipAttrsWith (_: vs: vs) (
                 map (
                   {
-                    attrs,
+                    value,
                     file,
                     modIndex,
                   }:
-                  if isAttrs attrs then
+                  if isAttrs value then
                     mapAttrs (_: value: {
                       inherit file modIndex value;
-                    }) (builtins.intersectAttrs opts attrs)
+                    }) (builtins.intersectAttrs opts value)
                   else
                     throw "gen-merge: module `${file}' defines ${
                       if prefix ++ (if parent == null then [ ] else builtins.head parent) == [ ] then
@@ -10563,7 +10570,7 @@ let
                         "the option group `${
                           showOption (prefix ++ (if parent == null then [ ] else builtins.head parent))
                         }'"
-                    } as a value of type `${builtins.typeOf attrs}', not an attribute set of definitions; a property there (mkIf, mkMerge, mkOverride) wraps an attribute set, and a plain value defines only a declared option"
+                    } as a value of type `${builtins.typeOf value}', not an attribute set of definitions; a property there (mkIf, mkMerge, mkOverride) wraps an attribute set, and a plain value defines only a declared option"
                 ) pushed
               );
 
@@ -10637,7 +10644,7 @@ let
                   {
                     name = k;
                     group = true;
-                    m = mergeTree [
+                    m = descend [
                       ((if parent == null then [ ] else builtins.head parent) ++ [ k ])
                       ((if parent == null then scope.ntaCursor self "nested" else builtins.elemAt parent 1) k)
                     ] (spine.${k} or { }) o (defsByKey.${k} or [ ]);
@@ -10698,14 +10705,14 @@ let
                   # order, so the list is key-major; the report and the orphan refusal read that order.
                   # A level whose every definition key is declared groups nothing: the test quantifies over
                   # every key of every definition, so it takes `[ ]` exactly where the grouping would build
-                  # it, and it forces each `p.attrs` in `pushed` order as the grouping does. On a level WITH
+                  # it, and it forces each `p.value` in `pushed` order as the grouping does. On a level WITH
                   # an undeclared key (a freeform level) the test is paid in front of the grouping, about 8 B
                   # per key.
                   (
                     if
                       all (
-                        { attrs, ... }:
-                        if isAttrs attrs then all (k: opts ? ${k}) (attrNames attrs) else builtins.seq defsByKey false
+                        { value, ... }:
+                        if isAttrs value then all (k: opts ? ${k}) (attrNames value) else builtins.seq defsByKey false
                       ) pushed
                     then
                       [ ]
@@ -10719,7 +10726,7 @@ let
                                 inherit (p) file modIndex;
                                 path = (if parent == null then [ ] else builtins.head parent) ++ [ k ];
                                 inherit value;
-                              }) (builtins.removeAttrs p.attrs (attrNames (builtins.intersectAttrs opts p.attrs)))
+                              }) (builtins.removeAttrs p.value (attrNames (builtins.intersectAttrs opts p.value)))
                             ) pushed
                           )
                         )
@@ -10762,9 +10769,9 @@ let
             (
               if check == null then
                 if declarationGuard ? flat then
-                  mergeTree null (declarationGuard.options or { })
+                  mergeTree true null (declarationGuard.options or { })
                 else
-                  mergeTree null (
+                  mergeTree true null (
                     if declarationGuard ? pending then
                       declarationGuard.spliced (spineFold (spineRedeclare sitesAt) prefix (
                         builtins.catAttrs "options" declEntries
@@ -10776,9 +10783,9 @@ let
                 o: d:
                 (
                   if declarationGuard ? flat then
-                    mergeTree null (declarationGuard.options or { })
+                    mergeTree true null (declarationGuard.options or { })
                   else
-                    mergeTree null (
+                    mergeTree true null (
                       if declarationGuard ? pending then
                         declarationGuard.spliced (spineFold (spineRedeclare sitesAt) prefix (
                           builtins.catAttrs "options" declEntries
