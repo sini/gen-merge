@@ -21,6 +21,12 @@ let
     // {
       description = "TOML";
     };
+  reuse = t.oneOf [
+    t.int
+    t.str
+    (t.attrsOf tree)
+    (t.str // { check = _: throw "LOSER-CHECK"; })
+  ];
   decl = t.addCheck tree builtins.isAttrs;
   evaluate =
     type: values:
@@ -131,6 +137,16 @@ in
         true
         true
       ];
+    };
+    test-reused-int = {
+      expr = read reuse [ 7 ];
+      expected = 7;
+    };
+    test-reused-attrs = {
+      expr = read reuse [ { x = 7; } ];
+      expected = {
+        x = 7;
+      };
     };
     test-poison-skipped = {
       expr = [

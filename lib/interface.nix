@@ -2609,7 +2609,126 @@ let
             # that door) is handed out, its rebuilt elements with it, so no record on that path holds
             # `importedTypeWalkFuel`; it is walked where a walk meets it, as a record without the field is. Answers are
             # unchanged: the field only spares a walk (`ci/tests/homed-idempotent.nix`)
-            hold = door != "mkOptionType";
+            # Use the former door-test slot to hold the fallback. Both readers share
+            # this scope, so plain homing needs no extra value thunk or frame.
+            hold =
+              if
+                door ? stock
+                && (door != "mkOptionType")
+                && r == null
+                && !(builtins.tryEval (declaresNestingAt door loc t)).success
+              then
+                (frontierCompleted loc (
+                  t
+                  // {
+                    importedTypeWalkFuel = if canNest t then { } else { fuel = 0; };
+                    __stockKnot = true;
+                  }
+                ))
+              else if
+                (
+                  if door ? stock then
+                    (
+                      let
+                        d = builtins.tryEval (declaresNestingAt door loc t);
+                      in
+                      d.success && d.value
+                    )
+                  else
+                    declaresNestingAt door loc t
+                )
+              then
+                (
+                  if
+                    door ? stock
+                    && !(
+                      let
+                        s = builtins.tryEval (threadsAt door loc t);
+                      in
+                      s.success && s.value
+                    )
+                  then
+                    # B4a: a record that declares nesting it cannot thread holds, lazily, whether its declared structure
+                    # exhausts the walk's fuel (`__stockKnot`, the B3 hold's field, here the answer and not `true`), read by
+                    # `v2Fold`'s refusal alone: `declaresNestingAt`'s walk asked where it exhausts, a leaf ending it at any fuel,
+                    # crossing a `declaresNesting` record as `describe` does. Spelled again in `metaGuarded`'s knot arm
+                    # (`ci/tests/stock-knot-copies.nix`). No name is new to the file: an interned symbol costs every evaluation
+                    (
+                      if (door != "mkOptionType") && r == null then
+                        (frontierCompleted loc (
+                          t
+                          // {
+                            importedTypeWalkFuel = { };
+                            __stockKnot =
+                              let
+                                go =
+                                  fuel: x:
+                                  isAttrs x
+                                  && !(isNesting x)
+                                  && (
+                                    if fuel <= 0 then declaredWrapped x != [ ] else prelude.any (go (fuel - 1)) (declaredWrapped x)
+                                  );
+                              in
+                              go importedTypeWalkFuel t;
+                          }
+                        ))
+                      else
+                        t
+                    )
+                  else
+                    threadedForeign door loc t
+                )
+              # ★ A RECORD RETURNED AS IT IS HOLDS THE WALK'S ANSWER (`importedTypeWalkFuel`, read by `canNest`). A
+              # recognised container's (`r`) is past the arm above only where `canNest` walked it to `false`, so it is not
+              # walked again. It is held only where it is deep (an element that is not a leaf: the walk's own reading at
+              # fuel 1). That predicate is a PROXY for "a walk will meet it again", not the fact: a walk over a container
+              # re-homing rebuilds above it reads it at whatever fuel it has left, but a deep record at an option's root
+              # (`nullOr (listOf (listOf str))`) is read again only by `modules.threadedIn`, once, and is held all the same.
+              # A container over leaves costs a walk of one level, less than the copy holding it. An unrecognised
+              # record is held only as a `true` (a `false` is read again only by the caller, `modules.threadedIn`, once).
+              # A `false` is held as its height, the fuel its walk needs (`canNest`), unforced until a walk meets it below
+              # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
+              else if r == null && canNest t then
+                if (door != "mkOptionType") then t // { importedTypeWalkFuel = { }; } else t
+              else if
+                (
+                  if r == null then
+                    guardedAmong wrapped
+                  else
+                    !(prelude.any owedCopyAt wrapped) && guardedAmong wrapped
+                )
+              then
+                completedOver door loc t
+              else if
+                r == null
+                || door == "mkOptionType"
+                || !(prelude.any (
+                  e: isAttrs e && !(e ? canNest) && (e ? importedTypeWalkFuel || declaredWrapped e != [ ])
+                ) wrapped)
+              then
+                t
+              else
+                t
+                // {
+                  importedTypeWalkFuel.fuel =
+                    let
+                      go =
+                        e:
+                        if !(isAttrs e) || e ? canNest then
+                          0
+                        else if e ? importedTypeWalkFuel then
+                          e.importedTypeWalkFuel.fuel
+                        else
+                          builtins.foldl' (
+                            n: w:
+                            let
+                              m = go w;
+                            in
+                            if m < n then n else m + 1
+                          ) 0 (declaredWrapped e);
+                    in
+                    go t;
+                };
           in
           # ★ A WRAPPER OVER PLAIN LEAVES IS RETURNED AS IT IS, decided in one presence pass over what it declares it
           # wraps: every walk below ends at each child answering `false` (`plainLeaf`), so each arm returns `t`. A record
@@ -2650,7 +2769,8 @@ let
           else if
             r != null
             && (
-              (if hold && unstated.success then unstated.value else canNest t) || prelude.any owedCopyAt wrapped
+              (if (door != "mkOptionType") && unstated.success then unstated.value else canNest t)
+              || prelude.any owedCopyAt wrapped
             )
           then
             (
@@ -2734,19 +2854,19 @@ let
               # is `unstated`, the walk with a stated bool read as a throw, which answered the arm's `canNest t` where it
               # met none; a `false` (re-homed for an owed copy below alone) holds nothing either
               # (`ci/tests/cannest-rehomed.nix`)
-              # ★ A RECORD THIS ARM WRITES UNDER `hold` HOLDS ITS TYPE-ONLY ANSWERS (`homedTypeAnswers`): what `canNest`,
+              # ★ A RECORD THIS ARM WRITES AT A PRIVATE DOOR HOLDS ITS TYPE-ONLY ANSWERS (`homedTypeAnswers`): what `canNest`,
               # `containerAt` and `isNesting` answer of the record itself, each a lazy field computed by that predicate over
               # this record. None reads this record's own answers, and `containerAt`'s member test reads a member's (an
               # alternative's, never an element's: it stops at `t ? split`), so no answer reads its element's and a cycle
               # through `carries.element` cannot black-hole. The answers depend on the type alone: `loc` reaches only
               # refusal text, and every child this record carries was homed at this `loc` already. The key walk
               # (`modules.keyWalk`) and the member test read them in place of a walk per value node. Engine-internal, as
-              # `importedTypeWalkFuel` is: no public accessor hands one of these records out (`hold`), and no engine
+              # `importedTypeWalkFuel` is: no public accessor hands one of these records out (private door), and no engine
               # reader compares whole re-homed records or enumerates their attributes (`ci/tests/union-fold.nix`, the
               # census), so the field is seen by its readers alone. Its price is one lazy field per record this arm
               # writes, and the binding that names the record
               (
-                if hold then
+                if (door != "mkOptionType") then
                   let
                     homed =
                       rebuilt
@@ -2776,126 +2896,10 @@ let
                   rebuilt // { inherit check merge; }
               )
             )
+          else if pair then
+            (role: if role then false else hold)
           else
-            let
-              value =
-                if
-                  door ? stock && hold && r == null && !(builtins.tryEval (declaresNestingAt door loc t)).success
-                then
-                  (frontierCompleted loc (
-                    t
-                    // {
-                      importedTypeWalkFuel = if canNest t then { } else { fuel = 0; };
-                      __stockKnot = true;
-                    }
-                  ))
-                else if
-                  (
-                    if door ? stock then
-                      (
-                        let
-                          d = builtins.tryEval (declaresNestingAt door loc t);
-                        in
-                        d.success && d.value
-                      )
-                    else
-                      declaresNestingAt door loc t
-                  )
-                then
-                  (
-                    if
-                      door ? stock
-                      && !(
-                        let
-                          s = builtins.tryEval (threadsAt door loc t);
-                        in
-                        s.success && s.value
-                      )
-                    then
-                      # B4a: a record that declares nesting it cannot thread holds, lazily, whether its declared structure
-                      # exhausts the walk's fuel (`__stockKnot`, the B3 hold's field, here the answer and not `true`), read by
-                      # `v2Fold`'s refusal alone: `declaresNestingAt`'s walk asked where it exhausts, a leaf ending it at any fuel,
-                      # crossing a `declaresNesting` record as `describe` does. Spelled again in `metaGuarded`'s knot arm
-                      # (`ci/tests/stock-knot-copies.nix`). No name is new to the file: an interned symbol costs every evaluation
-                      (
-                        if hold && r == null then
-                          (frontierCompleted loc (
-                            t
-                            // {
-                              importedTypeWalkFuel = { };
-                              __stockKnot =
-                                let
-                                  go =
-                                    fuel: x:
-                                    isAttrs x
-                                    && !(isNesting x)
-                                    && (
-                                      if fuel <= 0 then declaredWrapped x != [ ] else prelude.any (go (fuel - 1)) (declaredWrapped x)
-                                    );
-                                in
-                                go importedTypeWalkFuel t;
-                            }
-                          ))
-                        else
-                          t
-                      )
-                    else
-                      threadedForeign door loc t
-                  )
-                # ★ A RECORD RETURNED AS IT IS HOLDS THE WALK'S ANSWER (`importedTypeWalkFuel`, read by `canNest`). A
-                # recognised container's (`r`) is past the arm above only where `canNest` walked it to `false`, so it is not
-                # walked again. It is held only where it is deep (an element that is not a leaf: the walk's own reading at
-                # fuel 1). That predicate is a PROXY for "a walk will meet it again", not the fact: a walk over a container
-                # re-homing rebuilds above it reads it at whatever fuel it has left, but a deep record at an option's root
-                # (`nullOr (listOf (listOf str))`) is read again only by `modules.threadedIn`, once, and is held all the same.
-                # A container over leaves costs a walk of one level, less than the copy holding it. An unrecognised
-                # record is held only as a `true` (a `false` is read again only by the caller, `modules.threadedIn`, once).
-                # A `false` is held as its height, the fuel its walk needs (`canNest`), unforced until a walk meets it below
-                # the whole fuel; the walk answered `false`, so no nesting, held `true` or exhaustion lies below it
-                else if r == null && canNest t then
-                  if hold then t // { importedTypeWalkFuel = { }; } else t
-                else if
-                  (
-                    if r == null then
-                      guardedAmong wrapped
-                    else
-                      !(prelude.any owedCopyAt wrapped) && guardedAmong wrapped
-                  )
-                then
-                  completedOver door loc t
-                else if
-                  r == null
-                  || !hold
-                  || !(prelude.any (
-                    e: isAttrs e && !(e ? canNest) && (e ? importedTypeWalkFuel || declaredWrapped e != [ ])
-                  ) wrapped)
-                then
-                  t
-                else
-                  t
-                  // {
-                    importedTypeWalkFuel.fuel =
-                      let
-                        go =
-                          e:
-                          if !(isAttrs e) || e ? canNest then
-                            0
-                          else if e ? importedTypeWalkFuel then
-                            e.importedTypeWalkFuel.fuel
-                          else
-                            builtins.foldl' (
-                              n: w:
-                              let
-                                m = go w;
-                              in
-                              if m < n then n else m + 1
-                            ) 0 (declaredWrapped e);
-                      in
-                      go t;
-                  };
-
-            in
-            if pair then (role: if role then false else value) else value;
+            hold;
     in
     go false;
 

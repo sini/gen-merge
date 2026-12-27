@@ -1,6 +1,7 @@
 {
   modulesShLib,
   interface,
+  genMerge,
   genMergeVocab,
   ...
 }:
@@ -30,6 +31,28 @@ let
       (t.attrsOf tree)
     ]
   );
+  native = genMerge.types.either genMerge.types.int (genMerge.types.attrsOf genMerge.types.int);
+  copied = x: changes: t.either (x // { mergeDefs = x.mergeDefs // changes; }) (t.attrsOf tree);
+  headEdit = {
+    headJudge = _: _: throw "EDIT-HEAD";
+  };
+  threadEdit = {
+    threaded =
+      _: _: _:
+      throw "EDIT-THREAD";
+  };
+  serve =
+    type: v:
+    let
+      result =
+        (lib.evalModules {
+          modules = [
+            { options.p = lib.mkOption { inherit type; }; }
+            { config.p = v; }
+          ];
+        }).config.p;
+    in
+    builtins.deepSeq result result;
   patch =
     changes:
     (genMergeVocab.either (child // { mergeDefs = child.mergeDefs // changes; }) t.str)
@@ -71,6 +94,11 @@ let
 in
 {
   flake.testsError.union-decision = {
+    test-child-head = fail "^EDIT-HEAD$" (serve (copied child headEdit) 7);
+    test-child-thread = fail "^EDIT-THREAD$" (serve (copied child threadEdit) 7);
+    test-list-head = fail "^EDIT-HEAD$" (serve (t.listOf (copied child headEdit)) [ 7 ]);
+    test-native-head = fail "^EDIT-HEAD$" (serve (copied native headEdit) 7);
+    test-native-thread = fail "^EDIT-THREAD$" (serve (copied native threadEdit) 7);
     test-first-demand = fail "^SECOND$" (read "p" (throw "FIRST") (throw "SECOND"));
     test-reversed-demand = fail "^FIRST$" (read "p" (throw "SECOND") (throw "FIRST"));
     test-copy-head = fail "^EDIT-HEAD$" (patch {
