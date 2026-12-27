@@ -1124,7 +1124,20 @@ let
         check = null;
         coreShortCircuit = false;
         inherit partial;
-        entry = d: head (defsAsModules true [ d ]);
+        # One seed is the singleton arm of defsAsModules true, without a list and map.
+        entry =
+          {
+            file ? "<def>",
+            value,
+            ...
+          }:
+          if isAttrs value then
+            {
+              _file = toString file;
+              config = value;
+            }
+          else
+            core.setDefaultModuleLocation (toString file) value;
         empty = {
           prefix = [ ];
           specialArgs = args;

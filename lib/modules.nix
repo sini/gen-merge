@@ -6695,7 +6695,10 @@ let
         in
         if r == null then null else r.mode == "container"
       else if site ? positions then
-        (import ./positions.nix).at host.result._nested.positions (if !(arg ? read) then arg else arg.name)
+        if arg ? positions then
+          arg.positions
+        else
+          (import ./positions.nix).at host.result._nested.positions (if !(arg ? read) then arg else arg.name)
       else if site ? containerNodes then
         # the group's fields bound as formals: the root test is asked of a variable, so a read allocates no thunk
         (
@@ -6730,13 +6733,27 @@ let
   # is spelled in the threaded arm, the only one that reads it, so an option that does not nest builds no key.
   threadedIn =
     mode: parent: key: type:
+    # A singleton native family already has its canonical name. A keyed fold
+    # can also read its own root terminal without decoding that name again.
     if mode ? reader && isAttrs type && interface.canNest type then
-      threadedAsStep (evAt mode {
-        name = builtins.toJSON ((if parent == null then [ ] else builtins.head parent) ++ [ key ]);
-        read =
-          (if parent == null then scope.ntaCursor mode.reader "nested" else builtins.elemAt parent 1) key
-            null;
-      }) type
+      threadedAsStep (evAt mode (
+        if !(mode.stock or false) && parent == null && isAttrs mode.result._nested.positions then
+          builtins.toJSON [ key ]
+        else
+          {
+            positions =
+              if parent == null then
+                mode.result._nested.trie.u.${key}.g.positions
+              else
+                (import ./positions.nix).at mode.result._nested.positions (
+                  builtins.toJSON (builtins.head parent ++ [ key ])
+                );
+            name = builtins.toJSON ((if parent == null then [ ] else builtins.head parent) ++ [ key ]);
+            read =
+              (if parent == null then scope.ntaCursor mode.reader "nested" else builtins.elemAt parent 1) key
+                null;
+          }
+      )) type
     else
       type;
 
@@ -6760,7 +6777,8 @@ let
       inherit (priority) dischargeDefAt;
       addressedDefs =
         defs:
-        if all (d: !(isAttrs d.value && d.value ? _type)) defs then
+        # Attribute presence is false on a non-record. A thrown value still throws.
+        if all (d: !(d.value ? _type)) defs then
           defs
         else
           let
@@ -7138,10 +7156,26 @@ let
           in
           concatMap (
             e:
-            keyWalk (if exact then null else name) group
-              (if homedAsIs e.type then e.type else interface.homedAt "evalModuleTree" e.loc e.type)
-              (pos ++ e.step)
-              e.loc
+            # A carried nesting element homes to itself and is already a terminal.
+            # Keep the shared addressed definitions and the held-answer checks below.
+            (
+              if
+                e.type ? carries && !(e.type ? homedTypeAnswers) && e.type ? nests && interface.isNesting e.type
+              then
+                ds: [
+                  {
+                    key = pos ++ e.step;
+                    type = e.type;
+                    member = e.type;
+                    loc = e.loc;
+                    defs = ds;
+                  }
+                ]
+              else
+                keyWalk (if exact then null else name) group (
+                  if homedAsIs e.type then e.type else interface.homedAt "evalModuleTree" e.loc e.type
+                ) (pos ++ e.step) e.loc
+            )
               (
                 addressedDefs (
                   map (
@@ -7314,89 +7348,101 @@ let
           value = i;
         }) groups
       );
-      groupRec = g: {
-        inherit (g) name;
-
-        positions = listToAttrs (
-          map (p: {
-            name = builtins.toJSON p.key;
-            value = p;
-          }) (positionsOf ordinals.${g.name} g)
-        );
-      };
-      leafNode = l: {
-        g = groupRec (optionGroup l);
-        u = { };
-      };
-      # a declared GROUP's (or the root's) node: one entry per declared key, decided where it is read
-      treeNode = r: {
-        g = null;
-        u = mapAttrs (
+      node =
+        g@{ name, ... }:
+        {
+          inherit name;
+          positions = listToAttrs (positionsOf ordinals.${name} g);
+        };
+      treeNode =
+        r:
+        mapAttrs (
           k: x:
           if x ? group then
-            treeNode x.m
+            {
+              g = null;
+              u = treeNode x.m;
+            }
           else
-            leafNode {
-              path = (if r.parent == null then [ ] else builtins.head r.parent) ++ [ k ];
-              opt = r.opts.${k};
-              defs = r.defsByKey.${k} or [ ];
-              inherit (x) m;
+            {
+              g = node (optionGroup {
+                path = (if r.parent == null then [ k ] else builtins.head r.parent ++ [ k ]);
+                opt = r.opts.${k};
+                defs = r.defsByKey.${k} or [ ];
+                inherit (x) m;
+              });
+              u = { };
             }
         ) r.declaredPairs;
+      trie = {
+        u = treeNode tree;
+        g = if freeform.declared then node freeformGroup else null;
       };
-      trie = treeNode tree // {
-        g = if freeform.declared then groupRec freeformGroup else null;
-      };
+      # Name and payload are made together. The seed ordinal stays lazy.
       positionsOf =
-        j: g:
+        j:
+        g@{
+          loc,
+          type,
+          definitions,
+          ...
+        }:
         map
           (
-            r:
-            if emptyRun >= interface.importedTypeWalkFuel && r.defs == [ ] then
-              throw (emptyRunRefusal "nested tree" r.loc)
+            r@{
+              key,
+              loc,
+              member,
+              defs,
+              ...
+            }:
+            if emptyRun >= interface.importedTypeWalkFuel && defs == [ ] then
+              throw (emptyRunRefusal "nested tree" loc)
             else
               # The position record, and what the child's own evaluation reads besides (the v10
               # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
               # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
               # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
               {
-                inherit (r)
-                  key
-                  loc
-                  member
-                  defs
-                  ;
-                group = g;
-                address = map (d: {
-                  attr = "definitions";
-                  def = j;
-                  inherit (d) at;
-                }) r.defs;
-                mode = if r ? container then "container" else positionMode g.hostMode r.type r.key;
-                emptyRun = if r.defs == [ ] then emptyRun + 1 else 0;
+                name = builtins.toJSON key;
+                value = {
+                  inherit
+                    key
+                    loc
+                    member
+                    defs
+                    ;
+                  group = g;
+                  address = map (d: {
+                    attr = "definitions";
+                    def = j;
+                    inherit (d) at;
+                  }) defs;
+                  mode = if r ? container then "container" else positionMode g.hostMode r.type key;
+                  emptyRun = if defs == [ ] then emptyRun + 1 else 0;
+                };
               }
           )
           (
-            keyWalk null g.loc
+            keyWalk null loc
               (
                 if
-                  g.type ? carries
+                  type ? carries
                   && !(
                     # presence first, so a gen root that crossed nothing pays no call
-                    g.type ? substructure.mount
+                    type ? substructure.mount
                     ||
                       (
-                        g.type ? carries.element.substructure.mount
-                        || g.type ? carries.element.carries.element.substructure.mount
-                        || g.type ? carries.element.carries.element.carries.element
-                        || g.type ? carries.element && !(g.type ? carries.element.substructure)
-                        ||
-                          g.type ? carries.element.carries.element && !(g.type ? carries.element.carries.element.substructure)
+                        type ? carries.element.substructure.mount
+                        || type ? carries.element.carries.element.substructure.mount
+                        || type ? carries.element.carries.element.carries.element
+                        || type ? carries.element && !(type ? carries.element.substructure)
+                        || type ? carries.element.carries.element && !(type ? carries.element.carries.element.substructure)
                       )
-                      && interface.reachesModuleSet g.type
+                      && interface.reachesModuleSet type
                   )
                 then
-                  g.type
+                  type
                 else
                   (
                     if args.stock or false then
@@ -7412,12 +7458,12 @@ let
                     else
                       homedRootEval
                   )
-                    g.loc
+                    loc
                     g
-                    g.type
+                    type
               )
               [ ]
-              g.loc
+              loc
               (
                 prelude.imap0 (
                   i: d:
@@ -7428,18 +7474,41 @@ let
                       "value"
                     ];
                   }
-                ) g.definitions
+                ) definitions
               )
           );
-      positions = (import ./positions.nix).build (import ./safe-route.nix) trie;
+      # Never probe a sibling to choose a representation. Only a sole direct
+      # leaf without a freeform group has exactly one possible ordinal.
+      positions =
+        if
+          !(args.stock or false)
+          && length (attrNames tree.declaredPairs) == 1
+          && !freeform.declared
+          && !(head (builtins.attrValues tree.declaredPairs) ? group)
+        then
+          let
+            g = head groups;
+          in
+          {
+            ${g.name} = listToAttrs (positionsOf 0 g);
+          }
+        else
+          [
+            (import ./safe-route.nix)
+            trie
+          ];
     in
     {
       inherit trie positions emptySelf;
-      product = [
-        "indexed-groups/1"
-        "positions"
-        (_: q: q.address)
-      ];
+      product =
+        if isAttrs positions then
+          mapAttrs (_: mapAttrs (_: q: q.address)) positions
+        else
+          [
+            "indexed-groups/1"
+            "positions"
+            (_: q: q.address)
+          ];
       inherit groups;
       # THE EVALUATION'S OWN TYPE'S EMPTY VALUE: one empty-seed position,
       # the `type` NTA's only child, whose member is the tree's own type, so its child is the tree
@@ -7739,12 +7808,13 @@ let
     mode: parent: key: optDecl: rawDefs:
     let
       # Only the public value-only call supplies an absolute location as its key.
+      # Pass the defaulted definitions directly to the fold. The read-only
+      # guard counts the raw definitions plus one for a declared default.
       loc =
         if !(mode ? reader) then
           key
         else
           mode.prefix ++ (if parent == null then [ ] else builtins.head parent) ++ [ key ];
-      withDefault = withDeclaredDefault optDecl rawDefs;
       merged =
         # An empty-able type is NOT an error when undefined — fall through to the fold, whose
         # `winners == [ ]` arm is the single place `emptyValue` is consulted (nixpkgs answers both
@@ -7862,7 +7932,7 @@ let
                     mode
                     (optDecl.type or null)
               )
-          ) withDefault;
+          ) (withDeclaredDefault optDecl rawDefs);
     in
     # `apply` and `readOnly` read in place, here and in the wrapping arm, never bound: a binding is a thunk on every
     # declared leaf
@@ -7874,10 +7944,10 @@ let
         # readOnly declaration with a default has fixed the value, so one definition beside it is a
         # second setting (ADR-0039).
         _ro =
-          if (optDecl.readOnly or false) && length withDefault > 1 then
-            throw "gen-merge: the option `${showOption loc}' is read-only, but it is defined ${toString (length withDefault)} times${
-              if optDecl ? default then " (its declared default counts as one)" else ""
-            }"
+          if (optDecl.readOnly or false) && (length rawDefs + (if optDecl ? default then 1 else 0)) > 1 then
+            throw "gen-merge: the option `${showOption loc}' is read-only, but it is defined ${
+              toString ((length rawDefs + (if optDecl ? default then 1 else 0)))
+            } times${if optDecl ? default then " (its declared default counts as one)" else ""}"
           else
             null;
         applied = if optDecl ? apply then optDecl.apply merged.value else merged.value;
@@ -8545,7 +8615,7 @@ let
     in
     {
       nested =
-        if r._nested ? trie then
+        if !(isAttrs r._nested.positions) then
           [
             "indexed-groups/1"
             "json-path"
@@ -8990,7 +9060,7 @@ let
                 )
             else
               let
-                seeds = map (d: n.entry { inherit (d) file value; }) p.defs;
+                seeds = map ({ file, value, ... }: n.entry { inherit file value; }) p.defs;
               in
               (
                 if n.__stockSurface or false then
