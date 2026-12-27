@@ -6632,14 +6632,14 @@ let
           let
             byKey =
               if all (d: isAttrs d.value && all (x: !(x.check d.value)) lv.types) ds then
+                let
+                  priority = import ./priority.nix { inherit prelude; };
+                in
                 builtins.listToAttrs (
                   map (x: {
                     name = head x.step;
                     value =
                       (
-                        let
-                          priority = import ./priority.nix { inherit prelude; };
-                        in
                         defs:
                         if all (d: !(isAttrs d.value && d.value ? _type)) defs then
                           defs
@@ -6921,14 +6921,14 @@ let
                       let
                         byKey =
                           if all (d: isAttrs d.value && all (x: !(x.check d.value)) lv.types) ds then
+                            let
+                              priority = import ./priority.nix { inherit prelude; };
+                            in
                             builtins.listToAttrs (
                               map (x: {
                                 name = head x.step;
                                 value =
                                   (
-                                    let
-                                      priority = import ./priority.nix { inherit prelude; };
-                                    in
                                     defs:
                                     if all (d: !(isAttrs d.value && d.value ? _type)) defs then
                                       defs
