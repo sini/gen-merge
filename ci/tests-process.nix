@@ -115,7 +115,7 @@
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame"
+            graph-cost reuse-cost either-gate-cost door-cost native-cursor union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -1249,6 +1249,36 @@
           echo "door-cost gen: second differences calls $rCalls (bound 2304), thunks $rThunks (bound 768), bytes $rBytes; calls per declaration $(((c64 - c32) / 32))"
           endblk; fi
 
+          if sel native-cursor; then blk native-cursor 8
+          # The stock door skips the sole-leaf shortcut. Measure native increments
+          # over 15 levels or keys, subtracting setup at both instance counts.
+          cells_native=$cells cells=${./native-cursor.nix}
+          for axis in width depth wide8 wide16; do
+            case "$axis" in
+              wide8) want="[ 0 1 2 3 4 5 6 7 ]" ;;
+              wide16) want="[ 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 ]" ;;
+              *) want=7 ;;
+            esac
+            for chainK in 1 16; do
+              statsOf "$axis"
+              [ "$val" = "$want" ] || die "$axis" "native cursor returned $val, expected $want"
+              if [ "$chainK" = 1 ]; then firstB=$bytes firstP=$primops; fi
+            done
+            case "$axis" in
+              width) widthB=$((bytes-firstB)) ;;
+              depth) depthP=$((primops-firstP)) ;;
+              wide8) wide8=$((bytes-firstB)) ;;
+              wide16) wideB=$((bytes-firstB-wide8)) ;;
+            esac
+          done
+          cells=$cells_native chainK=""
+          echo "native cursor: width $widthB/15 B, depth $depthP/15 primops, wide $wideB/120 B"
+          widthLimit=2488 wideLimit=560
+          if [ "$fam" = lix ]; then widthLimit=1528 wideLimit=320; fi
+          (( widthB > 0 && widthB <= widthLimit*15 && depthP > 0 && depthP <= 179*15 && wideB > 0 && wideB <= wideLimit*120 )) ||
+            die native-cursor "native cursor slope outside its bound"
+          endblk; fi
+
           if sel union-fold; then blk union-fold 22
           # A second isAttrs on the same homed member costs six primops per item
           # in this union. Pin both increments so fixed setup costs cancel.
@@ -1411,12 +1441,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "250" ] || die runner "expected 250 evaluations, ran $ran"
-            echo "tests-process: 250 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "258" ] || die runner "expected 258 evaluations, ran $ran"
+            echo "tests-process: 258 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 250 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 258 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

@@ -7277,7 +7277,7 @@ let
       anchors,
       selfType,
       emptySelf,
-      root,
+      keys,
       stock ? false,
     }:
     let
@@ -7479,10 +7479,12 @@ let
           );
       # Never probe a sibling to choose a representation. Only a sole direct
       # leaf without a freeform group has exactly one possible ordinal.
+      # List equality checks lengths before elements, so the head is lazy
+      # even for an empty tree. Never force the group spine to count keys.
       positions =
         if
           !(args.stock or false)
-          && length (attrNames tree.declaredPairs) == 1
+          && keys == [ (head keys) ]
           && !freeform.declared
           && !(head (builtins.attrValues tree.declaredPairs) ? group)
         then
@@ -10651,7 +10653,7 @@ let
                 map (k: {
                   name = k;
                   value = declaredPairs.${k}.m.value;
-                }) (attrNames opts)
+                }) (if parent == null then keys else attrNames opts)
               );
               prov = mapAttrs (_: x: x.m.prov) declaredPairs;
               typeDefs = mapAttrs (_: x: x.m.typeDefs) declaredPairs;
@@ -10858,6 +10860,9 @@ let
                   allOptions
               )
               topDefs;
+          # Share the root value's key list with the native position reader.
+          # Each nested mergeTree still enumerates its own options.
+          keys = attrNames realized.opts;
           declaredConfig = realized.value;
           # This evaluation's strictness for its nested trees, keyed on the door (H′): its own `check`,
           # or a carrying tree's. A module's `_module.check` decides this level's first refusal arm
@@ -12076,7 +12081,7 @@ let
                   # off this node (`evAt`'s read).
                   selfType = typeOver result;
                   emptySelf = self.getNta "type" "empty" "[]" knotAttr;
-                  inherit root;
+                  inherit keys;
                   anchors =
                     let
                       parentPos = if knot.inner then self.getHostAt "positions" else null;
