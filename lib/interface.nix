@@ -10640,7 +10640,7 @@ let
           over "composite" "list of " [ "noun" "composite" ] el
         else if el != null && name == "attrsOf" then
           over "composite" "attribute set of " [ "noun" "composite" ] el
-        else if el != null && name == "lazyAttrsOf" then
+        else if el != null && (name == "lazyAttrsOf" || name == "partialAttrsOf") then
           over "composite" "lazy attribute set of " [ "noun" "composite" ] el
         else if el != null && name == "nullOr" then
           over "conjunction" "null or " [ "noun" "conjunction" ] el
