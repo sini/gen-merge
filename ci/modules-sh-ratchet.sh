@@ -114,6 +114,31 @@ control() {
 # A tracker row id as a trailer cites it: the tracker's ids are slugs (`den-hoag-some-ruling-slug-a1b2c`) as
 # well as short ids (`den-hoag-a1b2c`). One pattern for every class that names a row, checked before any history
 # is read, so a pattern that stops matching the tracker's ids fails as a control, never as a wall of REFUSED.
+# Opt-in, trusted local Git directory only. Supply the same reviewed approval file
+# to both calls. A forced event always walks both histories without a checkpoint.
+# --cache-seed <verified origin/main SHA> <approval-file> prints a receipt on stderr.
+# --cache-use <receipt SHA256> <approval-file> requires that exact green receipt.
+cache_mode=off
+if (( $# )); then
+  [[ $# == 3 && ( $1 == --cache-seed || $1 == --cache-use ) ]] || control "expected --cache-{seed,use} SHA FILE"
+  cache_mode=${1#--cache-}
+  if [[ -n ${GITHUB_EVENT_PATH:-} && -e $GITHUB_EVENT_PATH ]]; then
+    forced=$(jq -er 'if .forced == true then "yes" else "no" end' "$GITHUB_EVENT_PATH") || control "invalid event"
+    if [[ $forced == yes ]]; then
+      echo 'ratchet-cache REJECTED: forced replacement, running full history' >&2
+      cache_mode=off
+    fi
+  fi
+  if [[ $cache_mode != off ]]; then
+    [[ -z ${CI:-} && -z ${GITHUB_ACTIONS:-} ]] || control "ratchet cache is local only"
+    [[ "$0" -ef ci/modules-sh-ratchet.sh ]] || control "run the checkout's ratchet from its root"
+    cache_dir=$(mktemp -d)
+    trap 'rm -rf "$cache_dir"' EXIT
+    cache_args=("$cache_dir" "$2" "$3" "$BASH" "${registers[@]}")
+    cache_head=$(git rev-parse HEAD)
+    python3 "$here/ratchet-cache.py" "$cache_mode" "${cache_args[@]}" || control "invalid checkpoint inputs"
+  fi
+fi
 row='den-hoag-[a-z0-9.-]+'
 for c in den-hoag-a1b2c den-hoag-some-ruling-slug-a1b2c; do
   grep -qE "^relock $row\$" <<<"relock $c" || control "the row pattern does not match the row id $c"
@@ -182,12 +207,26 @@ judge() {
   local label=$1 old=$2 oldSpec=$3 new=$4 fallen rises trailers="" ptrailers="" r a b ua ub moved same env key was now h adm why c e par above cands
   shift 4
   checked=$((checked + 1))
-  fallen=$(jq -rn --arg keyform "$form" --slurpfile old <(git show "$oldSpec") --slurpfile new <(git show "${new}:$reg") \
-    -f "$here/modules-sh-ratchet.jq")
-  rises=""
-  if [ "$rise" != - ]; then
-    rises=$(jq -rn --arg keyform "$form" --arg part rise --slurpfile old <(git show "$oldSpec") \
-      --slurpfile new <(git show "${new}:$reg") -f "$here/modules-sh-ratchet.jq")
+  # Process substitution cannot return a failed git read to jq. Seed only
+  # from two completely read inputs, including the legitimate zero-rise case.
+  if [[ $cache_mode == seed ]]; then
+    git show "$oldSpec" > "$cache_dir/old" || control "missing old $reg"
+    git show "${new}:$reg" > "$cache_dir/new" || control "missing new $reg"
+    fallen=$(jq -rn --arg keyform "$form" --slurpfile old "$cache_dir/old" --slurpfile new "$cache_dir/new" \
+      -f "$here/modules-sh-ratchet.jq")
+    rises=""
+    if [ "$rise" != - ]; then
+      rises=$(jq -rn --arg keyform "$form" --arg part rise --slurpfile old "$cache_dir/old" \
+        --slurpfile new "$cache_dir/new" -f "$here/modules-sh-ratchet.jq")
+    fi
+  else
+    fallen=$(jq -rn --arg keyform "$form" --slurpfile old <(git show "$oldSpec") --slurpfile new <(git show "${new}:$reg") \
+      -f "$here/modules-sh-ratchet.jq")
+    rises=""
+    if [ "$rise" != - ]; then
+      rises=$(jq -rn --arg keyform "$form" --arg part rise --slurpfile old <(git show "$oldSpec") \
+        --slurpfile new <(git show "${new}:$reg") -f "$here/modules-sh-ratchet.jq")
+    fi
   fi
   [ -n "$fallen$rises" ] || return 0
   for r in "$@"; do
@@ -272,10 +311,35 @@ for spec in "${registers[@]}"; do
   fi
   [ "${#revs[@]}" -gt 0 ] || control "no revision of $reg on HEAD's history"
   # revs is newest first; revs[i+1] is the revision revs[i] replaced.
-  for ((i = 0; i + 1 < ${#revs[@]}; i++)); do
+  count=$((${#revs[@]} - 1))
+  if [[ $cache_mode == use ]]; then
+    mapfile -t prior < "$cache_dir/$arm"
+    offset=$((${#revs[@]} - ${#prior[@]}))
+    (( offset >= 0 )) || control "ratchet-cache REJECTED: shorter $arm history"
+    for ((i=0; i<${#prior[@]}; i++)); do
+      [[ ${prior[i]} == "${revs[offset+i]}" ]] || control "ratchet-cache REJECTED: $arm history changed"
+    done
+    count=$offset
+  elif [[ $cache_mode == seed ]]; then
+    printf '%s\n' "${revs[@]}" > "$cache_dir/$arm"
+  fi
+  for ((i = 0; i < count; i++)); do
     new=${revs[i]} old=${revs[i + 1]}
-    judge "${new:0:9}" "$old" "${new}^:$reg" "$new" "${old}..HEAD"
+    if [[ $cache_mode == seed ]]; then
+      judge "${new:0:9}" "$old" "${new}^:$reg" "$new" "${old}..HEAD" > "$cache_dir/$arm.$new"
+      cat "$cache_dir/$arm.$new"
+    else
+      judge "${new:0:9}" "$old" "${new}^:$reg" "$new" "${old}..HEAD"
+    fi
   done
+  if [[ $cache_mode == use ]]; then
+    # A linear extension appends trailers to old..HEAD. Every cached row already
+    # had a first valid candidate. No later trailer can win ahead of it.
+    hits=$((${#prior[@]} - 1))
+    checked=$((checked + hits))
+    cat "$cache_dir/$arm.out"
+    echo "ratchet-cache $arm reused=$hits judged=$count" >&2
+  fi
   if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -e "$GITHUB_EVENT_PATH" ]; then
     forced=$(jq -r '(.forced // false) | if type == "boolean" then tostring else error("not a boolean") end' \
       "$GITHUB_EVENT_PATH") || control "cannot read .forced from $GITHUB_EVENT_PATH"
@@ -299,3 +363,11 @@ for spec in "${registers[@]}"; do
 done
 echo "modules-sh-ratchet: ${summary}$checked changes read, $refused refused"
 [ "$refused" -eq 0 ] || exit 1
+
+if [[ $cache_mode != off ]]; then
+  [[ $(git rev-parse HEAD) == "$cache_head" ]] || control "HEAD moved during traversal"
+  if [[ $cache_mode == seed ]]; then
+    echo "$checked" > "$cache_dir/checked"
+    python3 "$here/ratchet-cache.py" publish "${cache_args[@]}" || control "incomplete checkpoint"
+  fi
+fi
