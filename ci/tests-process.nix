@@ -1250,7 +1250,7 @@
           echo "door-cost gen: second differences calls $rCalls (bound 2304), thunks $rThunks (bound 768), bytes $rBytes; calls per declaration $(((c64 - c32) / 32))"
           endblk; fi
 
-          if sel role-fold; then blk role-fold 17
+          if sel role-fold; then blk role-fold 19
           # den-hoag-kfqv8. Subtract setup on both intervals. A list at the last role
           # catches a second scan of a non-list prefix even when composite calls fall.
           cells_native=$cells cells=$roleCells
@@ -1278,6 +1278,12 @@
           roleSlope composite 122 160 122 7576 5128
           roleSlope roles-mixed 4 8 5 352 240
           chainK=""
+          evalArm roles-first
+          [ "$rc" -eq 1 ] && grep -Eq 'error: roles-first-A$' "$TMPDIR/err" ||
+            die roles-first "expected the first nested role to throw A, got exit $rc"
+          evalArm roles-gen-edit
+          [ "$rc" -eq 0 ] && [ "$val" = false ] ||
+            die roles-gen-edit "expected carries to shield nestedTypes, got exit $rc and '$val'"
           evalArm roles-carries
           [ "$rc" -eq 0 ] && [ "$val" = true ] || die roles-carries "edited carries did not replace both alternatives"
           evalArm roles-edited
@@ -1448,12 +1454,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "267" ] || die runner "expected 267 evaluations, ran $ran"
-            echo "tests-process: 267 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "269" ] || die runner "expected 269 evaluations, ran $ran"
+            echo "tests-process: 269 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 267 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 269 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

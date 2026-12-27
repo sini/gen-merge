@@ -1442,6 +1442,7 @@ let
         else
           t.nestedTypes or { };
     in
+    # A change to this flatten changes declaredWrapped with it.
     if isAttrs roles then
       prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues roles)
     else
@@ -2130,10 +2131,9 @@ let
   # what it carries.
   declaredWrapped =
     t:
-    # No binding on the common path: its readers ask this of every record their walks visit, so one
-    # there is paid per visit. A record with `carries` or a non-empty `nestedTypes` answers
-    # `importedWrapped` whole. Past that, the one carrying spelling `statedRoles` can still reach is
-    # a top-level `elemType`, so only a record stating one pays for the reading.
+    # Bind roles only after selecting carries or a non-empty nestedTypes this record
+    # does not evaluate itself. A malformed roles value takes importedWrapped's refusal.
+    # Otherwise only a top-level elemType needs statedRoles.
     # forcing inclusion: a record stating no module set (nixpkgs' guard, `getSubModules or null == null`) evaluates no
     # roles of its own, answered without its functor
     if
@@ -2143,6 +2143,7 @@ let
       let
         roles = if t ? carries then t.carries else t.nestedTypes;
       in
+      # A change to this flatten changes importedWrapped with it.
       if isAttrs roles then
         prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues roles)
       else
@@ -3424,7 +3425,7 @@ let
               if t._type or null == "option" then
                 go (fuel - 1) t.type
               else if
-                !(t ? carries || t ? elemType) && (t.getSubModules or null) == null && (t.nestedTypes or { }) == { }
+                !(t ? carries || t ? elemType) && (t.getSubModules or null) == null && { } == (t.nestedTypes or { })
               then
                 false
               else
