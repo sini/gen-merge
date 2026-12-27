@@ -64,6 +64,19 @@ let
     _type = "merge";
     inherit contents;
   };
+  liftedMerge = authored: base: extra: {
+    _type = "merge";
+    contents = [
+      base
+      extra
+    ];
+    __lift = true;
+    __authored = authored;
+  };
+  # the lift role is read off the record discharge itself consumes (a `_type = "merge"` record that
+  # `liftedMerge` built), never off a user value's keys
+  isLifted = v: (v._type or null) == "merge" && v ? __lift && v ? __authored;
+  liftPad = mkMerge [ ];
 
   mkIf = condition: content: {
     _type = "if";
@@ -114,7 +127,37 @@ let
         }
       ]
     else if v._type == "merge" then
-      concatMap (dischargeIn file) v.contents
+      # `isLifted`, read inline: a call here would cost every merge record a call
+      if v ? __lift && v ? __authored then
+        let
+          b = prelude.head v.contents;
+          e = builtins.elemAt v.contents 1;
+          pl = builtins.isList b;
+        in
+        (
+          if !v.__authored then
+            [ ]
+          else if pl then
+            [
+              {
+                inherit file;
+                priority = defaultPriority;
+                value = b;
+              }
+            ]
+          else
+            dischargeIn file b
+        )
+        ++ [
+          {
+            inherit file;
+            priority = null;
+            __lift = true;
+            value = (if pl then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
+          }
+        ]
+      else
+        concatMap (dischargeIn file) v.contents
     else if v._type == "if" then
       (
         if v.condition == true then
@@ -193,6 +236,48 @@ let
         path: v:
         if !(isProperty v) then
           bare path v
+        else if v._type == "merge" && v ? __lift && v ? __authored then
+          let
+            b = prelude.head v.contents;
+            e = builtins.elemAt v.contents 1;
+            pl = builtins.isList b;
+          in
+          (
+            if !v.__authored then
+              [ ]
+            else if pl then
+              [
+                {
+                  priority = defaultPriority;
+                  value = b;
+                  inherit path;
+                }
+              ]
+            else
+              go (
+                path
+                ++ [
+                  "contents"
+                  0
+                ]
+              ) b
+          )
+          ++ [
+            {
+              priority = null;
+              __lift = true;
+              value = (if pl then builtins.genList (_: liftPad) (builtins.length b) else [ ]) ++ e;
+              path =
+                if pl then
+                  path
+                else
+                  path
+                  ++ [
+                    "contents"
+                    1
+                  ];
+            }
+          ]
         else if v._type == "merge" then
           prelude.concatLists (
             prelude.imap0 (
@@ -250,11 +335,15 @@ let
   # `definition` record's, else the enclosing one's) and its address from the group's list.
   dischargeDefAt =
     d:
-    map (x: {
-      file = x.file or d.file;
-      inherit (x) value priority;
-      at = d.at ++ x.path;
-    }) (dischargePropertiesAt d.value);
+    map (
+      x:
+      {
+        file = x.file or d.file;
+        inherit (x) value priority;
+        at = d.at ++ x.path;
+      }
+      // (if x ? __lift then { __lift = true; } else { })
+    ) (dischargePropertiesAt d.value);
 
   # ── filterOverrides : keep only the defs of minimum priority-number (highest precedence) ──
   # nixpkgs' override pass. Ties (equal min priority) are all kept and merged downstream, in
@@ -266,7 +355,9 @@ let
     # One definition: the min pass's one comparison is of its priority with itself, and the filter
     # keeps it exactly when that priority equals itself. Both are made here, in the same order, read in place.
     else if prelude.length defs == 1 then
-      if (prelude.head defs).priority < (prelude.head defs).priority then
+      if (prelude.head defs).priority == null then
+        defs
+      else if (prelude.head defs).priority < (prelude.head defs).priority then
         (if (prelude.head defs).priority == (prelude.head defs).priority then defs else [ ])
       else if (prelude.head defs).priority == (prelude.head defs).priority then
         defs
@@ -275,11 +366,20 @@ let
     else
       let
         # `priority` bound by the pattern: `d.priority` as `<`'s operand would be a thunk per definition
-        minPrio =
-          foldl' (m: { priority, ... }: if priority < m then priority else m) (prelude.head defs).priority
-            defs;
+        # a lift role record is no candidate: the minimum ranges the authored definitions alone, and
+        # with none it is the no-definition answer (`null`), never the role record's tier
+        minPrio = foldl' (
+          m:
+          { priority, ... }:
+          if priority == null then
+            m
+          else if m == null || priority < m then
+            priority
+          else
+            m
+        ) null defs;
       in
-      filter (d: d.priority == minPrio) defs;
+      filter (d: d.priority == minPrio || d ? __lift) defs;
 
   # ── filterOverridesRich : the override pass exposing the selected priority alongside the winners ──
   # The nixpkgs `filterOverrides'` analogue (winners PLUS the `highestPrio` it resolved). The
@@ -299,12 +399,21 @@ let
     else
       let
         # `priority` bound by the pattern: `d.priority` as `<`'s operand would be a thunk per definition
-        minPrio =
-          foldl' (m: { priority, ... }: if priority < m then priority else m) (prelude.head defs).priority
-            defs;
+        # a lift role record is no candidate: the minimum ranges the authored definitions alone, and
+        # with none it is the no-definition answer (`null`), never the role record's tier
+        minPrio = foldl' (
+          m:
+          { priority, ... }:
+          if priority == null then
+            m
+          else if m == null || priority < m then
+            priority
+          else
+            m
+        ) null defs;
       in
       {
-        winners = filter (d: d.priority == minPrio) defs;
+        winners = filter (d: d.priority == minPrio || d ? __lift) defs;
         highestPrio = minPrio;
       };
 
@@ -575,6 +684,7 @@ in
     mkDefault
     mkForce
     mkMerge
+    liftedMerge
     mkIf
     mkOrder
     mkBefore
@@ -586,6 +696,8 @@ in
     dischargePropertiesAt
     dischargeIn
     dischargeDefAt
+    isLifted
+    liftPad
     filterOverrides
     filterOverridesRich
     sortProperties

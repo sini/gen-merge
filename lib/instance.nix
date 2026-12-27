@@ -879,6 +879,7 @@ in
     mkDefault
     mkForce
     mkMerge
+    liftedMerge
     mkIf
     ;
 

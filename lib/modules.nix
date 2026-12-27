@@ -2810,11 +2810,13 @@ let
       winners =
         defs:
         let
-          w = filterOverrides (concatMap (d: dischargeIn d.file d.value) defs);
+          # the rich pass's minimum ranges authored definitions alone (a lift role record carries no
+          # rank), so a role record kept beside the winners never stands for their priority
+          r = filterOverridesRich (concatMap (d: dischargeIn d.file d.value) defs);
         in
         {
-          defs = map (x: { inherit (x) file value; }) w;
-          prio = if w == [ ] then 9999 else (head w).priority;
+          defs = map (x: { inherit (x) file value; }) r.winners;
+          prio = if r.highestPrio == null then 9999 else r.highestPrio;
         };
     };
   # The option names this engine serves in an evaluation's option tree beside the declared ones,
@@ -10237,11 +10239,11 @@ let
                 mode: parent: key: optDecl: rawDefs:
                 let
                   r = mergeOptionWith mode parent key optDecl rawDefs;
-                in
-                r
-                // {
-                  value =
-                    if r.prov.winners == [ ] then
+                  asDef =
+                    r:
+                    # no authored winner (every winner a lift role record: the authored minimum is the
+                    # no-definition answer) is no winner: the monoid identity, beside which the lifts ride
+                    if r.prov.winners == [ ] || r.prov.priority == null then
                       {
                         _type = "if";
                         condition = false;
@@ -10255,6 +10257,41 @@ let
                         priority = r.prov.priority;
                         content = r.value;
                       };
+                  hasLift = builtins.any (d: priority.isLifted d.value) rawDefs;
+                in
+                r
+                // {
+                  value =
+                    if r.prov.priority != defaultPriority && hasLift then
+                      {
+                        _type = "merge";
+                        contents = [
+                          (asDef (
+                            mergeOptionWith mode parent key optDecl (
+                              map (
+                                d:
+                                if priority.isLifted d.value then
+                                  d
+                                  // {
+                                    value = d.value // {
+                                      contents = [
+                                        (builtins.head d.value.contents)
+                                        (map (_: priority.liftPad) (builtins.elemAt d.value.contents 1))
+                                      ];
+                                    };
+                                  }
+                                else
+                                  d
+                              ) rawDefs
+                            )
+                          ))
+                          (priority.liftedMerge false [ ] (
+                            concatMap (d: if priority.isLifted d.value then builtins.elemAt d.value.contents 1 else [ ]) rawDefs
+                          ))
+                        ];
+                      }
+                    else
+                      asDef r;
                 }
               else
                 mergeOptionWith
