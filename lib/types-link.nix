@@ -8,7 +8,7 @@
     "mkSubmodule"
     "completeType"
     "verifyValue"
-    "checkedMembership"
+    "union"
     "mkTypeIn"
     "subFormals"
   ];
