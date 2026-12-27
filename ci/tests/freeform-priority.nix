@@ -1,7 +1,7 @@
 # Per-key priority on the freeform plane: a freeform key's provenance record carries the
 # override priority its own value fold selected, and `priorityState` says which of three things the record
-# knows. `observed`: the fold is gen's own key-local selection (`attrsOf` / `lazyAttrsOf` as their constructor
-# completed them, and `anything` below a declared group), and `priority` is the number it selected.
+# knows. `observed`: the fold is gen's own key-local selection (`attrsOf` / `lazyAttrsOf` / `partialAttrsOf` as their
+# constructor completed them, and `anything` below a declared group), and `priority` is the number it selected.
 # `noDefinition`: that fold selected nothing (every definition discharged). `unobservable`: the fold is any
 # other (opaque, foreign, custom, a door copy), so gen cannot say, and `priority` is null; it is never read
 # as empty. `bandedLeaves` classifies by the state. The refusals (a priority read meeting its own key's
@@ -421,6 +421,54 @@ in
           priority = 100;
           value = null;
         };
+      };
+    };
+    # A partial container selects per key as `lazyAttrsOf` does and keeps the priority in the value it serves, so the
+    # record and the value agree
+    test-partial-attrs-of-is-observed = {
+      expr =
+        let
+          r = ff (gm.partialAttrsOf t.int) [
+            { forced = gm.mkForce 1; }
+            {
+              forced = 2;
+              plain = 3;
+              gone = gm.mkIf false 4;
+            }
+          ];
+        in
+        {
+          states = builtins.mapAttrs (_: st) (removeAttrs r.provenance [ "_module" ]);
+          band = band "r" r [ "forced" ];
+          value = r.config.forced.priority;
+        };
+      expected = {
+        states = {
+          forced = {
+            priority = 50;
+            priorityState = "observed";
+          };
+          plain = {
+            priority = 100;
+            priorityState = "observed";
+          };
+          gone = {
+            priority = null;
+            priorityState = "noDefinition";
+          };
+        };
+        band = {
+          scope = "r";
+          loc = [ "forced" ];
+          band = "force";
+          priority = 50;
+          value = {
+            _type = "override";
+            priority = 50;
+            content = 1;
+          };
+        };
+        value = 50;
       };
     };
     # `mkIf false` discharges before any override is read: under `attrsOf` the key leaves config, and under

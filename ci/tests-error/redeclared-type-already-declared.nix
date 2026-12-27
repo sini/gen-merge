@@ -64,6 +64,29 @@ in
       ];
       expectedError = already "sub.a" "f1" "`f2'";
     };
+    # a partial container is not the lazy one it folds keys as: mixing them is refused, whichever comes first
+    test-partial-attrs-of-then-lazy-attrs-of-names-both = {
+      expr =
+        (gm.evalModuleTree { } [
+          (decl gm "f1" { type = gm.partialAttrsOf gm.types.int; })
+          (decl gm "f2" { type = gm.lazyAttrsOf gm.types.int; })
+        ]).config.a;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: option `a' is declared with types that do not merge \\(`partialAttrsOf' and `lazyAttrsOf'\\); declared in f1, f2$";
+      };
+    };
+    test-lazy-attrs-of-then-partial-attrs-of-names-both = {
+      expr =
+        (gm.evalModuleTree { } [
+          (decl gm "f1" { type = gm.lazyAttrsOf gm.types.int; })
+          (decl gm "f2" { type = gm.partialAttrsOf gm.types.int; })
+        ]).config.a;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: option `a' is declared with types that do not merge \\(`lazyAttrsOf' and `partialAttrsOf'\\); declared in f1, f2$";
+      };
+    };
     test-the-native-door-keeps-the-type-merge-refusal = {
       expr =
         (gm.evalModuleTree { } [
