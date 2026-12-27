@@ -24,17 +24,20 @@ def main():
         for f in ("modules-sh-ratchet.sh", "modules-sh-ratchet.jq", "ratchet-index.py"):
             shutil.copyfile(src / f, ci / f)
 
-        def git(*args):
-            return subprocess.check_output(["git", *args], cwd=d, text=True).strip()
+        def git(*args, env=None):
+            return subprocess.check_output(["git", *args], cwd=d, text=True, env=env).strip()
 
-        def commit(msg):
+        def commit(msg, when=None):
             git("add", "--", "ci", "lib")
-            git("commit", "--allow-empty", "-qm", msg)
+            env = dict(os.environ, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when) if when else None
+            git("commit", "--allow-empty", "-qm", msg, env=env)
             return git("rev-parse", "HEAD")
 
-        def run(script, before=None):
+        def run(script, before=None, tools=None):
             env = dict(os.environ)
             env.pop("GITHUB_EVENT_PATH", None)
+            if tools:
+                env["PATH"] = str(tools) + os.pathsep + env["PATH"]
             if before:
                 event = d / "event"
                 event.write_text(json.dumps({"forced": True, "before": before}))
@@ -115,12 +118,90 @@ def main():
         compare("later fall trailer and valid stamp", 0, ("admitted ", fh + " correction fixture"), ("stamp ", "run 123"))
         commit("bad stamp\n\nBar-Registers-Unmoved: broken")
         compare("stamp refused", 1, ("REFUSED stamp ", "broken"))
-        # A missing register must never look like an empty successful comparison.
+        def branch(name):
+            git("checkout", "-qb", name, base)
+
+        def add_second():
+            with reg.open("a") as rows:
+                rows.write(json.dumps({"key": {"kind": "unit2"}, "verdict": "PASS"})+"\n")
+
+        decrease = "Nixos-Bar-Decrease: " + fh + " correction "
+        branch("old-boundary")
+        add_second()
+        commit("old\n\n" + decrease + "on old")
+        change(1, "FAIL")
+        add_second()
+        commit("fall")
+        compare("c1 exclude old endpoint", 1, ("REFUSED ", "PASS -> FAIL"))
+
+        branch("skew")
+        add_second()
+        commit("before", "@1700000200 +0000")
+        change(1, "FAIL")
+        add_second()
+        commit("fall", "@1700000300 +0000")
+        branch("early-side")
+        commit("early\n\n" + decrease + "skewed side", "@1700000150 +0000")
+        git("checkout", "-q", "skew")
+        git("merge", "-q", "--no-ff", "-m", "merge earlier side", "early-side")
+        commit("linear tail")
+        compare("c2 skewed merged side", 0, ("admitted ", "correction skewed side"))
+
+        branch("junk")
+        change(2)
+        commit("rise\n\n" + tag + exact + " junk")
+        compare("c3 reject trailing junk", 1, ("REFUSED ", "no Bar-Perf-Rise"))
+        branch("wild-set")
+        change(2)
+        commit("rise\n\n" + tag + arm + ":* set")
+        compare("c4 set requires exact hash", 1, ("REFUSED ", "no Bar-Perf-Rise"))
+
+        branch("gone")
+        change(2)
+        only = commit("rise")
+        branch("since")
+        add_second()
+        commit("new row")
+        commit("late\n\n" + tag + exact)
+        compare("c5 receipt only in replacement suffix", 0,
+                ("admitted replaced:" + only[:9], exact), before=only)
+
+        branch("duplicates")
+        change(2)
+        commit("rise\n\n" + "\n".join(tag + h + " " + c for c in ("set", "reanchor", "set")))
+        compare("c6 last refusal reason", 1, ("REFUSED ", "summed set did not move"))
+        branch("newest")
+        change(2)
+        commit("rise")
+        commit("first\n\n" + tag + exact)
+        commit("second\n\n" + tag + h + " floor den-hoag-newer")
+        compare("c7 first of two valid receipts", 0, ("admitted ", exact))
+
+        branch("deleted")
         reg.unlink()
-        commit("missing input")
-        bad = run(ci)
-        assert bad.returncode == 2 and b"CONTROL FAILED" in bad.stderr, bad
-        print("missing register refused", bad.returncode)
+        deleted = commit("delete\n\n" + decrease + "register retired")
+        compare("c8 admitted deletion", 0, ("admitted "+deleted[:9], "PASS -> ABSENT"))
+        change(1)
+        commit("re-add")
+        compare("c9 re-add", 0, ("admitted "+deleted[:9], "PASS -> ABSENT"))
+        branch("renamed")
+        parked = ci / "parked.jsonl"
+        reg.rename(parked)
+        away = commit("park\n\n" + decrease + "parked")
+        parked.rename(reg)
+        commit("restore")
+        compare("c12 rename away and back", 0, ("admitted "+away[:9], "correction parked"))
+
+        # A failed blob read for a present path must never masquerade as a deletion.
+        tools = d / "tools"
+        tools.mkdir()
+        shim = tools / "git"
+        shim.write_text('#!/bin/sh\ncase "$1 $2" in "show "*:ci/nixos-bar-baseline.jsonl) exit 1;; esac\n'
+                        'exec "' + shutil.which("git") + '" "$@"\n')
+        shim.chmod(0o700)
+        bad = run(ci, tools=tools)
+        assert bad.returncode == 2 and b"CONTROL FAILED: cannot read" in bad.stderr, bad
+        print("present register read failure", bad.returncode)
 
 
 if __name__ == "__main__":
