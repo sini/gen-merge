@@ -11186,9 +11186,9 @@ let
             else
               let
                 # Does `f`, folding the definitions whose keys are one level's names, select each key's definitions by
-                # override priority, key-locally? Only gen's own attribute container (`attrsOf`, `lazyAttrsOf`) as its
+                # override priority, key-locally? Only gen's own attribute container (`attrsOf`, `lazyAttrsOf`, `partialAttrsOf`) as its
                 # constructor completed it (`mergeDefs.completed`, the witness `threaded` reads), whose every key folds by
-                # `mergeDefs` (discharge, then `filterOverrides`), and, below a declared group, `anything`, whose key arm is
+                # `mergeDefs` or `mergeDefsPartial` (discharge, then `filterOverrides`), and, below a declared group, `anything`, whose key arm is
                 # the same passes over the subtrees the engine built (`buildModuleUnmatched`). Any other fold is
                 # unobservable: its override selection, if it has one, is its own. Types are read, never a definition.
                 keyed =

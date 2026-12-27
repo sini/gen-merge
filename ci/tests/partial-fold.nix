@@ -173,8 +173,8 @@ in
           j.z = "Z";
         };
       };
-      # A partial container is one however it is reached: declared again, joined, re-carried, or rebuilt by a
-      # foreign reader of its functor
+      # A partial container is one however it is reached: declared again, joined, re-carried, or rebuilt from
+      # its own functor
       test-partial-attrs-of-every-rebuild-is-partial = {
         expr =
           let
@@ -236,7 +236,58 @@ in
           content.a = 5;
         };
       };
-      # Beside the container it is not, it refuses in both orders, as `partialSubmodule` does beside `submodule`
+      # A single declaration read through the foreign protocol stays partial: inside a nixpkgs container, through the
+      # `mkOptionType` door, and mounted in nixpkgs' `evalModules`, once and twice
+      test-partial-attrs-of-through-the-foreign-protocol-is-partial = {
+        expr =
+          let
+            t = genMerge.partialAttrsOf genMerge.types.int;
+            d.k = genMerge.mkForce 5;
+            gen =
+              type: v:
+              (genMerge.evalModuleTree { } [
+                { options.o = genMerge.mkOption { inherit type; }; }
+                { o = v; }
+              ]).config.o;
+            nixpkgs =
+              types:
+              (np.evalModules {
+                modules = map (type: { options.o = np.mkOption { inherit type; }; }) types ++ [ { o = d; } ];
+              }).config.o.k;
+          in
+          {
+            attrsOf = (gen (np.types.attrsOf t) { x = d; }).x.k;
+            nullOr = (gen (np.types.nullOr t) d).k;
+            door = (gen (genMerge.mkOptionType t) d).k;
+            mounted = nixpkgs [ t ];
+            mountedTwice = nixpkgs [
+              t
+              t
+            ];
+          };
+        expected =
+          let
+            partial = {
+              _type = "override";
+              priority = 50;
+              content = 5;
+            };
+          in
+          {
+            attrsOf = partial;
+            nullOr = partial;
+            door = partial;
+            mounted = partial;
+            mountedTwice = partial;
+          };
+      };
+      # It is described as the lazy container it is, not by its own name
+      test-partial-attrs-of-is-described-as-lazy = {
+        expr = (genMerge.partialAttrsOf genMerge.types.int).description;
+        expected = (genMerge.lazyAttrsOf genMerge.types.int).description;
+      };
+      # Beside gen's own `lazyAttrsOf` it refuses in both orders, as `partialSubmodule` does beside `submodule`; the
+      # refusal's text is in ../tests-error
       test-partial-attrs-of-refuses-lazy-attrs-of = {
         expr =
           let
