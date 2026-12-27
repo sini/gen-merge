@@ -166,9 +166,10 @@ its threaded twin on the evaluation's path), so a nested priority survives at ev
 top level beside `mergeDefs`, not in `types`, whose members the vocabulary censuses enumerate. Its consumer
 is gen-aspects' guard carrier, whose typed half folds at load and meets its fired content later. It is its
 own type: declared twice, re-carried or rebuilt it stays partial, in gen's engine and under nixpkgs'
-`evalModules`. In gen's engine a redeclaration mixing it with `lazyAttrsOf` refuses by name. Where nixpkgs'
-`lazyAttrsOf` decides the pair (nixpkgs' `evalModules`, or `mergeTypes` with it as the first operand), the join is
-that plain `lazyAttrsOf` and the priorities are lost. Tests: `ci/tests/partial-fold.nix`.
+`evalModules`. In gen's engine a redeclaration mixing it with `lazyAttrsOf` refuses by name. Two orders beside
+nixpkgs' own `lazyAttrsOf` are not refused, and the join is that plain `lazyAttrsOf`, its priorities lost: nixpkgs'
+`evalModules` with the partial container declared first, and `mergeTypes` with nixpkgs' type as the first operand. The
+reverse of each refuses. Tests: `ci/tests/partial-fold.nix`.
 
 `partialSubmodule mods` is `submodule mods` whose every DECLARED option folds partially: in gen's own
 evaluation an option's value is its winners as the table above gives them, and a default-only option is its
