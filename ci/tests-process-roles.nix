@@ -68,6 +68,15 @@ let
       graph
       ;
   };
+  gt =
+    (import libSrc {
+      inherit
+        prelude
+        types
+        scope
+        memo
+        ;
+    }).types;
   core = import "${libSrc}/modules.nix" {
     inherit
       prelude
@@ -77,15 +86,7 @@ let
       ;
     priority = import "${libSrc}/priority.nix" { inherit prelude; };
     strategies = import "${libSrc}/types.nix" { inherit prelude types core; };
-    leaves =
-      (import libSrc {
-        inherit
-          prelude
-          types
-          scope
-          memo
-          ;
-      }).types;
+    leaves = gt;
   };
   sees = pred: core.interface.rebuildClosed.walk "at" pred;
   original = ty.either;
@@ -104,7 +105,22 @@ let
     };
   };
 in
-if arm == "roles-carries" then
+if arm == "roles-first" then
+  # Bypass the earlier canNest walk so copyAt chooses the first error.
+  core.interface.owesThroughForeign {
+    canNest = false;
+    nestedTypes.x.nestedTypes = {
+      a = throw "roles-first-A";
+      type = throw "roles-first-T";
+    };
+  }
+else if arm == "roles-gen-edit" then
+  core.interface.owesThroughForeign {
+    nestedTypes.x = (gt.either gt.int gt.str) // {
+      nestedTypes = throw "edited-nested";
+    };
+  }
+else if arm == "roles-carries" then
   sees (t: t.name or null == "str") original
   && !(sees (t: t.name or null == "str") edited)
   && sees (t: t.name or null == "bool") edited
