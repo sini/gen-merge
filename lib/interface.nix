@@ -2140,7 +2140,13 @@ let
       t ? carries
       || (((t.getSubModules or null) == null || !(evaluatesOwnRoles t)) && { } != (t.nestedTypes or { }))
     then
-      importedWrapped t
+      let
+        roles = if t ? carries then t.carries else t.nestedTypes;
+      in
+      if isAttrs roles then
+        prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues roles)
+      else
+        importedWrapped t
     else if t ? elemType then
       [ (statedRoles t).element ]
     else
@@ -3414,8 +3420,15 @@ let
           owed t
           ||
             fuel > 0
-            && prelude.any (go (fuel - 1)) (
-              if t._type or null == "option" then [ t.type ] else declaredWrapped t
+            && (
+              if t._type or null == "option" then
+                go (fuel - 1) t.type
+              else if
+                !(t ? carries || t ? elemType) && (t.getSubModules or null) == null && (t.nestedTypes or { }) == { }
+              then
+                false
+              else
+                prelude.any (go (fuel - 1)) (declaredWrapped t)
             )
         );
     in
