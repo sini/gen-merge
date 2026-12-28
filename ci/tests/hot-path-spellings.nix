@@ -23,8 +23,8 @@
 #   keyed-imports       the keyed level's walk: a keyed module stating `imports`, one stating `require`, one neither
 #   path-keys           `nodeKeyOf` / `meetKeyOf`: keyless path modules keyed by their path, a keyed one by its `key`
 #   read-only-in-place  `mergeOptionWith`: `readOnly` read in place on the path with no `apply`
-#   core-unwrap         `mergeDefsRichWith`: the coreShortCircuit discharge unwraps a core value beside another def
-#   verify-in-place     `mergeDefsRichWith`: the checked value, spelled in `value`'s last arm, refuses by `verify`
+#   core-unwrap         `mergeOptionWith`: the coreShortCircuit discharge unwraps a core value beside another def
+#   verify-in-place     `mergeOptionWith`: the checked value, spelled in `value`'s last arm, refuses by `verify`
 #   declared-by-key     `mergeTree`'s `declaredPairs`: each key's merge reads that key's own declaration
 #   threaded-group-key  `threadedIn`: the group key, spelled in the threaded arm, read by a nested tree at the root
 #                       and under a prefix (a key without the prefix dropped, or any other key, names no group)

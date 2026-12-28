@@ -922,7 +922,7 @@ let
       t = m.types;
       id = v: v;
       shapes = {
-        # the declared option's fold (`mergeDefsRichWith`)
+        # the declared option's fold (`mergeOptionWith`)
         decl-attrs = {
           ty = t.attrs;
           v.a = 1;
