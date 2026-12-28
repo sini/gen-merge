@@ -3204,7 +3204,14 @@ let
     { _file, ... }@e:
     {
       inherit _file;
-      attrs = pushDownProperties (configOf e);
+      # A plain structured config is already the result of both projections.
+      attrs =
+        if
+          (e.content ? config || e.content ? options) && !(e.content ? meta || e.content ? config._type)
+        then
+          e.content.config or { }
+        else
+          pushDownProperties (configOf e);
     };
   # Each module's options root, beside the file that declared it and its position in the fold.
   declEntry =
