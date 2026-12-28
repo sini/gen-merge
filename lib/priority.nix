@@ -106,7 +106,7 @@ let
     file: v:
     # A property-free value, or a property this algebra does not interpret, is one bare def.
     if
-      !(isProperty v)
+      !(v ? _type)
       || v._type != "merge" && v._type != "if" && v._type != "override" && v._type != "definition"
     then
       [
@@ -224,7 +224,7 @@ let
       ];
       go =
         path: v:
-        if !(isProperty v) then
+        if !(v ? _type) then
           bare path v
         else if v._type == "merge" && v ? __lift && v ? __authored then
           let
