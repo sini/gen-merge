@@ -233,6 +233,12 @@ def main(d):
         r, _ = run(new, fault)
         p, _ = run(old, "missing")
         assert p.stdout == r.stdout and r.stdout.startswith(b"stamp ") and r.returncode == p.returncode == 2
+    # The legacy key form reaches the driver only through the modules-sh register.
+    branch("legacy")
+    (ci / "modules-sh-baseline.jsonl").write_text(change(41, "FAIL"))
+    commit("legacy fall and rise")
+    red = pair("legacy form", [[1, 2]], 1)
+    assert b"PASS -> FAIL" in red.stdout and b"perf rise" in red.stdout
     # A failed present read follows a printing pair, never a silent deletion.
     branch("unreadable")
     reg.write_text(change(41))

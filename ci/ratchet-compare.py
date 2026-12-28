@@ -119,8 +119,7 @@ def run(tmp, reg, form, rise):
             spec, diagnostic = error.args
             sys.stderr.buffer.write(diagnostic)
             sys.stderr.buffer.flush()
-            print("failed", spec, flush=True)
-            return
+            publish("failed", spec)
         ok = compare(directory, wrapper, form, rise != "-", [[i, "s0", "s1"]], {"s0": old, "s1": current})
         publish("frames" if ok else "direct", 1)
         for file in directory.iterdir():
