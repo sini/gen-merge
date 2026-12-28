@@ -5415,7 +5415,20 @@ let
             map (d: if isCoreValue d.value then d // { value = d.value.values; } else d) rawDefs
           )
         else
-          concatMap (d: dischargeIn d.file d.value) rawDefs;
+          # A bare definition already has its file and value. Keep all tags on the priority path.
+          concatMap (
+            d:
+            if d.value ? _type then
+              dischargeIn d.file d.value
+            else
+              [
+                {
+                  file = d.file;
+                  value = d.value;
+                  priority = defaultPriority;
+                }
+              ]
+          ) rawDefs;
       # Value path uses the plain (allocation-free) filterOverrides — SHARED by the prov record's
       # `winners`. The prov record's `priority` reads `filterOverridesRich`'s `highestPrio` LAZILY (only
       # when `.priority` is forced), so an unforced provenance channel never pays for the rich wrapper.
