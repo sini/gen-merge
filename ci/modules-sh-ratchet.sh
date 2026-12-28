@@ -98,7 +98,8 @@
 #
 # Cost: one trailer index per invocation for the linear tail. Ranges crossing a merge
 # and replaced/forced ranges use native Git order. No per-row grep or hash process.
-# The two jq comparisons still parse the register pair separately.
+# Ordinary pairs share one jq parse across falls and rises. Forced and displaced pairs stay direct.
+# Review ci/ratchet-compare.py alongside the shell and predicate.
 # Needs git, jq and Python 3, never an evaluator. Run from the repository root:  bash ci/modules-sh-ratchet.sh
 # EXIT: 0 every fall admitted · 1 REFUSED, naming each key · 2 CONTROL FAILED, history not read.
 set -euo pipefail
@@ -218,14 +219,19 @@ judge() {
   local label=$1 old=$2 oldSpec=$3 new=$4 fallen rises matches pos=0 a b ua ub moved same env key was now h adm why c e par above cands
   shift 4
   checked=$((checked + 1))
-  readRegister "$oldSpec" "$tmp/old"
-  readRegister "${new}:$reg" "$tmp/new"
-  fallen=$(jq -rn --arg keyform "$form" --slurpfile old "$tmp/old" --slurpfile new "$tmp/new" \
-    -f "$here/modules-sh-ratchet.jq") || control "cannot read falls for $label"
-  rises=""
-  if [ "$rise" != - ]; then
-    rises=$(jq -rn --arg keyform "$form" --arg part rise --slurpfile old "$tmp/old" \
-      --slurpfile new "$tmp/new" -f "$here/modules-sh-ratchet.jq") || control "cannot read rises for $label"
+  if [[ $label != *:* && -n ${frame:-} ]]; then
+    fallen=$(<"$frame.fall") || control "cannot read falls for $label"
+    rises=$(<"$frame.rise") || control "cannot read rises for $label"
+  else
+    readRegister "$oldSpec" "$tmp/old"
+    readRegister "${new}:$reg" "$tmp/new"
+    fallen=$(jq -rn --arg keyform "$form" --slurpfile old "$tmp/old" --slurpfile new "$tmp/new" \
+      -f "$here/modules-sh-ratchet.jq") || control "cannot read falls for $label"
+    rises=""
+    if [ "$rise" != - ]; then
+      rises=$(jq -rn --arg keyform "$form" --arg part rise --slurpfile old "$tmp/old" \
+        --slurpfile new "$tmp/new" -f "$here/modules-sh-ratchet.jq") || control "cannot read rises for $label"
+    fi
   fi
   [ -n "$fallen$rises" ] || return 0
   printf '%s\0%s' "$fallen" "$rises" |
@@ -293,6 +299,34 @@ judge() {
   done <<<"$rises"
   (( pos == ${#matches[@]} )) || control "extra admission group"
 }
+ordinary() {
+  local i=0 end kind count pid input output frame new old
+  (( ${#revs[@]} > 1 )) || return 0
+  coproc COMPARE { python3 "$here/ratchet-compare.py" "$tmp" "$reg" "$form" "$rise"; }
+  pid=$COMPARE_PID input=${COMPARE[1]} output=${COMPARE[0]}
+  while read -r kind count <&"$output"; do
+    case $kind in
+      done)
+        printf 'next\n' >&"$input" || control "cannot finish comparison"
+        wait "$pid" || control "comparison failed for $reg"
+        (( i + 1 == ${#revs[@]} )) || control "missing comparisons for $reg"
+        return 0 ;;
+      failed) control "cannot read $count" ;;
+      frames|direct) ;;
+      *) control "invalid comparison mode" ;;
+    esac
+    end=$((i + count))
+    (( i < end && end < ${#revs[@]} )) || control "invalid comparison count"
+    for ((; i < end; i++)); do
+      new=${revs[i]} old=${revs[i + 1]}
+      frame=""
+      if [[ $kind == frames ]]; then frame="$tmp/chunk/$i"; fi
+      judge "${new:0:9}" "$old" "${new}^:$reg" "$new" "${old}..HEAD"
+    done
+    printf 'next\n' >&"$input" || control "cannot advance comparison"
+  done
+  control "comparison failed for $reg"
+}
 for spec in "${registers[@]}"; do
   read -r reg form decrease rise refs inputs <<<"$spec"
   arm=${reg#ci/}
@@ -312,10 +346,7 @@ for spec in "${registers[@]}"; do
   fi
   [ "${#revs[@]}" -gt 0 ] || control "no revision of $reg on HEAD's history"
   # revs is newest first; revs[i+1] is the revision revs[i] replaced.
-  for ((i = 0; i + 1 < ${#revs[@]}; i++)); do
-    new=${revs[i]} old=${revs[i + 1]}
-    judge "${new:0:9}" "$old" "${new}^:$reg" "$new" "${old}..HEAD"
-  done
+  ordinary
   if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -e "$GITHUB_EVENT_PATH" ]; then
     forced=$(jq -r '(.forced // false) | if type == "boolean" then tostring else error("not a boolean") end' \
       "$GITHUB_EVENT_PATH") || control "cannot read .forced from $GITHUB_EVENT_PATH"
