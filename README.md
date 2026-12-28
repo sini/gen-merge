@@ -1881,6 +1881,17 @@ member where gen's own fold would refuse the definitions whole: `lib.types.eithe
 over `1` and `"s"` gives `x`'s value under `lib.evalModules`, as the all-nixpkgs composition does
 (`ci/tests/nixpkgs-protocol.nix`). Under v2 nixpkgs applies only the `headError`, so
 its pointwise half is what keeps a gen leaf checked there.
+For the `v2` records produced by `exportTypeWith` and by the foreign type doors (including
+`defineType`), a non-null `headError` makes the record's `value` refuse when read. A caller cannot
+serve that value by erasing the head or copying the value into a fresh record. The guard forces
+the fold to weak head normal form (WHNF) first. A refusal at WHNF retains the fold's own message.
+Otherwise the guard reports the head's rejection without forcing deeper parts of the fold.
+
+A reader can consult the head and select another union member. A caller that catches the value's
+refusal may return a lawful replacement. A lifted record's metadata can be read without demanding
+its value (`ci/tests/v2-value-guard.nix`). The guard covers reads of the rejecting record's value.
+A foreign reader such as nixpkgs' `coercedTo` can decide by `check` and `headError` and serve a
+definition without reading that value. Those cases remain open.
 
 **A foreign type used as the `freeformType` is merged by its raw `merge`**, as nixpkgs' freeform site
 merges it (`freeformType.merge prefix defs`): no `check`, no coherence guard, no `headError` apply
