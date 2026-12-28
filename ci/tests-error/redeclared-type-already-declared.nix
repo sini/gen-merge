@@ -5,6 +5,7 @@
 {
   genMergeWithLib,
   modulesShLib,
+  nixpkgsLib,
   ...
 }:
 let
@@ -85,6 +86,57 @@ in
       expectedError = {
         type = "ThrownError";
         msg = "^gen-merge: option `a' is declared with types that do not merge \\(`lazyAttrsOf' and `partialAttrsOf'\\); declared in f1, f2$";
+      };
+    };
+    test-nixpkgs-nested-partial-and-lazy-name-the-option-and-files = {
+      expr =
+        let
+          inherit (nixpkgsLib.types) attrsOf lazyAttrsOf int;
+        in
+        (nixpkgsLib.evalModules {
+          modules = [
+            (decl nixpkgsLib "f1" { type = attrsOf (gm.partialAttrsOf gm.types.int); })
+            (decl nixpkgsLib "f2" { type = attrsOf (lazyAttrsOf int); })
+            { a.x.k = nixpkgsLib.mkForce 5; }
+          ];
+        }).config.a.x.k;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^The option `a' in `f1' is already declared in `f2'\\.$";
+      };
+    };
+    test-partial-and-lazy-freeform-name-both-types = {
+      expr =
+        (gm.evalModuleTree { } [
+          {
+            _file = "f1";
+            freeformType = gm.partialAttrsOf gm.types.int;
+          }
+          {
+            _file = "f2";
+            freeformType = nixpkgsLib.types.lazyAttrsOf nixpkgsLib.types.int;
+          }
+          { k = gm.mkForce 5; }
+        ]).config.k;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: the freeform type is defined with types that do not merge \\(`partialAttrsOf' and `lazyAttrsOf'\\); defined in f1, f2$";
+      };
+    };
+    test-partial-module-args-names-the-engine-declaration = {
+      expr =
+        (gm.evalModuleTree { } [
+          {
+            _file = "f1";
+            options._module.args = gm.mkOption { type = gm.partialAttrsOf gm.types.raw; };
+            options.x = gm.mkOption { default = 0; };
+            config._module.args.foo = 1;
+          }
+          ({ foo, ... }: { x = foo; })
+        ]).config.x;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: the option `_module\\.args' in `f1' is already declared by the engine's own `_module' options$";
       };
     };
     test-the-native-door-keeps-the-type-merge-refusal = {

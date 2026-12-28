@@ -161,15 +161,15 @@ stays in it only while it keeps its priority.
 | at the default (100)  | the merged value, as `mergeDefs` gives it                           |
 | none (all discharged) | the identity, `{ _type = "if"; condition = false; content = { }; }` |
 
-`partialAttrsOf element` is `lazyAttrsOf element` whose every key folds through `mergeDefsPartial` (and
-its threaded twin on the evaluation's path), so a nested priority survives at every depth. Both sit at the
-top level beside `mergeDefs`, not in `types`, whose members the vocabulary censuses enumerate. Its consumer
-is gen-aspects' guard carrier, whose typed half folds at load and meets its fired content later. It is its
-own type: declared twice, re-carried or rebuilt it stays partial, in gen's engine and under nixpkgs'
-`evalModules`. In gen's engine a redeclaration mixing it with `lazyAttrsOf` refuses by name. Two orders beside
-nixpkgs' own `lazyAttrsOf` are not refused, and the join is that plain `lazyAttrsOf`, its priorities lost: nixpkgs'
-`evalModules` with the partial container declared first, and `mergeTypes` with nixpkgs' type as the first operand. The
-reverse of each refuses. Tests: `ci/tests/partial-fold.nix`.
+`partialAttrsOf element` folds every key through `mergeDefsPartial` and its threaded twin, so a nested
+priority survives at every depth. It lives beside `mergeDefs` at the top level. Gen-aspects uses it to
+fold the typed half of a guard at load time and combine it with fired content later.
+
+The exported functor name is `partialAttrsOf`. Declaring the type twice, carrying it again or rebuilding it
+preserves the winning priority in both gen and nixpkgs `evalModules`. A mixed declaration with
+`lazyAttrsOf` refuses in either order, including under `attrsOf` and as a freeform type. The engine's
+`_module.args` uses `lazyAttrsOf raw`, so it also rejects a `partialAttrsOf raw` redeclaration.
+See `ci/tests/partial-fold.nix`.
 
 `partialSubmodule mods` is `submodule mods` whose every DECLARED option folds partially: in gen's own
 evaluation an option's value is its winners as the table above gives them, and a default-only option is its

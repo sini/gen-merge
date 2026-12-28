@@ -107,10 +107,151 @@ let
     empty.c = "F";
     nested.s.x = "P";
   };
+  # Force the selected key, since a declaration can merge successfully and lose its priority on read.
+  partial = genMerge.partialAttrsOf genMerge.types.int;
+  lazy = np.types.lazyAttrsOf np.types.int;
+  pairTests =
+    lib: eval:
+    let
+      read =
+        types: value:
+        (eval (map (type: { options.o = lib.mkOption { inherit type; }; }) types ++ [ { o = value; } ]))
+        .config.o;
+      key = types: (read types { k = lib.mkForce 5; }).k;
+      nested = types: (read (map np.types.attrsOf types) { x.k = lib.mkForce 5; }).x.k;
+      freeform =
+        types:
+        (eval (
+          map (type: { freeformType = type; }) types
+          ++ [
+            { k = lib.mkForce 5; }
+            { k = 3; }
+          ]
+        )).config.k;
+      argument =
+        type:
+        (eval [
+          {
+            options._module.args = lib.mkOption { inherit type; };
+            options.x = lib.mkOption { default = 0; };
+          }
+          { config._module.args.foo = 1; }
+          ({ foo, ... }: { x = foo; })
+        ]).config.x;
+      succeeds = v: (builtins.tryEval (builtins.deepSeq v true)).success;
+      mixed =
+        f:
+        map (types: succeeds (f types)) [
+          [
+            partial
+            lazy
+          ]
+          [
+            lazy
+            partial
+          ]
+        ];
+      same = f: [
+        (f [
+          partial
+          partial
+        ])
+        (f [
+          lazy
+          lazy
+        ])
+      ];
+      retained = [
+        (lib.mkForce 5)
+        5
+      ];
+    in
+    {
+      mixed = {
+        expr = mixed key;
+        expected = [
+          false
+          false
+        ];
+      };
+      nested = {
+        expr = mixed nested;
+        expected = [
+          false
+          false
+        ];
+      };
+      freeform = {
+        expr = mixed freeform;
+        expected = [
+          false
+          false
+        ];
+      };
+      args = {
+        expr = [
+          (succeeds (argument (genMerge.partialAttrsOf genMerge.types.raw)))
+          (argument (np.types.lazyAttrsOf np.types.raw))
+        ];
+        expected = [
+          false
+          1
+        ];
+      };
+      reconstruction = {
+        expr = map same [
+          key
+          nested
+          freeform
+        ];
+        expected = [
+          retained
+          retained
+          retained
+        ];
+      };
+      ordinary = {
+        expr =
+          let
+            g = genMerge.lazyAttrsOf genMerge.types.int;
+            a = np.types.attrsOf np.types.int;
+          in
+          [
+            (key [
+              g
+              lazy
+            ])
+            (key [
+              lazy
+              g
+            ])
+            (succeeds (key [
+              a
+              lazy
+            ]))
+            (succeeds (key [
+              lazy
+              a
+            ]))
+          ];
+        expected = [
+          5
+          5
+          false
+          false
+        ];
+      };
+    };
 in
 {
   flake.tests.partial-fold =
-    builtins.listToAttrs (
+    np.mapAttrs' (name: np.nameValuePair "test-native-partial-${name}") (
+      pairTests genMerge (genMerge.evalModuleTree { })
+    )
+    // np.mapAttrs' (name: np.nameValuePair "test-nixpkgs-partial-${name}") (
+      pairTests np (modules: np.evalModules { inherit modules; })
+    )
+    // builtins.listToAttrs (
       map (n: {
         name = "test-${n}";
         value = {
@@ -126,6 +267,24 @@ in
       }) (builtins.attrNames ref)
     )
     // {
+      test-partial-and-stock-lazy-have-no-common-reconstruction = {
+        expr = [
+          (genMerge.mergeTypes partial lazy)
+          (genMerge.mergeTypes lazy partial)
+          (partial.typeMerge lazy.functor)
+          (lazy.typeMerge partial.functor)
+        ];
+        expected = [
+          null
+          null
+          null
+          null
+        ];
+      };
+      test-partial-exports-its-own-constructor = {
+        expr = partial.functor.name;
+        expected = "partialAttrsOf";
+      };
       # the partial result's shape: a definition at the winning priority, the plain value at the default,
       # and with no winners a definition that discharges to nothing
       test-the-partial-result-is-a-definition = {

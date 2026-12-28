@@ -1838,9 +1838,9 @@ let
   attrsOfWith =
     tyName:
     let
-      # the row this constructor states, applied once per constructor rather than per construction
-      # (a partial container is a foreign reader's `lazyAttrsOf`)
-      row = interface.embeddings.${if tyName == "partialAttrsOf" then "lazyAttrsOf" else tyName};
+      # A foreign receiver reconstructs by functor name. The no-row export keeps the partial
+      # constructor's own key so a lazy receiver cannot silently discard the winning priority.
+      row = if tyName == "partialAttrsOf" then null else interface.embeddings.${tyName};
       define = defineEmbedded row;
       rel = elementRelIn null row;
     in
