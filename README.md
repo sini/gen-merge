@@ -1643,7 +1643,7 @@ Two rules that look like details and are not:
   `lib.evalModules` without a door is nixpkgs' drop, not gen's: nixpkgs never reads the field, and no
   gen code receives the overlay. The one place that leaves a gen record inside nixpkgs weaker than
   nixpkgs' own twin is `np.either` declared once, where the `addCheck` twin refuses rejected values
-  that the raw copy serves; declare it through a door (`types.defineType`), or use `addCheck`.
+  that the raw copy serves; use `addCheck`, or declare it through a door (`types.defineType`).
 - **A completed parametric leaf merges only the SAME type, or two `enum`s.** Sameness is
   decided first, by gen-types' `typeEq`: its identity is minted over its construction, so two
   textually-identical constructions merge, and a type with a SEALED component (a `typedef`'s predicate,
@@ -2696,7 +2696,8 @@ and a value outside the base is refused by name, as nixpkgs refuses it. Inside a
 `attrTag` the copy is read at the nested option (next paragraph). **The prices, stated:** `coercedTo`
 whose `finalType` holds the copy under a container, and a record outside the stock vocabulary whose
 `nestedTypes` hold one (a hand-rolled `mkOptionType`), are refused whole by name, values nixpkgs serves
-included, naming `types.defineType`; on `coercedTo`'s coercion side a definition the copy rejects is
+included, naming `types.addCheck` (on gen's own leaf types `types.defineType` checks the merged value,
+which `addCheck` cannot); on `coercedTo`'s coercion side a definition the copy rejects is
 refused by name even where the `finalType` would take it uncoerced, and under a container there the
 copy is read as the container's head, as both engines read a check copy; under `nullOr`, `either`,
 `uniq` and either side of `coercedTo` the container's own `check`, its base's, still decides what a
