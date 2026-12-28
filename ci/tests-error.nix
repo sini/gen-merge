@@ -43,6 +43,7 @@
     ./tests-error/module-options.nix
     ./tests-error/module-reader.nix
     ./tests-error/nesting-declaration-and-placement.nix
+    ./tests-error/nesting-elide.nix
     ./tests-error/nesting-keys-and-closure.nix
     ./tests-error/nta-cursor.nix
     ./tests-error/nesting-threaded.nix
