@@ -5378,7 +5378,16 @@ let
                   r = m.v2 args;
                   e = if r.headError == null then vf r.value else null;
                 in
-                if e == null then
+                # a rejection the base states: its value refuses, as `exportTypeWith`'s guarded `v2` does, the base's
+                # own refusal kept where its value throws first
+                if r.headError != null then
+                  r
+                  // {
+                    value = builtins.seq r.value (
+                      throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${r.headError.message}"
+                    );
+                  }
+                else if e == null then
                   r
                 else
                   r
@@ -5432,9 +5441,6 @@ let
                   value = m args.loc args.defs;
                   valueMeta = { };
                 };
-          in
-          r
-          // {
             headError =
               # the rejected definitions are listed only on a rejection; `modules.nix`'s `showDefs` line, spelled here:
               # taking it as an argument costs the library's load
@@ -5450,7 +5456,20 @@ let
                     )
                   }";
                 };
-          };
+          in
+          # the verdict travels with the value, as `exportTypeWith`'s guarded `v2`: a rejection `c0` or `m` states
+          # refuses the value, `m`'s own refusal kept where its value throws first. The head is decided before the
+          # record is built, so an accepted record carries `m`'s value as it is and allocates nothing for the guard
+          if headError == null then
+            r // { inherit headError; }
+          else
+            r
+            // {
+              inherit headError;
+              value = builtins.seq r.value (
+                throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${headError.message}"
+              );
+            };
       };
     };
   };
@@ -10969,9 +10988,14 @@ let
           else
             {
               __functor = _: fold;
+              # The verdict travels with the value: `value` refuses whenever `headError` is non-null, so a
+              # caller that keeps this record's value and erases its head still serves no rejected value.
+              # The fold is forced first, so a fold that refuses keeps its own words, and the head's
+              # text is thrown only where the fold would serve. `headError` is one binding, read by
+              # both fields, so the judgement runs once whichever field is read first.
               v2 =
                 { loc, defs }:
-                {
+                let
                   headError =
                     let
                       bad = filter (d: !(check d.value)) defs;
@@ -10987,7 +11011,18 @@ let
                       { message = judged; }
                     else
                       null;
-                  value = fold loc defs;
+                in
+                {
+                  inherit headError;
+                  # One call of `fold` on each branch, and no binding for it: the accepting branch
+                  # allocates nothing the unguarded field did not.
+                  value =
+                    if headError == null then
+                      fold loc defs
+                    else
+                      builtins.seq (fold loc defs) (
+                        throw "gen-merge: the value of option `${showOption loc}' was read past its own refusal: ${headError.message}"
+                      );
                   valueMeta = { };
                 };
             };
