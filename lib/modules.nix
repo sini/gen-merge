@@ -5027,7 +5027,7 @@ let
   #
   # This is the VALUE-ONLY fold — the hot path the structural strategies (attrsOf/listOf/submodule
   # per-element merges) and the escape hatch ride. It allocates NO provenance: the always-on channel
-  # (A2 spec §1) is produced by the SEPARATE `mergeDefsRichWith` below, which the realizer invokes ONLY
+  # (A2 spec §1) is produced by the rich fold inside `mergeOptionWith` below
   # for the top-level DECLARED options, so a config's thousands of structural sub-merges pay nothing
   # for a channel they never surface. The two folds share `mergeLeaf`; their discharge/priority/verify
   # spines are deliberately kept parallel (the provenance suite's value assertions + the oracle guard
@@ -5192,7 +5192,7 @@ let
   # container's element fold reaches this spine, so a judgement made in a function of its own would hold
   # one more evaluator call frame at every level a nested fold descends, and a chain of step-free
   # containers would meet the evaluator's call-depth limit well short of the length nixpkgs serves. The
-  # two copies are one text with `mergeDefsPartial`'s and `mergeDefsRichWith`'s `checked`, except that a
+  # two copies are one text with `mergeDefsPartial`'s and `mergeOptionWith`'s checks, except that a
   # carrying fold (`carry`, `mergeDefsCarrying`) returns a leaf's refusal where they throw it. `verify`'s
   # refusal is a reason: a string, or a vocabulary primitive's lazy `{ message; __toString; }`, so its
   # text is read as `e.message or e`, and is built only where the refusal is thrown.
@@ -5208,7 +5208,7 @@ let
             emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
           else if fold != null then
             fold loc typeDefs
-          # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
+          # The element twin of `mergeOptionWith`'s door: a container demands its element's fold here,
           # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
           # `null`, so null is judged with the rest.
           else if type ? verify || interface.typeDefect type == null then
@@ -5300,7 +5300,7 @@ let
             emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
           else if fold != null then
             fold loc typeDefs
-          # The element twin of `mergeDefsRichWith`'s door: a container demands its element's fold here,
+          # The element twin of `mergeOptionWith`'s door: a container demands its element's fold here,
           # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
           # `null`, so null is judged with the rest.
           else if type ? verify || interface.typeDefect type == null then
@@ -5385,7 +5385,7 @@ let
   # record is a container step is `"container"`. Otherwise `positionMode` decides it: a
   # tree typed directly on the option (`key == [ ]`) whose type states `.reported`, in an evaluation
   # whose report is carried, evaluates REPORTED, inheriting the host's strictness —
-  # `mergeDefsRichWith`'s `mode.carried && type ? mergeDefs.reported` arm. Everywhere else (every
+  # `mergeOptionWith`'s `mode.carried && type ? mergeDefs.reported` arm. Everywhere else (every
   # container element, every freeform-plane position) it is `"called"`: the child evaluates in the
   # CALLED mode of the member it evaluates under (`nests.calledMode`, read where `childTree` drives
   # the child), as each nesting type's called form does. So each position is reached in exactly one
@@ -7418,7 +7418,7 @@ let
   # null, floats, paths, ints and mixed shapes serve an agreement and refuse a disagreement, which
   # accepts more than nixpkgs' law does (ADR-0039's stated refuse half), and functions are compared,
   # never applied, since nixpkgs' function arm aborts or silently unwraps. Its one caller
-  # (`mergeDefsRichWith`) hands it two or more definitions.
+  # (`mergeOptionWith`) hands it two or more definitions.
   mergeUntyped =
     loc: defs:
     let
@@ -7473,7 +7473,7 @@ let
 
   # An option merge = mergeDefs + default (as the seed def, `withDeclaredDefault`) + readOnly + apply.
   # `mergeOption` is the public value-only form; `mergeOptionWith coreShortCircuit` is the RICH realizer
-  # form (`{ value; prov }`), threading the opt-in kernel into the fold via `mergeDefsRichWith`. The
+  # form (`{ value; prov }`), threading the opt-in kernel into its local fold. The
   # `<default>` def (`file = "<default>"`, priority 1500) is what the fold reads back for the record's
   # `defaulted` flag. NOTE: a present `default =` adds a second def, which demotes a lone core def to
   # fall-through — still byte-identical (the plain `values` beats the mkOptionDefault), only without
@@ -7627,7 +7627,7 @@ let
                       (optDecl.type or null)
                 );
             rawDefs = withDeclaredDefault optDecl inputDefs;
-            # mergeDefsRichWith coreShortCircuit loc type rawDefs :: the RICH sibling — `{ value; prov }`, the
+            # The local rich fold returns `{ value; prov }`, the
             # value plus the merge's PROVENANCE record (A2 spec §1). Used by the realizer path (`mergeOptionWith`)
             # for DECLARED options only. `value` is computed by the SAME discharge/priority/verify spine as
             # `mergeDefsWith` (kept parallel — see the note above); `prov` SHARES this call's `discharged` +
@@ -10692,7 +10692,7 @@ let
               #
               # A leaf's findings are decided from the DECLARATION, `opts.<k> ? type.mergeDefs.reported`,
               # and only where this evaluation's report is `carried`. Without one, a nested tree's leaf
-              # folds strictly (`mergeDefsRichWith`'s `mode.carried`), refusing its own level's findings
+              # folds strictly (`mergeOptionWith`'s `mode.carried`), refusing its own level's findings
               # when that level is read, so a cold leaf's `undeclared` is `[ ]` already, and a
               # warm-reused leaf's is only because an unreported eval is a nested one, which is always
               # cold. The guard states that here, where the walk decides, rather than borrowing it. Decided

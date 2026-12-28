@@ -511,7 +511,14 @@ let
         let
           c = pushDownProperties v.content;
         in
-        if !(isAttrs c) then c else mapAttrs (_: val: mkIf v.condition val) c
+        if !(isAttrs c) then
+          c
+        else
+          mapAttrs (_: content: {
+            _type = "if";
+            condition = v.condition;
+            inherit content;
+          }) c
       else if v._type == "override" then
         let
           wrapOf = u: if u._type == "if" then mkIf u.condition else mkOverride u.priority;
