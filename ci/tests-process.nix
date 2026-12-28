@@ -968,22 +968,35 @@
           done
           endblk; fi
 
-          if sel foreign-share-cost; then blk foreign-share-cost 4
-          # ADR-0032: the thunks one option adds over a nixpkgs container chain eight levels deep, U1 (lazy levels) and
-          # U2 (strict levels over a list level). Each level reads `canNest` off the FACTS its parent level holds, so the
-          # foreign suffix is walked once per chain; a walk afresh at each level costs 122 (U1) and 188 (U2) more. No
-          # value or verdict sees that sharing, so this count is its oracle. The bounds are the landed figures, equal under
-          # all three evaluators, in THUNKS; an optimization lowers them in the same change.
-          for bound in U1:5963 U2:5929; do
-            shape=''${bound%%:*} max=''${bound#*:}
-            thunksOf "foreign-share-cost-$shape-1"
-            [ "$val" = "7" ] || die "foreign-share-cost-$shape-1" "expected value 7, got '$val'"
-            t1=$thunks
-            thunksOf "foreign-share-cost-$shape-2"
-            [ "$val" = "14" ] || die "foreign-share-cost-$shape-2" "expected value 14, got '$val'"
-            per=$((thunks - t1))
-            [ "$per" -le "$max" ] || die "foreign-share-cost-$shape-2" "an option over a foreign chain of depth 8 ($shape) costs $per thunks, over its bound $max: is each level still reading its parent's FACTS?"
-            echo "foreign-share-cost $shape: $per thunks per option at depth 8 (bound $max)"
+          if sel foreign-share-cost; then blk foreign-share-cost 8
+          # At depth 8 the first option uses a sole leaf. Adding the second
+          # switches to the indexed family. Bound that transition separately
+          # from both indexed steps and their sum (den-hoag-oe69e).
+          # Rewalking a foreign suffix loses parent FACTS. Replacing the
+          # walk with canNest can save thunks but raises primitive calls.
+          for shape in U1 U2; do
+            case "$shape" in
+              U1) oneMax=9849 twoMax=15831 switchMax=5982 stepMax=5920 pairMax=11840 primMax=3102 ;;
+              U2) oneMax=9928 twoMax=15872 switchMax=5944 stepMax=5882 pairMax=11764 primMax=2928 ;;
+            esac
+            for n in 1 2 3 4; do
+              cell=foreign-share-cost-$shape-$n
+              statsOf "$cell"
+              [ "$val" = "$((7*n))" ] || die "$cell" "expected $((7*n)), got '$val'"
+              case "$n" in
+                1) t1=$thunks ;;
+                2) t2=$thunks p2=$primops ;;
+                3) t3=$thunks p3=$primops ;;
+                4) t4=$thunks p4=$primops ;;
+              esac
+            done
+            echo "foreign-share-cost $shape: $t1 / $t2 / $t3 / $t4 thunks, sole-to-indexed $((t2-t1)), indexed $((t3-t2)) + $((t4-t3)), primops $((p3-p2)) + $((p4-p3))"
+            (( t1 > 0 && t1 <= oneMax && t2 <= twoMax )) || die "$shape" "absolute bounds $oneMax / $twoMax"
+            (( t2 > t1 && t2-t1 <= switchMax )) || die "$shape" "sole-to-indexed transition exceeds $switchMax thunks"
+            (( t3 > t2 && t3-t2 <= stepMax && t4 > t3 && t4-t3 <= stepMax && t4-t2 <= pairMax )) ||
+              die "$shape" "indexed steps exceed $stepMax thunks each or $pairMax together: check parent FACTS sharing"
+            (( p3 > p2 && p3-p2 <= primMax && p4 > p3 && p4-p3 <= primMax )) ||
+              die "$shape" "indexed step exceeds $primMax primops: check parent FACTS sharing"
           done
           endblk; fi
 
@@ -1441,12 +1454,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "258" ] || die runner "expected 258 evaluations, ran $ran"
-            echo "tests-process: 258 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "262" ] || die runner "expected 262 evaluations, ran $ran"
+            echo "tests-process: 262 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 258 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 262 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

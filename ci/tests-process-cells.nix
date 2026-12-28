@@ -1428,8 +1428,12 @@ let
     # The FACTS sharing down a foreign chain, read by the runner as the thunks one option adds at depth 8.
     foreign-share-cost-U1-1 = foreignShareCost "U1" 1;
     foreign-share-cost-U1-2 = foreignShareCost "U1" 2;
+    foreign-share-cost-U1-4 = foreignShareCost "U1" 4;
+    foreign-share-cost-U1-3 = foreignShareCost "U1" 3;
     foreign-share-cost-U2-1 = foreignShareCost "U2" 1;
     foreign-share-cost-U2-2 = foreignShareCost "U2" 2;
+    foreign-share-cost-U2-4 = foreignShareCost "U2" 4;
+    foreign-share-cost-U2-3 = foreignShareCost "U2" 3;
     # A module graph read over n anonymous modules, every node's `disabled` forced,
     # read by the runner as thunks per module: with no removal the key set is bound once per read, so
     # a node costs what it did before removal existed; with one, the marking is one walk.
