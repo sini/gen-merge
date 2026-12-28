@@ -61,6 +61,7 @@
     ./tests-error/union-and-refusing-submodule.nix
     ./tests-error/union-decision.nix
     ./tests-error/union-fold.nix
+    ./tests-error/v2-value-guard.nix
     ./tests-error/view-fold-publication.nix
     ./tests-error/verify-debt-discharge.nix
     ./tests-error/vocabulary-and-type-doors.nix

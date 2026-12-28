@@ -5401,9 +5401,21 @@ let
                 args:
                 let
                   r = m.v2 args;
-                  e = if r.headError == null then vf r.value else null;
+                  # The verify's answer where the base accepts. Where the base rejects, the value the record states:
+                  # it refuses, as `exportTypeWith`'s guarded `v2` does, the base's own refusal kept where its value
+                  # throws first. One binding for both, so a rejection allocates no second one, and a rejected value
+                  # nobody reads is never forced.
+                  e =
+                    if r.headError == null then
+                      vf r.value
+                    else
+                      builtins.seq r.value (
+                        throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${r.headError.message}"
+                      );
                 in
-                if e == null then
+                if r.headError != null then
+                  r // { value = e; }
+                else if e == null then
                   r
                 else
                   r
@@ -5445,26 +5457,19 @@ let
       # value is `m`'s. A non-v2 `m` states no `headError` of its own, so `c0` is its whole one
       lifted = c0: m: {
         __functor = _: m;
+        # The head stays lazy for metadata readers: only a value read needs the verdict. A non-v2 `m` has no record to
+        # extend, so its own is written whole rather than built and then updated.
         v2 =
           args:
           let
-            r =
-              if m ? v2 then
-                m.v2 args
-              else
-                {
-                  headError = null;
-                  value = m args.loc args.defs;
-                  valueMeta = { };
-                };
-          in
-          r
-          // {
+            r = m.v2 args;
             headError =
               # the rejected definitions are listed only on a rejection; `modules.nix`'s `showDefs` line, spelled here:
               # taking it as an argument costs the library's load
-              if r.headError != null || builtins.all (d: c0 d.value) args.defs then
+              if m ? v2 && r.headError != null then
                 r.headError
+              else if builtins.all (d: c0 d.value) args.defs then
+                null
               else
                 {
                   message = "Definition values:${
@@ -5475,7 +5480,31 @@ let
                     )
                   }";
                 };
-          };
+          in
+          if m ? v2 then
+            r
+            // {
+              inherit headError;
+              value =
+                if headError == null then
+                  r.value
+                else
+                  builtins.seq r.value (
+                    throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${headError.message}"
+                  );
+            }
+          else
+            {
+              inherit headError;
+              value =
+                if headError == null then
+                  m args.loc args.defs
+                else
+                  builtins.seq (m args.loc args.defs) (
+                    throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${headError.message}"
+                  );
+              valueMeta = { };
+            };
       };
     };
   };
@@ -10994,9 +11023,14 @@ let
           else
             {
               __functor = _: fold;
+              # The verdict travels with the value: `value` refuses whenever `headError` is non-null, so a
+              # caller that keeps this record's value and erases its head still serves no rejected value.
+              # The fold is forced to WHNF first, preserving a refusal there. The head's
+              # text is thrown if the fold reaches WHNF. `headError` is one binding, read by
+              # both fields, so the judgement runs once whichever field is read first.
               v2 =
                 { loc, defs }:
-                {
+                let
                   headError =
                     let
                       bad = filter (d: !(check d.value)) defs;
@@ -11012,7 +11046,18 @@ let
                       { message = judged; }
                     else
                       null;
-                  value = fold loc defs;
+                in
+                {
+                  inherit headError;
+                  # One call of `fold` on each branch, and no binding for it: the accepting branch
+                  # allocates nothing the unguarded field did not.
+                  value =
+                    if headError == null then
+                      fold loc defs
+                    else
+                      builtins.seq (fold loc defs) (
+                        throw "gen-merge: the value of option `${showOption loc}' was read past its own refusal: ${headError.message}"
+                      );
                   valueMeta = { };
                 };
             };
