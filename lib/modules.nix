@@ -10581,7 +10581,9 @@ let
                     file,
                     modIndex,
                   }:
-                  if isAttrs value then
+                  if { } == value then
+                    builtins.seq opts value
+                  else if isAttrs value then
                     mapAttrs (_: value: {
                       inherit file modIndex value;
                     }) (builtins.intersectAttrs opts value)
