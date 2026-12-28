@@ -2700,10 +2700,7 @@ let
               else if
                 (
                   # Reaching hold past the rebuild arm with r != null means owedCopyAt already answered false for wrapped.
-                  if r == null then
-                    guardedAmong wrapped
-                  else
-                    guardedAmong wrapped
+                  if r == null then guardedAmong wrapped else guardedAmong wrapped
                 )
               then
                 completedOver door loc t
