@@ -255,9 +255,232 @@ let
     };
   # a verify that throws when it is asked
   unasked = ty: ty // { verify = _: throw "unasked verify"; };
+  meet =
+    ty:
+    (nixpkgsLib.evalModules {
+      modules = [
+        { options.o = nixpkgsLib.mkOption { type = ty; }; }
+        { options.o = nixpkgsLib.mkOption { type = ty; }; }
+      ];
+    }).options.o.type;
+  bothReads = ty: bad: {
+    plain = tryV (doors.np ty bad);
+    masked = tryV (doors.np (over ty "mask") bad);
+    accepted = tryV (doors.np (over ty "mask") 4);
+  };
+  refuses = {
+    plain = "REFUSED";
+    masked = "REFUSED";
+    accepted.ok = 4;
+  };
+  filtered = s.addCheck (s.either s.int s.str) (x: x != 5);
+  twiceDeclaredList =
+    type:
+    (nixpkgsLib.evalModules {
+      modules = [
+        { options.o = nixpkgsLib.mkOption { inherit type; }; }
+        {
+          options.o = nixpkgsLib.mkOption { inherit type; };
+          config.o = throw "unread redeclared list";
+        }
+      ];
+    }).options.o;
+  listOption = twiceDeclaredList (t.defineType (s.listOf s.int));
+  stockListOption = twiceDeclaredList (s.listOf s.int);
+  # one option of type `f types`, one definition module per entry of `defs`, on stock nixpkgs, on nixpkgs' lib over
+  # this engine, and on this engine alone
+  onEach =
+    f: defs:
+    let
+      read =
+        L: evalModules: types:
+        tryV
+          (evalModules (
+            [ { options.o = L.mkOption { type = f types; }; } ] ++ map (v: { config.o = v; }) defs
+          )).config.o;
+    in
+    {
+      stock = read nixpkgsLib (modules: nixpkgsLib.evalModules { inherit modules; }) s;
+      seam = read modulesShLib (modules: modulesShLib.evalModules { inherit modules; }) ss;
+      gen = read gm (gm.evalModuleTree { }) s;
+    };
+  onEachAll = a: {
+    stock = a;
+    seam = a;
+    gen = a;
+  };
+  nullOrModule = T: T.nullOr (T.submodule { });
 in
 {
   flake.tests.v2-value-guard = {
+    test-carry-stock-once = {
+      expr = bothReads stockEither "bad";
+      expected = refuses;
+    };
+    test-carry-stock-twice = {
+      expr = bothReads (meet stockEither) "bad";
+      expected = refuses;
+    };
+    test-carry-verified-twice = {
+      expr = bothReads (meet verifiedEither) "bad";
+      expected = refuses;
+    };
+    test-carry-added-check-twice = {
+      expr = bothReads (meet (t.defineType filtered)) 5;
+      expected = refuses;
+    };
+    test-carry-gen-meet =
+      let
+        m = gm.evalModuleTree { } [
+          { options.o = gm.mkOption { type = stockEither; }; }
+          { options.o = gm.mkOption { type = stockEither; }; }
+        ];
+      in
+      {
+        expr = bothReads m.options.o.type "bad";
+        expected = refuses;
+      };
+    test-carry-seam-meet =
+      let
+        ty = t.defineType (ss.either ss.int ss.bool);
+        read =
+          mask: v:
+          (modulesShLib.evalModules {
+            modules = [
+              ({ options, ... }: {
+                options.p = modulesShLib.mkOption {
+                  type = if mask then over options.o.type "mask" else options.o.type;
+                };
+                config.p = v;
+              })
+              { options.o = modulesShLib.mkOption { type = ty; }; }
+              { options.o = modulesShLib.mkOption { type = ty; }; }
+            ];
+          }).config.p;
+      in
+      {
+        expr = {
+          plain = tryV (read false "bad");
+          masked = tryV (read true "bad");
+          accepted = tryV (read true 4);
+        };
+        expected = refuses;
+      };
+    test-carry-stock-control = {
+      expr = bothReads (meet (s.either s.int s.bool)) "bad";
+      expected = refuses // {
+        masked.ok = "bad";
+      };
+    };
+    test-carry-general-arm-check =
+      let
+        door = t.defineType (filtered // { typeMerge = _: t.either t.int t.str; });
+      in
+      {
+        expr = bothReads (door.typeMerge door.functor) 5;
+        expected = refuses;
+      };
+    # the same arm where the rebuild's own head rejects: a gen record whose fold is an unguarded stock one
+    test-carry-general-arm-base-head =
+      let
+        door = t.defineType (
+          filtered // { typeMerge = _: t.either t.int t.str // { inherit (s.either s.int s.str) merge; }; }
+        );
+      in
+      {
+        expr = bothReads (door.typeMerge door.functor) true;
+        expected = refuses;
+      };
+    # ── `nullOr` over a module set, null defined beside a value ──
+    # nixpkgs' `nullOr` states the clash in its head with a `null` value. The carried record's called form reads that
+    # value, so it served null and dropped the other definition, on one declaration and with no head masked
+    test-carry-null-beside-a-submodule-refuses = {
+      expr = [
+        (onEach nullOrModule [
+          null
+          { }
+        ])
+        (onEach nullOrModule [
+          { }
+          null
+        ])
+      ];
+      expected = builtins.genList (_: onEachAll "REFUSED") 2;
+    };
+    test-carry-null-beside-an-attrsOf-submodule-refuses =
+      let
+        ty = T: T.nullOr (T.attrsOf (T.submodule { }));
+      in
+      {
+        expr = [
+          (onEach ty [
+            null
+            { a = { }; }
+          ])
+          (onEach ty [
+            { a = { }; }
+            null
+          ])
+        ];
+        expected = builtins.genList (_: onEachAll "REFUSED") 2;
+      };
+    test-carry-null-merged-beside-a-submodule-refuses = {
+      expr = [
+        (onEach nullOrModule [
+          (nixpkgsLib.mkMerge [
+            null
+            { }
+          ])
+        ])
+        (onEach nullOrModule [
+          (nixpkgsLib.mkMerge [
+            { }
+            null
+          ])
+        ])
+      ];
+      expected = builtins.genList (_: onEachAll "REFUSED") 2;
+    };
+    # the controls: a set of definitions that agree on null serves
+    test-carry-null-or-submodule-agreeing-definitions-serve = {
+      expr = map (onEach nullOrModule) [
+        [ null ]
+        [
+          null
+          null
+        ]
+        [ { } ]
+        [
+          { }
+          { }
+        ]
+      ];
+      expected = map (v: onEachAll { ok = v; }) [
+        null
+        null
+        { }
+        { }
+      ];
+    };
+    # OPEN DEFECT (den-hoag-vvwui), pinned at today's answer: on a type declared twice the head is decided before the
+    # record is chosen, so a metadata read forces the definition and throws. The stock twin serves
+    test-carry-metadata-open-forces-the-definition = {
+      expr = {
+        twice = tryV (builtins.attrNames listOption.valueMeta);
+        stockTwice = tryV (builtins.attrNames stockListOption.valueMeta);
+      };
+      expected = {
+        twice = "REFUSED";
+        stockTwice.ok = [
+          "_internal"
+          "list"
+        ];
+      };
+    };
+    test-carry-demanded-poison = {
+      expr = tryV listOption.value;
+      expected = "REFUSED";
+    };
     test-lifted-stock-either-refuses-its-rejected-value = {
       expr =
         let

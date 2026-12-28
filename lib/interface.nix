@@ -4173,12 +4173,24 @@ let
               let
                 v = r.merge.v2 args;
               in
-              if v.headError != null || builtins.all holds (builtins.catAttrs "value" args.defs) then
+              # a rejecting head's value refuses, as `verifiedMerge`'s does. The head is decided before the record is
+              # chosen, so an accepted definition gets the base's own record and pays nothing
+              if v.headError != null then
+                v
+                // {
+                  value = builtins.seq v.value (
+                    throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${v.headError.message}"
+                  );
+                }
+              else if builtins.all holds (builtins.catAttrs "value" args.defs) then
                 v
               else
                 v
                 // {
                   headError.message = "a definition is rejected by the check of a declaration of this option";
+                  value = builtins.seq v.value (
+                    throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: a definition is rejected by the check of a declaration of this option"
+                  );
                 };
           };
         }
@@ -4226,12 +4238,25 @@ let
                     let
                       v = r.merge.v2 args;
                     in
-                    if v.headError != null || builtins.all holds (builtins.catAttrs "value" args.defs) then
+                    # an owed `verify` wraps this record in `verifiedMerge`, which guards the value itself
+                    if v.headError != null && top != true && o ? verify then
+                      v
+                    else if v.headError != null then
+                      v
+                      // {
+                        value = builtins.seq v.value (
+                          throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${v.headError.message}"
+                        );
+                      }
+                    else if builtins.all holds (builtins.catAttrs "value" args.defs) then
                       v
                     else
                       v
                       // {
                         headError.message = "a definition is rejected by the check of a declaration of this option";
+                        ${if top != true && o ? verify then null else "value"} = builtins.seq v.value (
+                          throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: a definition is rejected by the check of a declaration of this option"
+                        );
                       };
                 };
               in
