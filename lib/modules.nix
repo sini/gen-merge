@@ -10476,6 +10476,7 @@ let
           # `modIndex` (position in reverse-module order) rides each def so the root freeform can
           # coalesce unmatched keys back into one wide def per originating module.
           # `imap0` spelled out: each field reads its module in place, so no element thunk is bound per module
+          # defsByKey matches these three fields exactly, including on the appended check definition.
           topDefs = prelude.genList (i: {
             file = (builtins.elemAt pushedRev i)._file;
             modIndex = i;
@@ -10497,8 +10498,9 @@ let
           # intermediate group throws too (a naive recursion that dropped it would diverge). `loc` is
           # RELATIVE to `prefix`; a leaf's absolute option location is `prefix ++ loc ++ [ k ]`, while
           # unmatched paths stay relative (the root reshapes them against `prefix` via `setAttrByPath`).
-          #   rawDefs :: [ { file; value } ]   (value: property-wrapped or a plain sub-attrset)
-          # Signature is `loc: spine: opts: rawDefs`. `spine` is this level of a type-free fold of the SAME
+          # rawDefs carries file, modIndex and value. Root values are already pushed. Child values
+          # can still carry properties. The arguments are root, parent, spine, opts and rawDefs.
+          # `spine` is this level of a type-free fold of the SAME
           # declarations `opts` folds (`spineRedeclare`: the later operand, no type merged): at the root, a
           # record whose `options` it is; below, the spine group at `loc`. Leafness is read off it, so a
           # redeclared leaf's merged record, whose type merge may refuse, is forced only by the read that
@@ -10513,8 +10515,8 @@ let
           # freeform descendants when the freeform plane re-merges; at an `isOptLeaf` loc the prev value is
           # declared-only (freeform never wins a declared leaf), so leaf-granularity splicing is sound —
           # untyped declared groups recurse and splice THEIR leaves.
-          # Keep the root flag separate so testing it never forces the suspended parent. Each group suspends [relative path, cursor] in the
-          # existing path argument. Inspecting the declaration spine must force neither.
+          # Keep the root flag separate so testing it never forces the suspended parent.
+          # Each group suspends [relative path, cursor]. Inspecting the spine must force neither.
           descend = mergeTree false;
           mergeTree =
             root: parent: spine: opts: rawDefs:
@@ -10538,7 +10540,7 @@ let
                     }:
                     {
                       inherit file modIndex;
-                      value = pushDownProperties value;
+                      value = if value ? _type then pushDownProperties value else value;
                     }
                   ) rawDefs;
               # The DECLARED keys' definitions, grouped once per level (nixpkgs `mergeModules'`'s
