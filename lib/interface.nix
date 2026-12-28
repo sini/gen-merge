@@ -2699,10 +2699,11 @@ let
                 if (door != "mkOptionType") then t // { importedTypeWalkFuel = { }; } else t
               else if
                 (
+                  # Reaching hold past the rebuild arm with r != null means owedCopyAt already answered false for wrapped.
                   if r == null then
                     guardedAmong wrapped
                   else
-                    !(prelude.any owedCopyAt wrapped) && guardedAmong wrapped
+                    guardedAmong wrapped
                 )
               then
                 completedOver door loc t
