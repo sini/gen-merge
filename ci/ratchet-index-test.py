@@ -21,7 +21,7 @@ def main():
             (old / f).write_bytes(subprocess.check_output(["git", "show", ORIGINAL + ":ci/" + f], cwd=src))
         ci = d / "ci"
         ci.mkdir()
-        for f in ("modules-sh-ratchet.sh", "modules-sh-ratchet.jq", "ratchet-index.py"):
+        for f in ("modules-sh-ratchet.sh", "modules-sh-ratchet.jq", "ratchet-index.py", "ratchet-compare.py"):
             shutil.copyfile(src / f, ci / f)
 
         def git(*args, env=None):
@@ -45,8 +45,40 @@ def main():
             return subprocess.run(["bash", str(script / "modules-sh-ratchet.sh")], cwd=d,
                                   env=env, capture_output=True)
 
+        # One invocation per ordinary pair. Count forced
+        # comparisons independently so a replay cannot hide among them.
+        counter = d / "counter"
+        counter.mkdir()
+        trace = d / "calls"
+        jq = counter / "jq"
+        jq.write_text("""#!/usr/bin/env bash
+case "$1 $*" in
+  "-jn "*/chunk/*) echo batch ;;
+  "-rn "*/old" "*) echo direct ;;
+  "-jn "*|"-rn "*) echo startup ;;
+  *) echo reference ;;
+esac >>calls
+exec """ + shutil.which("jq") + ' "$@"\n')
+        jq.chmod(0o755)
+
         def compare(label, rc, *receipts, before=None):
-            a, b = run(old, before), run(ci, before)
+            a = run(old, before)
+            trace.write_text("")
+            b = run(ci, before, counter)
+            calls = trace.read_text().splitlines()
+            batches = forced = 0
+            for fixture in ("modules-sh", "nixos-bar", "hm-bar", "fp-bar"):
+                regpath = "ci/" + fixture + "-baseline.jsonl"
+                changes = set(git("rev-list", "--first-parent", "HEAD", "--", regpath).splitlines())
+                stamps = git("log", "--first-parent", "--format=%H", "--grep=^stamp$", "HEAD").splitlines()
+                batches += len(changes.union(stamps)) - 1
+                if before:
+                    gone = git("rev-list", "--first-parent", before, "--", regpath).splitlines()
+                    lost = set(git("rev-list", before, "^HEAD").splitlines())
+                    forced += bool(gone) + len(lost.intersection(gone[:-1]))
+            assert calls.count("batch") == batches, (label, calls, batches)
+            assert calls.count("startup") == (6 if batches else 0), (label, calls)
+            assert calls.count("direct") == 2 * forced, (label, calls, forced)
             assert a.returncode == b.returncode == rc, (label, a, b)
             assert a.stdout == b.stdout, (a.stdout, b.stdout)
             lines = b.stdout.decode().splitlines()
