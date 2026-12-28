@@ -5377,327 +5377,6 @@ let
         if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners
       );
 
-  # mergeDefsRichWith coreShortCircuit loc type rawDefs :: the RICH sibling — `{ value; prov }`, the
-  # value plus the merge's PROVENANCE record (A2 spec §1). Used by the realizer path (`mergeOptionWith`)
-  # for DECLARED options only. `value` is computed by the SAME discharge/priority/verify spine as
-  # `mergeDefsWith` (kept parallel — see the note above); `prov` SHARES this call's `discharged` +
-  # `filterOverridesRich` let-bindings (ONE discharge, ONE priority pass per loc). `prov` is a separate
-  # lazy attr: an unforced option pays ~one record thunk (never forced).
-  # FORCING CONTRACT: reading ANY field of the record (`defs`/`winners`/`priority`/`defaulted`) forces
-  # this loc's contributing defs to WHNF — the record reads `discharged`, and `dischargeProperties`
-  # branches on `isAttrs`, so a bare-`throw` def fires even on a plain `.defs` read (the SAME discharge
-  # the value path runs to resolve priorities). What it does NOT force is the merged VALUE: the
-  # structural `.merge` / leaf `verify` / `apply` live on the value path (`checked`), never reached by a
-  # prov read. So provenance forces WHO-defined-what to WHNF, never the resolved value. (Weaker than
-  # nixpkgs `definitionsWithLocations`, which forces nothing — byte-mode discharges eagerly for priority.)
-  # `winners` alone reads further: the order pass (`sorted`) tests each winning VALUE for the order
-  # marker, so it forces the values to WHNF, and a `default = throw …` fires on a `.winners` read
-  # where `defs`/`priority`/`defaulted` leave it unforced.
-  #   • defs      — every contributing def post property-discharge, pre priority pass (a property tag
-  #                 keeps its originating file; a false-`mkIf` sub-def has already dropped in discharge).
-  #                 Per-def `priority` = its `mkOverride` wrapper's number, else the default override 100.
-  #   • winners   — the defs the priority pass kept (the merge's actual inputs).
-  #   • priority  — the effective (min) priority the filter selected (`highestPrio`).
-  #   • defaulted — the synthetic option `default` (`file = "<default>"`, joined by `withDeclaredDefault`)
-  #                 is the SOLE surviving winner ⇒ nobody else set the option (the `<default>` def won).
-  # coreShortCircuit skip: the record is SYNTHESIZED from the marker (core def as sole def + winner at
-  # the bare priority, defaulted=false) so the skip stays a skip — the discharge/fold spine never runs.
-  mergeDefsRichWith =
-    mode: loc: type: rawDefs:
-    let
-      # The core def is `head rawDefs` read in place (a primop, no environment): a binding would be a thunk on every
-      # declared leaf, and only the coreShortCircuit arms read it. The normalised defs are spelled per branch, so the
-      # ordinary fold hands `rawDefs` itself to the discharge, not an argument thunk.
-      soleCore = mode.coreShortCircuit && length rawDefs == 1 && isCoreValue (head rawDefs).value;
-      discharged =
-        if mode.coreShortCircuit then
-          concatMap (d: dischargeIn d.file d.value) (
-            map (d: if isCoreValue d.value then d // { value = d.value.values; } else d) rawDefs
-          )
-        else
-          # A bare definition already has its file and value. Keep all tags on the priority path.
-          concatMap (
-            d:
-            if d.value ? _type then
-              dischargeIn d.file d.value
-            else
-              [
-                {
-                  file = d.file;
-                  value = d.value;
-                  priority = defaultPriority;
-                }
-              ]
-          ) rawDefs;
-      # Value path uses the plain (allocation-free) filterOverrides — SHARED by the prov record's
-      # `winners`. The prov record's `priority` reads `filterOverridesRich`'s `highestPrio` LAZILY (only
-      # when `.priority` is forced), so an unforced provenance channel never pays for the rich wrapper.
-      winners = filterOverrides discharged;
-      # The order pass, same gate and same position as the value path's — the twin stays parallel.
-      # `prov.priority` below deliberately keeps reading `discharged`/`filterOverridesRich`, i.e. the
-      # OVERRIDE axis upstream of this sort: the record's `priority` field means the override number
-      # the filter selected, and the order axis must not be allowed to answer that question.
-      sorted =
-        if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners;
-      typeDefs = map (
-        w:
-        if w ? orderStated then
-          {
-            # one thunk, as `inherit (w) file` was: the sentinel test is inside it
-            file =
-              if w.file == "<default>" then
-                (
-                  let
-                    own =
-                      length loc > length mode.prefix + 1
-                      && prelude.elemAt loc (length mode.prefix) == "_module"
-                      && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
-                    ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
-                  in
-                  if own then
-                    moduleOwn.file
-                  else if ss == [ ] then
-                    "<default>"
-                  else
-                    (prelude.last ss).file
-                )
-              else
-                w.file;
-            inherit (w) value;
-            priority = w.orderPriority;
-          }
-        else
-          {
-            # one thunk, as `inherit (w) file` was: the sentinel test is inside it
-            file =
-              if w.file == "<default>" then
-                (
-                  let
-                    own =
-                      length loc > length mode.prefix + 1
-                      && prelude.elemAt loc (length mode.prefix) == "_module"
-                      && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
-                    ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
-                  in
-                  if own then
-                    moduleOwn.file
-                  else if ss == [ ] then
-                    "<default>"
-                  else
-                    (prelude.last ss).file
-                )
-              else
-                w.file;
-            inherit (w) value;
-          }
-      ) sorted;
-      # The fold dispatch, exactly as the value path reads it above — the twin stays parallel —
-      # except where a report is carried and the type's fold states one (a nesting seam's
-      # `mergeDefs.reported`): there ONE application yields `{ value; undeclared; }`, read apart
-      # below. The condition is restated inline rather than bound: a binding here is a thunk on
-      # every declared leaf.
-      fold =
-        if mode.carried && type != null && type ? mergeDefs.reported then
-          type.mergeDefs.reported mode.strict
-        else
-          ownFold type;
-      # A reporting seam's EMPTY value is its lax fold over no definitions, run where its reference
-      # runs it (nixpkgs' `base.config`, prefix `[ ]`, as `whenEmpty` does), with the report of that
-      # same fold read at this option's location. Its `whenEmpty` is the strict call, for the sites
-      # that carry no report.
-      result =
-        if winners == [ ] && mode.carried && type != null && type ? mergeDefs.reported then
-          (
-            let
-              r = type.mergeDefs.reported mode.strict [ ] [ ];
-            in
-            {
-              inherit (r) value;
-              undeclared = map (u: u // { path = loc ++ u.path; }) r.undeclared;
-            }
-          )
-        else if winners == [ ] then
-          emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
-        else if fold != null then
-          fold loc typeDefs
-        # The untyped option with several definitions (`mergeUntyped`, below). One definition is
-        # its own value under both folds, so the single-definition case stays on the leaf fold's
-        # fast path and pays one length test.
-        else if type == null && length sorted > 1 then
-          mergeUntyped loc (
-            map (
-              d:
-              if d.file == "<default>" then
-                d
-                // {
-                  file = (
-                    let
-                      own =
-                        length loc > length mode.prefix + 1
-                        && prelude.elemAt loc (length mode.prefix) == "_module"
-                        && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
-                      ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
-                    in
-                    if own then
-                      moduleOwn.file
-                    else if ss == [ ] then
-                      "<default>"
-                    else
-                      (prelude.last ss).file
-                  );
-                }
-              else
-                d
-            ) sorted
-          )
-        # A declared type that brought no fold and no `verify` is where a value that is not a type
-        # lands, and the leaf fold would return the definition unchecked. It is judged HERE, on this
-        # arm alone: the gen-typed path has already answered, and pays nothing for the question.
-        # One winner is its own value (`mergeLeaf`'s first arm, answered here so the sole winner pays no
-        # call); several reach the leaf fold's agreement test, whose conflict names them.
-        else if type == null || type ? verify || interface.typeDefect type == null then
-          if length sorted == 1 then
-            (head sorted).value
-          else
-            mergeLeaf loc (
-              map (
-                d:
-                if d.file == "<default>" then
-                  d
-                  // {
-                    file = (
-                      let
-                        own =
-                          length loc > length mode.prefix + 1
-                          && prelude.elemAt loc (length mode.prefix) == "_module"
-                          && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
-                        ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
-                      in
-                      if own then
-                        moduleOwn.file
-                      else if ss == [ ] then
-                        "<default>"
-                      else
-                        (prelude.last ss).file
-                    );
-                  }
-                else
-                  d
-              ) sorted
-            )
-        else
-          throw (declaredTypeRefusal loc type);
-      prov =
-        if soleCore then
-          {
-            defs = [
-              {
-                file = (head rawDefs).file;
-                priority = defaultPriority;
-              }
-            ];
-            winners = [ { file = (head rawDefs).file; } ];
-            priority = defaultPriority;
-            defaulted = false;
-          }
-        else
-          {
-            defs = map (
-              d:
-              if d ? __lift then
-                {
-                  inherit (d) file;
-                  priority = null;
-                }
-              else
-                { inherit (d) file priority; }
-            ) discharged;
-            # `sorted`, not `winners`: this field means THE MERGE'S ACTUAL INPUTS, and after the
-            # order pass those are the sorted ones. Identical list on every marker-free loc.
-            winners = map (w: { inherit (w) file; }) sorted;
-            priority = (filterOverridesRich discharged).highestPrio;
-            # The `<default>` sentinel is engine-synthesized (never a real `_file`), so it is a safe
-            # marker for "the option default supplied the value".
-            defaulted = winners != [ ] && all (w: w.file == "<default>") winners;
-          };
-      # The undeclared-report channel (ADR-0025 item 1) — `[ ]` for every ordinary type, the same
-      # default posture `coreShortCircuit ? false`/`warmFrom ? null` already take on this file: a
-      # type only produces one by carrying `mergeDefs.reported` (today, only `moduleTree`'s nesting
-      # seam), only where this evaluation's report is carried, and `soleCore` skips it exactly as it
-      # skips the discharge/fold spine itself. It is the SAME application `result` made over
-      # `typeDefs`, so the report and the value agree about which defs won.
-      undeclared =
-        if soleCore || !(mode.carried && type != null && type ? mergeDefs.reported) then
-          [ ]
-        else
-          result.undeclared;
-    in
-    {
-      value =
-        if soleCore then
-          (head rawDefs).value.values
-        else if mode.carried && type != null && type ? mergeDefs.reported then
-          # `verify` applied here, inline, as the last arm below applies it on every other path
-          (
-            if type ? verify && type.verify result.value != null then
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}"
-            else
-              result.value
-          )
-        # the checked value, read only here, so it is spelled in place rather than bound: a binding is a thunk on
-        # every declared leaf
-        else if type != null && type ? verify then
-          (
-            let
-              e = type.verify result;
-            in
-            if e == null then
-              result
-            else
-              throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
-          )
-        # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
-        # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
-        # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
-        # the import has named it, `readsMintedNode`), and not a check
-        # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
-        # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
-        # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
-        # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
-        # `admits` is read once.
-        # The two slots are bound as formals and compared with the record's operand on the left, as one
-        # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
-        else if
-          type != null
-          && type ? admits
-          && !(
-            type ? _checkWitness
-            && (
-              type.check != type._checkWitness
-              || type ? split
-              || type ? choose
-              ||
-                (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
-                &&
-                  (
-                    { admits, mergeDefs, ... }:
-                    ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
-                      mergeDefs
-                  )
-                    type
-            )
-          )
-          && !(all (d: type.admits d.value) typeDefs)
-        then
-          refusingOutside (interface.nameOf type) type.admits null loc typeDefs
-        else
-          result;
-      # `typeDefs` is carried so the `nested` walk reads the fold's own discharged definitions
-      # instead of re-running the passes. THE STATED PRICE: one attribute slot
-      # on every rich record, and no thunk: it binds the fold's existing `typeDefs`.
-      inherit prov undeclared typeDefs;
-    };
-
   # ── A NESTED POSITION, AND THE REPORT MODE IT CARRIES ─────
   # One record per nested tree a declared option's value holds (`nestedGroups`' `positionsOf`, and a
   # container node's own `container` group): its `key` (the position path within the option), the
@@ -7819,7 +7498,7 @@ let
   # `strict` is this evaluation's effective strictness, which the reporting fold hands down to the
   # nested tree whose report it carries.
   mergeOptionWith =
-    mode: parent: key: optDecl: rawDefs:
+    mode: parent: key: optDecl: inputDefs:
     let
       # Only the public value-only call supplies an absolute location as its key.
       # Pass the defaulted definitions directly to the fold. The read-only
@@ -7840,7 +7519,7 @@ let
         # threw instead would leave a reader (`bandedLeaves`) only `tryEval` to learn "undefined",
         # and `tryEval` cannot tell this refusal from a module's own error raised while these same
         # definitions are collected, so a DEFINED leaf would read as undefined.
-        if rawDefs == [ ] && !(optDecl ? default) && !(hasEmptyValue (optDecl.type or null)) then
+        if inputDefs == [ ] && !(optDecl ? default) && !(hasEmptyValue (optDecl.type or null)) then
           let
             undefined = throw "gen-merge: the option `${showOption loc}' is used but not defined";
           in
@@ -7874,79 +7553,397 @@ let
           # threaded arm, where `threadedAs` binds that sibling and keeps the `verify` the rich fold applies
           # to the merged value. For a record with no sibling the threaded arm would
           # return it unchanged, so the short cut answers exactly what that arm would.
-          mergeDefsRichWith mode loc (
-            if optDecl ? type && optDecl.type == null then
-              throw (declaredTypeRefusal loc null)
-            else if (optDecl.type or null) ? verify && !(optDecl.type ? mergeDefs.threaded) then
-              optDecl.type
-            # a crossed module set, or a container carrying one, is mounted (`interface.crossedRoot`)
-            else if
-              (optDecl.type or null) ? carries
-              && !(
-                # presence first, so a gen root that crossed nothing pays no call
-                optDecl.type ? substructure.mount
-                ||
-                  (
-                    optDecl.type ? carries.element.substructure.mount
-                    || optDecl.type ? carries.element.carries.element.substructure.mount
-                    || optDecl.type ? carries.element.carries.element.carries.element
-                    || optDecl.type ? carries.element && !(optDecl.type ? carries.element.substructure)
-                    ||
-                      optDecl.type ? carries.element.carries.element
-                      && !(optDecl.type ? carries.element.carries.element.substructure)
-                  )
-                  && interface.reachesModuleSet optDecl.type
-              )
-            then
-              # a container whose element chain ends at a leaf cannot nest, which its record says by presence
-              if optDecl.type ? carries.element && interface.chainEndsAtLeaf optDecl.type then
+          let
+            type =
+              if optDecl ? type && optDecl.type == null then
+                throw (declaredTypeRefusal loc null)
+              else if (optDecl.type or null) ? verify && !(optDecl.type ? mergeDefs.threaded) then
+                optDecl.type
+              # a crossed module set, or a container carrying one, is mounted (`interface.crossedRoot`)
+              else if
+                (optDecl.type or null) ? carries
+                && !(
+                  # presence first, so a gen root that crossed nothing pays no call
+                  optDecl.type ? substructure.mount
+                  ||
+                    (
+                      optDecl.type ? carries.element.substructure.mount
+                      || optDecl.type ? carries.element.carries.element.substructure.mount
+                      || optDecl.type ? carries.element.carries.element.carries.element
+                      || optDecl.type ? carries.element && !(optDecl.type ? carries.element.substructure)
+                      ||
+                        optDecl.type ? carries.element.carries.element
+                        && !(optDecl.type ? carries.element.carries.element.substructure)
+                    )
+                    && interface.reachesModuleSet optDecl.type
+                )
+              then
+                # a container whose element chain ends at a leaf cannot nest, which its record says by presence
+                if optDecl.type ? carries.element && interface.chainEndsAtLeaf optDecl.type then
+                  optDecl.type
+                else
+                  threadedIn mode parent key optDecl.type
+              else if optDecl ? type && interface.homedLeaf optDecl.type then
                 optDecl.type
               else
-                threadedIn mode parent key optDecl.type
-            else if optDecl ? type && interface.homedLeaf optDecl.type then
-              optDecl.type
-            else
-              threadedIn mode parent key (
-                # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
-                # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
-                if optDecl ? overridden then
-                  (
-                    if mode.stock or false then
+                threadedIn mode parent key (
+                  # a declaration that shadowed another states so (`redeclareDecl`), and the mount reads it; branched
+                  # here, so an option that shadowed nothing passes `mode` itself and allocates no argument
+                  if optDecl ? overridden then
+                    (
+                      if mode.stock or false then
+                        (
+                          if stockDoor != null then
+                            interface.homedRootAt stockDoor
+                          else
+                            interface.homedRootAt {
+                              __toString = _: "evalModuleTree";
+                              stock = true;
+                            }
+                        )
+                      else
+                        homedRootEval
+                    )
+                      loc
+                      (mode // { inherit (optDecl) overridden; })
+                      (optDecl.type or null)
+                  else
+                    (
+                      if mode.stock or false then
+                        (
+                          if stockDoor != null then
+                            interface.homedRootAt stockDoor
+                          else
+                            interface.homedRootAt {
+                              __toString = _: "evalModuleTree";
+                              stock = true;
+                            }
+                        )
+                      else
+                        homedRootEval
+                    )
+                      loc
+                      mode
+                      (optDecl.type or null)
+                );
+            rawDefs = withDeclaredDefault optDecl inputDefs;
+            # mergeDefsRichWith coreShortCircuit loc type rawDefs :: the RICH sibling — `{ value; prov }`, the
+            # value plus the merge's PROVENANCE record (A2 spec §1). Used by the realizer path (`mergeOptionWith`)
+            # for DECLARED options only. `value` is computed by the SAME discharge/priority/verify spine as
+            # `mergeDefsWith` (kept parallel — see the note above); `prov` SHARES this call's `discharged` +
+            # `filterOverridesRich` let-bindings (ONE discharge, ONE priority pass per loc). `prov` is a separate
+            # lazy attr: an unforced option pays ~one record thunk (never forced).
+            # FORCING CONTRACT: reading ANY field of the record (`defs`/`winners`/`priority`/`defaulted`) forces
+            # this loc's contributing defs to WHNF — the record reads `discharged`, and `dischargeProperties`
+            # branches on `isAttrs`, so a bare-`throw` def fires even on a plain `.defs` read (the SAME discharge
+            # the value path runs to resolve priorities). What it does NOT force is the merged VALUE: the
+            # structural `.merge` / leaf `verify` / `apply` live on the value path (`checked`), never reached by a
+            # prov read. So provenance forces WHO-defined-what to WHNF, never the resolved value. (Weaker than
+            # nixpkgs `definitionsWithLocations`, which forces nothing — byte-mode discharges eagerly for priority.)
+            # `winners` alone reads further: the order pass (`sorted`) tests each winning VALUE for the order
+            # marker, so it forces the values to WHNF, and a `default = throw …` fires on a `.winners` read
+            # where `defs`/`priority`/`defaulted` leave it unforced.
+            #   • defs      — every contributing def post property-discharge, pre priority pass (a property tag
+            #                 keeps its originating file; a false-`mkIf` sub-def has already dropped in discharge).
+            #                 Per-def `priority` = its `mkOverride` wrapper's number, else the default override 100.
+            #   • winners   — the defs the priority pass kept (the merge's actual inputs).
+            #   • priority  — the effective (min) priority the filter selected (`highestPrio`).
+            #   • defaulted — the synthetic option `default` (`file = "<default>"`, joined by `withDeclaredDefault`)
+            #                 is the SOLE surviving winner ⇒ nobody else set the option (the `<default>` def won).
+            # coreShortCircuit skip: the record is SYNTHESIZED from the marker (core def as sole def + winner at
+            # the bare priority, defaulted=false) so the skip stays a skip — the discharge/fold spine never runs.
+            # The core def is `head rawDefs` read in place (a primop, no environment): a binding would be a thunk on every
+            # declared leaf, and only the coreShortCircuit arms read it. The normalised defs are spelled per branch, so the
+            # ordinary fold hands `rawDefs` itself to the discharge, not an argument thunk.
+            soleCore = mode.coreShortCircuit && length rawDefs == 1 && isCoreValue (head rawDefs).value;
+            discharged =
+              if mode.coreShortCircuit then
+                concatMap (d: dischargeIn d.file d.value) (
+                  map (d: if isCoreValue d.value then d // { value = d.value.values; } else d) rawDefs
+                )
+              else
+                # A bare definition already has its file and value. Keep all tags on the priority path.
+                concatMap (
+                  d:
+                  if d.value ? _type then
+                    dischargeIn d.file d.value
+                  else
+                    [
+                      {
+                        file = d.file;
+                        value = d.value;
+                        priority = defaultPriority;
+                      }
+                    ]
+                ) rawDefs;
+            # Value path uses the plain (allocation-free) filterOverrides — SHARED by the prov record's
+            # `winners`. The prov record's `priority` reads `filterOverridesRich`'s `highestPrio` LAZILY (only
+            # when `.priority` is forced), so an unforced provenance channel never pays for the rich wrapper.
+            winners = filterOverrides discharged;
+            # The order pass, same gate and same position as the value path's — the twin stays parallel.
+            # `prov.priority` below deliberately keeps reading `discharged`/`filterOverridesRich`, i.e. the
+            # OVERRIDE axis upstream of this sort: the record's `priority` field means the override number
+            # the filter selected, and the order axis must not be allowed to answer that question.
+            sorted =
+              if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners;
+            typeDefs = map (
+              w:
+              if w ? orderStated then
+                {
+                  # one thunk, as `inherit (w) file` was: the sentinel test is inside it
+                  file =
+                    if w.file == "<default>" then
                       (
-                        if stockDoor != null then
-                          interface.homedRootAt stockDoor
+                        let
+                          own =
+                            length loc > length mode.prefix + 1
+                            && prelude.elemAt loc (length mode.prefix) == "_module"
+                            && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
+                          ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
+                        in
+                        if own then
+                          moduleOwn.file
+                        else if ss == [ ] then
+                          "<default>"
                         else
-                          interface.homedRootAt {
-                            __toString = _: "evalModuleTree";
-                            stock = true;
-                          }
+                          (prelude.last ss).file
                       )
                     else
-                      homedRootEval
-                  )
-                    loc
-                    (mode // { inherit (optDecl) overridden; })
-                    (optDecl.type or null)
+                      w.file;
+                  inherit (w) value;
+                  priority = w.orderPriority;
+                }
+              else
+                {
+                  # one thunk, as `inherit (w) file` was: the sentinel test is inside it
+                  file =
+                    if w.file == "<default>" then
+                      (
+                        let
+                          own =
+                            length loc > length mode.prefix + 1
+                            && prelude.elemAt loc (length mode.prefix) == "_module"
+                            && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
+                          ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
+                        in
+                        if own then
+                          moduleOwn.file
+                        else if ss == [ ] then
+                          "<default>"
+                        else
+                          (prelude.last ss).file
+                      )
+                    else
+                      w.file;
+                  inherit (w) value;
+                }
+            ) sorted;
+            # The fold dispatch, exactly as the value path reads it above — the twin stays parallel —
+            # except where a report is carried and the type's fold states one (a nesting seam's
+            # `mergeDefs.reported`): there ONE application yields `{ value; undeclared; }`, read apart
+            # below. The condition is restated inline rather than bound: a binding here is a thunk on
+            # every declared leaf.
+            fold =
+              if mode.carried && type != null && type ? mergeDefs.reported then
+                type.mergeDefs.reported mode.strict
+              else
+                ownFold type;
+            # A reporting seam's EMPTY value is its lax fold over no definitions, run where its reference
+            # runs it (nixpkgs' `base.config`, prefix `[ ]`, as `whenEmpty` does), with the report of that
+            # same fold read at this option's location. Its `whenEmpty` is the strict call, for the sites
+            # that carry no report.
+            result =
+              if winners == [ ] && mode.carried && type != null && type ? mergeDefs.reported then
+                (
+                  let
+                    r = type.mergeDefs.reported mode.strict [ ] [ ];
+                  in
+                  {
+                    inherit (r) value;
+                    undeclared = map (u: u // { path = loc ++ u.path; }) r.undeclared;
+                  }
+                )
+              else if winners == [ ] then
+                emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
+              else if fold != null then
+                fold loc typeDefs
+              # The untyped option with several definitions (`mergeUntyped`, below). One definition is
+              # its own value under both folds, so the single-definition case stays on the leaf fold's
+              # fast path and pays one length test.
+              else if type == null && length sorted > 1 then
+                mergeUntyped loc (
+                  map (
+                    d:
+                    if d.file == "<default>" then
+                      d
+                      // {
+                        file = (
+                          let
+                            own =
+                              length loc > length mode.prefix + 1
+                              && prelude.elemAt loc (length mode.prefix) == "_module"
+                              && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
+                            ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
+                          in
+                          if own then
+                            moduleOwn.file
+                          else if ss == [ ] then
+                            "<default>"
+                          else
+                            (prelude.last ss).file
+                        );
+                      }
+                    else
+                      d
+                  ) sorted
+                )
+              # A declared type that brought no fold and no `verify` is where a value that is not a type
+              # lands, and the leaf fold would return the definition unchecked. It is judged HERE, on this
+              # arm alone: the gen-typed path has already answered, and pays nothing for the question.
+              # One winner is its own value (`mergeLeaf`'s first arm, answered here so the sole winner pays no
+              # call); several reach the leaf fold's agreement test, whose conflict names them.
+              else if type == null || type ? verify || interface.typeDefect type == null then
+                if length sorted == 1 then
+                  (head sorted).value
                 else
-                  (
-                    if mode.stock or false then
-                      (
-                        if stockDoor != null then
-                          interface.homedRootAt stockDoor
-                        else
-                          interface.homedRootAt {
-                            __toString = _: "evalModuleTree";
-                            stock = true;
-                          }
-                      )
-                    else
-                      homedRootEval
+                  mergeLeaf loc (
+                    map (
+                      d:
+                      if d.file == "<default>" then
+                        d
+                        // {
+                          file = (
+                            let
+                              own =
+                                length loc > length mode.prefix + 1
+                                && prelude.elemAt loc (length mode.prefix) == "_module"
+                                && moduleOwnDecls ? ${prelude.elemAt loc (length mode.prefix + 1)};
+                              ss = if !own && mode ? sitesAt then mode.sitesAt loc else [ ];
+                            in
+                            if own then
+                              moduleOwn.file
+                            else if ss == [ ] then
+                              "<default>"
+                            else
+                              (prelude.last ss).file
+                          );
+                        }
+                      else
+                        d
+                    ) sorted
                   )
-                    loc
-                    mode
-                    (optDecl.type or null)
-              )
-          ) (withDeclaredDefault optDecl rawDefs);
+              else
+                throw (declaredTypeRefusal loc type);
+            prov =
+              if soleCore then
+                {
+                  defs = [
+                    {
+                      file = (head rawDefs).file;
+                      priority = defaultPriority;
+                    }
+                  ];
+                  winners = [ { file = (head rawDefs).file; } ];
+                  priority = defaultPriority;
+                  defaulted = false;
+                }
+              else
+                {
+                  defs = map (
+                    d:
+                    if d ? __lift then
+                      {
+                        inherit (d) file;
+                        priority = null;
+                      }
+                    else
+                      { inherit (d) file priority; }
+                  ) discharged;
+                  # `sorted`, not `winners`: this field means THE MERGE'S ACTUAL INPUTS, and after the
+                  # order pass those are the sorted ones. Identical list on every marker-free loc.
+                  winners = map (w: { inherit (w) file; }) sorted;
+                  priority = (filterOverridesRich discharged).highestPrio;
+                  # The `<default>` sentinel is engine-synthesized (never a real `_file`), so it is a safe
+                  # marker for "the option default supplied the value".
+                  defaulted = winners != [ ] && all (w: w.file == "<default>") winners;
+                };
+            # The undeclared-report channel (ADR-0025 item 1) — `[ ]` for every ordinary type, the same
+            # default posture `coreShortCircuit ? false`/`warmFrom ? null` already take on this file: a
+            # type only produces one by carrying `mergeDefs.reported` (today, only `moduleTree`'s nesting
+            # seam), only where this evaluation's report is carried, and `soleCore` skips it exactly as it
+            # skips the discharge/fold spine itself. It is the SAME application `result` made over
+            # `typeDefs`, so the report and the value agree about which defs won.
+            undeclared =
+              if soleCore || !(mode.carried && type != null && type ? mergeDefs.reported) then
+                [ ]
+              else
+                result.undeclared;
+          in
+          {
+            value =
+              if soleCore then
+                (head rawDefs).value.values
+              else if mode.carried && type != null && type ? mergeDefs.reported then
+                # `verify` applied here, inline, as the last arm below applies it on every other path
+                (
+                  if type ? verify && type.verify result.value != null then
+                    throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${type.verify result.value}"
+                  else
+                    result.value
+                )
+              # the checked value, read only here, so it is spelled in place rather than bound: a binding is a thunk on
+              # every declared leaf
+              else if type != null && type ? verify then
+                (
+                  let
+                    e = type.verify result;
+                  in
+                  if e == null then
+                    result
+                  else
+                    throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}"
+                )
+              # A record's `admits` is read here where the fold `ownFold` ran carries no witness of a guard of it: not a
+              # fold completed under this record's witness (`mergeDefs.completed`) whose completion holds
+              # this record's own `admits` and fold (an import's checked fold is one exactly when the door that completes
+              # the import has named it, `readsMintedNode`), and not a check
+              # a wrapper rewrote (`importedFold` checks that one per definition). A `//` copy restating
+              # `admits`, or rewriting the fold record it took, keeps a witness of a fold that never closed over what it
+              # states, so both slots are compared. `attrs`, `deferredModule` and `optionType` guard
+              # their folds with `refusingOutside` and carry that witness, the constant itself, so an intact one's
+              # `admits` is read once.
+              # The two slots are bound as formals and compared with the record's operand on the left, as one
+              # `intersectAttrs` per side compared them, so the guard keeps those verdicts and that forcing order.
+              else if
+                type != null
+                && type ? admits
+                && !(
+                  type ? _checkWitness
+                  && (
+                    type.check != type._checkWitness
+                    || type ? split
+                    || type ? choose
+                    ||
+                      (type.mergeDefs.completed._checkWitness or null) == type._checkWitness
+                      &&
+                        (
+                          { admits, mergeDefs, ... }:
+                          ({ completed, ... }: (k: k == builtins.intersectAttrs k completed) { inherit admits mergeDefs; })
+                            mergeDefs
+                        )
+                          type
+                  )
+                )
+                && !(all (d: type.admits d.value) typeDefs)
+              then
+                refusingOutside (interface.nameOf type) type.admits null loc typeDefs
+              else
+                result;
+            # `typeDefs` is carried so the `nested` walk reads the fold's own discharged definitions
+            # instead of re-running the passes. THE STATED PRICE: one attribute slot
+            # on every rich record, and no thunk: it binds the fold's existing `typeDefs`.
+            inherit prov undeclared typeDefs;
+          };
     in
     # `apply` and `readOnly` read in place, here and in the wrapping arm, never bound: a binding is a thunk on every
     # declared leaf
@@ -7958,9 +7955,9 @@ let
         # readOnly declaration with a default has fixed the value, so one definition beside it is a
         # second setting (ADR-0039).
         _ro =
-          if (optDecl.readOnly or false) && (length rawDefs + (if optDecl ? default then 1 else 0)) > 1 then
+          if (optDecl.readOnly or false) && (length inputDefs + (if optDecl ? default then 1 else 0)) > 1 then
             throw "gen-merge: the option `${showOption loc}' is read-only, but it is defined ${
-              toString ((length rawDefs + (if optDecl ? default then 1 else 0)))
+              toString ((length inputDefs + (if optDecl ? default then 1 else 0)))
             } times${if optDecl ? default then " (its declared default counts as one)" else ""}"
           else
             null;
