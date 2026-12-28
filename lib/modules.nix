@@ -7448,8 +7448,8 @@ let
 
   # The declared default seeds the fold: nixpkgs' `evalOptionValue` puts it FIRST among
   # the definitions (`defs' = [ default ] ++ defs`), and every order-sensitive merge downstream reads
-  # that order, a nested tree's module reversal included. The one place the default joins a definition
-  # list: `mergeOptionWith`'s fold, `optionGroup`'s `definitions` and `declAtsOfGroup`'s addresses, so
+  # that order, a nested tree's module reversal included. The default joins the definition
+  # list first in `mergeOptionWith`'s fold, `optionGroup`'s `definitions` and `declAtsOfGroup`'s addresses, so
   # the addresses stay aligned with the definitions they name.
   # The declared default's definition as a reader sees it: named by the file that declared the option,
   # nixpkgs' `head opt.declarations` (`evalOptionValue`), the same file the served record's
@@ -7626,7 +7626,18 @@ let
                       mode
                       (optDecl.type or null)
                 );
-            rawDefs = withDeclaredDefault optDecl inputDefs;
+            # Keep this expansion identical to withDeclaredDefault so the addresses stay aligned.
+            rawDefs =
+              if optDecl ? default then
+                [
+                  {
+                    file = "<default>";
+                    value = mkOptionDefault optDecl.default;
+                  }
+                ]
+                ++ inputDefs
+              else
+                inputDefs;
             # The local rich fold returns `{ value; prov }`, the
             # value plus the merge's PROVENANCE record (A2 spec §1). Used by the realizer path (`mergeOptionWith`)
             # for DECLARED options only. `value` is computed by the SAME discharge/priority/verify spine as
@@ -7648,7 +7659,7 @@ let
             #                 Per-def `priority` = its `mkOverride` wrapper's number, else the default override 100.
             #   • winners   — the defs the priority pass kept (the merge's actual inputs).
             #   • priority  — the effective (min) priority the filter selected (`highestPrio`).
-            #   • defaulted — the synthetic option `default` (`file = "<default>"`, joined by `withDeclaredDefault`)
+            #   • defaulted — the synthetic option `default` (`file = "<default>"`, joined as in `withDeclaredDefault`)
             #                 is the SOLE surviving winner ⇒ nobody else set the option (the `<default>` def won).
             # coreShortCircuit skip: the record is SYNTHESIZED from the marker (core def as sole def + winner at
             # the bare priority, defaulted=false) so the skip stays a skip — the discharge/fold spine never runs.
