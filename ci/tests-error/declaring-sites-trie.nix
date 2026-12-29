@@ -4,6 +4,38 @@
 { genMerge, nixpkgsLib, ... }:
 let
   L = nixpkgsLib;
+  # The engine reports files for immediate children of _module.args.
+  # Only anchor is a leaf. The pure group foo contributes no sites,
+  # whether it occurs in one declaring module or in two.
+  groupError =
+    repeat:
+    let
+      option = L.mkOption {
+        type = L.types.int;
+        default = 7;
+      };
+      modules = [
+        {
+          _file = "owner";
+          options._module.args.anchor = option;
+        }
+        {
+          _file = "a";
+          options._module.args.foo.x = option;
+        }
+      ]
+      ++ L.optional repeat {
+        _file = "b";
+        options._module.args.foo.y = option;
+      };
+    in
+    {
+      expr = (genMerge.evalModuleTree { } modules).config;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: the option `_module[.]args' is the engine's own, and its type does not support nested options, so it cannot be the parent of `_module[.]args[.]anchor', `_module[.]args[.]foo'; declared in owner$";
+      };
+    };
   served =
     (genMerge.evalModuleTree { } [
       {
@@ -20,6 +52,8 @@ let
 in
 {
   flake.testsError.declaring-sites-trie = {
+    test-groupSole = groupError false;
+    test-groupRepeat = groupError true;
     test-deep-undefined-leaf-names-its-path = {
       expr = builtins.seq (builtins.deepSeq [
         served.u.declarations
