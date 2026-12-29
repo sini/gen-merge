@@ -6120,7 +6120,40 @@ let
                 elements = type.split loc defs;
                 e = head elements;
                 # `loc`, not `e.loc`: the position adds no step (`types.nix` `nullOr`)
-                r = mergeDefsThreadedCarrying ev loc e.type e.defs;
+                r =
+                  if
+                    !(ev.containerNodes or false)
+                    || e.type ? nests
+                    || !(e.type ? split || e.type ? choose || e.type ? __threadedForeign)
+                    || all (d: !(d.value ? _type) && !(d ? priority)) e.defs
+                  then
+                    mergeDefsThreadedCarrying ev loc e.type e.defs
+                  else
+                    let
+                      mark =
+                        x:
+                        if !(x ? child) || !(isFunction x.child && functionArgs x.child ? __genMergeClean) then
+                          x
+                        else
+                          let
+                            c = x.child;
+                          in
+                          x
+                          // {
+                            child =
+                              site:
+                              if site ? position && !(site ? __genMergeMinted) && !(site ? containerNodes) then
+                                (
+                                  let
+                                    r = c site;
+                                  in
+                                  if isAttrs r && r ? accessor then r // { accessor = mark r.accessor; } else r
+                                )
+                              else
+                                c site;
+                          };
+                    in
+                    mergeDefsThreadedCarrying (mark ev) loc e.type e.defs;
               in
               if elements == [ ] || e.type == null then
                 type.mergeDefs.threaded ev loc defs
@@ -6166,14 +6199,34 @@ let
   threadedWith =
     let
       threadedUnder =
-        ev:
-        let
-          read = (ev.child { inherit (ev) position; }).value;
-        in
-        {
-          mergeDefs = _: _: read;
-          whenEmpty.value = read;
-        };
+        bound: fold: ev: loc: t: rawDefs:
+        if
+          rawDefs != [ ]
+          && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs
+          && isFunction ev.child
+          && functionArgs ev.child ? __genMergeClean
+        then
+          let
+            n = ev.child { inherit (ev) position; };
+          in
+          mergeDefsResolved loc (bound {
+            position = [ ];
+            containerNodes = true;
+            child =
+              site@{
+                __genMergeClean ? null,
+                ...
+              }:
+              n.accessor.child site;
+          } t) rawDefs
+        else
+          let
+            read = (ev.child { inherit (ev) position; }).value;
+          in
+          fold loc {
+            mergeDefs = _: _: read;
+            whenEmpty.value = read;
+          } rawDefs;
       # `bound` is `threadedAs` or a carrying binding, applied once where the fold is named, so a position pays the
       # environment of `threadedAs` alone
       threadedWith =
@@ -6181,26 +6234,144 @@ let
         let
           t = interface.homedAt "evalModuleTree" loc type;
         in
-        fold loc (
-          if
-            (
-              if ev.under or false then
-                containerAt loc t
-              else
-                (ev.exactAt or null) != null && unionNodeAt ev loc t
-            )
-          then
-            threadedUnder ev
+        if
+          if ev.under or false then
+            containerAt loc t
           else
-            bound ev t
-        );
+            (ev.exactAt or null) != null && unionNodeAt ev loc t
+        then
+          threadedUnder bound fold ev loc t
+        else if
+          ev.containerNodes or false && !(t ? nests) && (t ? split || t ? choose || t ? __threadedForeign)
+        then
+          rawDefs:
+          if
+            !(t ? carries.element && (t.mergeDefs.container or null) == "nullOr")
+            && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs
+          then
+            mergeDefsResolved loc (bound ev t) rawDefs
+          else
+            let
+              mark =
+                e:
+                if !(e ? child) || !(isFunction e.child && functionArgs e.child ? __genMergeClean) then
+                  e
+                else
+                  let
+                    c = e.child;
+                  in
+                  e
+                  // {
+                    child =
+                      site:
+                      if site ? position && !(site ? __genMergeMinted) && !(site ? containerNodes) then
+                        (
+                          let
+                            r = c site;
+                          in
+                          if isAttrs r && r ? accessor then r // { accessor = mark r.accessor; } else r
+                        )
+                      else
+                        c site;
+                  };
+            in
+            fold loc (bound (mark ev) t) rawDefs
+        else
+          fold loc (bound ev t);
     in
     threadedWith;
   mergeDefsThreaded = threadedWith threadedAs mergeDefs;
-  # The threaded twin of `mergeDefsCarrying`.
-  mergeDefsThreadedCarrying = threadedWith (threadedAsWith 1) mergeDefsCarrying;
+  # The threaded twin of `mergeDefsCarrying` (eta-reduced so long `nullOr` chains add no stack frame).
+  mergeDefsThreadedCarrying =
+    let
+      bound = threadedAsWith 1;
+    in
+    ev: loc: type:
+    mergeDefsCarrying loc (bound ev (interface.homedAt "evalModuleTree" loc type));
   # The threaded twin of `mergeDefsPartial`: the same accessor rule, folding partially.
-  mergeDefsThreadedPartial = threadedWith threadedAs mergeDefsPartial;
+  mergeDefsThreadedPartial =
+    ev: loc: type:
+    let
+      t = interface.homedAt "evalModuleTree" loc type;
+    in
+    if
+      if ev.under or false then
+        containerAt loc t
+      else
+        (ev.exactAt or null) != null && unionNodeAt ev loc t
+    then
+      rawDefs:
+      if
+        rawDefs != [ ]
+        && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs
+        && isFunction ev.child
+        && functionArgs ev.child ? __genMergeClean
+      then
+        let
+          n = ev.child { inherit (ev) position; };
+        in
+        mergeDefsResolved loc (threadedAs {
+          position = [ ];
+          containerNodes = true;
+          child =
+            site@{
+              __genMergeClean ? null,
+              ...
+            }:
+            n.accessor.child site;
+        } t) rawDefs
+      else
+        let
+          read = (ev.child { inherit (ev) position; }).value;
+        in
+        mergeDefsPartial loc {
+          mergeDefs = _: _: read;
+          whenEmpty.value = read;
+        } rawDefs
+    else if
+      ev.containerNodes or false && !(t ? nests) && (t ? split || t ? choose || t ? __threadedForeign)
+    then
+      rawDefs:
+      if
+        !(t ? carries.element && (t.mergeDefs.container or null) == "nullOr")
+        && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs
+      then
+        if rawDefs == [ ] then
+          {
+            _type = "if";
+            condition = false;
+            content = { };
+          }
+        else
+          mergeDefsResolved loc (threadedAs ev t) rawDefs
+      else
+        let
+          mark =
+            e:
+            if !(e ? child) || !(isFunction e.child && functionArgs e.child ? __genMergeClean) then
+              e
+            else
+              let
+                c = e.child;
+              in
+              e
+              // {
+                child =
+                  site:
+                  if site ? position && !(site ? __genMergeMinted) && !(site ? containerNodes) then
+                    (
+                      let
+                        r = c site;
+                      in
+                      if isAttrs r && r ? accessor then r // { accessor = mark r.accessor; } else r
+                    )
+                  else
+                    c site;
+              };
+        in
+        mergeDefsPartial loc (threadedAs (mark ev) t) rawDefs
+    else
+      mergeDefsPartial loc (threadedAs ev t);
   # The fold's half of the walk's container-node rule (`keyWalk`): a container `containerAt` holds
   # at an exact container's element (`exactAt`, never the walk's own root), other than an
   # attribute-keyed one (`keyedOverAt`), is read off its node.
@@ -6394,11 +6565,15 @@ let
   # (one declaration) or rebuilt (several; `mergeTypeDefs` mirrors it), so every position on its plane holds the
   # record written there. It is read off records the walk already holds, so the accessor carries
   # nothing for it, and a position read with a definition never asks.
+  # The reserved __genMergeClean formal identifies our child before any extra property discharge.
   evAt = host: arg: {
     position = [ ];
     containerNodes = true;
     child =
-      site:
+      site@{
+        __genMergeClean ? null,
+        ...
+      }:
       if site ? __genMergeMinted then
         let
           r =
@@ -6448,7 +6623,7 @@ let
     mode: parent: key: type:
     # A singleton native family already has its canonical name. A keyed fold
     # can also read its own root terminal without decoding that name again.
-    if mode ? reader && isAttrs type && interface.canNest type then
+    if isAttrs type && mode ? reader && interface.canNest type then
       threadedAsStep (evAt mode (
         if !(mode.stock or false) && parent == null && isAttrs mode.result._nested.positions then
           builtins.toJSON [ key ]
