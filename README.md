@@ -1115,6 +1115,34 @@ A nixpkgs `lib.types` value is still accepted wherever a type is, as a foreign v
 (below). It is never the vocabulary: the foreign-vocabulary mode `types` once documented is
 withdrawn, and a consumer that needs one gets a parameter of its own, not this slot. The namespace carries the three protocol names beside the leaves.
 
+### When a container merge is skipped
+
+A container with a member that defines `verify` can ignore your custom `merge`, even when every member passes. For example, a merge intended to swap two strings may leave them in their original order. These workarounds assume `types` and `mkOption` come from gen-merge, `lib` is nixpkgs’ library, and the input contains both keys. With `labels = { a = "p"; b = "q"; };`, both examples produce `{ a = "q"; b = "p"; }`.
+
+**Keep the check and move the transform to the option.** Use this when the transform needs only the merged value. An empty string fails with `expected a nonempty label`.
+
+```nix
+options.labels = mkOption {
+  type = types.attrsOf (types.str // {
+    verify = s: if !builtins.isString s || s == "" then "expected a nonempty label" else null;
+  });
+  apply = labels: labels // { a = labels.b; b = labels.a; };
+};
+```
+
+**Use a plain member type.** Use this only if the extra verification is unnecessary. Use nixpkgs’ `attrsOf` and `str` here. Gen can skip the override on its own `types.attrsOf types.str`. With nixpkgs’ types, the merge swaps the labels and accepts empty strings while still rejecting integers.
+
+```nix
+options.labels = mkOption {
+  type = let plain = lib.types.attrsOf lib.types.str;
+  in plain // {
+    merge = loc: defs:
+      let labels = plain.merge loc defs;
+      in labels // { a = labels.b; b = labels.a; };
+  };
+};
+```
+
 ## The protocol boundary — `lib/interface.nix`
 
 **A type says what it is in gen's own words. The nixpkgs `optionType` protocol is spoken in exactly
