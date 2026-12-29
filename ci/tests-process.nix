@@ -307,7 +307,7 @@
           cells_native=$cells cells=${import ./tests-process-shared-choice.nix { inherit pkgs; }}
           # Parent slopes per position, then the two admitted increments.
           # The fresh arm instantiates judgedBelow at every position. Only
-          # a property forces dischargeValues on the shared instance.
+          # a property forces dischargeProperties on the shared instance.
           choiceSlope() {
             local choice=$1 dt=$2 dc=$3 db=$4 pt pc pb pn gap
             if [ "$fam" = lix ]; then db=$5; fi

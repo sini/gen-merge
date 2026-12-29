@@ -183,6 +183,9 @@ in
     };
     test-plain-first = serves (choose p poison 7);
     test-plain-second = serves (choose q p 7);
+    test-plain-second-verify = refuses (
+      choose q (p // { verify = v: if v == 7 then "selected plain" else null; }) 7
+    );
     test-plain-miss = refuses (choose q q 7);
     test-v2-first = serves (choose yes poison 7);
     test-v2-second = serves (choose no yes 7);
