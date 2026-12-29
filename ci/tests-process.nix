@@ -114,7 +114,7 @@
           # or a cell group (named below, each with its own controls). Unset, every block runs and the plane is
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
-          cellBlocks="one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
+          cellBlocks="shared-choice-cost one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
@@ -302,6 +302,46 @@
             statsBytes "$TMPDIR/stats" "$fam" || die "$1" "$statsErr"
             bytes=$statsB totalBytes=$statsTotal
           }
+
+          if sel shared-choice-cost; then blk shared-choice-cost 21
+          cells_native=$cells cells=${import ./tests-process-shared-choice.nix { inherit pkgs; }}
+          # Parent slopes per position, then the two admitted increments.
+          # The fresh arm instantiates judgedBelow at every position. Only
+          # a property forces dischargeValues on the shared instance.
+          choiceSlope() {
+            local choice=$1 dt=$2 dc=$3 db=$4 pt pc pb pn gap
+            if [ "$fam" = lix ]; then db=$5; fi
+            case "$choice" in
+              fresh)
+                dt=$((dt + 2))
+                if [ "$fam" = lix ]; then db=$((db + 16)); else db=$((db + 48)); fi ;;
+              override|merge|order|conditional)
+                dc=$((dc + 1))
+                db=$((db + 16)) ;;
+            esac
+            for chainK in 1 8 64; do
+              statsOf "$choice"
+              [ "$val" = "$chainK" ] || die "$choice" "expected $chainK empty lists, got $val"
+              echo "shared-choice $choice $chainK $thunks $calls $bytes"
+              if [ "$chainK" != 1 ]; then
+                gap=$((chainK - pn))
+                [ "$((thunks - pt))" -eq "$((gap * dt))" ] &&
+                  [ "$((calls - pc))" -eq "$((gap * dc))" ] &&
+                  [ "$((bytes - pb))" -eq "$((gap * db))" ] ||
+                  die "$choice" "expected $dt thunks, $dc calls and $db bytes per position over $pn..$chainK"
+              fi
+              pt=$thunks pc=$calls pb=$bytes pn=$chainK
+            done
+          }
+          choiceSlope plain       24 15 1024  528
+          choiceSlope distinct    33 20 1624  888
+          choiceSlope fresh       37 21 1736  936
+          choiceSlope override    46 23 1872  928
+          choiceSlope merge       50 31 2088 1048
+          choiceSlope order       49 28 2176 1200
+          choiceSlope conditional 45 27 1904  976
+          cells=$cells_native chainK=""
+          endblk; fi
 
           if sel bytes-instrument; then blk bytes-instrument 9
           # THE INSTRUMENT'S CELLS (den-hoag-trbso §3a.2, §3a.4), through the one reader both byte gates read.
@@ -1610,12 +1650,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "341" ] || die runner "expected 341 evaluations, ran $ran"
-            echo "tests-process: 341 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "362" ] || die runner "expected 362 evaluations, ran $ran"
+            echo "tests-process: 362 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 341 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 362 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
