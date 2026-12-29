@@ -4280,7 +4280,8 @@ let
       else
         { }
     );
-  # THE SAME CARRIAGE OVER A DECLARATION LIST AND AT EVERY DEPTH. `carriedAtDepth true ts
+  # THE SAME CARRIAGE OVER A DECLARATION LIST AND AT EVERY DEPTH. `ts` is the list, or the one record where the
+  # caller states one. Both read the coherence mark before handing the record to carryBy. `carriedAtDepth true ts
   # r` is the rebuild `r` restricted by every check in `ts` (the records it was rebuilt from) that it
   # cannot carry, its element rebuilt over the same carriage of their elements; `carriedAtDepth false t
   # m` is `t.substSubModules m` with its element so carried, as `fixupOptionType`'s rebuild forwards to
@@ -4321,6 +4322,8 @@ let
         emptyValue = null;
         deprecationMessage = null;
         name = null;
+        description = null;
+        descriptionClass = null;
       };
       owes =
         o:
@@ -4367,30 +4370,45 @@ let
           # fold reads here (as written where no nixpkgs rebuild reached it, else that rebuild or join), so the re-mint
           # keeps its fields that carry no check (`writtenSlice`), as `rebuild` and `sameValue.kept` keep their record's
           # `emptyValue`
-          if isAttrs x then
+          if !(isAttrs x) then
+            x
+          # both phrase fields stated: one update, their slots copied beside the others'
+          else if r ? description && r ? descriptionClass then
+            x // builtins.intersectAttrs writtenSlice r
+          else
             x
             // {
               inherit (r) description;
               descriptionClass = r.descriptionClass or null;
             }
-            // builtins.intersectAttrs writtenSlice r
-          else
-            x;
+            // builtins.intersectAttrs writtenSlice r;
+      # `t` is a declaration list, or the one record its caller states: each test is written once, over either. A record
+      # stating no element asks nothing more of the walk
       below =
-        fuel: ts: r:
-        let
-          re = carriedAt "element" r;
-          es = filter (
-            e: owesIn fuel e && (isList (e.getSubModules or null) || isList (re.getSubModules or null))
-          ) (map (carriedAt "element") ts);
-          x = over r (go false (fuel - 1) es re);
-        in
-        if fuel <= 0 || es == [ ] || !(isAttrs re) then
-          optioned fuel ts r
-        else if isAttrs x then
-          optioned fuel ts x
+        fuel: t: r:
+        if
+          fuel > 0
+          && (
+            isList t
+            || (
+              if t ? carries && !(t ? retainedRelation) then t ? carries.element else t ? functor.payload.elemType
+            )
+          )
+        then
+          let
+            re = carriedAt "element" r;
+            owed = e: owesIn fuel e && (isList (e.getSubModules or null) || isList (re.getSubModules or null));
+            e = if isList t then filter owed (map (carriedAt "element") t) else carriedAt "element" t;
+          in
+          if (if isList t then e == [ ] else !(owed e)) || !(isAttrs re) then
+            optioned fuel t r
+          else
+            let
+              x = over r (go false (fuel - 1) e re);
+            in
+            if isAttrs x then optioned fuel t x else optioned fuel t r
         else
-          optioned fuel ts r;
+          optioned fuel t r;
       # the option records `r` holds, each type carried by the checks the same option states in every record `ts` it
       # was rebuilt from, as an element is, and re-carried through `r`'s own rebuild; a record gen built carries its
       # own (gen relations are exact)
@@ -4425,7 +4443,7 @@ let
           )
             (
               rebuiltOverAt "options" {
-                from = ts;
+                from = if isList ts then ts else [ ts ];
                 # a held option is merged by nixpkgs' own option evaluation, which reads `check` and a merge, never
                 # `verify`: an owed `verify` is read once, on the MERGED value, as gen's own fold reads it (a v2
                 # merge's `headError`, else a merge refusing by name), so the walk below is handed the records
@@ -4478,63 +4496,79 @@ let
             );
       # `adHocChecked`, the coherence mark read first: every owed record is asked
       isAdHoc = o: !(o.check.isV2MergeCoherent or false) && isV2 o && (o.getSubModules or null) == null;
+      # Whether an owed record's check is conjoined. A record gen built that states `verify` and no rewritten check (a
+      # completion, whose `check` is that verify read per definition, or a raw gen `// { verify }` copy, whose `check` is
+      # its base's) is not: its verify is carried on the merged value
+      checked = o: !(o ? verify && o ? typeMergeRel && !(rewritesCheck o));
       go =
-        top: fuel: ts: r:
+        top: fuel: t: r:
         let
-          owed = filter owes ts;
-          # a record gen built that states `verify` and no rewritten check (a completion, whose `check` is that
-          # verify read per definition, or a raw gen `// { verify }` copy, whose `check` is its base's) is not
-          # conjoined: its verify is carried on the merged value below
-          owedC = filter (o: !(o ? verify && o ? typeMergeRel && !(rewritesCheck o))) owed;
-          c0 = (head owedC).check.__verifyProjection or (head owedC).check;
-          c1 = (elemAt owedC 1).check.__verifyProjection or (elemAt owedC 1).check;
-          adHoc = filter isAdHoc owedC;
-          j = if top == null then optioned fuel ts r else below fuel ts r;
+          j = if top == null then optioned fuel t r else below fuel t r;
         in
-        if owed == [ ] then
-          j
-        else
-          (
-            x:
-            # WHERE IT OWES ANOTHER DECLARATION'S CHECK, THE CARRIED RECORD IS A CONSTRUCTION, minted by its
-            # constructor: a gen join restricted by the checks it owes is the meet (`meetOf`'s), so it is identified
-            # through the one mint over that join and those owed records, never by the mark of the join it was built
-            # from (ADR-0034's regime by constructor). Carried over its own check alone it admits what it did, so it is
-            # re-handed (ADR-0014); over a FOREIGN join it stays COMPARED, the join's regime (`carriedMint`)
-            carriedMint ts j owed (
-              # an owed `verify` rides on the carried record, read on the merged value as a copy's own is
-              if !(builtins.any (o: o ? verify) owed) then
-                x
-              else
-                let
-                  vf = v: builtins.foldl' (e: o: if e != null || !(o ? verify) then e else o.verify v) null owed;
-                in
-                # read on the merged value by the record's own merge at every depth, minted or re-handed: a minted
-                # record is its own completion, so no later step reads its `verify` as one owed beside its check
-                # (`replacesVerify`)
-                rebuildClosed.verify false vf x
+        # one record: its own check carried over its own rebuild, re-handed and never minted (ADR-0014). The rebuild is
+        # read before any field of the record, so a rebuild that throws is the first error, as nixpkgs' fixup answers
+        # Asking isAdHoc here keeps a catchable check refusal ahead of a later abort.
+        if !(isList t) then
+          if !(owes t) then
+            j
+          else if isAttrs j && t ? verify then
+            rebuildClosed.verify false (v: t.verify v) (
+              if checked t then carryBy top (if isAdHoc t then t else t) j else j
             )
-          )
+          else
+            carryBy top (if isAdHoc t then t else t) j
+        else
+          let
+            owed = filter owes t;
+            owedC = filter checked owed;
+            c0 = (head owedC).check.__verifyProjection or (head owedC).check;
+            c1 = (elemAt owedC 1).check.__verifyProjection or (elemAt owedC 1).check;
+            adHoc = filter isAdHoc owedC;
+          in
+          if owed == [ ] then
+            j
+          else
             (
-              if owedC == [ ] then
-                j
-              else
-                carryBy top (
-                  if adHoc != [ ] then
-                    head adHoc
-                  else if length owedC == 1 then
-                    head owedC
-                  else
-                    # the owed checks' conjunction, as one record's
-                    {
-                      check =
-                        if length owedC == 2 then
-                          (x: c0 x && c1 x)
-                        else
-                          (x: builtins.all (o: (o.check.__verifyProjection or o.check) x) owedC);
-                    }
-                ) j
-            );
+              x:
+              # WHERE IT OWES ANOTHER DECLARATION'S CHECK, THE CARRIED RECORD IS A CONSTRUCTION, minted by its
+              # constructor: a gen join restricted by the checks it owes is the meet (`meetOf`'s), so it is identified
+              # through the one mint over that join and those owed records, never by the mark of the join it was built
+              # from (ADR-0034's regime by constructor). Carried over its own check alone it admits what it did, so it is
+              # re-handed (ADR-0014); over a FOREIGN join it stays COMPARED, the join's regime (`carriedMint`)
+              carriedMint t j owed (
+                # an owed `verify` rides on the carried record, read on the merged value as a copy's own is
+                if !(builtins.any (o: o ? verify) owed) then
+                  x
+                else
+                  let
+                    vf = v: builtins.foldl' (e: o: if e != null || !(o ? verify) then e else o.verify v) null owed;
+                  in
+                  # read on the merged value by the record's own merge at every depth, minted or re-handed: a minted
+                  # record is its own completion, so no later step reads its `verify` as one owed beside its check
+                  # (`replacesVerify`)
+                  rebuildClosed.verify false vf x
+              )
+            )
+              (
+                if owedC == [ ] then
+                  j
+                else
+                  carryBy top (
+                    if adHoc != [ ] then
+                      head adHoc
+                    else if length owedC == 1 then
+                      head owedC
+                    else
+                      # the owed checks' conjunction, as one record's
+                      {
+                        check =
+                          if length owedC == 2 then
+                            (x: c0 x && c1 x)
+                          else
+                            (x: builtins.all (o: (o.check.__verifyProjection or o.check) x) owedC);
+                      }
+                  ) j
+              );
       carryElement = carryBy false;
       # `x`, the join `j` restricted by the owed `os`, minted over them where the join is gen's (it states the mint's
       # mark) and some record `ts` it was rebuilt from is not one value with the owed (`sameValue`; a record owing
@@ -9639,16 +9673,17 @@ let
   # payload `elemType` (a type for `element`, a pair for `alternatives`).
   carriedAt =
     role: t:
-    let
-      p = (t.functor or { }).payload or null;
-      e = if isAttrs p then p.elemType or null else null;
-    in
+    # the payload's element is read by path, so a call binds nothing
     if t ? carries && !(t ? retainedRelation) then
       t.carries.${role} or null
-    else if role == "element" && isAttrs e then
-      e
-    else if role == "alternatives" && builtins.isList e && length e == 2 then
-      e
+    else if role == "element" && isAttrs (t.functor.payload.elemType or null) then
+      t.functor.payload.elemType
+    else if
+      role == "alternatives"
+      && builtins.isList (t.functor.payload.elemType or null)
+      && length t.functor.payload.elemType == 2
+    then
+      t.functor.payload.elemType
     else
       null;
   # A foreign record rebuilt over another value at `role`, by its own published constructor; `null` where

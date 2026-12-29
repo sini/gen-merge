@@ -430,7 +430,7 @@ let
     # and, with one TYPED declaration stating a module set, that set located at that
     # declaration's file, as nixpkgs' `mergeOptionDecls` hands each typed declaration's
     # sub-modules to `substSubModules` (an untyped one contributes none), and as a redeclared
-    # option's is (`fixupModuleSets`)
+    # option's is (`fixupModuleSets`, whose one-declaration case this is, built directly)
     if !(v ? type) then
       strategies.unspecified
     # presence first, so a gen type pays no call
@@ -446,12 +446,22 @@ let
         typed = filter (s: s.decl ? type) sites;
       in
       if length typed == 1 then
-        fixupModuleSets {
-          upTo.merged = v.type;
-          declaredTypes = [ v.type ];
-          prior = typed;
-          single = true;
-        }
+        let
+          sub = interface.importedSubstructure v.type;
+        in
+        # a null module set by `sameValue.modules`, which answers an absent field `[ ]`, as the general fixup asks it
+        if sub.modules == null || interface.sameValue.modules v.type == null then
+          v.type
+        else
+          # the modules are the DECLARATION's, located at its file; the rebuild is the served type's
+          interface.carriedAtDepth true v.type (
+            sub.rebuild (
+              let
+                m = interface.sameValue.modules (head typed).decl.type;
+              in
+              if m == null then [ ] else map (setDefaultModuleLocation (head typed).file) m
+            )
+          )
       else
         v.type
     else
@@ -1366,11 +1376,8 @@ let
       in
       # nixpkgs' `fixupOptionType` keeps the merged type as it is where the declarations state no module set
       # (`opt.options == [ ]`, nixpkgs d17afff): it is the join of the copies' functors, mounting the sets they carry,
-      # earlier declaration first. A single declaration's empty list is a stated `[ ]`, where keeping
-      # and rebuilding agree, so it skips the test (`single`)
-      interface.carriedAtDepth true r.declaredTypes (
-        if !(r.single or false) && ms == [ ] then r.upTo.merged else sub.rebuild ms
-      );
+      # earlier declaration first
+      interface.carriedAtDepth true r.declaredTypes (if ms == [ ] then r.upTo.merged else sub.rebuild ms);
   # The list, in AUTHORED order; stops at the first refusing step. A one-element list is itself.
   #
   # ★ THE ACCUMULATOR'S DEBT IS THE FOLD'S, NOT THE RECORD'S. A met record
