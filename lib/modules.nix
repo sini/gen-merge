@@ -6021,7 +6021,27 @@ let
   # child at this position with an empty seed, never the type's own `whenEmpty`, which for a
   # free-standing type is the bridge's root evaluation (item 1).
   threadedAs = threadedAsWith 0;
-  threadedAsStep = threadedAsWith 2;
+  threadedAsStep =
+    ev: type:
+    if isAttrs type && type ? mergeDefs.threaded && !(type.mergeDefs ? threadedReported) then
+      let
+        r = threadedAsWith 2 ev type;
+      in
+      r
+      // {
+        mergeDefs =
+          loc: defs:
+          (
+            if all (d: !(d.value ? _type) && !(d ? priority)) defs then
+              r
+            else
+              threadedAsWith 2 (ev // { discharged = true; }) type
+          ).mergeDefs
+            loc
+            defs;
+      }
+    else
+      threadedAsWith 2 ev type;
   # `carry`: 0; 1, a position a carrying chain reaches (`mergeDefsThreadedCarrying`); 2, an option's step. A `nullOr`
   # bound with carry > 0 folds its element through the carrying fold, so the element's refusal is handed up as its
   # value, as nixpkgs' `nullOr` hands its element's `headError` up; at the step it is thrown, where nixpkgs'
@@ -6159,17 +6179,26 @@ let
   threadedWith =
     let
       threadedUnder =
-        ev: loc: t:
-        if containerAt loc t then
+        bound: fold: ev: loc: t: rawDefs:
+        if
+          !(ev ? discharged) && rawDefs != [ ] && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs
+        then
+          let
+            n = ev.child { inherit (ev) position; };
+          in
+          fold loc (bound {
+            position = [ ];
+            containerNodes = true;
+            child = site: n.accessor.child site;
+          } t) rawDefs
+        else
           let
             read = (ev.child { inherit (ev) position; }).value;
           in
-          {
+          fold loc {
             mergeDefs = _: _: read;
             whenEmpty.value = read;
-          }
-        else
-          threadedAs ev t;
+          } rawDefs;
       # `bound` is `threadedAs` or a carrying binding, applied once where the fold is named, so a position pays the
       # environment of `threadedAs` alone
       threadedWith =
@@ -6177,12 +6206,15 @@ let
         let
           t = interface.homedAt "evalModuleTree" loc type;
         in
-        fold loc (
-          if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
-            threadedUnder ev loc t
+        if
+          if ev.under or false then
+            containerAt loc t
           else
-            bound ev t
-        );
+            (ev.exactAt or null) != null && unionNodeAt ev loc t
+        then
+          threadedUnder bound fold ev loc t
+        else
+          fold loc (bound ev t);
     in
     threadedWith;
   mergeDefsThreaded = threadedWith threadedAs mergeDefs;
@@ -8801,7 +8833,7 @@ let
       } "container";
     in
     {
-      value = mergeDefsThreaded accessor p.loc p.member defs;
+      value = mergeDefsThreaded (accessor // { discharged = true; }) p.loc p.member defs;
       inherit accessor;
       _nested = {
         groups = [ { definitions = defs; } ];
@@ -11081,13 +11113,17 @@ let
             else if realized.unmatched == [ ] then
               { }
             else
+              let
+                defs = coalesceUnmatched false (length topDefs) realized.unmatched;
+                ev = evAt {
+                  reader = self;
+                  inherit result;
+                } "freeform";
+              in
               rawFold (
                 if interface.canNest freeform then
                   threadedAs
-                    (evAt {
-                      reader = self;
-                      inherit result;
-                    } "freeform")
+                    (if all (d: !(d.value ? _type) && !(d ? priority)) defs then ev else ev // { discharged = true; })
                     (
                       (
                         if knot.stock or false then
@@ -11108,7 +11144,7 @@ let
                     )
                 else
                   freeform
-              ) prefix (coalesceUnmatched false (length topDefs) realized.unmatched);
+              ) prefix defs;
           # Warm: reuse prev's whole freeform layer (byte-identical when `reuseFreeform`), skipping the
           # freeform fold's re-run; else the cold layer. The cold thunk stays unforced under reuse.
           freeformConfig = if reuseFreeform then warmFrom.freeformConfig else freeformConfigCold;
