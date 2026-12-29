@@ -1,4 +1,4 @@
-# Producer-authorized single-pass choice on a re-homed left union (`union.chooseProducer1`).
+# Producer-authorized single-pass choice on a re-homed left union (the one-definition arm of `either`).
 # Guards check < head < value, F1 nested-defect deferral, verify on/below members, lazy unread
 # definitions (P-self), and every single-def/multi-def guard condition. Every fixture here is
 # self-referential (or holds a gen nesting submodule) so every cell enters the new path.
@@ -143,7 +143,7 @@ let
     }
   );
 
-  # Self-referential fixtures for F3 (guaranteed to enter `chooseProducer1` or multi-def reuse arm).
+  # Self-referential fixtures for F3 (guaranteed to enter the one-definition or multi-definition reuse arm).
   yCheckNotForced = lt.either (lt.addCheck (lt.either lt.str (lt.attrsOf yCheckNotForced)) (
     _: throw "CHECK_FORCED"
   )) (lt.either (lt.listOf yCheckNotForced) lt.int);
@@ -521,7 +521,7 @@ in
       expected = "refused";
     };
 
-    # Killing cells for every condition in `chooseProducer1` and the single/multi-def reuse arms.
+    # Killing cells for every condition in the single- and multi-definition reuse arms.
     test-kill-first-member-defect = {
       expr = serve yKillDefect1 7;
       expected = "refused";

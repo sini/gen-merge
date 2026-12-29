@@ -196,7 +196,7 @@ in
       serve (t.either (copied child threadEdit) (t.listOf tree)) { x = 7; }
     );
 
-    # Negative-authority guards (RED for dropping `left true`): depth-2 patched child must NOT enter `chooseProducer1`.
+    # Negative-authority guards (RED for dropping `left true`): depth-2 patched child must bypass the one-definition choice.
     test-depth2-edited-head-attr = fail "^EDIT-HEAD$" (serve (copied child headEdit) { x = 7; });
     test-depth2-edited-threaded-attr = fail "^EDIT-THREAD$" (
       serve (copied child threadEdit) { x = 7; }
@@ -216,7 +216,27 @@ in
       fail "option `p[.]\"\\[definition 1-entry 1\\]\"'.*member-veto"
         (serve yVerifyList [ 7 ]);
 
-    # Refusal text and location when both branches reject inside `chooseProducer1`.
+    test-no-member-accepts-both-definitions =
+      let
+        y = t.either (t.either t.int (t.attrsOf y)) (t.listOf y);
+      in
+      fail
+        "gen-merge: option `p' has definitions no single `either' member accepts.*list[.]nix.*scalar[.]nix"
+        (lib.evalModules {
+          modules = [
+            { options.p = lib.mkOption { type = y; }; }
+            {
+              _file = "scalar.nix";
+              config.p = 7;
+            }
+            {
+              _file = "list.nix";
+              config.p = [ 7 ];
+            }
+          ];
+        }).config.p;
+
+    # Refusal text and location when both branches reject the single definition.
     test-both-refuse-error-text = fail "gen-merge: option `p' has definitions no single `either' member accepts" (
       serve yBothRefuse 7
     );
