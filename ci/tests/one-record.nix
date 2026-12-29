@@ -88,6 +88,15 @@ let
   bad = {
     r = 7;
   };
+  pair = [
+    { x = 1; }
+    { r = 5; }
+  ];
+  whole = {
+    x = 1;
+    r = 5;
+  };
+  drop = names: type: builtins.removeAttrs type names;
   held = type: rejects (again type { a = bad; });
   remount =
     type:
@@ -159,6 +168,79 @@ in
     };
     test-free-root = rejects (again (check free) bad);
     test-free-below = rejects (again (t.attrsOf (verify free)) { k = bad; });
+    test-null-serves = {
+      expr = read l (publish (check native // { getSubModules = null; })) pair;
+      expected = whole;
+    };
+    # An absent module set still needs the declaration file on the child.
+    test-absent-file = {
+      expr = map (o: o.declarations) (
+        builtins.filter (o: o.name == "p.x") (
+          l.optionAttrSetToDocList (
+            (l.evalModules {
+              modules = [ ((option (drop [ "getSubModules" ] native)) // { _file = "own.nix"; }) ];
+            }).options.p.type.getSubOptions
+              [ "p" ]
+          )
+        )
+      );
+      expected = [ [ "own.nix" ] ];
+    };
+    # Only the merged pair satisfies verify.
+    test-verify-merged = {
+      expr = read nixpkgsLib (publish (
+        sub // { verify = v: if v.x or 0 == 1 && v.r or 0 == 5 then null else "not the pair"; }
+      )) pair;
+      expected = whole;
+    };
+    # Stock reads the carried merge without consulting verify.
+    test-verify-stock-engine = rejects (
+      read nixpkgsLib (publish (sub // { verify = v: if v.r == 7 then "bad r" else null; })) [ bad ]
+    );
+    test-check-beside-verify = rejects (read l (publish (check sub // { verify = _: null; })) [ bad ]);
+    # Only the declared element states a module set.
+    test-rebuilt-null = rejects (
+      read nixpkgsLib (publish (
+        t.attrsOf (check sub)
+        // {
+          substSubModules = ms: t.attrsOf (sub.substSubModules ms // { getSubModules = null; });
+        }
+      )) [ { k = bad; } ]
+    );
+    # The rebuild must throw before the missing attribute aborts evaluation.
+    test-rebuild-first =
+      rejects
+        (publish (
+          sub
+          // {
+            verify = _: null;
+            check = { }.missing;
+            substSubModules = _: throw "rebuild";
+          }
+        )).name;
+    test-poison-verify =
+      rejects
+        (publish (
+          t.uniq sub
+          // {
+            check = throw "PC";
+            verify = _: null;
+          }
+        )).name;
+    test-class-absent = {
+      expr =
+        (publish (
+          t.attrsOf (check sub)
+          // {
+            substSubModules = ms: drop [ "descriptionClass" ] (t.attrsOf (sub.substSubModules ms));
+          }
+        )).descriptionClass;
+      expected = null;
+    };
+    test-root-check = {
+      expr = (publish (check (t.attrTag { a = l.mkOption { type = sub; }; }))).check { x = 1; };
+      expected = true;
+    };
     test-null-modules = rejects (again ((check native) // { getSubModules = null; }) bad);
     test-no-modules = rejects (again (builtins.removeAttrs (check native) [ "getSubModules" ]) bad);
     test-plain-list = {
