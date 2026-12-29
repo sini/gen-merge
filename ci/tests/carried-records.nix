@@ -91,6 +91,16 @@ let
 in
 {
   flake.tests.carried-records = {
+    # Stock serves even the key rejected by addCheck on both freeform routes.
+    test-stock-freeform = {
+      expr = (routes (free nixpkgsLib stock)).expr;
+      expected = {
+        reused.zz.a = 1;
+        inline.zz.a = 1;
+        goodReuse.ok.a = 1;
+        goodInline.ok.a = 1;
+      };
+    };
     test-gen-freeform = routes (free nixpkgsLib gen);
     test-seam-freeform = routes (
       free modulesShLib (modules: modulesShLib.evalModules { inherit modules; })
