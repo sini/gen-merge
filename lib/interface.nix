@@ -4782,41 +4782,38 @@ let
             )
             // {
               typeMerge =
-                # nixpkgs' `enum` unites its values: a join that widened them owes the record's check on its own values only,
-                # as the meet states it (ADR-0039, enum extension stays a union). That is sound only where the caller owes the
-                # partner's check beside this one, which gen's fold does and nixpkgs' does not. This relation says that it can be
-                # told so (`__witness`), and the fold tells it alone, by the same field on the functor (`importedMerge`). The
-                # record's own relation is handed the functor without the field: a closed argument set would abort on it
-                if !moduleSet && !(t ? verify) && (t.functor.name or null) == "enum" then
-                  {
-                    __witness = true;
-                    __functor =
-                      _: f:
+                f:
+                let
+                  j = r.typeMerge f;
+                in
+                if j == null || !moduleSet && !(t ? verify) && self.kept t == self.kept j then
+                  j
+                # nixpkgs' `enum` unites its values, and this record's whole check, laid on the union, refuses what only the
+                # partner declares. nixpkgs' fold owes the partner no check beside the join, so it is answered the closed
+                # join; gen's owes every declaration's own (`metWith`; ADR-0039, enum extension stays a union), so the answer
+                # says how to lift it: `__lift x` is the join `x` was closed over, where `x` is this answer field for field by
+                # the pointer of each slot; an answer edited since is taken at its word. Only `importedMerge` asks. Nothing is
+                # said to a relation, an author's own included: each is handed nixpkgs' functor
+                else if !moduleSet && !(t ? verify) && (t.functor.name or null) == "enum" && !(adHocChecked t) then
+                  let
+                    answer = close false j;
+                  in
+                  answer
+                  // {
+                    __lift =
+                      x:
                       let
-                        j = r.typeMerge (if f ? __witness then removeAttrs f [ "__witness" ] else f);
+                        plain = removeAttrs x [ "__lift" ];
                       in
-                      if j == null || self.kept t == self.kept j then
-                        j
-                      else if
-                        f ? __witness
-                        && t.functor ? payload.values
-                        && j ? functor.payload.values
-                        && t.functor.payload.values != j.functor.payload.values
-                        && !(adHocChecked t)
-                      then
-                        metWith.core false j [ t ]
+                      if plain != answer then
+                        plain
+                      else if j ? __lift then
+                        j.__lift j
                       else
-                        close false j;
+                        j;
                   }
                 else
-                  f:
-                  let
-                    j = r.typeMerge f;
-                  in
-                  if j == null || !moduleSet && !(t ? verify) && self.kept t == self.kept j then
-                    j
-                  else
-                    close false (if moduleSet then carriedAtDepth true [ r ] j else j);
+                  close false (if moduleSet then carriedAtDepth true [ r ] j else j);
             };
         in
         close true t;
@@ -7432,15 +7429,15 @@ let
     if a ? typeMerge && b ? functor && importedDecidable a && importedDecidable b then
       (
         let
-          # a door over an `enum` is told that this fold owes `b`'s check too (`rebuildClosed`); no other relation is
-          j = a.typeMerge (if a ? typeMerge.__witness then b.functor // { __witness = true; } else b.functor);
+          j = a.typeMerge b.functor;
           # a join the step can apply states the check and the fold an operand states; any other answer is
           # no join (the test is inline, so the pair pays no binding for it)
           k =
             if
               isAttrs j && (j ? check || !(a ? check || b ? check)) && (j ? merge || !(a ? merge || b ? merge))
             then
-              joinKeepingOperands a b j
+              # an `enum` door's answer is taken unclosed: this fold owes each operand's check beside it (`rebuildClosed`)
+              if j ? __lift then joinKeepingOperands a b (j.__lift j) else joinKeepingOperands a b j
             else
               null;
         in
@@ -7451,7 +7448,7 @@ let
         then
           # taken PAST the witness (it renames an operand): the answer says so, and the step holds each fold
           {
-            merged = j;
+            merged = if j ? __lift then j.__lift j else j;
             holds = true;
           }
         else
@@ -8421,15 +8418,7 @@ let
           # owes it relativised. Where every step's relation answers at the top constructor, the fold is then
           # the same in every order; `lib/types.nix`'s `importLeaf` still meets through `meetOf` directly, which
           # can only over-refuse.
-          typeMerge =
-            # told what the join it asks can be told (`rebuildClosed`), so a fold declaring the option once more hands it on
-            if j ? typeMerge.__witness then
-              {
-                __witness = true;
-                __functor = _: metTypeMerge j met;
-              }
-            else
-              metTypeMerge j met;
+          typeMerge = metTypeMerge j met;
           ${if types ? mkIdentity && j ? __mint then "__mint" else null} = ids.__mint;
           ${if types ? mkIdentity && j ? __mint then "__payload" else null} = ids.__payload;
           ${if types ? mkIdentity && j ? __mint then "__sealed" else null} = ids.__sealed;
@@ -8471,14 +8460,7 @@ let
           ) null os;
         verified = met // {
           verify = vf;
-          typeMerge =
-            if j ? typeMerge.__witness then
-              {
-                __witness = true;
-                __functor = _: metTypeMerge j verified;
-              }
-            else
-              metTypeMerge j verified;
+          typeMerge = metTypeMerge j verified;
           # stated where a fold asks membership: a v2 merge's rejection in `headError`, so a union choosing its member by
           # it moves on to the next one; a non-v2 join is lifted, its own check per definition, as `rebuildClosed.verify`
           # lifts one
@@ -8979,60 +8961,48 @@ let
                   ${if types ? mkIdentity && m ? __mint then "__typeSelf" else null} = _: h;
                   ${if types ? mkIdentity && m ? __mint then "__witness" else null} = metWitness;
                   ${if types ? mkIdentity && m ? __mint then "__stampReads" else null} = stampReads;
-                  # told what the join it asks can be told, as `meetOf`'s own is
                   typeMerge =
-                    (
-                      if m ? typeMerge.__witness then
-                        typeMerge: {
-                          __witness = true;
-                          __functor = _: typeMerge;
-                        }
-                      else
-                        typeMerge: typeMerge
-                    )
-                      (
-                        f:
-                        let
-                          # asked of the root join past every met or held record, as `meetOf`'s own `typeMerge` asks it
-                          asked = builtins.tryEval (
-                            if m ? __meetJoin then
-                              (
-                                let
-                                  root = t: if t ? __meetJoin then root t.__meetJoin else callerTypeMerge t f;
-                                in
-                                root m.__meetJoin
-                              )
-                            else
-                              callerTypeMerge m f
-                          );
-                          r = if asked.success then asked.value else null;
-                        in
-                        # a step over a held record, as `lib/modules.nix` `mergeDeclaredTypes` holds one: the partner's declaration
-                        # is owed beside this record, relativised by its check where the join widens its own parameters (ADR-0039
-                        # THE MEET, as `metWith` relativises an operand), and the held record alone is held. Holding a partner
-                        # recovered from its functor beside an ad-hoc held record refuses values nixpkgs serves (ADR-0039 rule
-                        # (2)), and holding a declaration a door copy states moves no reading; the cells this leaves unserved are carried open
-                        if r == null then
-                          null
+                    f:
+                    let
+                      # asked of the root join past every met or held record, as `meetOf`'s own `typeMerge` asks it
+                      asked = builtins.tryEval (
+                        if m ? __meetJoin then
+                          (
+                            let
+                              root = t: if t ? __meetJoin then root t.__meetJoin else callerTypeMerge t f;
+                            in
+                            root m.__meetJoin
+                          )
                         else
-                          let
-                            declared = (
-                              # the partner's DECLARATION, as the export's derived arm reads it: the slot a door copy states
-                              # (`__declared`), else the partner its functor recovers (`importedPartner`); none for a bare functor
-                              if isAttrs f && f ? __declared then
-                                [ f.__declared ]
-                              else
-                                let
-                                  # only a payload carrying the partner's member records rebuilds the declaration itself
-                                  p = if payloadRole (f.payload or null) == null then null else importedPartner f;
-                                in
-                                if isAttrs p then [ p ] else [ ]
-                            );
-                          in
-                          metWith.metWith {
-                            answers = [ h ];
-                          } false r ([ h ] ++ declared)
+                          callerTypeMerge m f
                       );
+                      r = if asked.success then asked.value else null;
+                    in
+                    # a step over a held record, as `lib/modules.nix` `mergeDeclaredTypes` holds one: the partner's declaration
+                    # is owed beside this record, relativised by its check where the join widens its own parameters (ADR-0039
+                    # THE MEET, as `metWith` relativises an operand), and the held record alone is held. Holding a partner
+                    # recovered from its functor beside an ad-hoc held record refuses values nixpkgs serves (ADR-0039 rule
+                    # (2)), and holding a declaration a door copy states moves no reading; the cells this leaves unserved are carried open
+                    if r == null then
+                      null
+                    else
+                      let
+                        declared = (
+                          # the partner's DECLARATION, as the export's derived arm reads it: the slot a door copy states
+                          # (`__declared`), else the partner its functor recovers (`importedPartner`); none for a bare functor
+                          if isAttrs f && f ? __declared then
+                            [ f.__declared ]
+                          else
+                            let
+                              # only a payload carrying the partner's member records rebuilds the declaration itself
+                              p = if payloadRole (f.payload or null) == null then null else importedPartner f;
+                            in
+                            if isAttrs p then [ p ] else [ ]
+                        );
+                      in
+                      metWith.metWith {
+                        answers = [ h ];
+                      } false r ([ h ] ++ declared);
                   merge =
                     if met.merge ? v2 then
                       met.merge

@@ -2,17 +2,16 @@
 # both value lists, so an option declared `enum [ "a" "b" ]` and `enum [ "c" ]` holds "a", "b" and "c". A door
 # (`defineType`, `mkOptionType`) closes the record it returns under `typeMerge`, and laid the first declaration's whole
 # check on that union: at `defineType` in gen's engine the first declaration's check then refused what only the second
-# declares, and the reverse. The step now owes each declaration's check on that declaration's own values only
-# (`interface.rebuildClosed`, `importedMerge`).
+# declares, and the reverse. The fold owes each declaration's check on that declaration's own values, and now takes the
+# union without the closure (`interface.rebuildClosed`, `importedMerge`).
 # Every served value is read beside nixpkgs' twin: the same declarations without a door, in nixpkgs' `lib.evalModules`.
 # Red where the widening arm is absent: every cell but the two that are refusals throughout. Red where the join admits any
 # value: `a-value-in-neither`. Red where a pair with no join answers an operand: `an-enum-beside-another-type`. Red where
-# the union owes no declaration its check: the refused half of `an-authors-check`.
-# Red where a met or held record over such a join is not told what the join is: `a-met-record`.
-# The fold tells the door that it owes the partner's check, by a field on the functor it hands over. An author's own
-# `typeMerge` is handed nixpkgs' functor and nothing more. Red where the field is handed to every relation:
-# `an-authors-relation-reads-nixpkgs-functor` (refused) and `an-authors-closed-relation` (an abort `tryEval` does not
-# catch).
+# the union owes no declaration its check: the refused halves of `an-authors-check` and `a-met-record`.
+# The door's answer says how to lift it off its closure, and gen's fold, which owes each check beside the join, does.
+# Nothing is said to a relation, so an author's own `typeMerge` is handed nixpkgs' functor. Red where the fold writes a
+# field on that functor: `an-authors-relation-reads-nixpkgs-functor` (refused) and `an-authors-closed-relation` (an abort
+# `tryEval` does not catch). Red where an answer an author edited is lifted: `an-authors-edit-of-a-doors-answer`.
 { genMerge, nixpkgsLib, ... }:
 let
   gm = genMerge;
@@ -439,6 +438,30 @@ in
           closed = asNixpkgs;
           wrapped = asNixpkgs;
           functor = asNixpkgs;
+        };
+      };
+    # an author's relation over the door's own: an answer passed on is united, and one the author edits is held to the
+    # edit, whose check here admits "b" alone
+    test-an-authors-edit-of-a-doors-answer-is-kept =
+      let
+        door = doors.define (np.enum [ "a" ]);
+        over =
+          edit:
+          gen
+            [
+              (np.enum [ "b" ])
+              (door // { typeMerge = f: door.typeMerge f // edit; })
+            ]
+            [ "a" ];
+      in
+      {
+        expr = {
+          passed-on = over { };
+          edited = over { check = v: v == "b"; };
+        };
+        expected = {
+          passed-on = "a";
+          edited = "REFUSED";
         };
       };
   };
