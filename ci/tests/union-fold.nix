@@ -62,8 +62,22 @@ let
     to = "        under: group: t: pos: loc: defs:\n        if !(isAttrs t) || t ? homedTypeAnswers && builtins.foldl' (a: n: builtins.seq t.\${n} a) false (builtins.attrNames t) then\n";
     n = 1;
   };
+  inlineReaderRule = {
+    from = "          let\n            n = ev.child { inherit (ev) position; };\n          in\n          mergeDefsResolved loc (";
+    to = "          let\n            n = ev.child { inherit (ev) position; };\n            _ = t ? homedTypeAnswers && builtins.foldl' (a: nm: builtins.seq t.\${nm} a) false (builtins.attrNames t);\n          in\n          builtins.seq _ (mergeDefsResolved loc (";
+    n = 1;
+  };
+  inlineReaderCloseRule = {
+    from = "            child = site: n.accessor.child site;\n          } t) rawDefs\n";
+    to = "            child = site: n.accessor.child site;\n          } t) rawDefs)\n";
+    n = 1;
+  };
   engineWith =
-    { census, reader }:
+    {
+      census,
+      reader,
+      inlineReader ? false,
+    }:
     let
       absolute = builtins.replaceStrings [ "import ./" ] [ "import ${libDir}/" ];
       interfaceFile = builtins.toFile "interface-census.nix" (
@@ -76,7 +90,13 @@ let
       modulesFile = builtins.toFile "modules-census.nix" (
         builtins.replaceStrings [ "import ${libDir}/interface.nix" ] [ "import ${interfaceFile}" ] (
           absolute (
-            rewrite "modules.nix" (lib.optional reader readerRule) (builtins.readFile (libDir + "/modules.nix"))
+            rewrite "modules.nix" (
+              lib.optional reader readerRule
+              ++ lib.optionals inlineReader [
+                inlineReaderRule
+                inlineReaderCloseRule
+              ]
+            ) (builtins.readFile (libDir + "/modules.nix"))
           )
         )
       );
@@ -118,6 +138,9 @@ let
           { c.d = "x"; }
         ];
         e = 1.5;
+      }
+      && read wrapped {
+        a = gm.mkForce { b = 1; };
       }
       &&
         read
@@ -192,12 +215,24 @@ in
           census = false;
           reader = true;
         });
+        plantedInlineReader = folds (engineWith {
+          census = true;
+          reader = false;
+          inlineReader = true;
+        });
+        inlineReaderAlone = folds (engineWith {
+          census = false;
+          reader = false;
+          inlineReader = true;
+        });
       };
       expected = {
         copy = true;
         census = true;
         plantedReader = false;
         readerAlone = true;
+        plantedInlineReader = false;
+        inlineReaderAlone = true;
       };
     };
   };
