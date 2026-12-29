@@ -1909,9 +1909,12 @@ member where gen's own fold would refuse the definitions whole: `lib.types.eithe
 over `1` and `"s"` gives `x`'s value under `lib.evalModules`, as the all-nixpkgs composition does
 (`ci/tests/nixpkgs-protocol.nix`). Under v2 nixpkgs applies only the `headError`, so
 its pointwise half is what keeps a gen leaf checked there.
-For the `v2` records produced by `exportTypeWith` and by the foreign type doors (including
-`defineType`), a non-null `headError` makes the record's `value` refuse when read. A caller cannot
-serve that value by erasing the head or copying the value into a fresh record. The guard forces
+For the `v2` records produced by `exportTypeWith` and by a once-declared foreign type door
+(including `defineType`), a non-null `headError` makes the record's `value` refuse when read —
+except where a type is declared twice without an owed `verify`, or where `null` is defined beside a
+submodule under `nullOr`, which remain open (`ci/tests/v2-value-guard-kept.nix`). A caller cannot
+serve a guarded record's value by erasing the head or copying the value into a fresh record. The
+guard forces
 the fold to weak head normal form (WHNF) first. A refusal at WHNF retains the fold's own message.
 Otherwise the guard reports the head's rejection without forcing deeper parts of the fold.
 
