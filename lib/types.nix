@@ -2356,6 +2356,70 @@ let
   # Private to the boundary. The public either accepts ordinary operands only.
   union = {
     rebuild = build true;
+    # Single-pass check-then-head choice for one definition on a producer-built re-homed left union.
+    # Preserves `check < head < value`, defect deferral, and lazy right fallback with no cache or new field.
+    chooseProducer1 =
+      a: loc: defs: v:
+      if isValid (head a.carries.alternatives) v then
+        let
+          u1 = head a.carries.alternatives;
+        in
+        if !(u1 ? verify || u1 ? admits || u1 ? check) && interface.typeDefect u1 != null then
+          u1
+        else if
+          a ? _checkWitness
+          && a ? check
+          && a.check != a._checkWitness
+          && !(
+            u1 ? mergeDefs.headJudge
+            && (
+              u1 ? carries.alternatives || (u1.mergeDefs.container or null) == "nullOr" && u1 ? carries.element
+            )
+            && builtins.isString (union.checkedMembership u1 v)
+          )
+          && !(a.check v)
+        then
+          false
+        else if interface.importedHeadJudge u1 loc defs == null then
+          u1
+        else if isValid (elemAt a.carries.alternatives 1) v then
+          let
+            u2 = elemAt a.carries.alternatives 1;
+          in
+          if !(u2 ? verify || u2 ? admits || u2 ? check) && interface.typeDefect u2 != null then
+            u2
+          else if interface.importedHeadJudge u2 loc defs == null then
+            u2
+          else
+            false
+        else
+          false
+      else if isValid (elemAt a.carries.alternatives 1) v then
+        let
+          u2 = elemAt a.carries.alternatives 1;
+        in
+        if !(u2 ? verify || u2 ? admits || u2 ? check) && interface.typeDefect u2 != null then
+          u2
+        else if
+          a ? _checkWitness
+          && a ? check
+          && a.check != a._checkWitness
+          && !(
+            u2 ? mergeDefs.headJudge
+            && (
+              u2 ? carries.alternatives || (u2.mergeDefs.container or null) == "nullOr" && u2 ? carries.element
+            )
+            && builtins.isString (union.checkedMembership u2 v)
+          )
+          && !(a.check v)
+        then
+          false
+        else if interface.importedHeadJudge u2 loc defs == null then
+          u2
+        else
+          false
+      else
+        false;
     # A UNION'S CHECKED MEMBERSHIP, AS A VALUE (P3 row 34): `true` or `false`, or the defect of the first member that is no
     # type which `v`'s path reaches. One walk, composed through each member union's own. The published `check` refuses a
     # defect loc-less (`lib/interface.nix` `exportTypeWith`); a fold reading a check defers it to its own fold, which names
@@ -2736,38 +2800,91 @@ let
                   mergeDefsResolved
               );
           threaded =
-            ev: loc: defs:
-            let
-              # Only the successful left head and its immediately following
-              # split share this thunk. Addressed and property passes can change
-              # the request, so they must dispatch through the original child.
-              member = if left true then a.choose loc defs else null;
-              result = judgeAt (
-                if carried then
-                  {
+            if !carried then
+              ev: loc: defs:
+              let
+                result = judgeAt loc defs;
+              in
+              if result == null then
+                throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
+              else
+                mergeDefsThreaded ev loc result defs
+            else if left true then
+              ev: loc: defs:
+              if defs == [ ] then
+                mergeDefsThreaded ev loc b defs
+              else if builtins.tail defs == [ ] && !(a ? verify) then
+                (
+                  m:
+                  if isAttrs m then
+                    if
+                      ev.under or false
+                      || (ev.exactAt or null) != null
+                      || (head defs).value ? _type
+                      || (head defs) ? priority
+                      || a.check ? __verifyProjection
+                      || (
+                        a ? _checkWitness
+                        && !(a.check.isV2MergeCoherent or false)
+                        && !(interface.rebuildsRecord a)
+                        && (a.merge or { }) ? v2
+                      )
+                    then
+                      mergeDefsThreaded ev loc a defs
+                    else
+                      mergeDefsThreaded ev loc m defs
+                  else if isValid b (head defs).value && interface.importedHeadJudge b loc defs == null then
+                    mergeDefsThreaded ev loc b defs
+                  else
+                    throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
+                )
+                  (union.chooseProducer1 a loc defs (head defs).value)
+              else
+                let
+                  # Only the successful left head and its immediately following
+                  # split share this thunk. Addressed and property passes can change
+                  # the request, so they must dispatch through the original child.
+                  member = a.choose loc defs;
+                  result = judgeAt {
                     inherit loc member;
                     thread = true;
-                  }
+                  } defs;
+                in
+                if result == null then
+                  throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
+                else if !result then
+                  mergeDefsThreaded ev loc b defs
+                else if
+                  member == null
+                  || ev.under or false
+                  || (ev.exactAt or null) != null
+                  || !(all (d: !(d.value ? _type) && !(d ? priority)) defs)
+                  || a.check ? __verifyProjection
+                  || (
+                    a ? _checkWitness
+                    && !(a.check.isV2MergeCoherent or false)
+                    && !(interface.rebuildsRecord a)
+                    && (a.merge or { }) ? v2
+                  )
+                then
+                  mergeDefsThreaded ev loc a defs
                 else
-                  loc
-              ) defs;
-            in
-            if result == null then
-              throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
-            else if !carried then
-              mergeDefsThreaded ev loc result defs
-            else if !result then
-              mergeDefsThreaded ev loc b defs
-            else if
-              member == null
-              || ev.under or false
-              || (ev.exactAt or null) != null
-              || !(all (d: !(d.value ? _type) && !(d ? priority)) defs)
-              || a.check ? __verifyProjection
-            then
-              mergeDefsThreaded ev loc a defs
+                  mergeDefsThreaded ev loc member defs
             else
-              interface.checkedFold a (l: ds: mergeDefsThreaded ev l member ds) loc defs;
+              ev: loc: defs:
+              let
+                result = judgeAt {
+                  inherit loc;
+                  member = null;
+                  thread = true;
+                } defs;
+              in
+              if result == null then
+                throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal loc defs})"
+              else if !result then
+                mergeDefsThreaded ev loc b defs
+              else
+                mergeDefsThreaded ev loc a defs;
           headJudge = loc: defs: if choose loc defs != null then null else refusal loc defs;
         };
       }
