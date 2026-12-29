@@ -6166,17 +6166,14 @@ let
   threadedWith =
     let
       threadedUnder =
-        ev: loc: t:
-        if containerAt loc t then
-          let
-            read = (ev.child { inherit (ev) position; }).value;
-          in
-          {
-            mergeDefs = _: _: read;
-            whenEmpty.value = read;
-          }
-        else
-          threadedAs ev t;
+        ev:
+        let
+          read = (ev.child { inherit (ev) position; }).value;
+        in
+        {
+          mergeDefs = _: _: read;
+          whenEmpty.value = read;
+        };
       # `bound` is `threadedAs` or a carrying binding, applied once where the fold is named, so a position pays the
       # environment of `threadedAs` alone
       threadedWith =
@@ -6185,8 +6182,15 @@ let
           t = interface.homedAt "evalModuleTree" loc type;
         in
         fold loc (
-          if ev.under or false || (ev.exactAt or null) != null && unionNodeAt ev loc t then
-            threadedUnder ev loc t
+          if
+            (
+              if ev.under or false then
+                containerAt loc t
+              else
+                (ev.exactAt or null) != null && unionNodeAt ev loc t
+            )
+          then
+            threadedUnder ev
           else
             bound ev t
         );
