@@ -162,6 +162,34 @@ let
   };
   p = plain "number" builtins.isInt;
   q = plain "text" builtins.isString;
+  # `a` holds an int copy on the coercion side, judged at the definition itself
+  coerced =
+    values:
+    (lib.evalModules {
+      modules = [
+        {
+          options.o = lib.mkOption {
+            type = t.coercedTo (t.listOf t.int) (_: { }) (
+              t.attrsOf (t.coercedTo (t.int // { verify = v: if v == 7 then "seven" else null; }) toString t.str)
+            );
+          };
+        }
+      ]
+      ++ map (v: { config.o.a = v; }) values;
+    }).config.o.a;
+  nullable = read lib (
+    t.coercedTo t.str (_: 7) (t.nullOr (t.int // { verify = v: if v == 8 then null else "judged"; }))
+  );
+  located = yes // {
+    merge = yes.merge // {
+      v2 =
+        { loc, defs }:
+        yes.merge.v2 { inherit loc defs; }
+        // {
+          headError = if loc == [ "o" ] then null else { message = "location"; };
+        };
+    };
+  };
   serves = expr: {
     inherit expr;
     expected = 7;
@@ -203,6 +231,21 @@ in
     test-wrapped-alignment = {
       expr = aligned (lib.mkForce [ ]);
       expected = [ ];
+    };
+    test-guard-location = serves (guarded located yes);
+    test-forced-definition-judged = refuses (coerced [ (lib.mkForce 7) ]);
+    test-ordered-definition-judged = refuses (coerced [ (lib.mkOrder 500 7) ]);
+    test-overridden-definition-unjudged = {
+      expr = coerced [
+        (lib.mkDefault 7)
+        8
+      ];
+      expected = "8";
+    };
+    test-null-or-judges-its-value = refuses (nullable 7);
+    test-null-or-passes-null = {
+      expr = nullable null;
+      expected = null;
     };
     test-mixed = serves (choose no p 7);
     test-selected-verify = refuses (choose veto no 7);
