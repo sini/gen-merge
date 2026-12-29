@@ -3138,143 +3138,184 @@ let
       # `r`'s fold, its merged value judged along `e`'s frontier (`guardedJudged`)
       judgedBelow =
         let
+          # Share the closed loc and defs pair through v2 choices, never the outer annotations.
+          choose =
+            args: t:
+            let
+              l = t.nestedTypes.left;
+              admits =
+                m:
+                if isV2 m then (m.merge.v2 args).headError == null else prelude.all (d: m.check d.value) args.defs;
+            in
+            # an `either` member admits exactly where one of its own members does, so it is asked by its own choice, once
+            if admits l then
+              (if isEither l then choose args l else l)
+            else
+              let
+                r = t.nestedTypes.right;
+              in
+              if admits r then (if isEither r then choose args r else r) else null;
           priority = import ./priority.nix { inherit prelude; };
+          # the definitions at this position as nixpkgs' `mergeDefinitions` reads them: properties discharged,
+          # overrides filtered, order markers sorted (the lazyAttrsOf split's `dischargeDefAt` pass)
+          dischargeProperties =
+            ps0:
+            let
+              w = priority.filterOverrides (
+                builtins.concatMap priority.dischargeDefAt (
+                  map (p: {
+                    file = "<definition>";
+                    value = p;
+                    at = [ ];
+                  }) ps0
+                )
+              );
+            in
+            map (d: d.value) (
+              if builtins.any (d: priority.isOrderMarker d.value) w then priority.sortProperties w else w
+            );
           # a merged value refused by name where a copy on `e`'s frontier rejects it: through the `either` member nixpkgs'
           # merge chose for it, and into a stock container's elements, each judged only when it is read
           # `ps`: the definition values the fold merged at this position, before any coercion below the root, or `null`
           # where they are not known (a definition stating a property, a coercion already applied above)
           guardedJudged =
             l: e: v: ps0:
-            let
-              fo = frontierOf e;
-              # the definitions at this position as nixpkgs' `mergeDefinitions` reads them: properties discharged,
-              # overrides filtered, order markers sorted (the lazyAttrsOf split's `dischargeDefAt` pass)
-              ps =
-                if ps0 == null || prelude.all (p: !(isAttrs p && p ? _type)) ps0 then
-                  ps0
-                else
-                  let
-                    w = priority.filterOverrides (
-                      builtins.concatMap priority.dischargeDefAt (
-                        map (p: {
-                          file = "<definition>";
-                          value = p;
-                          at = [ ];
-                        }) ps0
-                      )
-                    );
-                  in
-                  map (d: d.value) (
-                    if builtins.any (d: priority.isOrderMarker d.value) w then priority.sortProperties w else w
-                  );
-              pl = ps != null && prelude.all (p: !(isAttrs p && p ? _type)) ps;
-              at =
-                k:
-                if pl && prelude.all isAttrs ps then
-                  prelude.concatMap (p: if p ? ${k} then [ p.${k} ] else [ ]) ps
-                else
-                  null;
-            in
             if replacesVerify e then
               guardedVerify l (e.verify v) v
             else if isEither e then
               (
                 let
-                  c = eitherChosen l e [
-                    {
-                      file = "<definition>";
-                      value = v;
-                    }
-                  ];
+                  c =
+                    if e ? nestedTypes.left.merge.v2 then
+                      choose {
+                        loc = l;
+                        defs = [
+                          {
+                            file = "<definition>";
+                            value = v;
+                          }
+                        ];
+                      } e
+                    else
+                      eitherChosen l e [
+                        {
+                          file = "<definition>";
+                          value = v;
+                        }
+                      ];
                 in
-                if c == null then v else guardedJudged l c v ps
+                if c == null then
+                  v
+                else
+                  guardedJudged l c v (
+                    if ps0 == null || prelude.all (p: !(isAttrs p && p ? _type)) ps0 then
+                      ps0
+                    else
+                      dischargeProperties ps0
+                  )
               )
-            else if fo == [ ] then
-              v
             else
               let
-                w = sameValue.foreignForwarding.${e.functor.name};
-                x = if w.forward == "elemType" then head fo else e.nestedTypes.${w.forward};
+                fo = frontierOf e;
               in
-              if w.forward == null then
-                (
-                  if isAttrs v then
-                    builtins.mapAttrs (
-                      k: u: if e.nestedTypes ? ${k}.type then guardedJudged l e.nestedTypes.${k}.type u (at k) else u
-                    ) v
-                  else
-                    v
-                )
-              # `coercedTo`: a definition the fold coerced (its own test: the coercion side's v2 merge admits it alone) is
-              # judged by a copy on that side, at the definition the fold consumed; the merged value then at `finalType`
-              else if e.functor.name == "coercedTo" then
-                (
-                  let
-                    k = e.nestedTypes.coercedType;
-                    coerces =
-                      p:
-                      if k.merge ? v2 then
-                        (k.merge.v2 {
-                          loc = l;
-                          defs = [
-                            {
-                              file = "<definition>";
-                              value = p;
-                            }
-                          ];
-                        }).headError == null
-                      else
-                        k.check p;
-                    bad =
-                      if replacesVerify k && pl then
-                        prelude.foldl' (
-                          a: p:
-                          if a != null then
-                            a
-                          else if coerces p then
-                            k.verify p
-                          else
-                            null
-                        ) null ps
-                      else
-                        null;
-                  in
-                  if bad != null then
-                    guardedVerify l bad v
-                  else if x.check v then
-                    guardedJudged l x v (if pl && !(prelude.any coerces ps) then ps else null)
-                  else
-                    v
-                )
-              else if !w.level then
-                (if x.check v then guardedJudged l x v ps else v)
-              else if isList v then
-                (
-                  let
-                    # an element nixpkgs' listOf drops (a property discharging to nothing) is dropped here too
-                    flat =
-                      if pl && prelude.all isList ps then
-                        builtins.filter (p: !(isAttrs p && p ? _type) || priority.dischargeProperties p != [ ]) (
-                          builtins.concatLists ps
-                        )
-                      else
-                        null;
-                  in
-                  if flat != null && builtins.length flat == builtins.length v then
-                    builtins.genList (i: guardedJudged l x (builtins.elemAt v i) [ (builtins.elemAt flat i) ]) (
-                      builtins.length v
-                    )
-                  else
-                    map (u: guardedJudged l x u null) v
-                )
-              else if isFunction v then
-                (a: guardedJudged l x (v a) null)
-              else if isAttrs v && v ? __functor then
-                v // { __functor = _: a: guardedJudged l x (v a) null; }
-              else if isAttrs v then
-                builtins.mapAttrs (k: u: guardedJudged l x u (at k)) v
+              if fo == [ ] then
+                v
               else
-                v;
+                let
+                  ps =
+                    if ps0 == null || prelude.all (p: !(isAttrs p && p ? _type)) ps0 then
+                      ps0
+                    else
+                      dischargeProperties ps0;
+                  pl = ps != null && prelude.all (p: !(isAttrs p && p ? _type)) ps;
+                  at =
+                    k:
+                    if pl && prelude.all isAttrs ps then
+                      prelude.concatMap (p: if p ? ${k} then [ p.${k} ] else [ ]) ps
+                    else
+                      null;
+                  w = sameValue.foreignForwarding.${e.functor.name};
+                  x = if w.forward == "elemType" then head fo else e.nestedTypes.${w.forward};
+                in
+                if w.forward == null then
+                  (
+                    if isAttrs v then
+                      builtins.mapAttrs (
+                        k: u: if e.nestedTypes ? ${k}.type then guardedJudged l e.nestedTypes.${k}.type u (at k) else u
+                      ) v
+                    else
+                      v
+                  )
+                # `coercedTo`: a definition the fold coerced (its own test: the coercion side's v2 merge admits it alone) is
+                # judged by a copy on that side, at the definition the fold consumed; the merged value then at `finalType`
+                else if e.functor.name == "coercedTo" then
+                  (
+                    let
+                      k = e.nestedTypes.coercedType;
+                      coerces =
+                        p:
+                        if k.merge ? v2 then
+                          (k.merge.v2 {
+                            loc = l;
+                            defs = [
+                              {
+                                file = "<definition>";
+                                value = p;
+                              }
+                            ];
+                          }).headError == null
+                        else
+                          k.check p;
+                      bad =
+                        if replacesVerify k && pl then
+                          prelude.foldl' (
+                            a: p:
+                            if a != null then
+                              a
+                            else if coerces p then
+                              k.verify p
+                            else
+                              null
+                          ) null ps
+                        else
+                          null;
+                    in
+                    if bad != null then
+                      guardedVerify l bad v
+                    else if x.check v then
+                      guardedJudged l x v (if pl && !(prelude.any coerces ps) then ps else null)
+                    else
+                      v
+                  )
+                else if !w.level then
+                  (if x.check v then guardedJudged l x v ps else v)
+                else if isList v then
+                  (
+                    let
+                      # an element nixpkgs' listOf drops (a property discharging to nothing) is dropped here too
+                      flat =
+                        if pl && prelude.all isList ps then
+                          builtins.filter (p: !(isAttrs p && p ? _type) || priority.dischargeProperties p != [ ]) (
+                            builtins.concatLists ps
+                          )
+                        else
+                          null;
+                    in
+                    if flat != null && builtins.length flat == builtins.length v then
+                      builtins.genList (i: guardedJudged l x (builtins.elemAt v i) [ (builtins.elemAt flat i) ]) (
+                        builtins.length v
+                      )
+                    else
+                      map (u: guardedJudged l x u null) v
+                  )
+                else if isFunction v then
+                  (a: guardedJudged l x (v a) null)
+                else if isAttrs v && v ? __functor then
+                  v // { __functor = _: a: guardedJudged l x (v a) null; }
+                else if isAttrs v then
+                  builtins.mapAttrs (k: u: guardedJudged l x u (at k)) v
+                else
+                  v;
           judgedBelow =
             e: r:
             r
