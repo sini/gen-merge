@@ -8,6 +8,7 @@
 # Red where the widening arm is absent: every cell but the two that are refusals throughout. Red where the join admits any
 # value: `a-value-in-neither`. Red where a pair with no join answers an operand: `an-enum-beside-another-type`. Red where
 # the union owes no declaration its check: the refused half of `an-authors-check`.
+# Red where a met or held record over such a join is not told what the join is: `a-met-record`.
 # The fold tells the door that it owes the partner's check, by a field on the functor it hands over. An author's own
 # `typeMerge` is handed nixpkgs' functor and nothing more. Red where the field is handed to every relation:
 # `an-authors-relation-reads-nixpkgs-functor` (refused) and `an-authors-closed-relation` (an abort `tryEval` does not
@@ -304,6 +305,55 @@ in
             foreign = want;
             nixpkgs = want;
           };
+      };
+    # an `enum` declared twice, or beside a copy of it an author checks, joins to a met record; one more declaration is
+    # united with that record's join as with a first declaration
+    test-a-met-record-over-door-enums-is-united-with-one-more =
+      let
+        list = map gm.types.listOf;
+        ab' = doors.define ab;
+        c' = doors.define c;
+        checked = doors.mk notB;
+      in
+      {
+        expr = {
+          gen = {
+            repeated-first = gen (list [
+              ab'
+              ab'
+              c'
+            ]) [ [ "c" ] ];
+            repeated-last = gen (list [
+              c'
+              ab'
+              ab'
+            ]) [ [ "c" ] ];
+            checked = gen (list [
+              c'
+              checked
+              ab'
+            ]) [ [ "c" ] ];
+            checked-rejects = gen (list [
+              c'
+              checked
+              ab'
+            ]) [ [ "b" ] ];
+          };
+          nixpkgs = twin (map np.listOf [
+            c
+            ab
+            ab
+          ]) [ [ "c" ] ];
+        };
+        expected = {
+          gen = {
+            repeated-first = [ "c" ];
+            repeated-last = [ "c" ];
+            checked = [ "c" ];
+            checked-rejects = "REFUSED";
+          };
+          nixpkgs = [ "c" ];
+        };
       };
     # the author's check is owed on its own declaration's values, beside an enum that holds the rejected value too; the
     # values only the partner declares are served. nixpkgs rebuilds the union without the check and serves "b": a check it
