@@ -209,6 +209,14 @@ let
       }) doors
     ) f.vals
   ) wideFams;
+  # `fenum`'s words as nixpkgs reads them: no door, nixpkgs' own `enum` for either partner, nixpkgs' engine. It serves
+  # "a" and "b" on every word, and "c" too, its union rebuilt without the caller's check, which gen keeps
+  fenumNixpkgs = builtins.mapAttrs (
+    _: v:
+    concatStringsSep "" (
+      map (wideRow (wideFams.fenum // { pg = wideFams.fenum.pn; }) (t: t) "np" v) wideWords
+    )
+  ) wideFams.fenum.vals;
   # gen constructors stating parameters with no functor payload, each checked against "c", beside a partner at [b];
   # `attrsOf` states a payload and is the control that this instrument sees a widening join
   e1 = gt.enum "e" [
@@ -378,8 +386,15 @@ in
     };
     # every door row of the payload-dependent grid; nested's "b" is the throw a membership test must still catch
     test-a-join-that-widened-the-operand-still-exempts-what-it-admitted = {
-      expr = wide;
+      expr = wide // {
+        fenum-nixpkgs = fenumNixpkgs;
+      };
       expected = {
+        fenum-nixpkgs = {
+          a = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
+          b = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
+          c = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
+        };
         enum = {
           a = {
             mk = {
@@ -449,7 +464,7 @@ in
               np = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
             };
             define = {
-              gen = "SSRRSSRSSRSSRSSRRRSSRRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRRRSSRRRSSRSSRSSRSSRRRSSRR";
+              gen = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
               np = "SSRRSSRSSRSSRSSRRRSSRRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRSSRRRSSRRRSSRSSRSSRSSRRRSSRR";
             };
           };

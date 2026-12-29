@@ -4788,6 +4788,19 @@ let
                 in
                 if j == null || !moduleSet && !(t ? verify) && self.kept t == self.kept j then
                   j
+                # nixpkgs' `enum` unites its values: a join that widened them owes the record's check on its own values only,
+                # as the meet states it (ADR-0039, enum extension stays a union). Only gen's engine says who the partner is
+                # (`declared`), so only there is the partner's own check owed beside this one
+                else if
+                  f ? declared
+                  && !(t ? verify)
+                  && (t.functor.name or null) == "enum"
+                  && t.functor ? payload.values
+                  && j ? functor.payload.values
+                  && t.functor.payload.values != j.functor.payload.values
+                  && !(adHocChecked t)
+                then
+                  metWith.core false j [ t ]
                 else
                   close false (if moduleSet then carriedAtDepth true [ r ] j else j);
             };
@@ -7405,7 +7418,7 @@ let
     if a ? typeMerge && b ? functor && importedDecidable a && importedDecidable b then
       (
         let
-          j = a.typeMerge b.functor;
+          j = a.typeMerge (if b ? functor.payload.values then b.functor // { declared = b; } else b.functor);
           # a join the step can apply states the check and the fold an operand states; any other answer is
           # no join (the test is inline, so the pair pays no binding for it)
           k =
