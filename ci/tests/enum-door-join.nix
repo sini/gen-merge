@@ -8,6 +8,10 @@
 # Red where the widening arm is absent: every cell but the two that are refusals throughout. Red where the join admits any
 # value: `a-value-in-neither`. Red where a pair with no join answers an operand: `an-enum-beside-another-type`. Red where
 # the union owes no declaration its check: the refused half of `an-authors-check`.
+# The fold tells the door that it owes the partner's check, by a field on the functor it hands over. An author's own
+# `typeMerge` is handed nixpkgs' functor and nothing more. Red where the field is handed to every relation:
+# `an-authors-relation-reads-nixpkgs-functor` (refused) and `an-authors-closed-relation` (an abort `tryEval` does not
+# catch).
 { genMerge, nixpkgsLib, ... }:
 let
   gm = genMerge;
@@ -109,6 +113,26 @@ let
     "d"
     "e"
   ];
+  # an `enum` whose author states the relation, declared after `enum [ "a" ]`, whose value is read: undoored and through
+  # `defineType` in gen's engine, and undoored in nixpkgs'
+  underRelation =
+    typeMerge:
+    let
+      ts = [
+        (np.enum [ "a" ])
+        (np.enum [ "b" ] // { inherit typeMerge; })
+      ];
+    in
+    {
+      undoored = gen ts [ "a" ];
+      define = gen (map doors.define ts) [ "a" ];
+      nixpkgs = twin ts [ "a" ];
+    };
+  asNixpkgs = {
+    undoored = "a";
+    define = "a";
+    nixpkgs = "a";
+  };
   # a check an author lays on the first enum's own values
   notB = np.addCheck ab (v: v != "b");
 in
@@ -323,6 +347,48 @@ in
             a = "a";
             c = "c";
           });
+        };
+      };
+    test-an-authors-relation-reads-nixpkgs-functor = {
+      expr = underRelation (
+        f:
+        if
+          builtins.attrNames f == [
+            "binOp"
+            "name"
+            "payload"
+            "type"
+          ]
+        then
+          ab
+        else
+          null
+      );
+      expected = asNixpkgs;
+    };
+    # a closed argument set aborts on a field it does not name: stated as the relation itself, behind a function that
+    # shows no argument set, and as a functor
+    test-an-authors-closed-relation-is-served =
+      let
+        closed =
+          {
+            name,
+            type,
+            payload,
+            binOp,
+          }:
+          ab;
+      in
+      {
+        expr = mapAttrs (_: underRelation) {
+          inherit closed;
+          wrapped = f: closed f;
+          functor.__functor = _: closed;
+        };
+        expected = {
+          closed = asNixpkgs;
+          wrapped = asNixpkgs;
+          functor = asNixpkgs;
         };
       };
   };
