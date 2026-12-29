@@ -114,7 +114,7 @@
           # or a cell group (named below, each with its own controls). Unset, every block runs and the plane is
           # today's. A selected run is PARTIAL: it never prints the plane's line, and green it exits 3, never 0,
           # so no gate reading this program's exit or its line can be satisfied by it.
-          cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
+          cellBlocks="one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
@@ -455,6 +455,24 @@
             (( b1 > 0 && b2 > 0 && 4*b2 <= 9*b1 )) || die "$shape" "contribution bytes grew beyond 2.25x"
             (( t1 > 0 && t2 > 0 && 10*t2 <= 21*t1 )) || die "$shape" "contribution thunks grew beyond 2.1x"
           done
+          endblk; fi
+
+          if sel one-record-demand; then blk one-record-demand 8
+          # Reading the coherence mark still forces a check that depends on its own published type.
+          cells_native=$cells cells=${pkgs.writeText "tests-process-one-record.nix" "import ${./tests-process-one-record.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
+          evalArm one-record-stock
+          [ "$rc" -eq 0 ] && [ "$val" = '{ r = 0; x = 1; }' ] || die one-record-stock "expected the stock value, got $rc '$val'"
+          evalArm one-record-demand
+          [ "$rc" -ne 0 ] || die one-record-demand "expected recursion, got '$val'"
+          grep -q 'infinite recursion encountered' "$TMPDIR/err" || die one-record-demand "missing recursion diagnostic"
+          for arm in ss2 doc elt; do
+            evalArm "$arm"
+            [ "$rc" -eq 1 ] || die "$arm" "expected a check refusal, got $rc '$val'"
+            grep -Eq 'error: PC$' "$TMPDIR/err" || die "$arm" "missing check refusal"
+            evalArm "try-$arm"
+            [ "$rc" -eq 0 ] && [ "$val" = false ] || die "$arm" "expected a caught refusal, got $rc '$val'"
+          done
+          cells=$cells_native
           endblk; fi
 
           if sel outer-options-read; then blk outer-options-read 3
