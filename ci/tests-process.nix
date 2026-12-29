@@ -116,7 +116,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost served-group-cost childfold-cost decl-share-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -1111,6 +1111,40 @@
             die sole-site-cost "over 19 thunks, $perSite bytes or 23 calls per sole site"
           endblk; fi
 
+          if sel carried-demand-cost; then blk carried-demand-cost 24
+          # A second read shares the type, so its exact cost excludes construction and the first force.
+          cells_native=$cells cells=${./tests-process-carried-demand.nix}
+          for shape in carried met join; do
+            for defs in 0 1 2 4; do
+              bytesOf "$defs-1-$shape"
+              [ "$val" = 1 ] || die carried-demand-cost "expected one accepted read, got '$val'"
+              t1=$thunks b1=$bytes
+              bytesOf "$defs-2-$shape"
+              [ "$val" = 2 ] || die carried-demand-cost "expected two accepted reads, got '$val'"
+              dt=$((thunks - t1)) db=$((bytes - b1))
+              case "$shape-$defs" in
+                carried-0) wantT=9 wantB=488 lixB=264 ;;
+                carried-1) wantT=10 wantB=656 lixB=368 ;;
+                carried-2) wantT=13 wantB=888 lixB=504 ;;
+                carried-4) wantT=17 wantB=1288 lixB=744 ;;
+                met-0) wantT=6 wantB=368 lixB=192 ;;
+                met-1) wantT=7 wantB=504 lixB=280 ;;
+                met-2) wantT=8 wantB=672 lixB=400 ;;
+                met-4) wantT=10 wantB=976 lixB=608 ;;
+                join-0) wantT=7 wantB=384 lixB=192 ;;
+                join-1) wantT=9 wantB=568 lixB=312 ;;
+                join-2) wantT=11 wantB=784 lixB=464 ;;
+                join-4) wantT=15 wantB=1184 lixB=736 ;;
+              esac
+              if [ "$fam" = lix ]; then wantB=$lixB; fi
+              echo "carried-demand-cost: $shape $defs definitions, second read $dt thunks and $db bytes"
+              [ "$dt" = "$wantT" ] && [ "$db" = "$wantB" ] ||
+                die carried-demand-cost "$shape $defs definitions: expected $wantT thunks and $wantB bytes, got $dt and $db"
+            done
+          done
+          cells=$cells_native
+          endblk; fi
+
           if sel served-group-cost; then blk served-group-cost 2
           # The parent set replaces the relative path thunk, offsetting the served trie descent.
           # All three evaluators reach 38, tightening the R1 admission on den-hoag-6hfcj under ADR-0032.
@@ -1558,12 +1592,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "309" ] || die runner "expected 309 evaluations, ran $ran"
-            echo "tests-process: 309 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "333" ] || die runner "expected 333 evaluations, ran $ran"
+            echo "tests-process: 333 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 309 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 333 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
