@@ -1866,10 +1866,13 @@ let
       node = xs: {
         # One zip per level. Only leaves carry the parent set, so shared groups stay compact.
         sites =
-          let
-            ls = filter (x: (x.decl._type or null) == "option") xs;
-          in
-          if ls == [ ] || length ls == length xs then ls else rebuild xs ls;
+          if length xs == 1 then
+            if (head xs) ? parent then xs else [ ]
+          else
+            let
+              ls = filter (x: x ? parent) xs;
+            in
+            if ls == [ ] || length ls == length xs then ls else rebuild xs ls;
         under = builtins.zipAttrsWith (_: node) (
           map children xs
 
