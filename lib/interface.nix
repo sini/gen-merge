@@ -4173,11 +4173,19 @@ let
               self: loc: defs:
               (self.v2 { inherit loc defs; }).value;
             v2 =
-              args:
+              args@{ defs, ... }:
               let
                 v = r.merge.v2 args;
               in
-              if v.headError != null || builtins.all holds (builtins.catAttrs "value" args.defs) then
+              if
+                v.headError != null
+                || (
+                  if builtins.length defs == 1 then
+                    holds (builtins.head defs).value
+                  else
+                    builtins.all (d: holds d.value) defs
+                )
+              then
                 v
               else
                 v
@@ -4226,11 +4234,19 @@ let
                     self: loc: defs:
                     (self.v2 { inherit loc defs; }).value;
                   v2 =
-                    args:
+                    args@{ defs, ... }:
                     let
                       v = r.merge.v2 args;
                     in
-                    if v.headError != null || builtins.all holds (builtins.catAttrs "value" args.defs) then
+                    if
+                      v.headError != null
+                      || (
+                        if builtins.length defs == 1 then
+                          holds (builtins.head defs).value
+                        else
+                          builtins.all (d: holds d.value) defs
+                      )
+                    then
                       v
                     else
                       v
@@ -8228,15 +8244,20 @@ let
           (v: jc v && (c0 v || s0 != null && !(s0 v)) && (c1 v || s1 != null && !(s1 v)))
         else
           (v: jc v && builtins.all (c: c v) ocs);
-      # the owed checks over a definition list's values, by primops around the checks alone
+      # Project inside each check so an unread definition can refer to this option.
       owedHold =
-        vs:
         if length os == 1 && ov != null then
-          builtins.all builtins.isNull (map ov vs)
+          builtins.all (d: ov d.value == null)
         else if length os == 1 then
-          builtins.all oc vs
+          builtins.all (d: oc d.value)
         else
-          builtins.all (v: builtins.all (c: c v) ocs) vs;
+          builtins.all (
+            d:
+            let
+              v = d.value;
+            in
+            builtins.all (c: c v) ocs
+          );
       # A join folding under nixpkgs' v2 protocol keeps it: its own merge (which checks the join where the
       # join states its check coherent with that merge (`isV2MergeCoherent`); an ad-hoc check is judged here) is
       # asked once and the owed checks are judged over the same definitions, by primops around the checks.
@@ -8270,8 +8291,18 @@ let
                   if
                     r.headError != null
                     ||
-                      owedHold (builtins.catAttrs "value" defs)
-                      && (j.check.isV2MergeCoherent or false || builtins.all jc (builtins.catAttrs "value" defs))
+                      (
+                        if length defs == 1 then
+                          if length os == 1 && ov != null then
+                            ov (head defs).value == null
+                          else if length os == 1 then
+                            oc (head defs).value
+                          else
+                            builtins.all (c: c (head defs).value) ocs
+                        else
+                          owedHold defs
+                      )
+                      && (j.check.isV2MergeCoherent or false || builtins.all (d: jc d.value) defs)
                   then
                     r
                   else
