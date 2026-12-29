@@ -105,8 +105,7 @@ in
     test-seam-freeform = routes (
       free modulesShLib (modules: modulesShLib.evalModules { inherit modules; })
     );
-    # Open defect c5k6t. Counting definitions should leave their contents unread.
-    test-open-c5k6t-throwing-definition = {
+    test-counting-definitions-leaves-the-record-unread = {
       expr = {
         plain = count (twice stock lazyType);
         once = count door;
@@ -116,8 +115,8 @@ in
       expected = {
         plain = 1;
         once = 1;
-        twiceStock = "REFUSED";
-        twiceGen = "REFUSED";
+        twiceStock = 1;
+        twiceGen = 1;
       };
     };
   };
