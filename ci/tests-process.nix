@@ -116,7 +116,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost served-group-cost childfold-cost decl-share-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost served-group-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -1093,6 +1093,24 @@
           echo "decl-sites-cost: per option $dsc_calls_d2 calls, $dsc_thunks_d2 thunks at depth 2; $dsc_calls_d12 calls, $dsc_thunks_d12 thunks at depth 12 (growth bound 0)"
           endblk; fi
 
+          if sel sole-site-cost; then blk sole-site-cost 2
+          # Unlike decl-sites-cost, a second declaring module makes this a zipped bucket.
+          # Compare widths so setup cancels. The old filter cost 21 thunks per sole key.
+          cells_native=$cells cells=${./tests-process-sole-site.nix}
+          statsOf 100
+          [ "$val" = 100 ] || die sole-site-cost "expected 100 owner sites, got '$val'"
+          t100=$thunks b100=$bytes c100=$calls
+          statsOf 400
+          [ "$val" = 400 ] || die sole-site-cost "expected 400 owner sites, got '$val'"
+          cells=$cells_native
+          perSite=2104
+          if [ "$fam" = lix ]; then perSite=1416; fi
+          dt=$((thunks - t100)) db=$((bytes - b100)) dc=$((calls - c100))
+          echo "sole-site-cost: 300 more sites cost $dt thunks, $db bytes and $dc calls"
+          [ "$dt" -le $((300 * 19)) ] && [ "$db" -le $((300 * perSite)) ] && [ "$dc" -le $((300 * 23)) ] ||
+            die sole-site-cost "over 19 thunks, $perSite bytes or 23 calls per sole site"
+          endblk; fi
+
           if sel served-group-cost; then blk served-group-cost 2
           # The parent set replaces the relative path thunk, offsetting the served trie descent.
           # All three evaluators reach 38, tightening the R1 admission on den-hoag-6hfcj under ADR-0032.
@@ -1540,12 +1558,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "307" ] || die runner "expected 307 evaluations, ran $ran"
-            echo "tests-process: 307 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "309" ] || die runner "expected 309 evaluations, ran $ran"
+            echo "tests-process: 309 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 307 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 309 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
