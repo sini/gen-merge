@@ -20,6 +20,11 @@ let
       }
     ]).config.options.deep.child;
   nested = gm: (value gm nixpkgsLib.types.toml { server.k = 17; }).server.k;
+  nestedSub =
+    gm:
+    (value gm (gm.types.submodule { options.k = gm.mkOption { type = gm.types.int; }; }) {
+      k = 17;
+    }).k;
 in
 {
   flake.tests.nested-cursor.test-cursor-is-demanded-only-by-the-nested-reader = {
@@ -27,10 +32,12 @@ in
       (value trap trap.types.int 7)
       (nested genMerge)
       (builtins.tryEval (nested trap)).success
+      (builtins.tryEval (nestedSub trap)).success
     ];
     expected = [
       7
       17
+      true
       false
     ];
   };

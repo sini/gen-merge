@@ -119,6 +119,9 @@ let
         ];
         e = 1.5;
       }
+      && read wrapped {
+        a = gm.mkForce { b = 1; };
+      }
       &&
         read
           (
