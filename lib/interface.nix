@@ -2631,8 +2631,12 @@ let
                 ))
               else if
                 (
+                  # Reaching hold with r != null and unstated.success already ran canNestWith to false within fuel and
+                  # with no stated canNest bool, so declaresNestingAt cannot return true and stock tryEval swallows its
+                  # throws; skipping it also removes gen-added divergence on declaresNesting and leaf functor (ADR-0033).
                   if door ? stock then
-                    (
+                    !(r != null && unstated.success)
+                    && (
                       let
                         d = builtins.tryEval (declaresNestingAt door loc t);
                       in

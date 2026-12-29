@@ -79,6 +79,7 @@
           # the recursive union's fold cost and its stock twin, a cells file of its own over the seam
           export roleCells=${pkgs.writeText "tests-process-roles.nix" "import ${./tests-process-roles.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
           export foldCells=${pkgs.writeText "tests-process-fold-cells.nix" "import ${./tests-process-fold-cells.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
+          export nestingElideCells=${pkgs.writeText "tests-process-nesting-elide.nix" "import ${./tests-process-nesting-elide.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
           export genPreludeSrc=${inputs.gen-prelude} genIdentitySrc=${inputs.gen-scope.inputs.gen-identity}
           export genGraphSrc=${inputs.gen-scope.inputs.gen-graph} genTypesSrc=${inputs.gen-types}
           export genAlgebraSrc=${inputs.gen-types.inputs.gen-algebra}
@@ -116,7 +117,7 @@
           cellBlocks="bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame"
+            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -1494,15 +1495,57 @@
           cells=$cells_native showTrace=""
           endblk; fi
 
+          if sel nesting-elide; then blk nesting-elide 26
+          # ADR-0033 abort/divergence -> serve parity moves for stock-door `declaresNestingAt` elision:
+          # on each of the 6 cells, stock serves `"a"`, the unelided walk aborts/diverges, and the
+          # candidate stock door serves `"a"` identically; root and depth-1 checks/verify still refuse.
+          cells_native=$cells cells=$nestingElideCells
+          for cell in child-dn-abort root-dn-abort depth1-dn-abort child-dn-infrec child-functor-abort child-elem-abort; do
+            evalArm "ne-$cell-stk"
+            [ "$rc" -eq 0 ] || die "ne-$cell-stk" "expected stock exit 0, got $rc"
+            stkVal=$val
+            evalArm "ne-$cell-cand"
+            [ "$rc" -eq 0 ] || die "ne-$cell-cand" "expected candidate exit 0, got $rc: $(grep -m1 'error:' "$TMPDIR/err" || true)"
+            [ "$val" = "$stkVal" ] || die "ne-$cell-cand" "candidate '$val' != stock '$stkVal'"
+            evalArm "ne-$cell-unelided"
+            [ "$rc" -ne 0 ] || die "ne-$cell-unelided" "expected unelided death, got exit 0 with '$val'"
+            if [ "$cell" = child-dn-infrec ]; then
+              grep -q 'infinite recursion encountered' "$TMPDIR/err" || die "ne-$cell-unelided" "expected infinite recursion"
+            else
+              grep -q 'evaluation aborted' "$TMPDIR/err" || die "ne-$cell-unelided" "expected evaluation aborted"
+            fi
+          done
+          for cell in root-dn-abort-addcheck-bad depth1-dn-abort-addcheck-bad; do
+            evalArm "ne-$cell-stk"
+            [ "$rc" -ne 0 ] || die "ne-$cell-stk" "expected stock refusal, got exit 0"
+            evalArm "ne-$cell-cand"
+            [ "$rc" -ne 0 ] || die "ne-$cell-cand" "expected candidate refusal, got exit 0"
+            grep -q 'is not of type' "$TMPDIR/err" || die "ne-$cell-cand" "expected type refusal"
+          done
+          evalArm ne-root-dn-abort-verify-bad-cand
+          [ "$rc" -ne 0 ] || die ne-root-dn-abort-verify-bad-cand "expected candidate verify refusal, got exit 0"
+          grep -q "no single \`either' member accepts" "$TMPDIR/err" || die ne-root-dn-abort-verify-bad-cand "expected either verify refusal"
+          evalArm ne-depth1-dn-abort-verify-bad-cand
+          [ "$rc" -ne 0 ] || die ne-depth1-dn-abort-verify-bad-cand "expected candidate verify refusal, got exit 0"
+          grep -q 'no-zero' "$TMPDIR/err" || die ne-depth1-dn-abort-verify-bad-cand "expected verify message 'no-zero'"
+          evalArm ne-cannest-abort-stock
+          [ "$rc" -ne 0 ] || die ne-cannest-abort-stock "expected canNest abort, got exit 0"
+          grep -q 'CNA' "$TMPDIR/err" || die ne-cannest-abort-stock "expected abort message 'CNA'"
+          evalArm ne-native-dn-abort
+          [ "$rc" -ne 0 ] || die ne-native-dn-abort "expected native declaresNesting abort, got exit 0"
+          grep -q 'DNA' "$TMPDIR/err" || die ne-native-dn-abort "expected abort message 'DNA'"
+          cells=$cells_native
+          endblk; fi
+
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "281" ] || die runner "expected 281 evaluations, ran $ran"
-            echo "tests-process: 281 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "307" ] || die runner "expected 307 evaluations, ran $ran"
+            echo "tests-process: 307 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 281 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 307 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
