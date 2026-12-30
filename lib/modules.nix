@@ -5955,7 +5955,7 @@ let
                 knotRootPositioned
             )
             // (
-              if m.projection or false then
+              if !(site.verify or false) then
                 {
                   projection = true;
                   drive = driveKnotMinting "projection";
@@ -6007,7 +6007,7 @@ let
   emptyTreeAt =
     m: site:
     (
-      if m.projection or false then
+      if !(site.verify or false) then
         closedTree (
           (site.nests.root or knotRoot)
           // {
@@ -11228,8 +11228,43 @@ let
             else if realized.unmatched == [ ] then
               { }
             else
-              let
-                fold = rawFold (
+              # The unguarded path still calls rawFold directly, without allocating a result pair.
+              (
+                if freeform ? verify && !(knot.projection or self.projection or false) then
+                  (
+                    type: loc: defs:
+                    let
+                      fold = rawFold type;
+                    in
+                    if !(fold ? __functor.unjudged) then
+                      { value = fold loc defs; }
+                    else
+                      let
+                        pair = fold.__functor.unjudged loc defs;
+                        # Only declared groups can be traversed before the whole freeform verdict is owed.
+                        go =
+                          declared: v:
+                          if isAttrs v && v != { } then
+                            mapAttrs (
+                              n: x:
+                              if declared ? ${n} && isAttrs declared.${n} && isAttrs x then go declared.${n} x else pair.judged x
+                            ) v
+                          else
+                            pair.judged v;
+                      in
+                      {
+                        inherit (pair) judged;
+                        value =
+                          if pair.value ? _module && builtins.removeAttrs pair.value [ "_module" ] == { } then
+                            pair.judged pair.value
+                          else
+                            go declaredConfig pair.value;
+                      }
+                  )
+                else
+                  rawFold
+              )
+                (
                   if interface.canNest freeform then
                     threadedAs
                       (evAt {
@@ -11256,34 +11291,16 @@ let
                       )
                   else
                     freeform
-                );
-                defs = coalesceUnmatched false (length topDefs) realized.unmatched;
-              in
-              if knot.projection or self.projection or false || !(fold ? __functor.unjudged) then
-                { value = fold prefix defs; }
-              else
-                let
-                  pair = fold.__functor.unjudged prefix defs;
-                  # Only declared groups can be traversed before the whole freeform verdict is owed.
-                  go =
-                    declared: v:
-                    if isAttrs v && v != { } then
-                      mapAttrs (
-                        n: x:
-                        if declared ? ${n} && isAttrs declared.${n} && isAttrs x then go declared.${n} x else pair.judged x
-                      ) v
-                    else
-                      pair.judged v;
-                in
-                {
-                  inherit (pair) judged;
-                  value =
-                    if pair.value ? _module && builtins.removeAttrs pair.value [ "_module" ] == { } then
-                      pair.judged pair.value
-                    else
-                      go declaredConfig pair.value;
-                };
-          freeformConfig = if reuseFreeform then warmFrom.freeformConfig else freeformConfigCold.value or { };
+                )
+                prefix
+                (coalesceUnmatched false (length topDefs) realized.unmatched);
+          freeformConfig =
+            if reuseFreeform then
+              warmFrom.freeformConfig
+            else if freeform ? verify && !(knot.projection or self.projection or false) then
+              freeformConfigCold.value or { }
+            else
+              freeformConfigCold;
 
           # Declared wins over freeform at shared paths (nixpkgs `recursiveUpdate freeform declared`);
           # for the common disjoint-key case this is just `//`.
@@ -12067,7 +12084,11 @@ let
               let
                 tree = if knot.stock or false then realized else realized // { value = declaredConfig; };
               in
-              if knot.verify or false || !(freeformConfigCold ? judged) then
+              if
+                knot.verify or false
+                || !(freeform ? verify && !(knot.projection or self.projection or false))
+                || !(freeformConfigCold ? judged)
+              then
                 tree
               else
                 freeformConfigCold.judged tree;
@@ -12075,12 +12096,7 @@ let
             # What the whole-value judgement (`lib/types.nix` `verifyValue`) reads beside them, bound to the
             # evaluation's own values: the declared tree, and the definitions no declared option owns with the
             # freeform type that folds them.
-            inherit allOptions freeform;
-            topDefs =
-              if knot.verify or false || !(freeformConfigCold ? judged) then
-                topDefs
-              else
-                freeformConfigCold.judged topDefs;
+            inherit allOptions freeform topDefs;
             # The evaluated half of the engine's own `_module` records (`moduleOwn.serve`), read only
             # where a record is served: each key's value off the module-visible view, and the
             # definitions nixpkgs' option for it reads. `check` is an option of `realized` wherever a
@@ -12533,7 +12549,17 @@ let
         # The attributes carrying a definition VALUE are read through the refusal the exported `config`
         # carries (its identity verdict, then `_orphanCheck`), as `options` is: serving one where `config`
         # refuses would serve a value no check enforced (ADR-0039 (b′)).
-        optionDefs = builtins.seq result.identityHeld (builtins.seq result.config result.optionDefs);
+        optionDefs = builtins.seq result.identityHeld (
+          builtins.seq result.config (
+            if result.optionDefs.freeform ? verify then
+              result.optionDefs
+              // {
+                topDefs = builtins.seq result.optionDefs.realized result.optionDefs.topDefs;
+              }
+            else
+              result.optionDefs
+          )
+        );
         freeformConfig = builtins.seq result.identityHeld (
           builtins.seq result.config result.freeformConfig
         );

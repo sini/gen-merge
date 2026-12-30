@@ -881,7 +881,7 @@ let
       v2Fold t
     else if
       !(t ? typeMergeRel)
-      && isV2 t
+      && t ? merge.v2
       && (t.getSubModules or null) != null
       && (t.check.isV2MergeCoherent or false)
     then
@@ -5034,7 +5034,7 @@ let
         check =
           if t ? carries then
             rebuildClosed.verifiedMerge.projection (t.check.__verifyProjection or t.check) t.verify (
-              rebuildClosed.verifiedMerge.base t (t.merge.__verifiedMerge or t.merge)
+              t.merge.__verifiedMerge or t.merge
             )
           else
             {
@@ -5478,7 +5478,7 @@ let
           recarried = (r.merge or { }) ? __verifiedMerge;
           owed = rebuildClosed.stale r || recarried;
           own = r.check.__verifyProjection or r.check;
-          projection = g own r.verify (rebuildClosed.verifiedMerge.base r base);
+          projection = g own r.verify base;
           result =
             r
             // {
@@ -5630,24 +5630,6 @@ let
           else
             { }
         );
-      base =
-        t: base:
-        if t ? mergeDefs.threaded && t ? __typeSelf && departsOnlyOutside { merge = null; } t then
-          t.mergeDefs.threaded (
-            bridge
-            // {
-              rootRebuilds = false;
-              child =
-                site:
-                if site ? containerNodes then
-                  false
-                else
-                  nestedTreeAt (site.nests.calledMode // { projection = true; }) site;
-              emptyChild = site: emptyTreeAt (site.nests.calledMode // { projection = true; }) site;
-            }
-          )
-        else
-          base;
       projection = own: vf: base: {
         __functor =
           _: v:
@@ -10483,9 +10465,7 @@ let
             # written for members reads a member (the base's fold supplies the defaults), never a raw definition; a refusal
             # inside that merge or the `verify`'s reads is `false`, and a foreign union takes its next alternative
             base = x.merge.__verifiedMerge or x.merge;
-            projection = rebuildClosed.verifiedMerge.projection own x.verify (
-              rebuildClosed.verifiedMerge.base x base
-            );
+            projection = rebuildClosed.verifiedMerge.projection own x.verify base;
             # a copy whose check a caller rewrote since its completion, over a module set: the fixup's rebuild carries that
             # check as the relation below carries it
             s =

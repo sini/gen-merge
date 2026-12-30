@@ -158,6 +158,32 @@ in
           { p = bad; }
           (good // { limit = 5; })
         ];
+    test-foreign-intermediate =
+      cell
+        [
+          (choose (child (s.submodule { options.q = opt inner; })) (x: x.p.q.limit) { p.q = bad; })
+          (choose (child (s.uniq inner)) (x: x.p.limit) { p = bad; })
+          (choose (child (s.coercedTo s.int (_: { }) inner)) (x: x.p.limit) { p = bad; })
+          (choose (g.mkOptionType inner) (x: x.limit) bad)
+          (read (b.attrNames (at stock inner bad)))
+        ]
+        [
+          { p.q = bad; }
+          { p = bad; }
+          { p = bad; }
+          bad
+          "refused"
+        ];
+    test-rebuilt-projection =
+      cell
+        (map (type: read (at run (s.either (project type (x: x.limit)) any) bad)) [
+          (g.mkOptionType (s.nullOr inner))
+          (s.addCheck (g.nullOr inner) (_: true))
+        ])
+        [
+          bad
+          bad
+        ];
     test-unvisited-member =
       cell
         (at stock (s.either (project (g.submodule {
