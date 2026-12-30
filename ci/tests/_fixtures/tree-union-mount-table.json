@@ -39,6 +39,14 @@
     "module": "SERVED",
     "string": "REFUSED"
   },
+  "attrsOf.uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "attrsOf.unique": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
   "eitherL": {
     "module": "SERVED",
     "string": "SERVED"
@@ -76,6 +84,14 @@
     "string": "SERVED"
   },
   "eitherL.postFold": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "eitherL.uniq": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "eitherL.unique": {
     "module": "SERVED",
     "string": "SERVED"
   },
@@ -119,6 +135,14 @@
     "module": "SERVED",
     "string": "SERVED"
   },
+  "eitherR.uniq": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "eitherR.unique": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
   "lazyAttrsOf": {
     "module": "SERVED",
     "string": "REFUSED"
@@ -156,6 +180,14 @@
     "string": "SERVED"
   },
   "lazyAttrsOf.postFold": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "lazyAttrsOf.uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "lazyAttrsOf.unique": {
     "module": "SERVED",
     "string": "REFUSED"
   },
@@ -199,6 +231,14 @@
     "module": "SERVED",
     "string": "REFUSED"
   },
+  "listOf.uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "listOf.unique": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
   "nullOr": {
     "module": "SERVED",
     "string": "REFUSED"
@@ -236,6 +276,14 @@
     "string": "SERVED"
   },
   "nullOr.postFold": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "nullOr.uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "nullOr.unique": {
     "module": "SERVED",
     "string": "REFUSED"
   },
@@ -279,6 +327,14 @@
     "module": "SERVED",
     "string": "SERVED"
   },
+  "oneOfL.uniq": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "oneOfL.unique": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
   "oneOfR": {
     "module": "SERVED",
     "string": "SERVED"
@@ -319,6 +375,14 @@
     "module": "SERVED",
     "string": "SERVED"
   },
+  "oneOfR.uniq": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "oneOfR.unique": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
   "postFold": {
     "module": "SERVED",
     "string": "REFUSED"
@@ -356,6 +420,110 @@
     "string": "SERVED"
   },
   "postFold.postFold": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "postFold.uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "postFold.unique": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq.attrsOf": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq.eitherL": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "uniq.eitherR": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "uniq.lazyAttrsOf": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq.listOf": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq.nullOr": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq.oneOfL": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "uniq.oneOfR": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "uniq.postFold": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq.uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "uniq.unique": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique.attrsOf": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique.eitherL": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "unique.eitherR": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "unique.lazyAttrsOf": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique.listOf": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique.nullOr": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique.oneOfL": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "unique.oneOfR": {
+    "module": "SERVED",
+    "string": "SERVED"
+  },
+  "unique.postFold": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique.uniq": {
+    "module": "SERVED",
+    "string": "REFUSED"
+  },
+  "unique.unique": {
     "module": "SERVED",
     "string": "REFUSED"
   }

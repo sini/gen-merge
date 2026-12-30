@@ -2503,6 +2503,83 @@ let
     in
     nullOr;
 
+  unique =
+    prelude.door
+      {
+        name = "gen-merge.types.unique";
+        required = [ "message" ];
+      }
+      (
+        { message }:
+        let
+          wrap =
+            element:
+            let
+              singleton = defs: length defs == 1;
+              split =
+                loc: defs:
+                optional (singleton defs) {
+                  step = [ ];
+                  inherit loc defs;
+                  type = element;
+                };
+              conflict =
+                loc: defs:
+                throw "The option `${showOption loc}' is defined multiple times while it's expected to be unique.\n${message}\nDefinition values:${core.showDefs defs}\nUse `genMerge.mkForce value` or `genMerge.mkDefault value` to change the priority on any of these definitions.";
+              foldWith =
+                fold: loc: defs:
+                if singleton defs then
+                  fold loc element defs
+                else
+                  refusingOutside "unique" (isValid element) conflict loc defs;
+              called = foldWith (
+                if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved
+              );
+            in
+            defineType (
+              identified "unique" [ element ]
+                (ids: {
+                  inherit message;
+                  element = head ids;
+                })
+                [ ]
+                {
+                  name = "unique";
+                  whenEmpty = element.whenEmpty or (interface.importedEmpty element);
+                  carries.element = element;
+                  recarry = c: wrap (c.element or (throw (import ./carries-text.nix "unique" "element")));
+                  typeMergeRel = {
+                    exact = true;
+                    __functor = _: elementRel "unique" wrap element;
+                    rewrites = mkMerge: elementRelIn mkMerge null "unique" wrap element;
+                  };
+                  substructure = {
+                    forward = null;
+                    modules = interface.spineModules interface.importedTypeWalkFuel element;
+                    declares = interface.spineDeclares interface.importedTypeWalkFuel element;
+                    rebuild =
+                      m:
+                      uniq (
+                        if carriesSub element then
+                          interface.rebuildClosed.element element ((subOf element).rebuild m)
+                        else
+                          element
+                      );
+                  };
+                  admits = isValid element;
+                  inherit split;
+                  mergeDefs = {
+                    __functor = _: called;
+                    container = "unique";
+                    threaded = ev: foldWith (mergeDefsThreaded ev);
+                  };
+                }
+            );
+        in
+        wrap
+      );
+  uniq = unique { message = ""; };
+
   # either A B — recursion-safe lazy union: merge through the member that accepts EVERY definition,
   # or refuse by name (byte-mode best-effort; the surface's only use is aspectOrFn where A's domain
   # is total).
@@ -3265,6 +3342,8 @@ in
     partialAttrsOf
     deferredModule
     nullOr
+    unique
+    uniq
     either
     raw
     anything

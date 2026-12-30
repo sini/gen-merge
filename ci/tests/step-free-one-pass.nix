@@ -326,7 +326,7 @@ in
     # Each site folds through the resolved fold: the `nullOr` and `either` element calls, read from the source with
     # comments stripped. Reverting either site to `homedFold`/`mergeDefs` (the second property pass) drops its line;
     # the value cells above go red with it (`nullOr`: the module, nested and doubled-override rows; `either`: its own).
-    test-both-step-free-sites-call-the-resolved-fold = {
+    test-step-free-sites-call-the-resolved-fold = {
       expr = builtins.filter (l: lib.hasInfix "Resolved" l) (
         map (l: lib.trim (builtins.head (lib.splitString "#" l))) (
           lib.splitString "\n" (builtins.readFile ../../lib/types.nix)
@@ -335,6 +335,7 @@ in
       expected = [
         "mergeDefsResolved"
         "homedFoldResolved = loc: type: mergeDefsResolved loc (interface.homedAt \"evalModuleTree\" loc type);"
+        "if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved"
         "if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved"
         "homedFoldResolved"
         "mergeDefsResolved"

@@ -30,7 +30,7 @@ in
   # ── THE TREE-AS-A-TYPE MOUNTS ─────────────────────────
   # `(evalModuleTree …).type` is an option type built at the crossing site under nixpkgs' name for
   # a module-set type, `submodule`, so a real `lib.evalModules` mounts it, bare and inside every
-  # member-taking combinator. The cells below pin the 180-cell family one cell per mount: a SERVED
+  # member-taking combinator. The cells below pin the 264-cell family one cell per mount: a SERVED
   # cell against nixpkgs' fold of the same construction over nixpkgs' own `(evalModules …).type`,
   # and a REFUSED one, which nixpkgs refuses too, by its message. Every refused cell is a string
   # definition: inside a container it reaches the tree's own fold, whose domain guard refuses it
@@ -89,7 +89,19 @@ in
             else
               [ ];
           # `postFold` adds no step and no check of its own, so it is transparent here as `nullOr` is
-          nullableOnly = builtins.all (f: f == "nullOr" || f == "postFold") parts;
+          nullableOnly = builtins.all (
+            f:
+            builtins.elem f [
+              "nullOr"
+              "postFold"
+              "uniq"
+              "unique"
+            ]
+          ) parts;
+          v1 = builtins.elem (builtins.head parts) [
+            "uniq"
+            "unique"
+          ];
           recorded = table.${c.construction}.${c.definition};
         in
         {
@@ -106,7 +118,9 @@ in
                   type = "ThrownError";
                   msg =
                     if nullableOnly then
-                      "^A definition for option `s' is not of type `${nixpkgsLib.escapeRegex c.reference.description}'\\. TypeError: Definition values:"
+                      "^A definition for option `s' is not of type `${nixpkgsLib.escapeRegex c.reference.description}'\\. ${
+                        if v1 then "" else "TypeError: "
+                      }Definition values:"
                     else
                       riderRefusal (builtins.concatStringsSep "\\." (
                         [ "s" ] ++ builtins.concatMap segment parts
@@ -283,9 +297,11 @@ in
               "mkType"
             ];
           in
-          builtins.filter (n: !(builtins.elem n unappliable) && builtins.any hit (arities t.${n})) (
-            builtins.attrNames t
-          );
+          builtins.filter (
+            n:
+            !(builtins.elem n unappliable)
+            && builtins.any hit (arities (if n == "unique" then t.unique { message = ""; } else t.${n}))
+          ) (builtins.attrNames t);
         expected = lib.unique (lib.sort lib.lessThan (map (f: f.of) (builtins.attrValues family.forms)));
       };
 

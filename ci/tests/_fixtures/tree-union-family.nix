@@ -1,7 +1,7 @@
 # The class a tree-as-union-member can open: every member-taking combinator of `types` (the census in
 # `ci/tests-error.nix` `tree-type.test-the-family-covers-the-member-taking-census` keeps this list
 # honest), at depth 1 and depth 2, the binary ones in both member orders, over the tree-as-a-type `T`.
-# 90 constructions, each with two definitions: a module attrset and a string.
+# Each construction takes a module attrset and a string.
 #
 # `gen` folds a construction in gen-merge's own eval, `reference` folds the SAME construction built
 # from nixpkgs' types over nixpkgs' own `(evalModules …).type`, and `mount` hands the gen-merge
@@ -62,6 +62,16 @@ let
           ts.str
           x
         ];
+      wrap = v: v;
+    };
+    uniq = {
+      of = "uniq";
+      mk = ts: x: ts.uniq x;
+      wrap = v: v;
+    };
+    unique = {
+      of = "unique";
+      mk = ts: x: ts.unique { message = "Only one tree."; } x;
       wrap = v: v;
     };
     nullOr = {

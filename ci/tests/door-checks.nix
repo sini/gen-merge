@@ -109,10 +109,27 @@ in
       expr = surfaceDoors;
       expected = builtins.sort (a: b: a < b) (builtins.attrNames optionsRows);
     };
-    # `types` holds gen-merge's own `deriveType` (the same value) and gen-types' doors, re-exported.
-    test-the-vocabulary-holds-no-other-own-door = {
+    test-the-vocabulary-holds-the-declared-doors = {
       expr = ownTypesDoors;
-      expected = [ "deriveType" ];
+      expected = [
+        "deriveType"
+        "unique"
+      ];
+    };
+    test-unique-requires-only-message = {
+      expr = map (opts: firesAtApplication (t.unique opts)) [
+        { }
+        {
+          message = "";
+          unknown = true;
+        }
+        { message = throw "cold"; }
+      ];
+      expected = [
+        true
+        true
+        false
+      ];
     };
     test-the-vocabulary-re-exports-gen-types-mkValidator-unchanged = {
       expr = t.mkValidator.__contract == genTypes.mkValidator.__contract;

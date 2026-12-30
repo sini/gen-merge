@@ -1043,8 +1043,15 @@ evaluation runs through it, so a prior's refusal is never the next evaluation's.
 drop-in the re-host points at (`lib.types.X` → `genMerge.types.X`):
 
 - from gen-merge (merge-bearing): `submodule`, `listOf`, `attrsOf`, `lazyAttrsOf`, `deferredModule`,
-  `either`, `raw`, `anything`, `unspecified`, `optionType`, plus `mkOption` / `mkOptionType` /
+  `either`, `unique`, `uniq`, `raw`, `anything`, `unspecified`, `optionType`, plus `mkOption` / `mkOptionType` /
   `deriveType`. `unspecified` and `optionType` are published here only, not at the top level.
+
+**`types.uniq type`** accepts one surviving definition, even when the child could merge several.
+Two equal definitions still conflict. Use `types.unique { message = "Choose one weave."; } type`
+to add advice. A singleton goes through the child's own fold at the same declaration address.
+If two modules declare the option, both must use the native wrapper to keep that address.
+A foreign merge can still serve the value while leaving the graph open below it.
+When a module system substitutes submodules, the wrapper resets its message as nixpkgs does.
 
 **`unspecified`** admits anything and folds as an option stating no `type` folds (see
 [`mergeDefaultOption`](#mergedefaultoption--the-shape-directed-law-exported-beside-mergeleaf)).

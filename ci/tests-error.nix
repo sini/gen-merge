@@ -24,6 +24,7 @@
 #   nix-unit --flake ./ci#testsError   # these cells
 {
   imports = [
+    ./tests-error/unique.nix
     ./tests-error/caller-admits-and-fold.nix
     ./tests-error/cannest-held-shape.nix
     ./tests-error/carriage-and-verify.nix

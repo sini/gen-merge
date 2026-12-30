@@ -259,7 +259,7 @@ in
         expected = {
           family = [ ];
           hand = [ ];
-          cells = 180;
+          cells = 264;
         };
       };
     # The tree states its gen domain: the module-value domain, the `check` of its reference

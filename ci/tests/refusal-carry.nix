@@ -82,6 +82,7 @@ let
     attrsOf = c: t.attrsOf c;
     lazyAttrsOf = c: t.lazyAttrsOf c;
     nullOr = c: t.nullOr c;
+    uniq = c: t.uniq c;
     either = c: t.either c genTypes.str;
     oneOf =
       c:

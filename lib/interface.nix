@@ -1291,7 +1291,21 @@ let
   # `mergeDefs.headJudge` a nested union's judgement spends no frame per hop on the reader.
   importedHeadJudge =
     t:
-    if t ? verify && (!(t ? typeMergeRel || t ? __typeSelf) || t ? carries) then
+    if t ? carries.element && (t.mergeDefs.container or null) == "unique" then
+      loc: defs:
+      if builtins.length defs != 1 then
+        null
+      else
+        let
+          refusal = importedHeadJudge t.carries.element loc defs;
+        in
+        if refusal != null then
+          refusal
+        else if t ? verify then
+          t.verify ((t.merge.__verifiedMerge or t.merge) loc defs)
+        else
+          null
+    else if t ? verify && (!(t ? typeMergeRel || t ? __typeSelf) || t ? carries) then
       # a `verify` copy the choice cannot ask per definition (a foreign record's, whose verify judges the merged value):
       # its own head judgement, then its verify on the merged value, which the choice asks whole as nixpkgs asks a
       # member's `headError`
@@ -5858,13 +5872,19 @@ let
       prelude.any (d: isAttrs d && !(d ? _checkWitness) && canNest d) ds
       || !(prelude.any (d: d ? _checkWitness) ds)
     );
+  uniqueAdvice =
+    t:
+    if (t.name or null) == "unique" then
+      " For the standard uniqueness rule, replace each foreign uniqueness wrapper with genMerge.types.uniq type or genMerge.types.unique { message = …; } type. Addresses require native nesting throughout. Other opaque merges can still prevent them."
+    else
+      "";
   openChildRefusal =
     group: loc: t:
     "gen-merge: graph: option ${
       if group == null then "at the `mkOptionType' door" else "`${showOption group}'"
     }: the nested trees at and below `${
       if loc == null then "<the type>" else showOption loc
-    }' are folded by the foreign merge of `${nameOf t}', so they are served as the option's value and are not nodes of this evaluation's graph. This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys. Read the option value, or use a native container when its merge semantics fit";
+    }' are folded by the foreign merge of `${nameOf t}', so they are served as the option's value and are not nodes of this evaluation's graph. This is a stated exception to the one graph: a foreign merge folds a nested tree once per CALL, and the graph identifies a child once per KEY, and a foreign merge's calls need not be one to one with keys. Read the option value, or use a native container when its merge semantics fit${uniqueAdvice t}";
   # The open path's evaluation accessor: the export `bridge`, never `exportBridge` (whose
   # `rootRebuilds = false` a `//` would copy silently), stating the root answer `rr`, and handing
   # every definition of a site whose record states `nests.declAt` a `declAt` that refuses by the
@@ -11080,7 +11100,7 @@ let
         else if el != null && name == "nullOr" then
           over "conjunction" "null or " [ "noun" "conjunction" ] el
         # a post-fold reshape adds no phrase: it reads as its element, as nixpkgs' `t // { merge = …; }` keeps `t`'s
-        else if el != null && name == "postFold" then
+        else if el != null && (name == "postFold" || name == "unique") then
           phraseOfMember (b - 1) el
         else if isList alts && length alts == 2 && name == "either" then
           let
@@ -11203,6 +11223,8 @@ let
               (v: t.verify v == null && t.admits v)
             else if t ? verify then
               (v: t.verify v == null)
+            else if t ? carries.element && (t.mergeDefs.container or null) == "unique" then
+              t.carries.element.check or t.admits
             else if t ? admits then
               (
                 if
@@ -11628,6 +11650,7 @@ in
     mayFoldNested
     bridge
     openChildRefusal
+    uniqueAdvice
     emptyAccessor
     importedCarried
     importedOffered
