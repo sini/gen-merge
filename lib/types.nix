@@ -2525,7 +2525,7 @@ let
                 };
               conflict =
                 loc: defs:
-                throw "The option `${showOption loc}' is defined multiple times while it's expected to be unique.\n${message}\nDefinition values:${core.showDefs defs}\nUse `genMerge.mkForce value` or `genMerge.mkDefault value` to change the priority on any of these definitions.";
+                throw "The option `${showOption loc}' is defined multiple times while it's expected to be unique.\n${message}\nDefinition values:${(import ./definition-text.nix).values prelude defs}\nUse `genMerge.mkForce value` or `genMerge.mkDefault value` to change the priority on any of these definitions.";
               foldWith =
                 fold: loc: defs:
                 if singleton defs then

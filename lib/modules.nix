@@ -163,32 +163,11 @@ let
     else
       concatStringsSep "." (map showPart loc);
 
-  showDefLine = d: rest: "\n- In `${toString (d.file or "<unknown-file>")}'${rest}";
-  showDefs =
-    let
-      # The conflict refusal, ONE text for both leaf folds (`mergeLeaf` below and the boundary's
-      # `leafFold`), so the engine and what it publishes outward cannot drift apart. ADR-0025 item 1:
-      # a refusal names what a reader acts on, and for a conflict that is every contributing
-      # definition's FILE, listed with its value where a scalar prints — the information nixpkgs'
-      # `mergeEqualOption` lists. It is built only on the refusal path, where the fold's agreement test
-      # has already forced every value to WHNF, and it renders through gen-prelude's shared `renderValue`.
-      #
-      # A LIST is named by its type here and never handed to the shared renderer, whose string-list arm
-      # forces every element. The agreement test does not force them — list `==` decides unequal lengths
-      # before it reads an element — so an element that aborts at WHNF (`({ }).nope`, a missing config
-      # attribute) would first be forced INSIDE the refusal, turning this catchable, named refusal into
-      # an uncatchable abort (ADR-0025 item 1). Forcing no element keeps the refusal total on every list.
-      #
-      # `showDefLine` is the "- In `file'" line, shared with the undeclared-option refusal (`_orphanCheck`,
-      # `lib/undeclared-text.nix`), which names ONE definition as nixpkgs' `showDefs [ firstDef ]` does and
-      # renders a set or a list by its kind and any other value as nixpkgs' `showDefs` does, not through
-      # `showValue`.
-      showValue = v: if builtins.isList v then "<a list>" else prelude.renderValue v;
-      showDefs = defs: concatStringsSep "" (map (d: showDefLine d ": ${showValue d.value}") defs);
-    in
-    showDefs;
+  showDefLine = (import ./definition-text.nix).line;
   showConflict =
-    loc: defs: "gen-merge: the option `${showOption loc}' has conflicting definitions:" + showDefs defs;
+    loc: defs:
+    "gen-merge: the option `${showOption loc}' has conflicting definitions:"
+    + (import ./definition-text.nix).values prelude defs;
 
   # The definition the undeclared-option refusal names: nixpkgs takes `head merged.unmatchedDefns`
   # (modules.nix), which is NAME-SORTED per level across a level's own undeclared keys and its
@@ -6693,7 +6672,7 @@ let
       # demanded). Read only by a nesting type that declares `nests.declAt`.
       foreignDeclAtRefusal =
         group: loc: t:
-        "gen-merge: `declAt': option `${showOption group}': the definition at `${showOption loc}' was built by the foreign merge of `${t.name or "<container>"}', which hands each definition only `{ file; value; }' and states no declaring position, so it has no declaration address${interface.uniqueAdvice t}";
+        "gen-merge: `declAt': option `${showOption group}': the definition at `${showOption loc}' was built by the foreign merge of `${t.name or "<container>"}', which hands each definition only `{ file; value; }' and states no declaring position, so it has no declaration address${(import ./definition-text.nix).uniqueAdvice t}";
       # The member a union's fold folds through: `choose`, repeated through nested unions; `null` where
       # no member takes every definition (the fold's refusal).
       chosenAt =
@@ -12695,7 +12674,6 @@ in
     # fold and freeform-type merge, so a served record's type folds as the engine does.
     mergeUntyped
     mergeTypeDefs
-    showDefs
     showOption
     setDefaultModuleLocation
     defsAsModules
