@@ -252,13 +252,28 @@ let
             conflict
           ];
     };
-  matrix = n.mapAttrs (
-    name: ev:
-    n.mapAttrs (_: types: {
-      short = cases (name == "gen") ev types types.uniq;
-      long = cases (name == "gen") ev types (custom types);
-    }) forms
-  ) engines;
+  matrix = builtins.listToAttrs (
+    n.concatMap (
+      engine:
+      n.concatMap (
+        form:
+        let
+          types = forms.${form};
+          run = cases (engine == "gen") engines.${engine} types;
+        in
+        [
+          {
+            name = "unique-${engine}-${form}-short";
+            value = run types.uniq;
+          }
+          {
+            name = "unique-${engine}-${form}-long";
+            value = run (custom types);
+          }
+        ]
+      ) (builtins.attrNames forms)
+    ) (builtins.attrNames engines)
+  );
   u = t.uniq;
   a = t.attrsOf t.int;
   bad = {
@@ -305,9 +320,7 @@ let
       ];
   wrap = message: t.unique { inherit message; } t.int;
   enum = name: t.enum "thread" [ name ];
-in
-{
-  flake.tests.unique = matrix // {
+  unique = {
     test-public =
       check
         [
@@ -528,5 +541,10 @@ in
     test-foreign-values = check (n.mapAttrs (_: ty: (at ty [ { tag = "silk"; } ]).tag) foreign) (
       n.mapAttrs (_: _: "silk") foreign
     );
+  };
+in
+{
+  flake.tests = matrix // {
+    inherit unique;
   };
 }

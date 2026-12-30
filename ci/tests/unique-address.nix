@@ -241,7 +241,7 @@ in
     test-distinct-control = eq (
       (attrs (t.attrsOf element)).warp.seen != (attrs (t.attrsOf element)).weft.seen
     ) true;
-    short = cases t.uniq;
-    long = cases (custom t);
   };
+  flake.tests.unique-address-short = cases t.uniq;
+  flake.tests.unique-address-long = cases (custom t);
 }
