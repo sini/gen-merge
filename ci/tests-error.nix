@@ -47,6 +47,7 @@
     ./tests-error/nesting-keys-and-closure.nix
     ./tests-error/nta-cursor.nix
     ./tests-error/nesting-threaded.nix
+    ./tests-error/open-child-graph.nix
     ./tests-error/one-pass-union.nix
     ./tests-error/priority-over-merge.nix
     ./tests-error/redeclared-type-already-declared.nix

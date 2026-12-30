@@ -2,8 +2,8 @@
 # (`lib/interface.nix`, `homedAt`).
 #
 # Own file so shared-file cost pins do not move. Holds:
-#   - RED-1 (`unstated.success` removed): stated `canNest = false` over a nesting type still threads;
-#   - RED-2 (always skip): unrecognised `uniq sub` (`r == null`) still threads;
+#   - RED-1 (`unstated.success` removed): stated `canNest = false` over a nesting type still takes the open fold;
+#   - RED-2 (always skip): unrecognised `uniq sub` (`r == null`) still takes the open fold;
 #   - catchable `declaresNesting` (`true`, `throw`), `//` copies, submodules under `either`/`nullOr`,
 #     cyclic `types.json`/TOML, fuel-limit chains, N = 2/3/4 redeclarations, check/verify preservation
 #     on root & depth-1 forms, and native-door parity.
@@ -108,8 +108,8 @@ let
 in
 {
   flake.tests.nesting-elide = {
-    # RED-1: removing `unstated.success` skips `declaresNestingAt` on stated `canNest = false` and drops threading
-    test-red1-stated-cannest-false-listof-threads = {
+    # RED-1: removing `unstated.success` skips `declaresNestingAt` on stated `canNest = false` and drops the open fold
+    test-red1-stated-cannest-false-listof-keeps-the-open-fold = {
       expr =
         (interface.homedAt stockDoor [ "o" ] (
           np.listOf sub
@@ -118,10 +118,10 @@ in
             getSubModules = null;
           }
         ))
-          ? __threadedForeign;
+          ? __openForeign;
       expected = true;
     };
-    test-red1-stated-cannest-false-nullor-listof-threads = {
+    test-red1-stated-cannest-false-nullor-listof-keeps-the-open-fold = {
       expr =
         (interface.homedAt stockDoor [ "o" ] (
           np.nullOr (
@@ -132,12 +132,12 @@ in
             }
           )
         ))
-          ? __threadedForeign;
+          ? __openForeign;
       expected = true;
     };
-    # RED-2: always skipping `declaresNestingAt` in hold drops threading on unrecognised `r == null` containers
-    test-red2-unrecognised-uniq-sub-threads = {
-      expr = (interface.homedAt stockDoor [ "o" ] (np.uniq sub)) ? __threadedForeign;
+    # RED-2: always skipping `declaresNestingAt` in hold drops the open fold on unrecognised `r == null` containers
+    test-red2-unrecognised-uniq-sub-keeps-the-open-fold = {
+      expr = (interface.homedAt stockDoor [ "o" ] (np.uniq sub)) ? __openForeign;
       expected = true;
     };
     # Stated `canNest` values on the stock door

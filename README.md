@@ -2643,7 +2643,7 @@ docs, the freeform datum and the string form).
 
 ### A foreign type that declares a nested tree, and the declared opt-out
 
-A nested tree (`submodule`, `(evalModuleTree …).type`) is a node of the one evaluation rather than a
+A native nested tree (`submodule`, `(evalModuleTree …).type`) is a node of the one evaluation rather than a
 second evaluation called from inside a fold (see "Nested trees are children of the one evaluation"
 below). Each nesting type
 states its tree as data (`nests`: the module set, arguments, definition entry and the mode its
@@ -2773,50 +2773,43 @@ internally and its merged value cannot be merged again unchanged. A further open
 copy of a gen container over a gen nesting element (`listOf (submodule …)`, `attrsOf (submodule …)`) is
 served at a value its `verify` rejects, where gen's root refuses it.
 
-**An unrecognised container threads through its own rebuild** (ruled 2026-09-30, arm (T)). At a
-declared option, a foreign type outside the six that declares a gen nesting element (`coercedTo`,
-`uniq`, `unique`, `functionTo`, `attrListOf`, `attrsWith` with a non-default `placeholder`, a
-hand-rolled `mkOptionType` whose rebuild forwards its argument, …) is rebuilt through its own
-`substSubModules`, handed a marker that a gen element answers with itself. The container keeps its
-own `merge` and `check` (`coercedTo` keeps its coercion), and the element under it folds as a node
-of the one evaluation, so the value is nixpkgs'. Whether the rebuild threads is judged on the
-ORIGINAL record against its rebuild, position by position and at any depth: every declared position
-that may nest comes back as the marked element (or as a record that threads in turn), and every
-other declared position is a sibling with no module set to lose: its `getSubModules` is not a list,
-so the walk does not call its `substSubModules` on the marker, a call nixpkgs never makes,
-or its own `substSubModules`, called on the marker, answers `null`. Either way the
-sibling still receives whatever the container's own rebuild hands it. The marker's import throws the import
-refusal if anything evaluates it as a module. Five things are refused by name instead:
+### Foreign merges that call a nested tree
 
-- a rebuild that does not THREAD: it drops its argument (and would reach the tree as a standalone
-  evaluation), or a sibling of the element would receive the marker in place of the module set
-  nixpkgs leaves it (one that evaluates, relabels, stores, or drops the list from its rebuild);
-- a position the declarations do not show that evaluates the marker as modules: it meets the
-  marker's import, never folding an empty module;
-- a nested-tree read at a position the container's merge does not expose, such as inside the
-  function `functionTo` returns; a member that reads no tree (a string definition) still answers;
-- the container's own refinement (`addCheck`), applied on the threaded fold with nixpkgs' verdict
-  and naming the container, where it fails; one that reads the nested tree reads the tree's
-  module-value `check`, so it is evaluated like any other;
-- the same containers through `mkOptionType`, which keeps the import refusal.
+A foreign container can decide which elements to keep by reading their values. For example, a merge
+can filter out a disabled service or swap two elements while preserving both keys. Running the merge
+on records that only stand for elements can produce the wrong service list. Even if the keys match,
+a graph lookup can return the wrong configuration.
 
-The refusal of the first is an **open defect where nixpkgs serves the shape** (the parity-defect rule), not a price. nixpkgs serves a
-foreign `either` or `oneOf` holding a gen submodule below its own `coercedTo` or `uniq`, and a
-hand-rolled container whose rebuild drops its argument or stores or relabels the module list; gen
-refuses each by name. No threading door lands (owner, 2026-10-10): the `coercedTo` rebuild is
-reachable only from nixpkgs' side or through a carrier on the gen element, and neither is available.
-What the refusal keeps is the one graph: the alternative is a second root evaluation, which loses
-one graph, the declared identity of the tree's options, and an evaluation per tree. Pinned by
-`ci/tests/nesting-threaded.nix` (`nesting-threaded-open-defects`, nixpkgs' value beside gen's
-refusal) and `ci/tests-error.nix` (`nesting-threaded.*`).
+When a foreign container rebuilds over a Gen nesting type with a check witness, its own merge
+receives real values. Each call evaluates the nested tree at the location the container supplies.
+This includes nixpkgs `coercedTo` and `uniq` around a Gen submodule, even when no coercion runs.
+Gen cannot tell from their fields whether the author replaced their merge. The wrapper and its edited
+copy can present exactly the same interface.
 
-A stock `unique` over the tree is decided stock and served, since its check is its element's. A
-refinement on the element is carried as it is under the six. **The prices, stated:** `unique`'s
-message is lost on rebuild, as nixpkgs' own rebuild loses it; the element handed into a rebuild answers `check` in
-gen's words and `getSubModules` with `null`; the container's merge runs three times per option
-against nixpkgs' once. A foreign closure, the container's own merge and check, runs inside gen's
-evaluation over a gen-threaded element fold; no foreign engine evaluates the tree, and the channel
-is entered only in gen's own evaluation.
+**Reading the result.** Use the option value, for example `result.config.services.web`. A call
+does not give the enclosing graph a reliable child identity. Listing the group or asking the graph
+for such a child by id raises a diagnostic naming the option and the foreign merge. A known child
+beside it remains readable. With a union this applies to the selected member. An unset option with
+no value contributes no children. An empty value that builds a nested tree has the same boundary as
+a defined one.
+
+**Keeping graph access.** Where the collection itself is the desired interface, use
+`types.attrsOf (types.submodule modules)`. Its declared positions give each child a graph id.
+Keep the foreign wrapper if you need its coercion or single-definition check. Gen has no native
+`coercedTo` or `uniq` constructor. Removing either wrapper can change which definitions are accepted.
+
+**Declaration addresses.** A foreign call receives definitions without their original module keys.
+Asking for the crossing definition's `declAt` raises the named refusal. Declarations inside the
+called tree have local addresses prefixed with the call location. Calls at distinct locations stay
+apart. Calls at the same location can share an address, including `f "p"` and `f "q"` for
+`functionTo`. A wrapper supplying the same location for several definitions has the same limit.
+The location also determines the nested tree's default name.
+
+**Limits.** A rebuild that drops its module argument can still fail. A foreign container over another
+foreign type that may nest and carries no check witness retains the earlier position walk. Rebuilding
+it could erase a custom check. These chains can still refuse or fail when their merge reads element
+values. An overridden merge on `attrsOf (either int sub)` can still be lost during recognition.
+The following description of position recovery applies to those remaining threaded chains.
 
 **A chain over an `attrsWith` is keyed by its stated steps.** A level is step-free wrappers
 (`unique`, `coercedTo`, `nullOr`), then one `attrsWith` of any placeholder, lazy or strict. Where
@@ -2849,7 +2842,7 @@ causes are stated on the moved-read and moved-node paths only. A value-reading m
 with a default, a field the sites lack drops the element, makes no moved read, and its refusal names
 a position the merge does not expose; one that reads that field without a default aborts
 uncatchably, where nixpkgs serves. Both are open defects (the owner's parity-defect rule,
-2026-10-09), not a price. **The cost**, read on the hub perf-bench: `threadedRegistry` gains 4 thunks
+2026-10-09), not a price. **Historical cost of that walk**, on the hub perf-bench: `threadedRegistry` gains 4 thunks
 and about 590 bytes per threaded element, and 51 thunks of per-process load on each of
 `threadedRegistry` and `wrappedRegistry`, both still below their nixpkgs reference; startup gains 100
 bytes, every one of them gen-merge's own allocation (the member row rises by the same 100 bytes); no
@@ -3156,9 +3149,8 @@ with a bridge that evaluates each tree once, standalone, as before. Pinned by
 
 ### Nested trees are children of the one evaluation
 
-`evalModuleTree` is ONE gen-scope evaluation, with no second engine evaluating each nested tree on
-its own. Its knot is a node of the kind `module-tree`, which declares a non-terminal attribute
-(Vogt, Swierstra & Kuiper 1989 §3), `nested`: each nested tree the value holds is a child of that
+Native positions belong to one gen-scope evaluation. Foreign calls have the boundary described above. Its knot is a node of the kind `module-tree`, which declares a non-terminal attribute
+(Vogt, Swierstra & Kuiper 1989 §3), `nested`: each nested tree at a declared position is a child of that
 node, minted at its POSITION (the option's path and the position below it), and a child's own nested
 trees are its children. It declares a second, `type`, ON DEMAND (gen-scope's `ntaOnDemand`): every tree
 holds one `type` child with an empty seed, its own type's empty value (nixpkgs' `base.config`, one more

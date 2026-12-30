@@ -4933,6 +4933,7 @@ let
         || !(type ? check)
         || type ? verify && type ? __typeSelf
         || type ? __threadedForeign
+        || type ? __openForeign
       then
         type.mergeDefs
       else
@@ -5970,9 +5971,15 @@ let
               else
                 knotRootPositioned
             )
-            // {
-              seeds = length site.defs;
-            }
+            // (
+              if site ? open then
+                {
+                  seeds = length site.defs;
+                  inherit (site) open;
+                }
+              else
+                { seeds = length site.defs; }
+            )
           )
           m.carried
           m.inherited
@@ -5982,6 +5989,17 @@ let
               prefix = site.loc;
               inherit (site.nests) specialArgs check coreShortCircuit;
             }
+            // (
+              if site ? __openRoot then
+                {
+                  root = site.__openRoot // {
+                    nests = site.nests;
+                    collected = map site.nests.entry site.defs ++ site.nests.modules;
+                  };
+                }
+              else
+                { }
+            )
             // (if (site.nests.class or null) == null then { } else { inherit (site.nests) class; })
             // (if site.nests ? instance then builtins.intersectAttrs instanceSlot site.nests else { })
           );
@@ -6102,7 +6120,7 @@ let
           # `ownFold` judges it before the called one; a threaded foreign container's
           # already rides on the fold `interface.threadedForeign` built
           else if
-            !(type ? _checkWitness || type ? __threadedForeign)
+            !(type ? _checkWitness || type ? __threadedForeign || type ? __openForeign)
             && type ? check
             && !(type ? verify && type ? __typeSelf)
           then
@@ -6138,7 +6156,12 @@ let
         whenEmpty =
           # presence first (a nesting record, or one stating gen's word, which `keptEmpty`'s rebuild branch asks), so a
           # record no rebuild reaches pays no call; every foreign field is read by `interface` (C-1)
-          if !(type ? nests || type ? whenEmpty) || !(interface.rebuildsRecord type) then
+          if type ? __openEmpty then
+            if type.__openEmpty.reached && ev.child ev then
+              type.__openEmpty.rebuilt
+            else
+              interface.importedEmpty type
+          else if !(type ? nests || type ? whenEmpty) || !(interface.rebuildsRecord type) then
             whenEmptyOf type
           # every accessor answers, by one read: an evaluation's (`evAt`) reads its root off the key walk, the bridge's
           # states it (`rootRebuilds`; the export's `false`). The record written is read by its own field: a record
@@ -6191,6 +6214,21 @@ let
             )
           then
             threadedUnder ev
+          else if
+            ev ? emptyChild
+            && t ? nests
+            && (t.mergeDefs.completed or null) != null
+            && t.nests != (t.mergeDefs.completed.nests or null)
+          then
+            bound (
+              ev
+              // {
+                child =
+                  site: ev.child (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+                emptyChild =
+                  site: ev.emptyChild (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+              }
+            ) t
           else
             bound ev t
         );
@@ -6226,7 +6264,7 @@ let
       keyedOverMemberAt = throughNullOr keyedOverAt;
       keyedOverAt =
         loc: t:
-        !(t ? choose || t ? __threadedForeign)
+        !(t ? choose || t ? __threadedForeign || t ? __openForeign)
         && (
           ((t.mergeDefs.container or null) == "lazyAttrsOf" && t ? carries.element)
           || (
@@ -6394,6 +6432,17 @@ let
   # (one declaration) or rebuilt (several; `mergeTypeDefs` mirrors it), so every position on its plane holds the
   # record written there. It is read off records the walk already holds, so the accessor carries
   # nothing for it, and a position read with a definition never asks.
+  # Recover the declaring group even where a foreign call has no position in its parent.
+  openGroup =
+    host: arg:
+    if arg == "container" then
+      (host.reader.getHostAt "positions").group
+    else
+      let
+        name = if arg ? read then arg.name else arg;
+        steps = if name == "freeform" then [ ] else (import ./safe-route.nix) name;
+      in
+      (builtins.foldl' (t: k: t.u.${k}) host.result._nested.trie steps).g.positions.group;
   evAt = host: arg: {
     position = [ ];
     containerNodes = true;
@@ -6433,6 +6482,8 @@ let
               }
               ).group
           )
+      else if site ? rootEntry then
+        (openGroup host arg).root or null
       else if !(arg ? read) then
         host.reader.getNta "nested" arg (builtins.toJSON site.position) knotAttr
       else
@@ -6546,7 +6597,9 @@ let
           let
             m = interface.homedAt "evalModuleTree" loc t0;
           in
-          if !(isAttrs m) then
+          if m ? __openForeign then
+            true
+          else if !(isAttrs m) then
             containerAt loc m
           else if (m.mergeDefs.container or null) == "nullOr" && m ? carries.element then
             containerMemberAt loc m.carries.element
@@ -6600,6 +6653,13 @@ let
   # Only an EXACT container's elements have their definitions forced to key them, as that
   # container's own fold forces them; an over-approximated position's definitions are a thunk,
   # read when its seed is.
+  # Only the selected group is projected. No other terminal is read.
+  candidates =
+    args:
+    if prelude.isFunction scope.mkCandidates then
+      scope.mkCandidates args
+    else
+      throw "gen-merge: declares a `scope' whose mkCandidates cannot be applied";
   keyWalk =
     let
       # INVARIANT REFUSALS of the key walk (ADR-0039). Below a step under an
@@ -6621,6 +6681,7 @@ let
         || e ? verify
         || e ? carries
         || e ? __threadedForeign
+        || e ? __openForeign
         || e ? importedTypeWalkFuel && (e.importedTypeWalkFuel == { } || e.importedTypeWalkFuel ? fuel)
         || interface.isNesting e;
       # A definition a FOREIGN merge built (the threaded split's site, below a nixpkgs container's own
@@ -6721,6 +6782,17 @@ let
         under: group: t: pos: loc: defs:
         if !(isAttrs t) then
           [ ]
+        else if t ? __openForeign then
+          # An undefined option can still serve the tree constructed by its empty value.
+          if (builtins.tryEval (defs == [ ] && !(interface.importedEmpty t ? value))).value then
+            [ ]
+          else
+            [
+              {
+                key = pos;
+                open = interface.openChildRefusal group loc t;
+              }
+            ]
         else if
           !(
             if t ? homedTypeAnswers then
@@ -6977,6 +7049,7 @@ let
   # are the fold's: the routed definitions and the option's default, discharged, priority-resolved
   # and ordered. The freeform plane's are the coalesced definitions its fold takes whole, with nothing
   # discharged above its container.
+  noEdges = { };
   nestedGroups =
     args@{
       prefix,
@@ -7017,7 +7090,7 @@ let
             }
           else
             null;
-        hostMode = { inherit carried strict; };
+        hostMode = args;
         # ONE DISCHARGE: the fold's own `typeDefs`, read off the
         # option's merge record. The first arm is where forcing `m` would meet `mergeOptionWith`'s
         # "used but not defined" guard, and there the walk below answers `[ ]` too. An option that
@@ -7064,7 +7137,7 @@ let
         g@{ name, ... }:
         {
           inherit name;
-          positions = listToAttrs (positionsOf ordinals.${name} g);
+          positions = positionsOf ordinals.${name} g;
         };
       treeNode =
         r:
@@ -7083,14 +7156,15 @@ let
                 defs = r.defsByKey.${k} or [ ];
                 inherit (x) m;
               });
-              u = { };
+              u = noEdges;
             }
         ) r.declaredPairs;
       trie = {
         u = treeNode tree;
         g = if freeform.declared then node freeformGroup else null;
       };
-      # Name and payload are made together. The seed ordinal stays lazy.
+      # Keys are JSON lists. The temporary _incomplete entry cannot collide with one.
+      # The paired cursor reads closed positions directly and addresses through members.
       positionsOf =
         j:
         g@{
@@ -7099,100 +7173,124 @@ let
           definitions,
           ...
         }:
-        map
-          (
-            r@{
-              key,
-              loc,
-              member,
-              defs,
-              ...
-            }:
-            if emptyRun >= interface.importedTypeWalkFuel && defs == [ ] then
-              throw (emptyRunRefusal "nested tree" loc)
-            else
-              # The position record, and what the child's own evaluation reads besides (the v10
-              # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
-              # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
-              # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
-              {
-                name = builtins.toJSON key;
-                value = {
-                  inherit
-                    key
-                    loc
-                    member
-                    defs
-                    ;
-                  group = g;
-                  address = map (d: {
-                    attr = "definitions";
-                    def = j;
-                    inherit (d) at;
-                  }) defs;
-                  mode = if r ? container then "container" else positionMode g.hostMode r.type key;
-                  emptyRun = if defs == [ ] then emptyRun + 1 else 0;
-                };
-              }
-          )
-          (
-            keyWalk null loc
+        let
+          entries = listToAttrs (
+            map
               (
-                if
-                  type ? carries
-                  && !(
-                    # presence first, so a gen root that crossed nothing pays no call
-                    type ? substructure.mount
-                    ||
-                      (
-                        type ? carries.element.substructure.mount
-                        || type ? carries.element.carries.element.substructure.mount
-                        || type ? carries.element.carries.element.carries.element
-                        || type ? carries.element && !(type ? carries.element.substructure)
-                        || type ? carries.element.carries.element && !(type ? carries.element.carries.element.substructure)
-                      )
-                      && interface.reachesModuleSet type
-                  )
-                then
-                  type
-                else
-                  (
-                    if args.stock or false then
-                      (
-                        if stockDoor != null then
-                          interface.homedRootAt stockDoor
-                        else
-                          interface.homedRootAt {
-                            __toString = _: "evalModuleTree";
-                            stock = true;
-                          }
-                      )
-                    else
-                      homedRootEval
-                  )
-                    loc
-                    g
-                    type
-              )
-              [ ]
-              loc
-              (
-                prelude.imap0 (
-                  i: d:
-                  d
-                  // {
-                    at = [
-                      i
-                      "value"
-                    ];
+                r@{
+                  key,
+                  loc ? null,
+                  member ? null,
+                  defs ? null,
+                  ...
+                }:
+                if r ? open then
+                  {
+                    name = "_incomplete";
+                    value = r.open;
                   }
-                ) definitions
+                else if emptyRun >= interface.importedTypeWalkFuel && defs == [ ] then
+                  throw (emptyRunRefusal "nested tree" loc)
+                else
+                  # The position record, and what the child's own evaluation reads besides (the v10
+                  # amendment): the `member` it evaluates under (the walk's `split` chain, lazy), the
+                  # definitions its seed addresses, in seed order, which it evaluates (arm (B), owner
+                  # ruling 2026-09-28), and `emptyRun` (item 4, OQ15 (c)).
+                  {
+                    name = builtins.toJSON key;
+                    value = {
+                      inherit
+                        key
+                        loc
+                        member
+                        defs
+                        ;
+                      group = g;
+                      address = map (d: {
+                        attr = "definitions";
+                        def = j;
+                        inherit (d) at;
+                      }) defs;
+                      mode = if r ? container then "container" else positionMode g.hostMode r.type key;
+                      emptyRun = if defs == [ ] then emptyRun + 1 else 0;
+                    };
+                  }
+              )
+              (
+                keyWalk null loc
+                  (
+                    if
+                      type ? carries
+                      && !(
+                        # presence first, so a gen root that crossed nothing pays no call
+                        type ? substructure.mount
+                        ||
+                          (
+                            type ? carries.element.substructure.mount
+                            || type ? carries.element.carries.element.substructure.mount
+                            || type ? carries.element.carries.element.carries.element
+                            || type ? carries.element && !(type ? carries.element.substructure)
+                            || type ? carries.element.carries.element && !(type ? carries.element.carries.element.substructure)
+                          )
+                          && interface.reachesModuleSet type
+                      )
+                    then
+                      type
+                    else
+                      (
+                        if args.stock or false then
+                          (
+                            if stockDoor != null then
+                              interface.homedRootAt stockDoor
+                            else
+                              interface.homedRootAt {
+                                __toString = _: "evalModuleTree";
+                                stock = true;
+                              }
+                          )
+                        else
+                          homedRootEval
+                      )
+                        loc
+                        g
+                        type
+                  )
+                  [ ]
+                  loc
+                  (
+                    builtins.genList (
+                      i:
+                      builtins.elemAt definitions i
+                      // {
+                        at = [
+                          i
+                          "value"
+                        ];
+                      }
+                    ) (length definitions)
+                  )
               )
           );
+        in
+        if entries ? _incomplete then
+          let
+            members = builtins.removeAttrs entries [ "_incomplete" ];
+          in
+          members
+          // {
+            group = g;
+          }
+          // candidates {
+            inherit members;
+            incomplete = entries._incomplete;
+          }
+        else
+          entries;
       # Never probe a sibling to choose a representation. Only a sole direct
       # leaf without a freeform group has exactly one possible ordinal.
       # The native root holds the keys its config will enumerate. List equality
       # checks lengths before reading the head, including on an empty root.
+      singleton = positionsOf 0 (head groups);
       positions =
         if
           !(args.stock or false)
@@ -7200,11 +7298,8 @@ let
           && !freeform.declared
           && !(head (builtins.attrValues tree.declaredPairs) ? group)
         then
-          let
-            g = head groups;
-          in
           {
-            ${g.name} = listToAttrs (positionsOf 0 g);
+            ${(head groups).name} = singleton;
           }
         else
           [
@@ -7216,7 +7311,16 @@ let
       inherit trie positions emptySelf;
       product =
         if isAttrs positions then
-          mapAttrs (_: mapAttrs (_: q: q.address)) positions
+          {
+            ${(head groups).name} =
+              if singleton ? members then
+                candidates {
+                  inherit (singleton) incomplete;
+                  members = mapAttrs (_: q: q.address) singleton.members;
+                }
+              else
+                mapAttrs (_: q: q.address) singleton;
+          }
         else
           [
             "indexed-groups/1"
@@ -8755,16 +8859,16 @@ let
       # Its definitions off the host's position record, as a tree's (`childTree`, arm (B)).
       defs = map (d: { inherit (d) file value; }) p.defs;
       records = keyWalk null p.loc p.member [ ] p.loc (
-        prelude.imap0 (
-          i: d:
-          d
+        builtins.genList (
+          i:
+          builtins.elemAt defs i
           // {
             at = [
               i
               "value"
             ];
           }
-        ) defs
+        ) (length defs)
       );
       positions.container =
         let
@@ -8774,34 +8878,38 @@ let
         in
         listToAttrs (
           map (r: {
-            name = builtins.toJSON r.key;
-            value = {
-              inherit (r)
-                key
-                loc
-                member
-                defs
-                ;
-              inherit group;
-              address = map (d: {
-                attr = "definitions";
-                def = 0;
-                inherit (d) at;
-              }) r.defs;
-              # `nestedGroups`' fuel refusal, on the field the dispatch reads before minting this node:
-              # a container node minting one over an empty seed has no tree between to refuse it
-              mode =
-                if r.defs == [ ] && p.emptyRun >= interface.importedTypeWalkFuel then
-                  throw (emptyRunRefusal "container node" r.loc)
-                else if r ? container then
-                  "container"
-                else
-                  positionMode {
-                    carried = false;
-                    strict = false;
-                  } r.type r.key;
-              emptyRun = if r.defs == [ ] then p.emptyRun + 1 else 0;
-            };
+            name = if r ? open then "_incomplete" else builtins.toJSON r.key;
+            value =
+              if r ? open then
+                r.open
+              else
+                {
+                  inherit (r)
+                    key
+                    loc
+                    member
+                    defs
+                    ;
+                  inherit group;
+                  address = map (d: {
+                    attr = "definitions";
+                    def = 0;
+                    inherit (d) at;
+                  }) r.defs;
+                  # `nestedGroups`' fuel refusal, on the field the dispatch reads before minting this node:
+                  # a container node minting one over an empty seed has no tree between to refuse it
+                  mode =
+                    if r.defs == [ ] && p.emptyRun >= interface.importedTypeWalkFuel then
+                      throw (emptyRunRefusal "container node" r.loc)
+                    else if r ? container then
+                      "container"
+                    else
+                      positionMode {
+                        carried = false;
+                        strict = false;
+                      } r.type r.key;
+                  emptyRun = if r.defs == [ ] then p.emptyRun + 1 else 0;
+                };
           }) records
         );
       # the node's own accessor, published beside its value: a foreign chain's one fold, run at its
@@ -8816,7 +8924,14 @@ let
       inherit accessor;
       _nested = {
         groups = [ { definitions = defs; } ];
-        product.container = mapAttrs (_: q: q.address) positions.container;
+        product.container =
+          if positions.container ? _incomplete then
+            candidates {
+              incomplete = positions.container._incomplete;
+              members = mapAttrs (_: q: q.address) (builtins.removeAttrs positions.container [ "_incomplete" ]);
+            }
+          else
+            mapAttrs (_: q: q.address) positions.container;
         inherit positions;
       };
     };
@@ -11338,7 +11453,7 @@ let
                   && f ? mergeDefs
                   && isAttrs f.mergeDefs
                   && !(f.mergeDefs ? unchecked)
-                  && !(f ? choose || f ? __threadedForeign)
+                  && !(f ? choose || f ? __threadedForeign || f ? __openForeign)
                   && f ? carries.element
                   && (f.mergeDefs.container or null == "attrsOf" || f.mergeDefs.container or null == "lazyAttrsOf")
                   && f.mergeDefs == (f.mergeDefs.completed.mergeDefs or null);
@@ -12153,7 +12268,13 @@ let
                       parentPos = if knot.inner then self.getHostAt "positions" else null;
                       seeds = if knot.positioned then seedDeclAts.localSeeds parentPos else [ ];
                     in
-                    seedDeclAts.declAnchorOf result parentPos seeds;
+                    if parentPos == null && knot ? open then
+                      let
+                        own = seedDeclAts.declAnchorOf result parentPos seeds;
+                      in
+                      i: knot.open ++ own i
+                    else
+                      seedDeclAts.declAnchorOf result parentPos seeds;
                   tree = realized;
                   normalize =
                     if coreShortCircuit then

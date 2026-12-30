@@ -49,6 +49,7 @@ let
           ++ (if s ? mkKind then [ ] else [ "mkKind" ])
           ++ (if s ? mintNtaId then [ ] else [ "mintNtaId" ])
           ++ (if s ? decodeNta then [ ] else [ "decodeNta" ])
+          ++ (if s ? mkCandidates then [ ] else [ "mkCandidates" ])
           ++ (if s ? ntaCursor then [ ] else [ "ntaCursor" ])
           ++ (if s ? graph.empty then [ ] else [ "graph.empty" ]);
         # The gen-scope DOORS are functors, which `builtins.isFunction` reads as `false`; the

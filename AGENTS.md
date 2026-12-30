@@ -378,12 +378,12 @@ not one of the six (`interface.importedRehomeAt`), whatever its `check`: it thre
 An override spelled in `merge.v2`, one on a release whose constructor states no `v2` (every container
 on nixpkgs 25.05, `nullOr` on nixos-25.11 and 26.05), and one on an `either` or `oneOf` (which cannot
 thread) are not detected and are lost silently, open defects. A
-type outside the six that declares a nesting element threads at a declared option through its own
-`substSubModules` rebuild (`threadedForeign`, arm (T)) where that rebuild threads (`threadsAt`,
-judged on the original record position by position, at any depth), and is refused by name where it
-does not (an open defect where nixpkgs serves the shape, not a price), where a tree is read at a position its merge does not expose (`unexposedRefusal`), where
-an undeclared position evaluates the marker (its import throws the refusal), and at
-`mkOptionType`. Open defects with no construction in view (owner 2026-10-10; PU is not built) are these:
+type outside the six that rebuilds over a witnessed Gen nesting element uses its own merge over
+real values. The enclosing graph cannot give those calls child identities. Read the option value.
+For graph reads use a native container where its semantics fit. A foreign call's incoming declaration
+address is unavailable. Repeated calls at one location can have the same local addresses. A foreign
+element without a check witness that may nest retains the threaded walk and its limitations.
+Open defects with no construction in view (owner 2026-10-10; PU is not built) are these:
 a declared sibling whose `getSubModules` does not show its stored module set reads the marker; an overridden foreign
 `substSubModules` forwarding over a gen submodule below a threaded container aborts. At an option ROOT stating a module set whose rebuild does not thread, it is mounted
 as nixpkgs' `fixupOptionType` mounts it, where that rebuild is an option type declaring no gen

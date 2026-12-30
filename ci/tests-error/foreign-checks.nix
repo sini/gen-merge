@@ -404,21 +404,21 @@ in
         expr = builtins.deepSeq (fsdr.addresses "awuser" "stock" "at" "ab") null;
         expectedError = {
           type = "ThrownError";
-          msg = fsdrRefusalOf "attrsOf";
+          msg = "^gen-merge: graph: option `xs': the nested trees at and below `xs[.]p' are folded by the foreign merge of `attrsOf'";
         };
       };
       test-declat-refused-awuser-stock-ba = {
         expr = builtins.deepSeq (fsdr.addresses "awuser" "stock" "at" "ba") null;
         expectedError = {
           type = "ThrownError";
-          msg = fsdrRefusalOf "attrsOf";
+          msg = "^gen-merge: graph: option `xs': the nested trees at and below `xs[.]p' are folded by the foreign merge of `attrsOf'";
         };
       };
       test-declat-refused-ncogatt-stock-ab = {
         expr = builtins.deepSeq (fsdr.addresses "ncogatt" "stock" "at" "ab") null;
         expectedError = {
           type = "ThrownError";
-          msg = fsdrRefusal;
+          msg = "^gen-merge: graph: option `xs': the nested trees at and below `xs[.]p' are folded by the foreign merge of `coercedTo'";
         };
       };
     };

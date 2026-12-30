@@ -93,18 +93,6 @@ in
       # The remedies are the ones that exist: the six, a container whose
       # rebuild threads, and the opt-out with its price.
       rule = "and it cannot thread the evaluation to that nested tree here[.] Use attrsOf, lazyAttrsOf, listOf, nullOr, either or oneOf; or, bound in gen's own evaluation rather than through `mkOptionType', a container whose `substSubModules' rebuild states its element and whose `check' does not read the nested tree; or state `declaresNesting = false' on the type and take the stated price: a nested tree it forwards to is then evaluated standalone$";
-      # The option's value applied to `null`, forced: a function-valued option's body.
-      call =
-        type: def:
-        force (
-          (gm.evalModuleTree { } [
-            {
-              options.h = gm.mkOption { inherit type; };
-              config.h = def;
-            }
-          ]).config.h
-            null
-        );
       # The verdict on a refined gen element under a threaded container and under its sibling.
       refinedElement = {
         type = "ThrownError";
@@ -747,18 +735,6 @@ in
           msg = "^gen-merge: `evalModuleTree' at option `h': the option type `submodule' declares a gen nesting type as an element [(]its `nestedTypes[.]elemType'[)], ${rule}";
         };
       };
-      # Condition (2) (M4): `functionTo` folds its element inside the function it returns, where its
-      # merge exposes no site, so a nested-tree read there is refused by name; a member that never
-      # reads the tree (a string definition) still answers (`nesting-threaded-rehome`).
-      test-a-tree-folded-where-the-merge-does-not-expose-it-is-refused-by-name = {
-        expr = call (np.functionTo (t.either (tree null) t.str)) (_: {
-          a = 1;
-        });
-        expectedError = {
-          type = "ThrownError";
-          msg = "^gen-merge: `evalModuleTree' at option `h[.]<function body>': the option type `functionTo' folds its gen nesting element at a position its own merge does not expose when the option is merged [(]inside a value it returns, such as a function body[)], so that nested tree cannot be threaded into this evaluation[.] Declare the tree at a position the merge returns as a value, or state `declaresNesting = false' on the type and take the stated price: a nested tree it forwards to is then evaluated standalone$";
-        };
-      };
       # M8: the record's own `check` rides on the threaded fold, and the verdict names the
       # container. Over `attrsWith{placeholder}` the name is `attrsOf', as on the sibling.
       test-a-container-refinement-is-enforced-on-the-threaded-fold = {
@@ -1099,7 +1075,7 @@ in
           opt (ids (np.attrsOf recording)) { k.x = 1; };
         expectedError = {
           type = "ThrownError";
-          msg = "^gen-merge: `declAt': option `h': the definition at `h[.]k' was built by the foreign merge of `attrsOf', which hands each definition only `[{] file; value; [}]' and states no declaring position, so it has no declaration address$";
+          msg = "^gen-merge: graph: option `h': the nested trees at and below `h[.]k' are folded by the foreign merge of `attrsOf'";
         };
       };
     };
