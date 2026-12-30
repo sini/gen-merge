@@ -46,6 +46,27 @@ let
 in
 {
   flake.testsError.v2-value-guard = {
+    test-neighbour-owes-whole-freeform-verdict = {
+      expr =
+        (gm.evalModuleTree { } [
+          {
+            freeformType = t.defineType (
+              (nixpkgsLib.types.attrsOf nixpkgsLib.types.anything)
+              // {
+                verify = x: if x.n == 9 then "nine is forbidden" else null;
+              }
+            );
+          }
+          {
+            n = 9;
+            m = 4;
+          }
+        ]).config.m;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option .* is not of the expected type: nine is forbidden$";
+      };
+    };
     test-masked-union-keeps-the-folds-own-refusal = {
       expr = np (maskV hb) "bad";
       expectedError = {

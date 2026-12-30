@@ -126,8 +126,7 @@ in
       expr = inside { port.a = 2; };
       expected = all { port.a = 2; };
     };
-    # Open defect: masking a rejected head serves the invalid string.
-    test-open-masked-twice-declared-union =
+    test-masked-twice-declared-union =
       let
         ty = s.either s.int s.bool;
         leaked = {
@@ -143,12 +142,12 @@ in
         };
         expected = {
           stock = leaked;
-          door = leaked;
+          door = leaked // {
+            erased = "REFUSED";
+          };
         };
       };
-    # Open defect: a mixed-null clash silently drops the non-null definition.
-    # Stock refuses in both orders. The returned nulls are the defect.
-    test-open-mixed-null-drops-submodule = {
+    test-mixed-null-refuses-in-both-orders = {
       expr = map clash [
         [
           null
@@ -161,8 +160,8 @@ in
       ];
       expected = builtins.genList (_: {
         stock = "REFUSED";
-        seam = null;
-        gen = null;
+        seam = "REFUSED";
+        gen = "REFUSED";
       }) 2;
     };
   };

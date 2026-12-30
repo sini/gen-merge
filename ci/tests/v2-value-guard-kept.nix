@@ -1,7 +1,7 @@
 # KEPT CELLS FROM THE REVERTED `carryBy` VALUE GUARD: the eight cells that still pass on the
-# reverted library (C1's export/door value guard, plus controls and two pinned open defects).
-# Kept in their own file beside `ci/tests/v2-value-guard.nix` so C1's guard and the two open
-# defects stay pinned without the reverted `carryBy` cells.
+# reverted library (C1's export/door value guard, plus controls and a pinned metadata defect).
+# Kept in their own file beside `ci/tests/v2-value-guard.nix` so C1's guard and the open
+# defect stay pinned without the reverted `carryBy` cells.
 {
   genMerge,
   nixpkgsLib,
@@ -179,10 +179,7 @@ in
         { }
       ];
     };
-    # OPEN DEFECT, pinned at today's answer: below a stock `coercedTo`, null defined beside a submodule loses the
-    # clash on another path, so gen and the seam serve null and silently drop the other definition where nixpkgs
-    # refuses the pair
-    test-carry-null-beside-a-coerced-submodule-open-serves-null =
+    test-carry-null-beside-a-coerced-submodule-refuses =
       let
         ty = T: T.coercedTo T.int (_: { }) (nullOrModule T);
       in
@@ -199,8 +196,8 @@ in
         ];
         expected = builtins.genList (_: {
           stock = "REFUSED";
-          seam.ok = null;
-          gen.ok = null;
+          seam = "REFUSED";
+          gen = "REFUSED";
         }) 2;
       };
     # OPEN DEFECT, pinned at today's answer: on a `defineType` list declared twice, a metadata (`valueMeta`) read

@@ -4880,6 +4880,14 @@ let
     type:
     if type == null then
       null
+    else if
+      !(type ? typeMergeRel)
+      && type ? mergeDefs
+      && (type.merge or { }) ? v2
+      && interface.rebuildsRecord type
+      && (type.check.isV2MergeCoherent or false)
+    then
+      interface.importedFold type
     # A fold of its own is folded under a `check` a foreign wrapper rewrote over it, which the
     # import half answers (`interface.checkedFold`). gen-types' `rewritesCheck` is
     # restated inline for cost: a call here is an environment on every fold. The construction door
@@ -5947,10 +5955,24 @@ let
                 knotRootPositioned
             )
             // (
+              if m.projection or false then
+                {
+                  projection = true;
+                  drive = driveKnotMinting "projection";
+                }
+              else
+                { }
+            )
+            // (
               if site ? open then
                 {
                   seeds = length site.defs;
                   inherit (site) open;
+                }
+              else if site.verify or false then
+                {
+                  seeds = length site.defs;
+                  verify = true;
                 }
               else
                 { seeds = length site.defs; }
@@ -5985,7 +6007,15 @@ let
   emptyTreeAt =
     m: site:
     (
-      if site.nests.__stockSurface or false then
+      if m.projection or false then
+        closedTree (
+          (site.nests.root or knotRoot)
+          // {
+            projection = true;
+            drive = driveKnotMinting "projection";
+          }
+        )
+      else if site.nests.__stockSurface or false then
         closedTree (site.nests.root or (knotRoot // { stock = true; }))
       else
         closedRoot
@@ -8773,21 +8803,29 @@ let
           knotAttr;
     in
     driveKnot;
-  # `exposes`: the gen-scope evaluation itself rides the result as `_evaluation`, for this
+  # In projection mode every child reads the strict freeform configuration.
+  # With mode true the gen-scope evaluation itself rides the result as `_evaluation`, for this
   # library's own suites (its `allNodeIds` holds the minted children). Never the published door's.
   driveKnotMinting =
-    exposes: f:
+    mode: f:
     let
       evaluation = scope.eval { } {
         children = knotNoChildren;
         imports = knotImports;
-        ${knotAttr} = self: id: if id == knotId then f self (self.get id knotAttr) else childTree self id;
+        ${knotAttr} =
+          self: id:
+          if id == knotId then
+            f self (self.get id knotAttr)
+          else if mode == "projection" then
+            childTree (self // { projection = true; }) id
+          else
+            childTree self id;
         definitions = knotDefinitions;
         positions = knotPositions;
       } knotScopeMinting;
       r = evaluation.get knotId knotAttr;
     in
-    if exposes then
+    if mode == true then
       r
       // {
         _evaluation = evaluation // {
@@ -10423,6 +10461,8 @@ let
           };
           warmActive =
             warmFrom != null
+            && !(knot.projection or self.projection or false)
+            && !(warmFrom.warmDecision.projection or false)
             && warmFrom.warmDecision.strict or null == strict
             && (warmFrom.warmDecision.__stockSurface or false) == (knot.stock or false)
             && !(removal.removes flat modList)
@@ -11188,37 +11228,62 @@ let
             else if realized.unmatched == [ ] then
               { }
             else
-              rawFold (
-                if interface.canNest freeform then
-                  threadedAs
-                    (evAt {
-                      reader = self;
-                      inherit result;
-                    } "freeform")
-                    (
+              let
+                fold = rawFold (
+                  if interface.canNest freeform then
+                    threadedAs
+                      (evAt {
+                        reader = self;
+                        inherit result;
+                      } "freeform")
                       (
-                        if knot.stock or false then
-                          (
-                            if stockDoor != null then
-                              interface.homedAt stockDoor
-                            else
-                              interface.homedAt {
-                                __toString = _: "evalModuleTree";
-                                stock = true;
-                              }
-                          )
-                        else
-                          interface.homedAt "evalModuleTree"
+                        (
+                          if knot.stock or false then
+                            (
+                              if stockDoor != null then
+                                interface.homedAt stockDoor
+                              else
+                                interface.homedAt {
+                                  __toString = _: "evalModuleTree";
+                                  stock = true;
+                                }
+                            )
+                          else
+                            interface.homedAt "evalModuleTree"
+                        )
+                          prefix
+                          freeform
                       )
-                        prefix
-                        freeform
-                    )
-                else
-                  freeform
-              ) prefix (coalesceUnmatched false (length topDefs) realized.unmatched);
-          # Warm: reuse prev's whole freeform layer (byte-identical when `reuseFreeform`), skipping the
-          # freeform fold's re-run; else the cold layer. The cold thunk stays unforced under reuse.
-          freeformConfig = if reuseFreeform then warmFrom.freeformConfig else freeformConfigCold;
+                  else
+                    freeform
+                );
+                defs = coalesceUnmatched false (length topDefs) realized.unmatched;
+              in
+              if knot.projection or self.projection or false || !(fold ? __functor.unjudged) then
+                { value = fold prefix defs; }
+              else
+                let
+                  pair = fold.__functor.unjudged prefix defs;
+                  # Only declared groups can be traversed before the whole freeform verdict is owed.
+                  go =
+                    declared: v:
+                    if isAttrs v && v != { } then
+                      mapAttrs (
+                        n: x:
+                        if declared ? ${n} && isAttrs declared.${n} && isAttrs x then go declared.${n} x else pair.judged x
+                      ) v
+                    else
+                      pair.judged v;
+                in
+                {
+                  inherit (pair) judged;
+                  value =
+                    if pair.value ? _module && builtins.removeAttrs pair.value [ "_module" ] == { } then
+                      pair.judged pair.value
+                    else
+                      go declaredConfig pair.value;
+                };
+          freeformConfig = if reuseFreeform then warmFrom.freeformConfig else freeformConfigCold.value or { };
 
           # Declared wins over freeform at shared paths (nixpkgs `recursiveUpdate freeform declared`);
           # for the common disjoint-key case this is just `//`.
@@ -11668,6 +11733,10 @@ let
               reason =
                 if warmFrom == null then
                   "no warmFrom (cold)"
+                else if
+                  knot.projection or self.projection or false || warmFrom.warmDecision.projection or false
+                then
+                  "a projection cannot reuse a serving evaluation"
                 else if warmFrom.warmDecision.strict or null != strict then
                   "check differs from warmFrom's (warm refused)"
                 else if (warmFrom.warmDecision.__stockSurface or false) != (knot.stock or false) then
@@ -11692,6 +11761,7 @@ let
               inherit (decision) modules;
             }
             # the surface it was evaluated on, under an internal key: a warm admission reads it (`warmActive`)
+            // (if knot.projection or self.projection or false then { projection = true; } else { })
             // (if knot.stock or false then { __stockSurface = true; } else { });
 
           # ── the identity FACT (option-set closure, region 2) ───────────────────────────────────
@@ -11993,16 +12063,24 @@ let
           optionDefs = {
             defs = realized.typeDefs;
             # The key list is private. Publish the same declared tree on both doors.
-            realized = if knot.stock or false then realized else realized // { value = declaredConfig; };
+            realized =
+              let
+                tree = if knot.stock or false then realized else realized // { value = declaredConfig; };
+              in
+              if knot.verify or false || !(freeformConfigCold ? judged) then
+                tree
+              else
+                freeformConfigCold.judged tree;
             values = declaredConfig;
             # What the whole-value judgement (`lib/types.nix` `verifyValue`) reads beside them, bound to the
             # evaluation's own values: the declared tree, and the definitions no declared option owns with the
             # freeform type that folds them.
-            inherit
-              allOptions
-              freeform
-              topDefs
-              ;
+            inherit allOptions freeform;
+            topDefs =
+              if knot.verify or false || !(freeformConfigCold ? judged) then
+                topDefs
+              else
+                freeformConfigCold.judged topDefs;
             # The evaluated half of the engine's own `_module` records (`moduleOwn.serve`), read only
             # where a record is served: each key's value off the module-visible view, and the
             # definitions nixpkgs' option for it reads. `check` is an option of `realized` wherever a

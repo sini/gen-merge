@@ -3202,6 +3202,7 @@ let
                 type: loc: defs:
                 let
                   ev = interface.bridge.child {
+                    verify = true;
                     position = [ ];
                     inherit (type) nests;
                     inherit loc defs;

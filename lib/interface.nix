@@ -880,6 +880,15 @@ let
     if t ? __meetJoin && isV2 t then
       v2Fold t
     else if
+      !(t ? typeMergeRel)
+      && isV2 t
+      && (t.getSubModules or null) != null
+      && (t.check.isV2MergeCoherent or false)
+    then
+      checkedFold (
+        if t.check ? __verifyProjection then t // { check = t.check.__verifyProjection; } else t
+      ) (v2Fold t)
+    else if
       t ? _checkWitness
       && t ? check
       && (
@@ -4254,6 +4263,7 @@ let
       holds = o.check.__verifyProjection or o.check;
     in
     (
+      # The called form receives unjudged freeform pieces. Only the v2 result carries the check.
       # a foreign v2 element owing no `verify` and no override: the general arm's record below, built with no
       # branch inside its fields. TWIN of that arm's `check` and v2 `merge`: an edit to one is owed the other
       if top != true && isV2 r && !(r ? typeMergeRel) && !(o ? verify) && !(adHocChecked o) then
@@ -4265,8 +4275,8 @@ let
           };
           merge = {
             __functor =
-              self: loc: defs:
-              (self.v2 { inherit loc defs; }).value;
+              _: loc: defs:
+              (r.merge.v2 { inherit loc defs; }).value;
             v2 =
               args@{ defs, ... }:
               let
@@ -4281,11 +4291,24 @@ let
                     builtins.all (d: holds d.value) defs
                 )
               then
-                v
+                if v.headError == null then
+                  v
+                else
+                  v
+                  // {
+                    value = builtins.seq v.value (
+                      throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${
+                        v.headError.message or "its definitions are rejected"
+                      }"
+                    );
+                  }
               else
                 v
                 // {
                   headError.message = "a definition is rejected by the check of a declaration of this option";
+                  value = builtins.seq v.value (
+                    throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: a definition is rejected by the check of a declaration of this option"
+                  );
                 };
           };
         }
@@ -4326,8 +4349,8 @@ let
               let
                 m = {
                   __functor =
-                    self: loc: defs:
-                    (self.v2 { inherit loc defs; }).value;
+                    _: loc: defs:
+                    (r.merge.v2 { inherit loc defs; }).value;
                   v2 =
                     args@{ defs, ... }:
                     let
@@ -4342,11 +4365,24 @@ let
                           builtins.all (d: holds d.value) defs
                       )
                     then
-                      v
+                      if v.headError == null then
+                        v
+                      else
+                        v
+                        // {
+                          value = builtins.seq v.value (
+                            throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: ${
+                              v.headError.message or "its definitions are rejected"
+                            }"
+                          );
+                        }
                     else
                       v
                       // {
                         headError.message = "a definition is rejected by the check of a declaration of this option";
+                        value = builtins.seq v.value (
+                          throw "gen-merge: the value of option `${showOption args.loc}' was read past its own refusal: a definition is rejected by the check of a declaration of this option"
+                        );
                       };
                 };
               in
@@ -4998,7 +5034,7 @@ let
         check =
           if t ? carries then
             rebuildClosed.verifiedMerge.projection (t.check.__verifyProjection or t.check) t.verify (
-              t.merge.__verifiedMerge or t.merge
+              rebuildClosed.verifiedMerge.base t (t.merge.__verifiedMerge or t.merge)
             )
           else
             {
@@ -5442,7 +5478,7 @@ let
           recarried = (r.merge or { }) ? __verifiedMerge;
           owed = rebuildClosed.stale r || recarried;
           own = r.check.__verifyProjection or r.check;
-          projection = g own r.verify base;
+          projection = g own r.verify (rebuildClosed.verifiedMerge.base r base);
           result =
             r
             // {
@@ -5536,12 +5572,27 @@ let
         _: vf: m:
         {
           __verifiedMerge = m;
-          __functor =
-            _: loc: defs:
-            let
-              v = m loc defs;
-            in
-            guardedVerify loc (vf v) v;
+          __functor = {
+            __functor =
+              _: _: loc: defs:
+              let
+                v = m loc defs;
+              in
+              guardedVerify loc (vf v) v;
+            # The same value unjudged, beside the guard that judges it, for the one reader that knows which keys are
+            # undeclared: gen's freeform site (`modules.nix` `freeformConfigCold`). A base stating its own pair is asked first.
+            unjudged =
+              loc: defs:
+              let
+                below = m.__functor.unjudged loc defs;
+                value = if m ? __functor.unjudged then below.value else m loc defs;
+                own = guardedVerify loc (vf value);
+              in
+              {
+                inherit value;
+                judged = if m ? __functor.unjudged then (x: below.judged (own x)) else own;
+              };
+          };
         }
         // (
           if m ? v2 then
@@ -5579,6 +5630,24 @@ let
           else
             { }
         );
+      base =
+        t: base:
+        if t ? mergeDefs.threaded && t ? __typeSelf && departsOnlyOutside { merge = null; } t then
+          t.mergeDefs.threaded (
+            bridge
+            // {
+              rootRebuilds = false;
+              child =
+                site:
+                if site ? containerNodes then
+                  false
+                else
+                  nestedTreeAt (site.nests.calledMode // { projection = true; }) site;
+              emptyChild = site: emptyTreeAt (site.nests.calledMode // { projection = true; }) site;
+            }
+          )
+        else
+          base;
       projection = own: vf: base: {
         __functor =
           _: v:
@@ -5607,7 +5676,14 @@ let
       # `headError` after `m`'s own where `m` is v2 (`checkDefsForError`, naming the definitions it rejects), and its
       # value is `m`'s. A non-v2 `m` states no `headError` of its own, so `c0` is its whole one
       lifted = c0: m: {
-        __functor = _: m;
+        __functor =
+          if m ? __functor.unjudged then
+            {
+              __functor = _: _: m;
+              inherit (m.__functor) unjudged;
+            }
+          else
+            (_: m);
         # The head stays lazy for metadata readers: only a value read needs the verdict. A non-v2 `m` has no record to
         # extend, so its own is written whole rather than built and then updated.
         v2 =
@@ -10407,7 +10483,9 @@ let
             # written for members reads a member (the base's fold supplies the defaults), never a raw definition; a refusal
             # inside that merge or the `verify`'s reads is `false`, and a foreign union takes its next alternative
             base = x.merge.__verifiedMerge or x.merge;
-            projection = rebuildClosed.verifiedMerge.projection own x.verify base;
+            projection = rebuildClosed.verifiedMerge.projection own x.verify (
+              rebuildClosed.verifiedMerge.base x base
+            );
             # a copy whose check a caller rewrote since its completion, over a module set: the fixup's rebuild carries that
             # check as the relation below carries it
             s =
