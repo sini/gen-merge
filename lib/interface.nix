@@ -5855,8 +5855,8 @@ let
       let
         ds = prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf t));
       in
-      !(prelude.any (d: d ? _checkWitness) ds)
-      || prelude.any (d: isAttrs d && !(d ? _checkWitness) && canNest d) ds
+      prelude.any (d: isAttrs d && !(d ? _checkWitness) && canNest d) ds
+      || !(prelude.any (d: d ? _checkWitness) ds)
     );
   openChildRefusal =
     group: loc: t:

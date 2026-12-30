@@ -194,6 +194,46 @@ let
 in
 {
   flake.testsError.open-child-graph = {
+    test-an-unthreadable-position-refuses-before-an-unread-list-member = {
+      expr =
+        let
+          wrapper =
+            el:
+            lib.mkOptionType {
+              name = "wrapped";
+              check = builtins.isAttrs;
+              merge = loc: ds: {
+                a = el.merge (loc ++ [ "a" ]) (
+                  map (d: {
+                    inherit (d) file;
+                    value = d.value.a;
+                  }) ds
+                );
+              };
+              inherit (el) getSubModules;
+              substSubModules =
+                modules:
+                let
+                  rebuilt = el.substSubModules modules;
+                in
+                wrapper (if rebuilt == null then el else rebuilt);
+              nestedTypes = {
+                left = el;
+                rest = [ { }.missing ];
+              };
+            };
+        in
+        (genMerge.evalModuleTree { } [
+          {
+            options.o = mkOption { type = wrapper (n.either n.int sub); };
+            config.o.a.x = 3;
+          }
+        ]).config.o.a.x;
+      expectedError = {
+        type = "ThrownError";
+        msg = "gen-merge: .*at option `o': the option type `wrapped'.*nestedTypes[.]left.*cannot thread";
+      };
+    };
     test-stated-nonnesting-preserves-the-element-check = rejecting false;
     test-hidden-modules-preserve-the-element-check = rejecting true;
     single = tests [ ];
