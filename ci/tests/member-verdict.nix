@@ -89,7 +89,55 @@ let
       };
     };
   };
-  coerced = g.mkOptionType (s.coercedTo s.int (_: { }) (s.nullOr (s.submodule { })));
+  nullable = s.nullOr (s.submodule { });
+  coerced = s.coercedTo s.int (_: { }) nullable;
+  checked = s.addCheck nullable (_: true);
+  freeformCase =
+    container: child:
+    let
+      test =
+        ev: ty:
+        let
+          value = vs: (ev ([ { freeformType = container ty; } ] ++ map (k: { inherit k; }) vs)).config.k;
+          partial = ev [
+            { freeformType = container ty; }
+            {
+              k = null;
+              other = { };
+            }
+            { k = { }; }
+          ];
+        in
+        [
+          (read (value [
+            null
+            { }
+          ]))
+          (read (value [
+            { }
+            null
+          ]))
+          (read (value [ null ]))
+          (read (value [ { } ]))
+          (read partial.config.other)
+        ];
+      expected = [
+        "refused"
+        "refused"
+        null
+        { }
+        { }
+      ];
+    in
+    cell (
+      [ (test stock child) ]
+      ++ map (ev: test ev (g.mkOptionType child)) [
+        stock
+        seam
+        run
+      ]
+    ) (b.genList (_: expected) 4);
+
 in
 {
   flake.tests.member-verdict = {
@@ -115,29 +163,10 @@ in
           "refused"
           "refused"
         ];
-    test-freeform-coerced-null-conflict =
-      cell
-        (map
-          (
-            ev:
-            read
-              (ev [
-                { freeformType = s.attrsOf coerced; }
-                { k = null; }
-                { k = { }; }
-              ]).config.k
-          )
-          [
-            stock
-            seam
-            run
-          ]
-        )
-        [
-          "refused"
-          "refused"
-          "refused"
-        ];
+    test-freeform-coerced-null-conflict = freeformCase s.attrsOf coerced;
+    test-freeform-lazy-coerced-null-conflict = freeformCase s.lazyAttrsOf coerced;
+    test-freeform-checked-null-conflict = freeformCase s.attrsOf checked;
+    test-freeform-lazy-checked-null-conflict = freeformCase s.lazyAttrsOf checked;
     test-project-depth =
       cell
         [

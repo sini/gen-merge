@@ -43,9 +43,29 @@ let
       valueMeta = { };
     }
   ) (t.either t.int t.str);
+  s = nixpkgsLib.types;
+  nullable = s.nullOr (s.submodule { });
+  coerce = s.coercedTo s.int (_: { }) nullable;
+  check = s.addCheck nullable (_: true);
+  clash = container: child: {
+    expr =
+      (gm.evalModuleTree { } [
+        { freeformType = container (t.mkOptionType child); }
+        { k = null; }
+        { k = { }; }
+      ]).config.k;
+    expectedError = {
+      type = "ThrownError";
+      msg = "^gen-merge: a definition for option `k' .* is defined both null and not null, in .*$";
+    };
+  };
 in
 {
   flake.testsError.v2-value-guard = {
+    test-freeform-coerced-null-conflict = clash s.attrsOf coerce;
+    test-freeform-lazy-coerced-null-conflict = clash s.lazyAttrsOf coerce;
+    test-freeform-checked-null-conflict = clash s.attrsOf check;
+    test-freeform-lazy-checked-null-conflict = clash s.lazyAttrsOf check;
     test-neighbour-owes-whole-freeform-verdict = {
       expr =
         (gm.evalModuleTree { } [
