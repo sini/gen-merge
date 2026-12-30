@@ -138,9 +138,9 @@ fi
 # The byte pins, B at n = SMALL and n = BIG per arm, per family: Nix, Lix, Determinate.
 pinsOf() {
   case "$1" in
-    sameOv) echo "6250209 3958650 6346528 12323809 7811450 12420128" ;;
-    provSame) echo "3161520 1763097 3256464 6156720 3427097 6251664" ;;
-    provDist) echo "4792986 2652643 4932240 9421786 5207843 9604240" ;;
+    sameOv) echo "6250553 3958866 6346976 12324153 7811666 12420576" ;;
+    provSame) echo "3161864 1763313 3256912 6157064 3427313 6252112" ;;
+    provDist) echo "4793330 2652859 4932688 9422130 5208059 9604688" ;;
   esac
 }
 
