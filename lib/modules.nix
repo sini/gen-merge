@@ -6426,8 +6426,9 @@ let
   # Asked with an ACCESSOR (a site stating `containerNodes`: this one, or one copied from it at a deeper position), does
   # nixpkgs' fix-up REBUILD the record at its position (`threadedAs`' `whenEmpty`): does the ROOT of the
   # position's group state a module set? Where it states none the record is the one written there. A container node's root is its
-  # own position record's group's, any other position's the group of the walk's record there, and a position the walk
-  # minted nothing at reads as rebuilt (`true`, the position-free read). The freeform group has no root to ask: nixpkgs
+  # own position record's group's. Other positions use the walk's record where present. An open group still
+  # supplies its root type for a missing child. Only a missing group defaults to rebuilt (`true`).
+  # The freeform group has no root to ask: nixpkgs
   # fixes up no freeform type (`interface.isOptionRoot`), whose record is the value `optionType.merge` already kept
   # (one declaration) or rebuilt (several; `mergeTypeDefs` mirrors it), so every position on its plane holds the
   # record written there. It is read off records the walk already holds, so the accessor carries
@@ -6478,7 +6479,6 @@ let
               (((import ./positions.nix).at host.result._nested.positions (
                 if !(arg ? read) then arg else arg.name
               )).${builtins.toJSON site.position} or {
-                # An open position has no child entry. Its group still knows the root type.
                 group =
                   ((import ./positions.nix).at host.result._nested.positions (
                     if !(arg ? read) then arg else arg.name
