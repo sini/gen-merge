@@ -96,9 +96,9 @@ priority, in branch order, never one definition whose value is the merge itself.
 only, as in nixpkgs, so `config = mkForce (mkIf true { x = [ "a" ]; })` reaches a `listOf` `x` as a
 condition and is refused there on both engines (`ci/tests/priority-over-merge.nix`).
 
-The two step-free containers, `nullOr` and `either`, add no path level, so their element's position is
+The step-free containers `nullOr`, `either` and `unique` (also spelled `uniq`) add no path level, so their element's position is
 the option's own: the element folds the definitions as the option's passes resolved them, with no second
-property pass, as nixpkgs' `nullOr` and `either` call their element's `merge`. A property left inside
+property pass, as nixpkgs' step-free containers call their element's `merge`. A property left inside
 a winning override reaches the element as a value. At a `deferredModule`, `mkForce (mkIf false m)` is
 the inert module `mkIf false m`: it is defined, the evaluation that imports it reads the defaults, and
 it still overrides a live definition beside it. At a leaf, `mkForce (mkIf true "x")` and a doubled
@@ -1730,6 +1730,7 @@ throw.
 | `submodule`, the tree type                                | `{ value = <its fold over no definitions>; }` |
 | `listOf`                                                  | `{ value = [ ]; }`                            |
 | `nullOr`                                                  | `{ value = null; }`                           |
+| `unique`, `uniq`                                          | the child's `emptyValue`, if any              |
 | `raw`, `anything`, `deferredModule`, `either`, every leaf | *declares none* — still an error              |
 
 The table matches nixpkgs entry for entry, and the second half is as load-bearing as the first: a type

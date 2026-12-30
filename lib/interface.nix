@@ -11218,7 +11218,10 @@ let
             else if t ? verify then
               (v: t.verify v == null)
             else if t ? carries && (t.mergeDefs.container or null) == "unique" && t ? carries.element then
-              t.carries.element.check or t.admits
+              if t.carries.element ? verify && !(t.carries.element ? _checkWitness) then
+                t.admits
+              else
+                t.carries.element.check or t.admits
             else if t ? admits then
               (
                 if

@@ -1,4 +1,9 @@
-{ genMerge, nixpkgsLib, ... }:
+{
+  genMerge,
+  genTypes,
+  nixpkgsLib,
+  ...
+}:
 let
   inherit (import ./_fixtures/unique.nix { inherit genMerge nixpkgsLib; })
     g
@@ -497,6 +502,50 @@ let
         [
           good
           good
+        ];
+    test-gen-types-membership =
+      let
+        exercise =
+          ty: good:
+          let
+            wrapped = u ty;
+            serve = type: value: observe (read engines.nixpkgs [ type ] [ value ]);
+            choice = stock.either wrapped stock.str;
+            attrs = stock.attrsOf wrapped;
+          in
+          [
+            (wrapped.check good)
+            (wrapped.check false)
+            (serve wrapped good)
+            (serve wrapped false)
+            (serve choice good)
+            (serve choice "other")
+            (serve choice false)
+            (serve attrs { x = good; })
+            (serve attrs { x = false; })
+          ];
+        expected = good: [
+          true
+          false
+          good
+          conflict
+          good
+          "other"
+          conflict
+          { x = good; }
+          conflict
+        ];
+      in
+      check
+        [
+          (exercise genTypes.int 1)
+          (exercise (genTypes.enum "colour" [ "red" ]) "red")
+          (exercise (genTypes.struct "point" { x = genTypes.int; }) { x = 1; })
+        ]
+        [
+          (expected 1)
+          (expected "red")
+          (expected { x = 1; })
         ];
     test-unrelated-carries-stays-cold =
       check
