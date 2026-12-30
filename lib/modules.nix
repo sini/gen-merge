@@ -5939,8 +5939,11 @@ let
   # nixpkgs consumer at depth 1 or more reads its definitions.
   nestedTreeAt =
     let
+      # The strict bridge driver is shared by all positions on this surface.
       knotRootPositioned = knotRoot // {
         positioned = true;
+        mode = "projection";
+        drive = driveKnotMinting "projection";
       };
       nestedTreeAt =
         m: site:
@@ -5949,19 +5952,25 @@ let
         evalModuleTreeWith
           (
             (
-              if site.nests.__stockSurface or false then
-                (site.nests.root or (knotRoot // { stock = true; })) // { positioned = true; }
-              else
-                knotRootPositioned
-            )
-            // (
-              if !(site.verify or false) then
-                {
-                  projection = true;
-                  drive = driveKnotMinting "projection";
+              if site.verify or false then
+                (
+                  if site.nests.__stockSurface or false then
+                    site.nests.root or (knotRoot // { stock = true; })
+                  else
+                    knotRoot
+                )
+                // {
+                  positioned = true;
+                }
+              else if site.nests.__stockSurface or false then
+                (site.nests.root or (knotRoot // { stock = true; }))
+                // {
+                  positioned = true;
+                  mode = "projection";
+                  inherit (knotRootPositioned) drive;
                 }
               else
-                { }
+                knotRootPositioned
             )
             // (
               if site ? open then
@@ -6011,7 +6020,7 @@ let
         closedTree (
           (site.nests.root or knotRoot)
           // {
-            projection = true;
+            mode = "projection";
             drive = driveKnotMinting "projection";
           }
         )
@@ -9088,7 +9097,7 @@ let
       knotChild = {
         partial = false;
         mints = true;
-        exposes = false;
+        mode = "serve";
         inner = true;
         positioned = false;
         closed = false;
@@ -9287,7 +9296,7 @@ let
   knotRoot = {
     partial = false;
     mints = true;
-    exposes = false;
+    mode = "serve";
     inner = false;
     positioned = false;
     closed = false;
@@ -10461,7 +10470,7 @@ let
           };
           warmActive =
             warmFrom != null
-            && !(knot.projection or self.projection or false)
+            && !((knot.mode or null) == "projection" || (self.projection or false))
             && !(warmFrom.warmDecision.projection or false)
             && warmFrom.warmDecision.strict or null == strict
             && (warmFrom.warmDecision.__stockSurface or false) == (knot.stock or false)
@@ -11230,7 +11239,7 @@ let
             else
               # The unguarded path still calls rawFold directly, without allocating a result pair.
               (
-                if freeform ? verify && !(knot.projection or self.projection or false) then
+                if freeform ? verify && !((knot.mode or null) == "projection" || (self.projection or false)) then
                   (
                     type: loc: defs:
                     let
@@ -11297,7 +11306,9 @@ let
           freeformConfig =
             if reuseFreeform then
               warmFrom.freeformConfig
-            else if freeform ? verify && !(knot.projection or self.projection or false) then
+            else if
+              freeform ? verify && !((knot.mode or null) == "projection" || (self.projection or false))
+            then
               freeformConfigCold.value or { }
             else
               freeformConfigCold;
@@ -11751,7 +11762,9 @@ let
                 if warmFrom == null then
                   "no warmFrom (cold)"
                 else if
-                  knot.projection or self.projection or false || warmFrom.warmDecision.projection or false
+                  (knot.mode or null) == "projection"
+                  || (self.projection or false)
+                  || warmFrom.warmDecision.projection or false
                 then
                   "a projection cannot reuse a serving evaluation"
                 else if warmFrom.warmDecision.strict or null != strict then
@@ -11778,7 +11791,12 @@ let
               inherit (decision) modules;
             }
             # the surface it was evaluated on, under an internal key: a warm admission reads it (`warmActive`)
-            // (if knot.projection or self.projection or false then { projection = true; } else { })
+            // (
+              if (knot.mode or null) == "projection" || (self.projection or false) then
+                { projection = true; }
+              else
+                { }
+            )
             // (if knot.stock or false then { __stockSurface = true; } else { });
 
           # ── the identity FACT (option-set closure, region 2) ───────────────────────────────────
@@ -12086,7 +12104,7 @@ let
               in
               if
                 knot.verify or false
-                || !(freeform ? verify && !(knot.projection or self.projection or false))
+                || !(freeform ? verify && !((knot.mode or null) == "projection" || (self.projection or false)))
                 || !(freeformConfigCold ? judged)
               then
                 tree
@@ -12626,7 +12644,7 @@ let
         #     evaluates its own nested trees, whose records are the evaluated ones (`serveOptions`).
         type = typeOver result;
       }
-      // (if knot.exposes then { inherit (result) _evaluation; } else { });
+      // (if (knot.mode or null) == "expose" then { inherit (result) _evaluation; } else { });
   # The published door's engine: a ROOT evaluation, which mints its nested positions.
   evalModuleTreeUnchecked = evalModuleTreeWith knotRoot true false;
   # The same, with the gen-scope evaluation on the result as `_evaluation` (this library's suites).
@@ -12635,7 +12653,7 @@ let
       knotExposed = {
         partial = false;
         mints = true;
-        exposes = true;
+        mode = "expose";
         inner = false;
         positioned = false;
         closed = false;
@@ -12652,7 +12670,7 @@ let
       knotNested = {
         partial = false;
         mints = false;
-        exposes = false;
+        mode = "serve";
         inner = false;
         positioned = false;
         closed = false;
