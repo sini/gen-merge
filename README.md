@@ -2786,15 +2786,18 @@ This includes nixpkgs `coercedTo` and `uniq` around a Gen submodule, even when n
 Gen cannot tell from their fields whether the author replaced their merge. The wrapper and its edited
 copy can present exactly the same interface.
 
-**Reading the result.** Use the option value, for example `result.config.services.web`. A call
-does not give the enclosing graph a reliable child identity. Listing the group or asking the graph
-for such a child by id raises a diagnostic naming the option and the foreign merge. A known child
-beside it remains readable. With a union this applies to the selected member. An unset option with
-no value contributes no children. An empty value that builds a nested tree has the same boundary as
-a defined one.
+**Reading the result.** Read the option through `result.config`, for example
+`result.config.services.web`. The public `result.graph` describes module imports. Listing
+nested nodes and looking them up by id are internal operations. Both refuse by option name
+when a foreign merge leaves the child relation unknown. A known child beside it remains
+readable. In a union this applies to the selected member. An unset option with no value
+contributes no children. An empty value that builds a nested tree has the same boundary
+as a defined one.
 
-**Keeping graph access.** Where the collection itself is the desired interface, use
-`types.attrsOf (types.submodule modules)`. Its declared positions give each child a graph id.
+**Keeping declaration addresses.** A nesting type can request `d.declAt` for a seed
+definition. That read refuses at a foreign crossing. Where a keyed collection is the
+desired interface, `types.attrsOf (types.submodule modules)` preserves the address at
+each key.
 Keep the foreign wrapper if you need its coercion or single-definition check. Gen has no native
 `coercedTo` or `uniq` constructor. Removing either wrapper can change which definitions are accepted.
 
