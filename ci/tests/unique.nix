@@ -498,6 +498,29 @@ let
           good
           good
         ];
+    test-unrelated-carries-stays-cold =
+      check
+        (map
+          (
+            ty:
+            (t.either (ty // { carries = throw "unread carries"; }) t.int).merge
+              [ "loom" ]
+              [
+                {
+                  file = "silk";
+                  value = "ok";
+                }
+              ]
+          )
+          [
+            stock.str
+            t.str
+          ]
+        )
+        [
+          "ok"
+          "ok"
+        ];
     test-mixed-element = check (mixed (u (reject a)) foreignAttrs bad) [
       conflict
       conflict

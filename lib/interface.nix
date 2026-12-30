@@ -1291,7 +1291,7 @@ let
   # `mergeDefs.headJudge` a nested union's judgement spends no frame per hop on the reader.
   importedHeadJudge =
     t:
-    if t ? carries.element && (t.mergeDefs.container or null) == "unique" then
+    if t ? carries && (t.mergeDefs.container or null) == "unique" && t ? carries.element then
       loc: defs:
       if builtins.length defs != 1 then
         null
@@ -11217,7 +11217,7 @@ let
               (v: t.verify v == null && t.admits v)
             else if t ? verify then
               (v: t.verify v == null)
-            else if t ? carries.element && (t.mergeDefs.container or null) == "unique" then
+            else if t ? carries && (t.mergeDefs.container or null) == "unique" && t ? carries.element then
               t.carries.element.check or t.admits
             else if t ? admits then
               (
