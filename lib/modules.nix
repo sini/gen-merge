@@ -6478,7 +6478,13 @@ let
               (((import ./positions.nix).at host.result._nested.positions (
                 if !(arg ? read) then arg else arg.name
               )).${builtins.toJSON site.position} or {
-                group.type = null;
+                # An open position has no child entry. Its group still knows the root type.
+                group =
+                  ((import ./positions.nix).at host.result._nested.positions (
+                    if !(arg ? read) then arg else arg.name
+                  )).group or {
+                    type = null;
+                  };
               }
               ).group
           )

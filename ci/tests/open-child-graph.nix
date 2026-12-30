@@ -78,6 +78,67 @@ let
 in
 {
   flake.tests.open-child-graph = {
+    test-an-open-key-keeps-the-empty-record-selected-at-the-root = {
+      expr =
+        let
+          leaf = t.listOf sub // {
+            emptyValue.value = "written";
+          };
+          fn = n.functionTo leaf;
+          key = t.attrsOf fn;
+          get = type: (read type [ { config.o.k = _: mkIf false [ ]; } ]).config.o.k null;
+        in
+        [
+          (get (t.either key t.int))
+          (get (
+            t.oneOf [
+              t.int
+              (t.lazyAttrsOf fn)
+            ]
+          ))
+          (get key)
+          (get (t.nullOr key))
+        ];
+      expected = [
+        "written"
+        "written"
+        [ ]
+        [ ]
+      ];
+    };
+    test-only-a-demanded-empty-body-reads-the-written-empty-value = {
+      expr =
+        let
+          leaf = t.listOf sub // {
+            emptyValue.value = throw "empty body";
+          };
+          tree = read (t.either (t.lazyAttrsOf (n.functionTo leaf)) t.int) [
+            { options.z = mkOption { type = throw "other type"; }; }
+            {
+              config.o = {
+                bad = _: mkIf false [ ];
+                good = _: [ { x = 4; } ];
+                poison = throw "other key";
+              };
+            }
+          ];
+          keys = tree.config.o;
+        in
+        {
+          names = builtins.attrNames keys;
+          value = keys.good null;
+          empty = (builtins.tryEval (keys.bad null)).success;
+        };
+      expected = {
+        names = [
+          "bad"
+          "good"
+          "poison"
+        ];
+        value = [ { x = 4; } ];
+        empty = false;
+      };
+    };
     test-returned-function-folds-its-tree = {
       expr =
         let
