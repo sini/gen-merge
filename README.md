@@ -2809,7 +2809,17 @@ The location also determines the nested tree's default name.
 foreign type that may nest and carries no check witness retains the earlier position walk. Rebuilding
 it could erase a custom check. These chains can still refuse or fail when their merge reads element
 values. An overridden merge on `attrsOf (either int sub)` can still be lost during recognition.
-The following description of position recovery applies to those remaining threaded chains.
+A foreign type that sets `canNest = false` can still carry a nested element with an author check.
+The rebuild follows the declared element positions before deciding how to carry that check.
+
+There are limits to check preservation. A copied `verify` below `coercedTo` or a hand-written
+container can be lost, including inside a chain of wrappers. A hand-written container wrapped
+around another foreign container, or the reverse, can also lose a check. The same holds for
+stacked foreign types inside an `attrsWith` with a non-default placeholder. Two positions
+sharing one Gen type with different checks can be indistinguishable after rebuilding.
+In these cases a value the author intended to reject may still be served.
+
+The following description of position recovery applies to the remaining threaded chains.
 
 **A chain over an `attrsWith` is keyed by its stated steps.** A level is step-free wrappers
 (`unique`, `coercedTo`, `nullOr`), then one `attrsWith` of any placeholder, lazy or strict. Where

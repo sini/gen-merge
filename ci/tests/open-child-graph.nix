@@ -88,6 +88,30 @@ in
         a = 1;
       };
     };
+    test-accepted-elements-survive-both-foreign-rebuilds = {
+      expr =
+        map
+          (
+            hidden:
+            let
+              inner =
+                n.attrsOf (n.addCheck sub (v: (v.x or 0) != 7))
+                // {
+                  canNest = false;
+                }
+                // lib.optionalAttrs hidden { getSubModules = null; };
+            in
+            (read (n.attrsOf (n.uniq inner)) [ { config.o.g.k.x = 3; } ]).config.o.g.k.x
+          )
+          [
+            false
+            true
+          ];
+      expected = [
+        3
+        3
+      ];
+    };
     test-sibling-values = {
       expr = (run (compare genMerge t)).config;
       expected = (lib.evalModules { modules = compare lib n; }).config;

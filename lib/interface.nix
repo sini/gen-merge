@@ -4178,14 +4178,7 @@ let
         # re-homed as before
         (
           if importedRehomeAt door loc t == null then
-            # The root already declared a nested tree and every position passed the rebuild.
-            # With no direct witness the nesting must lie below another foreign type.
-            if
-              !(prelude.any (d: d ? _checkWitness) (
-                prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf t))
-              ))
-              || foreignBelow t
-            then
+            if foreignBelow t then
               threadedForeignWith threads door loc (selfAnsweringOver door loc t)
             else
               openForeign (isOptionRoot site) (
@@ -5749,12 +5742,13 @@ let
               let
                 a = po.${k};
                 b = pr.${k} or null;
-                as = if isList a then a else [ a ];
-                bs = if isList b then b else [ b ];
               in
-              isList a == isList b
-              && length as == length bs
-              && prelude.all (i: one (elemAt as i) (elemAt bs i)) (builtins.genList (i: i) (length as));
+              if isList a then
+                isList b
+                && length a == length b
+                && prelude.all (i: one (elemAt a i) (elemAt b i)) (builtins.genList (i: i) (length a))
+              else
+                !(isList b) && one a b;
             # a position that declares positions of its own is walked in step; one that declares none
             # is a sibling (a leaf, a module set read as a whole)
             one =
@@ -5849,8 +5843,20 @@ let
   # element is `carriedElement`'s, and a gen container carries its own element's checks.
   foreignBelow =
     t:
-    prelude.any (d: isAttrs d && !(d ? _checkWitness) && canNest d) (
-      prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf t))
+    # The walk already found nesting. When every immediate position is foreign,
+    # the nesting must be below a foreign type, regardless of its canNest flag.
+    (
+      !(t ? elemType || t ? carries || t ? functor.payload.modules)
+      && !(builtins.any (d: d ? _checkWitness || d ? type || isList d) (
+        builtins.attrValues (t.nestedTypes or { })
+      ))
+    )
+    || (
+      let
+        ds = prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf t));
+      in
+      !(prelude.any (d: d ? _checkWitness) ds)
+      || prelude.any (d: isAttrs d && !(d ? _checkWitness) && canNest d) ds
     );
   openChildRefusal =
     group: loc: t:

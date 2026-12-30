@@ -2,7 +2,7 @@
 # (`lib/interface.nix`, `homedAt`).
 #
 # Own file so shared-file cost pins do not move. Holds:
-#   - RED-1 (`unstated.success` removed): stated `canNest = false` over a nesting type still takes the open fold;
+#   - RED-1 (`unstated.success` removed): stated `canNest = false` keeps the open fold over a native element and the threaded fold over a foreign one;
 #   - RED-2 (always skip): unrecognised `uniq sub` (`r == null`) still takes the open fold;
 #   - catchable `declaresNesting` (`true`, `throw`), `//` copies, submodules under `either`/`nullOr`,
 #     cyclic `types.json`/TOML, fuel-limit chains, N = 2/3/4 redeclarations, check/verify preservation
@@ -121,7 +121,7 @@ in
           ? __openForeign;
       expected = true;
     };
-    test-red1-stated-cannest-false-nullor-listof-keeps-the-open-fold = {
+    test-red1-stated-cannest-false-nullor-listof-threads = {
       expr =
         (interface.homedAt stockDoor [ "o" ] (
           np.nullOr (
@@ -132,7 +132,7 @@ in
             }
           )
         ))
-          ? __openForeign;
+          ? __threadedForeign;
       expected = true;
     };
     # RED-2: always skipping `declaresNestingAt` in hold drops the open fold on unrecognised `r == null` containers

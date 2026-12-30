@@ -112,6 +112,29 @@ let
     ];
     empty = choose [ { } ];
   };
+  rejecting =
+    hidden:
+    let
+      inner =
+        n.attrsOf (n.addCheck sub (v: (v.x or 0) != 7))
+        // {
+          canNest = false;
+        }
+        // lib.optionalAttrs hidden { getSubModules = null; };
+    in
+    {
+      expr =
+        (genMerge.evalModuleTree { } [
+          {
+            options.o = mkOption { type = n.attrsOf (n.uniq inner); };
+            config.o.g.k.x = 7;
+          }
+        ]).config.o.g.k.x;
+      expectedError = {
+        type = "ThrownError";
+        msg = "gen-merge: a definition for option `o[.]g[.]k' is not of type `submodule'";
+      };
+    };
   tests =
     extra:
     lib.concatMapAttrs (
@@ -171,6 +194,8 @@ let
 in
 {
   flake.testsError.open-child-graph = {
+    test-stated-nonnesting-preserves-the-element-check = rejecting false;
+    test-hidden-modules-preserve-the-element-check = rejecting true;
     single = tests [ ];
     multiple = tests [
       {
