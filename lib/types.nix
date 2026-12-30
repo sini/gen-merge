@@ -2923,6 +2923,8 @@ let
       mergeAnythingDefs =
         let
           inherit (core) mergeLeaf;
+          # nixpkgs' `anything.merge` refuses definitions whose `getType` differs (`commonType`). Under Nix's `==` the
+          # only differing pair the leaf fold below would serve is an int beside a float, so that is the pair checked.
           mergeAnythingDefs =
             loc: defs:
             if defs == [ ] then
@@ -2989,6 +2991,26 @@ let
                       ]
                   ) (attrNames byKey)
                 )
+            else if
+              length defs != 1
+              && (
+                if builtins.isInt (head defs).value then
+                  !all (d: builtins.isInt d.value) defs
+                else
+                  builtins.isFloat (head defs).value && !all (d: builtins.isFloat d.value) defs
+              )
+            then
+              throw "gen-merge: the option `${showOption loc}' has conflicting option types: ${
+                builtins.concatStringsSep ", " (
+                  map (
+                    d:
+                    if isAttrs d.value && (d.value ? outPath || d.value ? __toString) then
+                      "stringCoercibleSet"
+                    else
+                      builtins.typeOf d.value
+                  ) defs
+                )
+              }"
             else
               mergeLeaf loc defs;
         in
