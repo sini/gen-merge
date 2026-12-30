@@ -1495,7 +1495,7 @@
           # union-fold-pin: the diagnosis micro (lead 0, n = 60), nrFunctionCalls and nrThunks pinned exactly per family.
           # Each pin is below this point's figure at the base without held answers (Nix 835659 calls and 529677 thunks), where every type-only
           # predicate was asked once per value node.
-          pc=$(ufFam 499917 499917 499918) pt=$(ufFam 393384 393384 393384)
+          pc=$(ufFam 497345 497345 497346) pt=$(ufFam 392105 392105 392105)
           ufInt "the $fam calls pin" "$pc"
           ufInt "the $fam thunks pin" "$pt"
           [ "$uc_gen_w0_n60" = "$pc" ] || die uf-gen-w0-n60 "union-fold-pin: $uc_gen_w0_n60 calls on $fam, pinned at $pc"

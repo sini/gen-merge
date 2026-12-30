@@ -4178,7 +4178,14 @@ let
         # re-homed as before
         (
           if importedRehomeAt door loc t == null then
-            if foreignBelow t then
+            # The root already declared a nested tree and every position passed the rebuild.
+            # With no direct witness the nesting must lie below another foreign type.
+            if
+              !(prelude.any (d: d ? _checkWitness) (
+                prelude.concatMap (v: if isList v then v else [ v ]) (prelude.attrValues (positionsOf t))
+              ))
+              || foreignBelow t
+            then
               threadedForeignWith threads door loc (selfAnsweringOver door loc t)
             else
               openForeign (isOptionRoot site) (
