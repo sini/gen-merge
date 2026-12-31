@@ -5579,7 +5579,7 @@ let
     #   the check nixpkgs' freeform site never asks either (ADR-0039 leaves it open).
     # `owes` is asked first, so a type owing neither keeps `fold` itself at no allocation. A root obligation states the
     # pair `freeformConfigCold` reads, and called directly it is strict.
-    folded =
+    completed =
       t: fold:
       let
         elem = rebuildClosed.elements importedTypeWalkFuel t;

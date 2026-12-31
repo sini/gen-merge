@@ -11246,7 +11246,7 @@ let
                   (
                     type: loc: defs:
                     let
-                      fold = interface.rebuildClosed.folded type (rawFold type);
+                      fold = interface.rebuildClosed.completed type (rawFold type);
                     in
                     if !(fold ? __functor.unjudged) then
                       { value = fold loc defs; }
@@ -11278,7 +11278,7 @@ let
                   !(freeform ? mergeDefs && !(freeform ? verify) && !(freeform.mergeDefs ? unchecked))
                   && interface.rebuildClosed.owes freeform
                 then
-                  type: interface.rebuildClosed.folded type (rawFold type)
+                  type: interface.rebuildClosed.completed type (rawFold type)
                 else
                   rawFold
               )
