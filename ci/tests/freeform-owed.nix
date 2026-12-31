@@ -1,0 +1,250 @@
+# The checks a freeform fold owes (`interface.rebuildClosed.owedFold`): an owed copy's `verify` in a stock
+# container, and a container's own `verify` where its fold states no pair carrying it. Every obligation is laid on
+# the value the selected raw callable built, at the declared position, and read only there.
+{
+  genMerge,
+  nixpkgsLib,
+  modulesShLib,
+  ...
+}:
+let
+  g = genMerge.types;
+  m = nixpkgsLib;
+  s = m.types;
+  b = builtins;
+  cell = expr: expected: { inherit expr expected; };
+  read =
+    v:
+    let
+      r = b.tryEval (b.deepSeq v v);
+    in
+    if r.success then r.value else "refused";
+  run = genMerge.evalModuleTree { };
+  seam = modules: modulesShLib.evalModules { inherit modules; };
+
+  no = bad: v: if v == bad then "rejected by the copy" else null;
+  copy = g.int // {
+    verify = v: if v == 7 then "rejected by the copy" else g.int.verify v;
+  };
+  # a copy whose `verify` aborts: nothing may ask it for a value nobody reads
+  loud = g.int // {
+    verify = _: throw "asked";
+  };
+
+  free = type: v: [
+    { freeformType = type; }
+    v
+  ];
+  both = type: v: [
+    (read (run (free type v)).config)
+    (read (seam (free type v)).config)
+  ];
+  one = type: v: read (run (free type v)).config;
+
+  limit = m.mkOption {
+    type = s.int;
+    default = 5;
+  };
+  noNine = x: if x.n.a or 0 == 9 then "nine" else null;
+  bad = {
+    n.a = 9;
+    m.a = 4;
+  };
+  good = {
+    n.a = 3;
+    m.a = 4;
+  };
+  observe =
+    type: v:
+    let
+      c =
+        (run [
+          {
+            freeformType = type;
+            options.l = limit;
+          }
+          v
+        ]).config;
+    in
+    [
+      (read c.n.a)
+      (read c.m.a)
+      (read c.l)
+      (read (b.attrNames c))
+    ];
+  refusedAll = [
+    "refused"
+    "refused"
+    5
+    [
+      "l"
+      "m"
+      "n"
+    ]
+  ];
+  served = [
+    3
+    4
+    5
+    [
+      "l"
+      "m"
+      "n"
+    ]
+  ];
+
+  # a replaced `merge` returns keys and values the author never wrote
+  replaced = v: s.attrsOf copy // { merge = _: _: v; };
+  doubled = s.attrsOf copy // {
+    merge = _: defs: b.mapAttrs (_: x: x * 2) (b.foldl' (a: d: a // d.value) { } defs);
+  };
+  # a replaced `__functor` of the merge itself
+  sevenFor = s.attrsOf copy // {
+    merge = (s.attrsOf copy).merge // {
+      __functor =
+        _: _: defs:
+        b.mapAttrs (_: _: 7) (b.foldl' (a: d: a // d.value) { } defs);
+    };
+  };
+  cont = g.defineType (g.attrsOf g.anything // { verify = noNine; });
+  mko = g.mkOptionType (s.attrsOf s.anything // { verify = noNine; });
+  mkg = g.mkOptionType (g.attrsOf g.anything // { verify = noNine; });
+  outer = type: verify: g.defineType (type // { inherit verify; });
+in
+{
+  flake.tests.freeform-owed = {
+    # an element's `verify` below a stock container
+    test-attrsOf-copy = cell (both (s.attrsOf copy) { k = 7; }) [
+      "refused"
+      "refused"
+    ];
+    test-attrsOf-copy-served = cell (both (s.attrsOf copy) { k = 1; }) [
+      { k = 1; }
+      { k = 1; }
+    ];
+    test-lazyAttrsOf-copy = cell (one (s.lazyAttrsOf copy) { k = 7; }) "refused";
+    test-listOf-copy = cell (one (s.attrsOf (s.listOf copy)) {
+      k = [
+        1
+        7
+      ];
+    }) "refused";
+    test-listOf-copy-served =
+      cell
+        (one (s.attrsOf (s.listOf copy)) {
+          k = [
+            1
+            2
+          ];
+        })
+        {
+          k = [
+            1
+            2
+          ];
+        };
+    test-nullOr-copy = cell (one (s.attrsOf (s.nullOr copy)) { k = 7; }) "refused";
+    test-nullOr-copy-null = cell (one (s.attrsOf (s.nullOr copy)) { k = null; }) { k = null; };
+    # an unmodified container is judged the same whether or not the record around it states a `verify`
+    test-inner-rejection-under-accepting-outer = cell (one (outer (s.attrsOf copy) (_: null)) {
+      k = 7;
+    }) "refused";
+    test-outer-rejection-over-valid-child = cell (one (outer (s.attrsOf copy) (
+      x: if x ? k then "outer" else null
+    )) { k = 1; }) "refused";
+
+    # names, siblings and unread entries stay readable
+    test-names-ask-nothing = cell (read (b.attrNames (run (free (s.attrsOf loud) { k = 1; })).config)) [
+      "k"
+    ];
+    test-sibling-unread = cell (read
+      (run (
+        free (s.attrsOf copy) {
+          k = 7;
+          j = 1;
+        }
+      )).config.j
+    ) 1;
+    test-list-length-asks-nothing = cell (read (
+      b.length
+        (run (
+          free (s.attrsOf (s.listOf loud)) {
+            k = [
+              1
+              2
+            ];
+          }
+        )).config.k
+    )) 2;
+    test-declared-sibling-unread = cell (read
+      (run [
+        {
+          freeformType = s.attrsOf loud;
+          options.l = limit;
+        }
+        { k = 1; }
+      ]).config.l
+    ) 5;
+
+    # the selected callable is the fold: a replacement is judged at what it returns, and nothing is rebuilt
+    test-replaced-merge-adds-keys =
+      cell
+        (one (replaced {
+          k = 41;
+          more = 42;
+        }) { k = 1; })
+        {
+          k = 41;
+          more = 42;
+        };
+    test-replaced-merge-written-owed =
+      cell
+        (one (replaced {
+          k = 41;
+          more = 42;
+        }) { k = 7; })
+        {
+          k = 41;
+          more = 42;
+        };
+    test-replaced-merge-unread-throw = cell (read
+      (run (
+        free (replaced {
+          k = 41;
+          more = throw "asked";
+        }) { k = 1; }
+      )).config.k
+    ) 41;
+    test-replaced-merge-read-throw = cell (one (replaced { more = throw "asked"; }) {
+      k = 1;
+    }) "refused";
+    test-replaced-merge-doubles = cell (one doubled { k = 1; }) { k = 2; };
+    test-replaced-merge-omits = cell (one (replaced { }) { k = 7; }) { };
+    test-replaced-merge-throws = cell (one (s.attrsOf copy // { merge = _: _: throw "merge"; }) {
+      k = 1;
+    }) "refused";
+    test-replaced-functor-returns-the-rejected = cell (one sevenFor { k = 1; }) "refused";
+    # a container's own `verify`, on the whole value, at both doors
+    test-gen-container-verify = cell (observe cont bad) refusedAll;
+    test-gen-container-verify-served = cell (observe cont good) served;
+    test-mkOptionType-verify = cell (observe mko bad) refusedAll;
+    test-mkOptionType-verify-served = cell (observe mko good) served;
+    test-mkOptionType-gen-verify = cell (observe mkg bad) refusedAll;
+    # a leaf's `verify` is its own domain, which a freeform site never asks (ADR-0039 open), as nixpkgs never does
+    test-leaf-domain-unasked = cell (one (g.defineType (g.str // { verify = _: "leaf"; })) { q = 1; }) {
+      q = 1;
+    };
+    # an emptied definition set is still a value to judge; no definition at all asks nothing
+    test-emptied-definition-is-judged = cell (one (g.defineType (
+      g.attrsOf g.int // { verify = no { }; }
+    )) { k = genMerge.mkIf false 1; }) "refused";
+    test-no-definition-asks-nothing = cell (read
+      (run [
+        {
+          freeformType = g.defineType (g.attrsOf g.int // { verify = _: throw "asked"; });
+          options.l = limit;
+        }
+      ]).config
+    ) { l = 5; };
+  };
+}

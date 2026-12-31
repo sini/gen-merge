@@ -11246,7 +11246,7 @@ let
                   (
                     type: loc: defs:
                     let
-                      fold = rawFold type;
+                      fold = interface.rebuildClosed.owedFold type (rawFold type);
                     in
                     if !(fold ? __functor.unjudged) then
                       { value = fold loc defs; }
@@ -11274,7 +11274,7 @@ let
                       }
                   )
                 else
-                  rawFold
+                  type: interface.rebuildClosed.owedFold type (rawFold type)
               )
                 (
                   if interface.canNest freeform then
