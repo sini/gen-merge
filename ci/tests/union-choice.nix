@@ -129,6 +129,59 @@ in
       }) [ 1 ];
       expected = thrice "folded";
     };
+    # a door completes the record it is handed, an edited fold with it, so the door's word is no proof of whose fold it is
+    test-copy-with-its-own-judgement-or-fold-through-a-door = {
+      expr =
+        map
+          (door: [
+            (answer (
+              read (held (
+                door (refold {
+                  headJudge = _: _: "never";
+                })
+              )) [ 1 ]
+            ))
+            (answer (
+              read (held (
+                door (refold {
+                  __functor =
+                    _: _: _:
+                    "folded";
+                  threaded =
+                    _: _: _:
+                    "folded";
+                })
+              )) [ 1 ]
+            ))
+          ])
+          [
+            t.defineType
+            (genMerge.deriveType { } "derived")
+          ];
+      expected = [
+        [
+          "refused"
+          "folded"
+        ]
+        [
+          "refused"
+          "folded"
+        ]
+      ];
+    };
+    # a check is read of a value the copy's members admit, and of no other
+    test-unread-check-of-a-copy-that-admits-nothing = {
+      expr = [
+        (read (t.either (t.either (t.either t.path (
+          inner // { check = throw "unread"; }
+        )) t.bool) t.float) [ true ])
+        (read (t.either (t.either t.bool (inner // { check = throw "unread"; })) t.float) [ 1.5 ])
+      ];
+      expected = [
+        true
+        1.5
+      ];
+    };
     # `whole` admits the definition and refuses it: the member after it takes it, one union or three further out
     test-later-member-takes-what-one-refuses-whole = {
       expr = map (type: answer (read type [ 1 ])) [

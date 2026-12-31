@@ -2628,59 +2628,33 @@ let
       #   `true`, `false`     the union's own first or second member;
       #   `{ within; left; }` handed up: the union below that selected, and which of its members;
       #   `null`              no member takes them.
-      # A union's `choose` names its two members and the `admits` that reads them, so the walk reads a member union's
-      # own statement of them.
+      # A union's `choose` names what its constructor built: its two members, the `admits` that reads them and the
+      # completed `fold` over them. A record keeps those names through every `//` and every door, so what it states now
+      # is held against them, and a copy that changed one is asked, and folded, as it states. (A fold's own completion
+      # is no such proof: a door ties the fold it is handed, an edited one too.)
 
-      # May a member union's choice stand for its admission: is its `admits` the one its `choose` was built beside, and
-      # its `check` its own? Both are read by slot, so neither is forced. A `verify`, or a check a wrapper rewrote
-      # (`addCheck`), is asked as the record states it (`isValid`).
-      sound =
+      # Does a member union still admit by its members alone? Compared by slot, so nothing is forced.
+      asBuilt =
         let
           read =
-            witness:
             { admits, ... }:
             {
               a = admits;
-              c = witness;
             };
         in
+        t: !(t ? verify) && t ? admits && ({ choose, ... }: read t == read choose) t;
+      # May its choice stand for its judgement and its fold? A check a wrapper rewrote (`addCheck`), or a judgement or
+      # fold of its own, says no. Asked once `admits` said yes, where the record's check is read anyway (`isValid`). The
+      # two fold records are one, so `==` ends at their slots.
+      stands =
         t:
         !(t ? verify)
-        && t ? admits
         && t ? check
         && t ? _checkWitness
-        &&
-          (
-            {
-              admits,
-              check,
-              _checkWitness,
-              choose,
-              ...
-            }:
-            {
-              a = admits;
-              c = check;
-            } == read _checkWitness choose
-          )
-            t;
-      # And for its fold: is it the record its fold was completed with? A `//` copy that rewrote its fold or its head
-      # judgement is folded, and judged, as it states. The two fold records are one, so `==` ends at their slots.
-      intact =
-        t:
-        t ? mergeDefs.completed.choose.left
-        && t._checkWitness == (t.mergeDefs.completed._checkWitness or null)
-        && t.mergeDefs == (t.mergeDefs.completed.mergeDefs or null);
-      # Are the members it names the ones that fold reads?
-      naming =
-        let
-          read =
-            { choose, ... }:
-            {
-              c = choose;
-            };
-        in
-        t: intact t && ({ mergeDefs, ... }: ({ completed, ... }: read t == read completed) mergeDefs) t;
+        && t.check == t._checkWitness
+        && t ? mergeDefs.completed._checkWitness
+        && t._checkWitness == t.mergeDefs.completed._checkWitness
+        && t.mergeDefs == t.choose.fold;
       # The first member to admit ONE value, down every member union, as the choice of it; no head judgement is asked. A
       # copy that judges or folds for itself ends the walk. A layer spends one call frame (`let`, never an applied
       # lambda), under the two asking `admits` spends, so a chain reaches as deep as it did (`either-chain`).
@@ -2690,12 +2664,12 @@ let
         let
           below = reach left.choose v;
         in
-        if !(left ? choose.left && sound left) then
+        if !(left ? choose.fold && asBuilt left) then
           (if isValid left v then true else reachLast right v)
         else if below == null then
           reachLast right v
-        else if !(naming left) then
-          true
+        else if !(stands left) then
+          (if isValid left v then true else reachLast right v)
         else if builtins.isBool below then
           {
             within = left;
@@ -2708,12 +2682,12 @@ let
         let
           below = reach right.choose v;
         in
-        if !(right ? choose.left && sound right) then
+        if !(right ? choose.fold && asBuilt right) then
           (if isValid right v then false else null)
         else if below == null then
           null
-        else if !(naming right) then
-          false
+        else if !(stands right) then
+          (if isValid right v then false else null)
         else if builtins.isBool below then
           {
             within = right;
@@ -2747,11 +2721,11 @@ let
           (reach members (head defs).value);
 
       # OVER SEVERAL DEFINITIONS a union is asked of each before it is asked of them whole, so a chain holds what each
-      # member said of each definition: `valid`, a lazy answer per definition, and a union's `choice` or a member's own
-      # head judgement (`judged`).
+      # member said of each definition: `valid`, a lazy answer per definition, and a union's `choice` (`"itself"` where it
+      # judges for itself) or a member's own head judgement (`judged`).
       tally =
         t: loc: defs:
-        if t ? choose.left && sound t && naming t then
+        if t ? choose.fold && asBuilt t then
           (
             { left, right, ... }:
             let
@@ -2760,8 +2734,16 @@ let
             in
             {
               inherit t a b;
-              valid = builtins.genList (i: elemAt a.valid i || elemAt b.valid i) (length defs);
-              choice = settleTallied a b;
+              valid = builtins.genList (
+                i: (elemAt a.valid i || elemAt b.valid i) && (stands t || isValid t (elemAt defs i).value)
+              ) (length defs);
+              choice =
+                if stands t then
+                  settleTallied a b
+                else if interface.importedHeadJudge t loc defs == null then
+                  "itself"
+                else
+                  null;
             }
           )
             t.choose
@@ -2782,7 +2764,7 @@ let
       takes = m: if m ? choice then m.choice != null else m.judged == null;
       handed =
         own: m:
-        if !(m ? choice) then
+        if !(m ? choice) || m.choice == "itself" then
           own
         else if builtins.isBool m.choice then
           {
@@ -2799,7 +2781,7 @@ let
           first:
           if first != null then
             first
-          else if right ? choose.left then
+          else if right ? choose.fold then
             (m: if all (v: v) m.valid && takes m then handed false m else null) (tally right loc defs)
           else if
             all (d: isValid right d.value) defs && interface.importedHeadJudge right loc defs == null
@@ -2810,9 +2792,9 @@ let
         )
           (
             # one layer deep, asking in place costs less than holding the answers
-            if left ? choose.left && !(left.choose.left ? choose.left) then
+            if left ? choose.fold && !(left.choose.left ? choose.fold) then
               (if all (d: isValid left d.value) defs then settleWhole true left loc defs else null)
-            else if left ? choose.left then
+            else if left ? choose.fold then
               (m: if all (v: v) m.valid && takes m then handed true m else null) (tally left loc defs)
             else if all (d: isValid left d.value) defs && interface.importedHeadJudge left loc defs == null then
               true
@@ -2821,27 +2803,45 @@ let
           );
 
       # Where the walk starts: a union asks a member union for membership first, so one that admits nothing costs what
-      # asking it does. `settleWhole`: what `t`, which admits every definition, says of them whole; `settleLast`: the
-      # second member's answer.
+      # asking it does. `settleFirst` and `settleWhole`: what `t`, which admits every definition, says of them whole,
+      # the first going on to the second member; `settleLast`: the second member's answer.
       settleLast =
         right: loc: defs:
         if all (d: isValid right d.value) defs then settleWhole false right loc defs else null;
-      settleWhole =
-        own: t: loc: defs:
-        if t ? choose.left && !(t ? verify) && t ? check && t.check == t._checkWitness && intact t then
+      settleFirst =
+        t: right: loc: defs:
+        if t ? choose.fold && stands t then
           (
             below:
-            if builtins.isBool below then
+            if below == null then
+              settleLast right loc defs
+            else if builtins.isBool below then
               {
-                within = t.mergeDefs.completed;
+                within = t;
                 left = below;
               }
             else
               below
           )
-            (
-              (if builtins.tail defs == [ ] then settleOne else settleMany) t.mergeDefs.completed.choose loc defs
-            )
+            ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
+        else if interface.importedHeadJudge t loc defs == null then
+          true
+        else
+          settleLast right loc defs;
+      settleWhole =
+        own: t: loc: defs:
+        if t ? choose.fold && stands t then
+          (
+            below:
+            if builtins.isBool below then
+              {
+                within = t;
+                left = below;
+              }
+            else
+              below
+          )
+            ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
         else if interface.importedHeadJudge t loc defs == null then
           own
         else
@@ -2882,7 +2882,7 @@ let
       # foreign member's own `headError` is read last, after the definitions it rejects one by one.
       # Built only for a refusal, so a union that is never refused pays nothing for it. A member union whose choice
       # stands is known to refuse, over one definition, so its members say why at once; over several, one tally holds
-      # what each said.
+      # what each said. A copy's check may be one nothing has read yet, so an abort in it is no answer here.
       refusal =
         let
           why =
@@ -2895,20 +2895,22 @@ let
               "`${nameOf t}' refuses them whole: ${judged}";
           one =
             t: loc: defs:
-            if t ? choose.left && sound t && naming t then
+            if t ? choose.fold && asBuilt t && (builtins.tryEval (stands t)).value then
               "${one t.choose.left loc defs}; ${one t.choose.right loc defs}"
             else
               why t (interface.importedHeadJudge t loc defs) (filter (d: !(isValid t d.value)) defs);
           many =
-            defs: m:
+            loc: defs: m:
             why m.t
               (
                 if !(m ? choice) then
                   m.judged
+                else if !(builtins.tryEval (stands m.t)).value then
+                  interface.importedHeadJudge m.t loc defs
                 else if takes m then
                   null
                 else
-                  "${many defs m.a}; ${many defs m.b}"
+                  "${many loc defs m.a}; ${many loc defs m.b}"
               )
               (
                 builtins.concatLists (
@@ -2920,7 +2922,7 @@ let
         if builtins.tail defs == [ ] then
           "${one a loc defs}; ${one b loc defs}"
         else
-          "${many defs (tally a loc defs)}; ${many defs (tally b loc defs)}";
+          "${many loc defs (tally a loc defs)}; ${many loc defs (tally b loc defs)}";
       refused =
         a: b: loc: defs:
         throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal a b loc defs})";
@@ -2940,7 +2942,7 @@ let
               memberOf choice;
         in
         t: loc: defs:
-        if !(t ? choose.left && defs != [ ]) then
+        if !(t ? choose.fold && defs != [ ]) then
           t.choose loc defs
         else if
           all (d: isValid t.choose.left d.value) defs
@@ -2955,29 +2957,37 @@ let
             then
               t.choose.left
             else
-              named t (
-                (first: if first == null then settleLast t.choose.right loc defs else first) (
-                  settleWhole true t.choose.left loc defs
-                )
-              )
+              named t (settleFirst t.choose.left t.choose.right loc defs)
           )
-        else if
-          (
-            t.choose.right ? choose && (t.choose.right.check or null) == (t.choose.right._checkWitness or false)
-          )
-        then
-          named t (settleLast t.choose.right loc defs)
         else if
           all (d: isValid t.choose.right d.value) defs
-          && interface.importedHeadJudge t.choose.right loc defs == null
+          && (
+            (
+              t.choose.right ? choose && (t.choose.right.check or null) == (t.choose.right._checkWitness or false)
+            )
+            || interface.importedHeadJudge t.choose.right loc defs == null
+          )
         then
-          t.choose.right
+          (
+            if
+              !(
+                t.choose.right ? choose && (t.choose.right.check or null) == (t.choose.right._checkWitness or false)
+              )
+            then
+              t.choose.right
+            else
+              named t (settleWhole false t.choose.right loc defs)
+          )
         else
           null;
       build =
         # `role`: `null`, or the selector the rehome producer alone supplies (`union.rebuild`)
         role: a: b:
         let
+          members = [
+            a
+            b
+          ];
           # THE MEMBER CHOICE, stated ONCE: the member that accepts every
           # definition, `null` when neither does (the fold's refusal). With no definitions there is
           # nothing to place and nothing to refuse, and the member decides only which empty value the
@@ -3008,14 +3018,23 @@ let
             then
               (
                 if a ? choose && (a.check or null) == (a._checkWitness or false) then
-                  (first: if first == null then settleLast b loc defs else first) (settleWhole true a loc defs)
+                  settleFirst a b loc defs
                 else
                   true
               )
-            else if b ? choose && (b.check or null) == (b._checkWitness or false) then
-              settleLast b loc defs
-            else if all (d: isValid b d.value) defs && interface.importedHeadJudge b loc defs == null then
-              false
+            else if
+              all (d: isValid b d.value) defs
+              && (
+                b ? choose && (b.check or null) == (b._checkWitness or false)
+                || interface.importedHeadJudge b loc defs == null
+              )
+            then
+              (
+                if b ? choose && (b.check or null) == (b._checkWitness or false) then
+                  settleWhole false b loc defs
+                else
+                  false
+              )
             else
               null;
           choose = {
@@ -3023,255 +3042,254 @@ let
             left = a;
             right = b;
             inherit admits;
+            fold = self.mergeDefs;
           };
           admits = v: isValid a v || isValid b v;
-        in
-        defineType (
-          identified "either" [ a b ] (ids: ids) [ ] {
-            name = "either";
-            # The members are carried POSITIONALLY, not as a set — `either str int` and `either int str`
-            # are distinct types, and two `either`s merge iff both members merge pairwise.
-            carries.alternatives = [
-              a
-              b
-            ];
-            recarry =
-              c:
-              if isAttrs c && c ? alternatives && isList c.alternatives && length c.alternatives == 2 then
-                either (head c.alternatives) (elemAt c.alternatives 1)
-              else
-                throw (import ./carries-text.nix "either" "alternatives");
-            # ★ ONE CARVE-OUT, against a RAW FOREIGN partner (nixpkgs' `either`, whose relation is in its
-            # `typeMerge` and not its functor): the partner rebuilt from its published functor decides
-            # (`interface.joinInRebuiltPartner`), as `elementRel`'s carve-out does for a container. The
-            # test for a gen partner sits here, so a gen × gen pair builds nothing for it.
-            typeMergeRel = {
-              exact = true;
-              __functor =
-                _:
-                (
-                  other:
-                  if !(isAttrs other) || (keyOf other) != "either" then
-                    { refused = "`either' and `${nameOf other}'"; }
-                  else if other ? carries then
-                    eitherMemberwise null a b other
-                  else
-                    let
-                      foreignJoin = interface.joinInRebuiltPartner {
-                        role = "alternatives";
-                        self = either a b;
-                      } other;
-                    in
-                    if foreignJoin != null then
-                      {
-                        merged = foreignJoin;
-                        meets = true;
-                      }
-                    else
-                      eitherMemberwise null a b other
-                );
-              # a fold step owing a debt (`elementRelIn`'s `rewrites`): a gen partner's members are met with the debt there
-              # (asked only of a gen partner, `lib/modules.nix` `relationMergeWithin`)
-              rewrites =
-                mkMerge: other:
-                if keyOf other != "either" then
-                  { refused = "`either' and `${nameOf other}'"; }
+          self = defineType (
+            identified "either" members (ids: ids) [ ] {
+              name = "either";
+              # The members are carried POSITIONALLY, not as a set — `either str int` and `either int str`
+              # are distinct types, and two `either`s merge iff both members merge pairwise.
+              carries.alternatives = members;
+              recarry =
+                c:
+                if isAttrs c && c ? alternatives && isList c.alternatives && length c.alternatives == 2 then
+                  either (head c.alternatives) (elemAt c.alternatives 1)
                 else
-                  eitherMemberwise mkMerge a b other;
-            };
-            substructure = {
-              # A union's members introduce no path level, so it declares nothing of its own — stated
-              # rather than inherited, because the pair lives in `carries` and this does not read it.
-              declares = _prefix: { };
-              modules = null;
-              rebuild = _m: null;
-            };
-            inherit admits;
-            # A UNION'S FOLD IS TOTAL: every definition is merged through a member that accepts it, or the
-            # merge refuses by name. Choosing the member from the FIRST definition's shape and then merging
-            # ALL of them through it hands a definition that member cannot consume straight to the
-            # interpreter, which answers with a raw type error naming neither the option nor the file that
-            # wrote the definition — and that abort escapes `tryEval`, so no caller can turn it into a
-            # diagnostic either. The predicate is the members' own, the same one `admits` above is the
-            # disjunction of; what is resolved ONCE over the whole definition set, rather than per
-            # definition against a member already chosen, is WHICH member — and that leaves no branch that
-            # can hand on a definition its member rejects. Nothing is filtered: a set no member takes whole
-            # has no merge to perform, and the refusal is the answer. A homogeneous set is unchanged — the
-            # member selected from its first definition is the member that accepts them all.
-            #
-            # THE MEMBERS' ANSWERS ARE THIS RULE'S PRECONDITION, which is why the structural types above
-            # state their domains: a member that accepts every definition by default would be picked for a
-            # set it cannot merge and the refusal could never fire. A member that genuinely accepts
-            # anything (`raw`, `anything`, and a consumer type declaring so on purpose) still does, and is
-            # still chosen first.
-            inherit choose;
-            split = loc: defs: [
-              {
-                step = [ ];
-                inherit loc defs;
-                type = choose loc defs;
-              }
-            ];
-            mergeDefs = {
-              __functor =
-                (
-                  called: _: loc: defs:
+                  throw (import ./carries-text.nix "either" "alternatives");
+              # ★ ONE CARVE-OUT, against a RAW FOREIGN partner (nixpkgs' `either`, whose relation is in its
+              # `typeMerge` and not its functor): the partner rebuilt from its published functor decides
+              # (`interface.joinInRebuiltPartner`), as `elementRel`'s carve-out does for a container. The
+              # test for a gen partner sits here, so a gen × gen pair builds nothing for it.
+              typeMergeRel = {
+                exact = true;
+                __functor =
+                  _:
                   (
-                    choice:
-                    if choice == true then
-                      called loc a defs
-                    else if choice == false then
-                      called loc b defs
-                    else if !(isAttrs choice) then
-                      refused a b loc defs
-                    # the end member, folded as the union that selected it folds it
+                    other:
+                    if !(isAttrs other) || (keyOf other) != "either" then
+                      { refused = "`either' and `${nameOf other}'"; }
+                    else if other ? carries then
+                      eitherMemberwise null a b other
                     else
-                      resolvedBy choice.within.choose.left choice.within.choose.right loc (memberOf choice) defs
-                  )
-                    (judgeAt loc defs)
-                )
-                  (resolvedBy a b);
-              threaded =
-                ev: loc: defs:
-                if role != null && role true then
-                  if defs == [ ] then
-                    mergeDefsThreaded ev loc b defs
-                  else if builtins.tail defs == [ ] && !(a ? verify) then
-                    (
-                      m:
-                      if isAttrs m then
-                        if
-                          ev.under or false
-                          || (ev.exactAt or null) != null
-                          || (head defs).value ? _type
-                          || (head defs) ? priority
-                          || a.check ? __verifyProjection
-                          || (
-                            a ? _checkWitness
-                            && !(a.check.isV2MergeCoherent or false)
-                            && !(interface.rebuildsRecord a)
-                            && (a.merge or { }) ? v2
-                          )
-                        then
-                          mergeDefsThreaded ev loc a defs
-                        else
-                          mergeDefsThreaded ev loc m defs
-                      else if isValid b (head defs).value && interface.importedHeadJudge b loc defs == null then
-                        mergeDefsThreaded ev loc b defs
+                      let
+                        foreignJoin = interface.joinInRebuiltPartner {
+                          role = "alternatives";
+                          self = either a b;
+                        } other;
+                      in
+                      if foreignJoin != null then
+                        {
+                          merged = foreignJoin;
+                          meets = true;
+                        }
                       else
+                        eitherMemberwise null a b other
+                  );
+                # a fold step owing a debt (`elementRelIn`'s `rewrites`): a gen partner's members are met with the debt there
+                # (asked only of a gen partner, `lib/modules.nix` `relationMergeWithin`)
+                rewrites =
+                  mkMerge: other:
+                  if keyOf other != "either" then
+                    { refused = "`either' and `${nameOf other}'"; }
+                  else
+                    eitherMemberwise mkMerge a b other;
+              };
+              substructure = {
+                # A union's members introduce no path level, so it declares nothing of its own — stated
+                # rather than inherited, because the pair lives in `carries` and this does not read it.
+                declares = _prefix: { };
+                modules = null;
+                rebuild = _m: null;
+              };
+              inherit admits;
+              # A UNION'S FOLD IS TOTAL: every definition is merged through a member that accepts it, or the
+              # merge refuses by name. Choosing the member from the FIRST definition's shape and then merging
+              # ALL of them through it hands a definition that member cannot consume straight to the
+              # interpreter, which answers with a raw type error naming neither the option nor the file that
+              # wrote the definition — and that abort escapes `tryEval`, so no caller can turn it into a
+              # diagnostic either. The predicate is the members' own, the same one `admits` above is the
+              # disjunction of; what is resolved ONCE over the whole definition set, rather than per
+              # definition against a member already chosen, is WHICH member — and that leaves no branch that
+              # can hand on a definition its member rejects. Nothing is filtered: a set no member takes whole
+              # has no merge to perform, and the refusal is the answer. A homogeneous set is unchanged — the
+              # member selected from its first definition is the member that accepts them all.
+              #
+              # THE MEMBERS' ANSWERS ARE THIS RULE'S PRECONDITION, which is why the structural types above
+              # state their domains: a member that accepts every definition by default would be picked for a
+              # set it cannot merge and the refusal could never fire. A member that genuinely accepts
+              # anything (`raw`, `anything`, and a consumer type declaring so on purpose) still does, and is
+              # still chosen first.
+              inherit choose;
+              split = loc: defs: [
+                {
+                  step = [ ];
+                  inherit loc defs;
+                  type = choose loc defs;
+                }
+              ];
+              mergeDefs = {
+                __functor =
+                  (
+                    called: _: loc: defs:
+                    (
+                      choice:
+                      if choice == true then
+                        called loc a defs
+                      else if choice == false then
+                        called loc b defs
+                      else if !(isAttrs choice) then
                         refused a b loc defs
+                      # the end member, folded as the union that selected it folds it
+                      else
+                        resolvedBy choice.within.choose.left choice.within.choose.right loc (memberOf choice) defs
                     )
+                      (judgeAt loc defs)
+                  )
+                    (resolvedBy a b);
+                threaded =
+                  ev: loc: defs:
+                  if role != null && role true then
+                    if defs == [ ] then
+                      mergeDefsThreaded ev loc b defs
+                    else if builtins.tail defs == [ ] && !(a ? verify) then
                       (
-                        let
-                          v = (head defs).value;
-                        in
-                        if isValid (head a.carries.alternatives) v then
-                          let
-                            x = head a.carries.alternatives;
-                          in
-                          if !(x ? verify || x ? admits || x ? check) && interface.typeDefect x != null then
-                            x
-                          else if
-                            a ? _checkWitness
-                            && a ? check
-                            && a.check != a._checkWitness
-                            && !(
-                              x ? mergeDefs.headJudge
-                              && (x ? carries.alternatives || (x.mergeDefs.container or null) == "nullOr" && x ? carries.element)
-                              && builtins.isString (union.checkedMembership x v)
+                        m:
+                        if isAttrs m then
+                          if
+                            ev.under or false
+                            || (ev.exactAt or null) != null
+                            || (head defs).value ? _type
+                            || (head defs) ? priority
+                            || a.check ? __verifyProjection
+                            || (
+                              a ? _checkWitness
+                              && !(a.check.isV2MergeCoherent or false)
+                              && !(interface.rebuildsRecord a)
+                              && (a.merge or { }) ? v2
                             )
-                            && !(a.check v)
                           then
-                            false
-                          else if interface.importedHeadJudge x loc defs == null then
-                            x
+                            mergeDefsThreaded ev loc a defs
+                          else
+                            mergeDefsThreaded ev loc m defs
+                        else if isValid b (head defs).value && interface.importedHeadJudge b loc defs == null then
+                          mergeDefsThreaded ev loc b defs
+                        else
+                          refused a b loc defs
+                      )
+                        (
+                          let
+                            v = (head defs).value;
+                          in
+                          if isValid (head a.carries.alternatives) v then
+                            let
+                              x = head a.carries.alternatives;
+                            in
+                            if !(x ? verify || x ? admits || x ? check) && interface.typeDefect x != null then
+                              x
+                            else if
+                              a ? _checkWitness
+                              && a ? check
+                              && a.check != a._checkWitness
+                              && !(
+                                x ? mergeDefs.headJudge
+                                && (x ? carries.alternatives || (x.mergeDefs.container or null) == "nullOr" && x ? carries.element)
+                                && builtins.isString (union.checkedMembership x v)
+                              )
+                              && !(a.check v)
+                            then
+                              false
+                            else if interface.importedHeadJudge x loc defs == null then
+                              x
+                            else if isValid (elemAt a.carries.alternatives 1) v then
+                              let
+                                y = elemAt a.carries.alternatives 1;
+                              in
+                              if !(y ? verify || y ? admits || y ? check) && interface.typeDefect y != null then
+                                y
+                              else if interface.importedHeadJudge y loc defs == null then
+                                y
+                              else
+                                false
+                            else
+                              false
                           else if isValid (elemAt a.carries.alternatives 1) v then
                             let
                               y = elemAt a.carries.alternatives 1;
                             in
                             if !(y ? verify || y ? admits || y ? check) && interface.typeDefect y != null then
                               y
+                            else if
+                              a ? _checkWitness
+                              && a ? check
+                              && a.check != a._checkWitness
+                              && !(
+                                y ? mergeDefs.headJudge
+                                && (y ? carries.alternatives || (y.mergeDefs.container or null) == "nullOr" && y ? carries.element)
+                                && builtins.isString (union.checkedMembership y v)
+                              )
+                              && !(a.check v)
+                            then
+                              false
                             else if interface.importedHeadJudge y loc defs == null then
                               y
                             else
                               false
                           else
                             false
-                        else if isValid (elemAt a.carries.alternatives 1) v then
-                          let
-                            y = elemAt a.carries.alternatives 1;
-                          in
-                          if !(y ? verify || y ? admits || y ? check) && interface.typeDefect y != null then
-                            y
-                          else if
-                            a ? _checkWitness
-                            && a ? check
-                            && a.check != a._checkWitness
-                            && !(
-                              y ? mergeDefs.headJudge
-                              && (y ? carries.alternatives || (y.mergeDefs.container or null) == "nullOr" && y ? carries.element)
-                              && builtins.isString (union.checkedMembership y v)
-                            )
-                            && !(a.check v)
-                          then
-                            false
-                          else if interface.importedHeadJudge y loc defs == null then
-                            y
-                          else
-                            false
-                        else
-                          false
-                      )
+                        )
+                    else
+                      let
+                        # Only the successful left head and its immediately following
+                        # split share this thunk. Addressed and property passes can change
+                        # the request, so they must dispatch through the original child.
+                        member = a.choose loc defs;
+                        result = if member != null && all (d: isValid a d.value) defs then true else judgeAt loc defs;
+                      in
+                      if result == null then
+                        refused a b loc defs
+                      else if result != true then
+                        mergeDefsThreaded ev loc b defs
+                      else if
+                        member == null
+                        || ev.under or false
+                        || (ev.exactAt or null) != null
+                        || !(all (d: !(d.value ? _type) && !(d ? priority)) defs)
+                        || a.check ? __verifyProjection
+                        || (
+                          a ? _checkWitness
+                          && !(a.check.isV2MergeCoherent or false)
+                          && !(interface.rebuildsRecord a)
+                          && (a.merge or { }) ? v2
+                        )
+                      then
+                        mergeDefsThreaded ev loc a defs
+                      else
+                        mergeDefsThreaded ev loc member defs
                   else
-                    let
-                      # Only the successful left head and its immediately following
-                      # split share this thunk. Addressed and property passes can change
-                      # the request, so they must dispatch through the original child.
-                      member = a.choose loc defs;
-                      result = if member != null && all (d: isValid a d.value) defs then true else judgeAt loc defs;
-                    in
-                    if result == null then
-                      refused a b loc defs
-                    else if result != true then
-                      mergeDefsThreaded ev loc b defs
-                    else if
-                      member == null
-                      || ev.under or false
-                      || (ev.exactAt or null) != null
-                      || !(all (d: !(d.value ? _type) && !(d ? priority)) defs)
-                      || a.check ? __verifyProjection
-                      || (
-                        a ? _checkWitness
-                        && !(a.check.isV2MergeCoherent or false)
-                        && !(interface.rebuildsRecord a)
-                        && (a.merge or { }) ? v2
-                      )
-                    then
-                      mergeDefsThreaded ev loc a defs
-                    else
-                      mergeDefsThreaded ev loc member defs
-                else
-                  (
-                    choice:
-                    if choice == true then
-                      mergeDefsThreaded ev loc a defs
-                    else if choice == false then
-                      mergeDefsThreaded ev loc b defs
-                    else if !(isAttrs choice) then
-                      refused a b loc defs
-                    # A union between is no node of its own: one that is a container makes every union holding it one
-                    # (`modules.nix` `containerAt`), and this fold is past that reading at this position. A definition
-                    # still carrying a property takes the passes at every step, so it goes through the member itself.
-                    else if all (d: !(d.value ? _type) && !(d ? priority)) defs then
-                      mergeDefsThreaded ev loc (memberOf choice) defs
-                    else
-                      mergeDefsThreaded ev loc (choose loc defs) defs
-                  )
-                    (judgeAt loc defs);
-              headJudge = loc: defs: if judgeAt loc defs == null then refusal a b loc defs else null;
-            };
-          }
-        );
+                    (
+                      choice:
+                      if choice == true then
+                        mergeDefsThreaded ev loc a defs
+                      else if choice == false then
+                        mergeDefsThreaded ev loc b defs
+                      else if !(isAttrs choice) then
+                        refused a b loc defs
+                      # A union between is no node of its own: one that is a container makes every union holding it one
+                      # (`modules.nix` `containerAt`), and this fold is past that reading at this position. A definition
+                      # still carrying a property takes the passes at every step, so it goes through the member itself.
+                      else if all (d: !(d.value ? _type) && !(d ? priority)) defs then
+                        mergeDefsThreaded ev loc (memberOf choice) defs
+                      else
+                        mergeDefsThreaded ev loc (choose loc defs) defs
+                    )
+                      (judgeAt loc defs);
+                headJudge = loc: defs: if judgeAt loc defs == null then refusal a b loc defs else null;
+              };
+            }
+          );
+        in
+        self;
     in
     {
       inherit build ending;
