@@ -3228,7 +3228,7 @@ let
               in
               x
               // {
-                value = rebuildClosed.guard.judged false args.loc e x.value (map (d: d.value) args.defs);
+                value = rebuildClosed.guard.judged 0 args.loc e x.value (map (d: d.value) args.defs);
               };
           };
         };
@@ -5683,7 +5683,7 @@ let
             if r == null then null else r.message or r;
           at =
             if below then
-              rebuildClosed.guard.over t
+              rebuildClosed.guard.over 1 t
             else
               _: _: v:
               v;
@@ -5726,8 +5726,8 @@ let
       copy = e: replacesVerify e && !(e ? merge && rebuildClosed.verifiedMerge.asked e e.merge);
       # `v`, the value `t`'s fold built from `defs`, with every owed copy below `t` judged; `t`'s own `verify` is its site's
       over =
-        t: loc: defs: v:
-        rebuildClosed.guard.judged true loc (
+        site: t: loc: defs: v:
+        rebuildClosed.guard.judged site loc (
           if t ? verify then builtins.removeAttrs t [ "verify" ] else t
         ) v (map (d: d.value) defs);
       # A callable handed `seen`, a reader of the v2 answer it takes its value from: a stock submodule's options are judged
@@ -5784,7 +5784,7 @@ let
                   let
                     r = base.v2 args;
                     v = if modules then guardedMeta (r.valueMeta or { }) r.value else r.value;
-                    k = rebuildClosed.guard.judged.answer true args.loc (builtins.removeAttrs t [ "verify" ]) v (
+                    k = rebuildClosed.guard.judged.answer 2 args.loc (builtins.removeAttrs t [ "verify" ]) v (
                       map (d: d.value) args.defs
                     );
                     bad = copied && r.headError == null && k.why != null && k.why != false;
@@ -5798,7 +5798,7 @@ let
                       else if bad then
                         guardedVerify args.loc k.why v
                       else
-                        rebuildClosed.guard.judged.at true args.loc k v;
+                        rebuildClosed.guard.judged.at 2 args.loc k v;
                   };
               }
             else
@@ -5807,7 +5807,7 @@ let
                 __verifiedMerge = base;
                 __functor =
                   _: loc: defs:
-                  rebuildClosed.guard.over t loc defs (base loc defs);
+                  rebuildClosed.guard.over 2 t loc defs (base loc defs);
               };
         in
         if t ? __guardedSubmodule || !(t ? merge) || !(copied || modules) then
@@ -5826,7 +5826,7 @@ let
                   __verifiedMerge = t.merge;
                   __functor =
                     _: loc: defs:
-                    rebuildClosed.guard.over t loc defs (t.merge loc defs);
+                    rebuildClosed.guard.over 2 t loc defs (t.merge loc defs);
                 };
             mergeDefs = t.mergeDefs // {
               __functor =
@@ -5838,7 +5838,7 @@ let
                     if t.check ? __verifyProjection then t // { check = t.check.__verifyProjection; } else t
                   ) (v2Fold (t // { inherit merge; }))
                 else
-                  loc: defs: rebuildClosed.guard.over t loc defs (t.mergeDefs loc defs);
+                  loc: defs: rebuildClosed.guard.over 2 t loc defs (t.mergeDefs loc defs);
             };
           }
         else
@@ -5851,7 +5851,7 @@ let
       refuses =
         t: loc: defs: v:
         let
-          k = rebuildClosed.guard.judged.answer true loc (builtins.removeAttrs t [ "verify" ]) v (
+          k = rebuildClosed.guard.judged.answer 2 loc (builtins.removeAttrs t [ "verify" ]) v (
             map (d: d.value) defs
           );
         in
@@ -5868,8 +5868,11 @@ let
         else
           t.verify v;
       # `v`, each owed copy's `verify` laid on the value at its declared position and read only there, by the constructor
-      # the functor names. `kept` says the fold is the author's to choose: below a `//` override of a constructor's `merge`
-      # the value is judged at what it returns, where the rebuilt frontier (`frontierOf`) does not walk one. `ps` is the
+      # the functor names. `site` is where the fold is kept: 1 the freeform plane, 2 a declared type; 0 is a frontier rebuilt inside
+      # a stock submodule. A kept fold is the author's to choose, so below a `//` override of a constructor's `merge` the value
+      # is judged at what it returns, where the rebuilt frontier (`frontierOf`) does not walk one. A `merge` may return a value
+      # of another type. Gen asks a `verify` of every value along a freeform type's maps, lists and nullables (1) and in a
+      # rebuilt frontier (0); everywhere else, only of a value its type's `check` takes. `ps` is the
       # definition values the fold merged at this position, before any coercion below the root, or `null` where they are
       # not known (a definition stating a property, a coercion already applied above).
       judged =
@@ -5900,6 +5903,7 @@ let
             why = null;
             to = null;
             ps = null;
+            site = 2;
           };
           # why `e`'s own `verify` rejects `v`, asked of a value its own `check` takes: a `verify` refines its type, and an
           # author's `merge` may return a value of another
@@ -5913,6 +5917,11 @@ let
               null
             else
               (r: if r == null then null else r.message or r) (e.verify v);
+          # `e`'s own `verify`, as its site asks it: of every value where gen asked it before (see `site`), else of its type's
+          asked =
+            site: e: v:
+            if site == 2 then refused e v else (r: if r == null then null else r.message or r) (e.verify v);
+          apart = site: if site == 1 then 2 else site;
           # does a union's member take these definitions, as nixpkgs asks it: its v2 merge's `headError` over them all, else
           # its `check` of each
           admits =
@@ -5931,9 +5940,9 @@ let
           # a constructor that adds no step, by the name its functor keeps
           alternatives = n: n == "either" || n == "nullOr" || n == "unique" || n == "coercedTo";
           member =
-            kept: l: m: v: by: ps:
+            site: l: m: v: by: ps:
             if union m && !(m ? mergeDefs) && !(rebuildClosed.guard.copy m) || admits l m by then
-              answer kept l m v ps
+              answer (apart site) l m v ps
             else
               none // { why = prelude.foldl' (why: p: if why != false then why else rejects m p) false by; };
           # Why a member taking no definition `v` rejects it: the reason of a `verify` it states at its own position, or
@@ -5972,23 +5981,23 @@ let
           # ★ WHICH MEMBER OF A UNION MADE `v` is asked of the definitions, as nixpkgs' `either` asks it: the first that
           # takes them. Where its `verify` rejects what it made, the union passes on to its next member, asked of that
           # value. Where the definitions are not known (below a coercion that ran), nothing says which member it was, and
-          # `v` is refused only where every member rejects it. A rebuilt frontier (`kept` false, inside a stock submodule)
+          # `v` is refused only where every member rejects it. A rebuilt frontier (`site` 0)
           # is asked of the value there, as its own fold was.
           answer =
-            kept: l: e: v: ps:
+            site: l: e: v: ps:
             if isAttrs e && rebuildClosed.guard.copy e then
               (
                 r:
                 if r.why != null && r.why != false then
                   r
                 else
-                  (why: if why == null then r else none // { inherit why; }) (refused e v)
+                  (why: if why == null then r else none // { inherit why; }) (asked site e v)
               )
-                (inside kept l e v ps)
+                (inside site l e v ps)
             else
-              inside kept l e v ps;
+              inside site l e v ps;
           inside =
-            kept: l: e: v: ps:
+            site: l: e: v: ps:
             if
               !(isAttrs e)
               || e ? mergeDefs && !(e.mergeDefs ? unchecked)
@@ -5999,7 +6008,7 @@ let
             else if union e then
               (
                 ps:
-                if ps == null && kept then
+                if ps == null && site != 0 then
                   none // { why = (r: if r == false then null else r) (refusal e v); }
                 else
                   (
@@ -6008,15 +6017,15 @@ let
                       a
                     else
                       (b: if b.why == null || a.why == false then b else a) (
-                        member kept l e.nestedTypes.right v (if a.why != false || ps == null then [ v ] else ps) ps
+                        member site l e.nestedTypes.right v (if a.why != false || ps == null then [ v ] else ps) ps
                       )
                   )
-                    (member kept l e.nestedTypes.left v (if ps == null then [ v ] else ps) ps)
+                    (member site l e.nestedTypes.left v (if ps == null then [ v ] else ps) ps)
               )
                 ((ps: if known ps && ps != [ ] then ps else null) (resolved ps))
             else if
               !(builtins.isString (e.functor.name or null) && sameValue.foreignForwarding ? ${e.functor.name})
-              || !kept && frontierOf e == [ ]
+              || site == 0 && frontierOf e == [ ]
             then
               none
             else if sameValue.foreignForwarding.${e.functor.name}.level != false then
@@ -6024,11 +6033,14 @@ let
                 why = null;
                 to = e;
                 ps = resolved ps;
+                inherit site;
               }
             else if e.functor.name == "coercedTo" then
-              coerced kept l e v (resolved ps)
+              coerced site l e v (resolved ps)
+            else if e.functor.name == "nullOr" && site == 1 && v != null then
+              answer site l (element e) v (resolved ps)
             else if (element e).check v then
-              answer kept l (element e) v (resolved ps)
+              answer (apart site) l (element e) v (resolved ps)
             else if v == null then
               none
             else
@@ -6036,7 +6048,7 @@ let
           # `coercedTo`: a definition the fold coerced (its own test: the coercion side admits it alone) is judged by a copy
           # on that side, at the definition the fold consumed; the merged value then at `finalType`
           coerced =
-            kept: l: e: v: ps:
+            site: l: e: v: ps:
             let
               k = e.nestedTypes.coercedType;
               bad =
@@ -6056,7 +6068,7 @@ let
             if bad != null then
               none // { why = bad; }
             else if e.nestedTypes.finalType.check v then
-              answer kept l e.nestedTypes.finalType v (
+              answer (apart site) l e.nestedTypes.finalType v (
                 if known ps && !(prelude.any (p: admits l k [ p ]) ps) then ps else null
               )
             else
@@ -6067,7 +6079,7 @@ let
           # the definitions of a function's result, as nixpkgs' `functionTo` merges them
           called = ps: a: if known ps && prelude.all isFunction ps then map (p: p a) ps else null;
           items =
-            kept: l: x: ps: v:
+            site: l: x: ps: v:
             let
               # an element nixpkgs' listOf drops (a property discharging to nothing) is dropped here too
               flat =
@@ -6081,12 +6093,12 @@ let
             in
             prelude.genList (
               i:
-              judgeAt kept (l ++ [ "[entry ${toString (i + 1)}]" ]) x (elemAt v i) (
+              judgeAt site (l ++ [ "[entry ${toString (i + 1)}]" ]) x (elemAt v i) (
                 if whole then [ (elemAt flat i) ] else null
               )
             ) (length v);
           entries =
-            kept: l: x: ps: v:
+            site: l: x: ps: v:
             let
               flat = if known ps && prelude.all isList ps then builtins.concatLists ps else [ ];
               # entry by entry where the names agree and no entry states a property (an order marker moves it)
@@ -6105,7 +6117,7 @@ let
               if isAttrs (elemAt v i) then
                 builtins.mapAttrs (
                   n: u:
-                  judgeAt kept (
+                  judgeAt (apart site) (
                     l
                     ++ [
                       "[entry ${toString (i + 1)}]"
@@ -6118,7 +6130,7 @@ let
             ) (length v);
           # `v` below its position: each element judged at its own read
           below =
-            kept: l: e: ps: v:
+            site: l: e: ps: v:
             if e.functor.name == "attrTag" then
               (
                 if isAttrs v then
@@ -6127,7 +6139,7 @@ let
                     builtins.mapAttrs (
                       n: u:
                       if e.nestedTypes ? ${n}.type then
-                        judgeAt kept (l ++ [ n ]) e.nestedTypes.${n}.type u (ks.${n} or null)
+                        judgeAt (apart site) (l ++ [ n ]) e.nestedTypes.${n}.type u (ks.${n} or null)
                       else
                         u
                     ) v
@@ -6139,34 +6151,34 @@ let
             else if isList v then
               (
                 if e.functor.name == "attrListOf" then
-                  entries kept l (element e) ps v
+                  entries site l (element e) ps v
                 else
-                  items kept l (element e) ps v
+                  items site l (element e) ps v
               )
             else if isFunction v then
-              (a: judgeAt kept l (element e) (v a) (called ps a))
+              (a: judgeAt (apart site) l (element e) (v a) (called ps a))
             else if isAttrs v && v ? __functor then
-              v // { __functor = _: a: judgeAt kept l (element e) (v a) (called ps a); }
+              v // { __functor = _: a: judgeAt (apart site) l (element e) (v a) (called ps a); }
             else if isAttrs v then
-              (ks: builtins.mapAttrs (n: u: judgeAt kept (l ++ [ n ]) (element e) u (ks.${n} or null)) v) (
+              (ks: builtins.mapAttrs (n: u: judgeAt site (l ++ [ n ]) (element e) u (ks.${n} or null)) v) (
                 keyed ps
               )
             else
               v;
           at =
-            kept: l: k: v:
-            if k.to == null then v else below kept l k.to k.ps v;
+            site: l: k: v:
+            if k.to == null then v else below k.site l k.to k.ps v;
           judgeAt =
-            kept: l: e: v: ps:
+            site: l: e: v: ps:
             # a leaf, the common element, answers at its own position alone
             if !(isAttrs e) || (e.getSubModules or null) == null && { } == (e.nestedTypes or { }) then
-              (if isAttrs e && rebuildClosed.guard.copy e then guardedVerify l (refused e v) v else v)
+              (if isAttrs e && rebuildClosed.guard.copy e then guardedVerify l (asked site e v) v else v)
             else
               let
-                k = if rebuildClosed.guard.copy e then answer kept l e v ps else inside kept l e v ps;
+                k = if rebuildClosed.guard.copy e then answer site l e v ps else inside site l e v ps;
               in
               guardedVerify l (if k.why == false then null else k.why) (
-                if k.to == null then v else below kept l k.to k.ps v
+                if k.to == null then v else below k.site l k.to k.ps v
               );
         in
         {

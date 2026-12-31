@@ -1973,7 +1973,11 @@ rejects is served, because nothing says which type made it:
 - a hand-written container that names its element in `nestedTypes` only. A declared option refuses such a
   type by name.
 
-In all of them state the condition with `types.addCheck` on the original type. The element's own fold
+A `verify` must also answer for a value of another type where an author's `merge` can return one: in a
+freeform type's own maps, lists and nullables an element's `verify` is asked of whatever that merge
+returned.
+
+In the types above state the condition with `types.addCheck` on the original type. The element's own fold
 asks it of every definition.
 
 ### `either` — a union's merge is total

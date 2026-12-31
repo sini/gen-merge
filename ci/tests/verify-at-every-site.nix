@@ -349,6 +349,7 @@ let
   range = g.int // {
     verify = v: if v > 100 then "too big" else null;
   };
+  typed.verify = v: if b.isInt v then null else "not an integer";
   # an author's type whose `merge` turns a string into its length
   parsed = m.mkOptionType {
     name = "parsed";
@@ -560,12 +561,25 @@ in
         );
         expected = both (_: "refused");
       };
-      # a `verify` refines its own type, so a value of another type that an author's `merge` returns is not its to judge
+      # a `verify` refines its own type: a value of another type that an author's `merge` returns is not a declared
+      # element's to judge, nor a union member's. The freeform plane asks an element of every value (README)
       test-verify-is-asked-of-its-own-type = {
-        expr = both (f: read (f (s.attrsOf range // { merge = _: _: { k = "x"; }; }) { k = 1; }));
-        expected = both (_: {
-          k = "x";
-        });
+        expr = [
+          (read (kept.declared (s.attrsOf range // { merge = _: _: { k = "x"; }; }) { k = 1; }))
+          (read (
+            kept.freeform (s.attrsOf (s.either range s.str) // { merge = _: _: { k = "x"; }; }) { k = 1; }
+          ))
+          (read (
+            kept.freeform (
+              s.attrsOf (g.int // { inherit (typed) verify; }) // { merge = _: _: { k = "x"; }; }
+            ) { k = 1; }
+          ))
+        ];
+        expected = [
+          { k = "x"; }
+          { k = "x"; }
+          "refused"
+        ];
       };
 
       # a container's accepting `verify` below a type a declared option rebuilds or keeps
