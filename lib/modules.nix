@@ -11246,7 +11246,7 @@ let
                   (
                     type: loc: defs:
                     let
-                      fold = interface.rebuildClosed.owedFold type (rawFold type);
+                      fold = interface.rebuildClosed.folded type (rawFold type);
                     in
                     if !(fold ? __functor.unjudged) then
                       { value = fold loc defs; }
@@ -11273,8 +11273,14 @@ let
                             go declaredConfig pair.value;
                       }
                   )
+                # a type gen folds itself owes nothing its fold does not ask, unless it states a `verify`
+                else if
+                  !(freeform ? mergeDefs && !(freeform ? verify) && !(freeform.mergeDefs ? unchecked))
+                  && interface.rebuildClosed.owes freeform
+                then
+                  type: interface.rebuildClosed.folded type (rawFold type)
                 else
-                  type: interface.rebuildClosed.owedFold type (rawFold type)
+                  rawFold
               )
                 (
                   if interface.canNest freeform then

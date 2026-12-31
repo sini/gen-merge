@@ -5572,30 +5572,30 @@ let
     # that callable, selected before anything here is read: it is run exactly once, over the same pieces, and never
     # rebuilt from what the record declares, so a `merge` an author replaced stays the fold. Two obligations are laid
     # on its value, inner first:
-    # - `owedElements`, each owed copy's `verify` on the value it lands at in a stock container's declared position,
+    # - `elements`, each owed copy's `verify` on the value it lands at in a stock container's declared position,
     #   read only where that position is;
     # - the record's own `verify` on the whole value, where the record wraps a type (or nests) and the fold states no
     #   pair that carries it (`verifiedMerge`'s `unjudged` does, by construction). A leaf's own `verify` is its domain,
     #   the check nixpkgs' freeform site never asks either (ADR-0039 leaves it open).
-    # A record owing neither keeps `fold` itself. The result of a root obligation states the pair `freeformConfigCold`
-    # reads, and called directly it is strict.
-    owedFold =
-      type: fold:
+    # `owes` is asked first, so a type owing neither keeps `fold` itself at no allocation. A root obligation states the
+    # pair `freeformConfigCold` reads, and called directly it is strict.
+    folded =
+      t: fold:
       let
-        elements = rebuildClosed.owedElements importedTypeWalkFuel type;
-        root = type ? verify && (statesWrapped type || type ? nests) && !(fold ? __functor.unjudged);
-        reason =
+        elem = rebuildClosed.elements importedTypeWalkFuel t;
+        root = t ? verify && (statesWrapped t || t ? nests) && !(fold ? __functor.unjudged);
+        why =
           v:
           let
-            r = type.verify v;
+            r = t.verify v;
           in
           if r == null then null else r.message or r;
-        shape = if elements == null then _: v: v else elements;
+        at = if elem == null then _: v: v else elem;
       in
-      if !root && elements == null then
+      if !root && elem == null then
         fold
       else if !root && !(fold ? __functor.unjudged) then
-        loc: defs: shape loc (fold loc defs)
+        loc: defs: at loc (fold loc defs)
       else
         {
           __functor = {
@@ -5603,37 +5603,72 @@ let
               _: _: loc: defs:
               let
                 v = fold loc defs;
-                y = shape loc v;
+                y = at loc v;
               in
-              if root then guardedVerify loc (reason v) y else y;
+              if root then guardedVerify loc (why v) y else y;
             unjudged =
               loc: defs:
               let
                 below = fold.__functor.unjudged loc defs;
                 v = if fold ? __functor.unjudged then below.value else fold loc defs;
-                why = reason v;
+                reason = why v;
               in
               {
-                value = shape loc v;
-                judged = if root then guardedVerify loc why else below.judged;
+                value = at loc v;
+                judged = if root then guardedVerify loc reason else below.judged;
               };
           };
         };
+    # Whether a freeform type owes anything its fold does not ask: its own `verify`, or an element's in a stock
+    # container. Selections only, so the common containers over an unowed element allocate nothing. The names are
+    # asked before `nestedTypes`, so no module set is evaluated; a container gen folds asks its own elements.
+    owes =
+      t:
+      t ? verify
+      ||
+        (
+          (t.name or null) == "attrsOf"
+          || (t.name or null) == "lazyAttrsOf"
+          || (t.name or null) == "listOf"
+          || (t.name or null) == "nullOr"
+        )
+        && !(t ? mergeDefs && !(t.mergeDefs ? unchecked))
+        && (
+          t.nestedTypes.elemType or null ? verify
+          ||
+            (
+              (t.nestedTypes.elemType.name or null) == "attrsOf"
+              || (t.nestedTypes.elemType.name or null) == "lazyAttrsOf"
+              || (t.nestedTypes.elemType.name or null) == "listOf"
+              || (t.nestedTypes.elemType.name or null) == "nullOr"
+            )
+            && rebuildClosed.owes t.nestedTypes.elemType
+        );
     # `null` where `t` owes none below it; else `loc: v:`, `v` with each owed element's `verify` laid on the value at
     # its declared position. Only the stock containers gen knows the positions of are followed (`attrsOf`,
     # `lazyAttrsOf`, `listOf`, `nullOr`), by what they declare: a map by key, a list in order at its length, a
     # nullable past `null`. A value of another shape has no declared position to read, and is left as the fold built
-    # it. A container gen folds itself asks its own elements. An element whose `merge` carries its `verify`
-    # (`verifiedMerge`) is judged by the container's own fold. Bounded by `importedTypeWalkFuel`.
-    owedElements =
+    # it. An element whose `merge` carries its `verify` (`verifiedMerge`) is judged by the container's own fold.
+    # Bounded by `importedTypeWalkFuel`.
+    elements =
       fuel: t:
-      if !(isAttrs t) || t ? mergeDefs && !(t.mergeDefs ? unchecked) || fuel <= 0 then
+      if
+        !(isAttrs t)
+        || fuel <= 0
+        || t ? mergeDefs && !(t.mergeDefs ? unchecked)
+        || !(
+          (t.name or null) == "attrsOf"
+          || (t.name or null) == "lazyAttrsOf"
+          || (t.name or null) == "listOf"
+          || (t.name or null) == "nullOr"
+        )
+        || !(isAttrs (t.nestedTypes.elemType or null))
+      then
         null
       else
         let
-          n = t.functor.name or null;
-          e = t.nestedTypes.elemType or null;
-          below = rebuildClosed.owedElements (fuel - 1) e;
+          e = t.nestedTypes.elemType;
+          below = rebuildClosed.elements (fuel - 1) e;
           own = replacesVerify e && !((e.merge or { }) ? __verifiedMerge);
           at =
             loc: x:
@@ -5650,20 +5685,18 @@ let
                 if r == null then null else r.message or r
               ) y;
         in
-        if !(n == "attrsWith" || n == "listOf" || n == "nullOr") || !(isAttrs e) then
+        if below == null && !own then
           null
-        else if below == null && !own then
-          null
-        else if n == "attrsWith" then
-          loc: v: if isAttrs v then builtins.mapAttrs (k: at (loc ++ [ k ])) v else v
-        else if n == "listOf" then
+        else if t.name == "listOf" then
           loc: v:
           if isList v then
             prelude.genList (i: at (loc ++ [ "[entry ${toString (i + 1)}]" ]) (elemAt v i)) (length v)
           else
             v
+        else if t.name == "nullOr" then
+          loc: v: if v == null then v else at loc v
         else
-          loc: v: if v == null then v else at loc v;
+          loc: v: if isAttrs v then builtins.mapAttrs (k: at (loc ++ [ k ])) v else v;
     verifiedMerge = {
       __functor =
         _: vf: m:

@@ -110,6 +110,10 @@ let
   mko = g.mkOptionType (s.attrsOf s.anything // { verify = noNine; });
   mkg = g.mkOptionType (g.attrsOf g.anything // { verify = noNine; });
   outer = type: verify: g.defineType (type // { inherit verify; });
+  # the copy `n` stock maps down, and a value `v` there
+  deep = n: if n == 0 then copy else s.attrsOf (deep (n - 1));
+  deepv = n: v: if n == 0 then v else { a = deepv (n - 1) v; };
+  at = n: v: one (deep n) { k = deepv (n - 1) v; };
 in
 {
   flake.tests.freeform-owed = {
@@ -145,6 +149,21 @@ in
         };
     test-nullOr-copy = cell (one (s.attrsOf (s.nullOr copy)) { k = 7; }) "refused";
     test-nullOr-copy-null = cell (one (s.attrsOf (s.nullOr copy)) { k = null; }) { k = null; };
+    # past `importedTypeWalkFuel` the fold homes the type instead (`canNest`'s exhaustion), which judges the copy too
+    test-depth-across-the-walk-fuel =
+      cell
+        (map (n: at n 7) [
+          31
+          32
+          33
+          34
+        ])
+        [
+          "refused"
+          "refused"
+          "refused"
+          "refused"
+        ];
     # an unmodified container is judged the same whether or not the record around it states a `verify`
     test-inner-rejection-under-accepting-outer = cell (one (outer (s.attrsOf copy) (_: null)) {
       k = 7;
