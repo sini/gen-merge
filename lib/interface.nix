@@ -5489,7 +5489,7 @@ let
     # THE FREEFORM SITE'S ONE QUESTION, asked in place of `canNest`: may this type nest, or does it owe a judgement? `false`
     # is certain on both counts, so the type's raw fold is the whole answer; `true` sends the site to `canNest` and then
     # to `guard.completed`. It reads what `canNest` reads, never later than `canNest` exhausts: a step to an element
-    # costs six of its fuel and one between a union's members costs one, so a self-referential type (`pkgs.formats`)
+    # costs three of its fuel and one between a union's members costs one, so a self-referential type (`pkgs.formats`)
     # ends soon. Its levels are held once for the library, as `canNest`'s are, and a child is bound by formals, so a
     # visit allocates no thunk: every instance of a submodule asks this of its own freeform type. A stock map over a
     # leaf is answered by presence alone.
@@ -5606,7 +5606,7 @@ let
               fuel:
               let
                 next = go (fuel - 1);
-                deep = go (fuel - 6);
+                deep = go (fuel - 3);
                 children =
                   {
                     nestedTypes ? { },

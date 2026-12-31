@@ -11254,7 +11254,13 @@ let
             # One that does not nest keeps its fold too, judged where something below it owes a judgement the fold does not ask.
             else if !(freeform ? verify) && !(interface.canNest freeform) then
               (
-                if freeform ? mergeDefs && !(freeform.mergeDefs ? unchecked) then
+                if
+                  freeform ? mergeDefs && !(freeform.mergeDefs ? unchecked)
+                  # the walk above may stop at a type it cannot read to its end, which then owes nothing
+                  || !(
+                    interface.rebuildClosed.pending.copied freeform || interface.rebuildClosed.pending.modules freeform
+                  )
+                then
                   rawFold freeform
                 else
                   interface.rebuildClosed.guard.completed freeform freeform (rawFold freeform)
