@@ -2856,21 +2856,18 @@ let
           mergeDefsResolved;
       # The member a union takes at its own step (`split`, the key walk): `choose`, applied.
       chosen =
-        self: loc: defs:
+        a: b: loc: defs:
         if
-          defs != [ ]
-          && all (d: isValid self.left d.value) defs
-          && interface.importedHeadJudge self.left loc defs == null
+          defs != [ ] && all (d: isValid a d.value) defs && interface.importedHeadJudge a loc defs == null
         then
-          self.left
+          a
         else if
-          defs == [ ]
-          ||
-            all (d: isValid self.right d.value) defs && interface.importedHeadJudge self.right loc defs == null
+          defs == [ ] || all (d: isValid b d.value) defs && interface.importedHeadJudge b loc defs == null
         then
-          self.right
+          b
         else
           null;
+      applied = self: chosen self.left self.right;
 
       # Why neither member takes the definitions, member by member: the head judgement a union
       # publishes when it refuses, and the text its own fold throws. A member publishing a head
@@ -3037,13 +3034,18 @@ let
               )
             else
               null;
-          choose = {
-            __functor = chosen;
-            left = a;
-            right = b;
-            inherit admits;
-            fold = self.mergeDefs;
-          };
+          # A re-homed union is folded under its foreign record's check, so its choice stands for nothing and names nothing.
+          choose =
+            if role != null then
+              chosen a b
+            else
+              {
+                __functor = applied;
+                left = a;
+                right = b;
+                inherit admits;
+                fold = self.mergeDefs;
+              };
           admits = v: isValid a v || isValid b v;
           self = defineType (
             identified "either" members (ids: ids) [ ] {
