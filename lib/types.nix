@@ -2356,7 +2356,7 @@ let
   # Private to the boundary. The public either accepts ordinary operands only.
   union = {
     rebuild = left: unions.build left (left false);
-    inherit (unions) ending;
+    inherit (unions) ending ownJudgement refuses;
     # A UNION'S CHECKED MEMBERSHIP, AS A VALUE (P3 row 34): `true` or `false`, or the defect of the first member that is no
     # type which `v`'s path reaches. One walk, composed through each member union's own. The published `check` refuses a
     # defect loc-less (`lib/interface.nix` `exportTypeWith`); a fold reading a check defers it to its own fold, which names
@@ -2401,6 +2401,26 @@ let
       emptyNull = {
         value = null;
       };
+      # The head judgement, worded, and whether it refuses, with no word built (`interface.importedRefuses`).
+      nullJudged =
+        self: loc: defs:
+        let
+          nulls = length (filter (d: d.value == null) defs);
+        in
+        if nulls == length defs then
+          null
+        else if nulls != 0 then
+          "`nullOr' takes null beside a value (${
+            concatStringsSep ", " (map (d: toString (d.file or "<def>")) defs)
+          })"
+        else
+          interface.importedHeadJudge self.element loc defs;
+      nullRefuses =
+        self: loc: defs:
+        let
+          nulls = length (filter (d: d.value == null) defs);
+        in
+        nulls != length defs && (nulls != 0 || interface.importedRefuses self.element loc defs);
       nullOr =
         element:
         let
@@ -2485,19 +2505,11 @@ let
               __functor = _: called;
               container = "nullOr";
               threaded = ev: foldWith (mergeDefsThreaded ev);
-              headJudge =
-                loc: defs:
-                let
-                  elements = split loc defs;
-                in
-                if elements == [ ] then
-                  null
-                else if (head elements).type == null then
-                  "`nullOr' takes null beside a value (${
-                    concatStringsSep ", " (map (d: toString (d.file or "<def>")) defs)
-                  })"
-                else
-                  interface.importedHeadJudge element loc defs;
+              headJudge = {
+                __functor = nullJudged;
+                refuses = nullRefuses;
+                inherit element;
+              };
             };
           }
         );
@@ -2643,20 +2655,21 @@ let
             };
         in
         t: !(t ? verify) && t ? admits && ({ choose, ... }: read t == read choose) t;
+      # Is its check its own, all that membership reads past the members?
+      ownCheck = t: t ? check && t ? _checkWitness && t.check == t._checkWitness;
       # May its choice stand for its judgement and its fold? A check a wrapper rewrote (`addCheck`), or a judgement or
-      # fold of its own, says no. Asked once `admits` said yes, where the record's check is read anyway (`isValid`). The
-      # two fold records are one, so `==` ends at their slots.
+      # fold of its own, says no. Asked once `admits` said yes, where the record's check is read anyway (`isValid`). A door
+      # writes a new witness, so the constructor's is compared first and a record a door re-tied never reaches the fold
+      # comparison, which would walk its completion, a whole type; past it `==` ends at the folds' slots.
       stands =
         t:
         !(t ? verify)
-        && t ? check
-        && t ? _checkWitness
-        && t.check == t._checkWitness
-        && t ? mergeDefs.completed._checkWitness
-        && t._checkWitness == t.mergeDefs.completed._checkWitness
+        && ownCheck t
+        && t._checkWitness == t.choose.fold.completed._checkWitness
         && t.mergeDefs == t.choose.fold;
       # The first member to admit ONE value, down every member union, as the choice of it; no head judgement is asked. A
-      # copy that judges or folds for itself ends the walk. A layer spends one call frame (`let`, never an applied
+      # copy that judges or folds for itself ends the walk; what it states is held against its constructor before a union
+      # around it has answered, so an abort in a slot nothing may read is no answer here. A layer spends one call frame (`let`, never an applied
       # lambda), under the two asking `admits` spends, so a chain reaches as deep as it did (`either-chain`).
       reach =
         { left, right, ... }:
@@ -2668,7 +2681,7 @@ let
           (if isValid left v then true else reachLast right v)
         else if below == null then
           reachLast right v
-        else if !(stands left) then
+        else if !(builtins.tryEval (stands left)).value then
           (if isValid left v then true else reachLast right v)
         else if builtins.isBool below then
           {
@@ -2686,7 +2699,7 @@ let
           (if isValid right v then false else null)
         else if below == null then
           null
-        else if !(stands right) then
+        else if !(builtins.tryEval (stands right)).value then
           (if isValid right v then false else null)
         else if builtins.isBool below then
           {
@@ -2704,15 +2717,14 @@ let
           choice:
           if
             choice != null
-            &&
-              interface.importedHeadJudge (
-                if choice == true then
-                  left
-                else if choice == false then
-                  right
-                else
-                  memberOf choice
-              ) loc defs == null
+            && !(interface.importedRefuses (
+              if choice == true then
+                left
+              else if choice == false then
+                right
+              else
+                memberOf choice
+            ) loc defs)
           then
             choice
           else
@@ -2722,7 +2734,12 @@ let
 
       # OVER SEVERAL DEFINITIONS a union is asked of each before it is asked of them whole, so a chain holds what each
       # member said of each definition: `valid`, a lazy answer per definition, and a union's `choice` (`"itself"` where it
-      # judges for itself) or a member's own head judgement (`judged`).
+      # judges for itself) or whether a member's own head judgement refuses (`refuses`).
+      #
+      # `asked`: a union that refuses a set its holder then offers another member is not worded, but whether each of
+      # its members refuses is still asked, a member that admits none of them included, so an abort in a member's own
+      # judgement surfaces there, as nixpkgs asks a member's `headError` before anything else of it. A member that
+      # states no head judgement beside its fold is asked nothing more.
       tally =
         t: loc: defs:
         if t ? choose.fold && asBuilt t then
@@ -2732,36 +2749,44 @@ let
               a = tally left loc defs;
               b = tally right loc defs;
             in
-            {
+            rec {
               inherit t a b;
               valid = builtins.genList (
-                i: (elemAt a.valid i || elemAt b.valid i) && (stands t || isValid t (elemAt defs i).value)
+                i: (elemAt a.valid i || elemAt b.valid i) && (ownCheck t || isValid t (elemAt defs i).value)
               ) (length defs);
               choice =
                 if stands t then
                   settleTallied a b
-                else if interface.importedHeadJudge t loc defs == null then
+                else if !(interface.importedRefuses t loc defs) then
                   "itself"
                 else
                   null;
+              asked =
+                if (builtins.tryEval (stands t)).value then
+                  builtins.seq (choice == null) (builtins.seq a.asked b.asked)
+                else
+                  interface.importedRefuses t loc defs;
             }
           )
             t.choose
         else
-          {
+          rec {
             inherit t;
             valid = map (d: isValid t d.value) defs;
-            judged = interface.importedHeadJudge t loc defs;
+            refuses = interface.importedRefuses t loc defs;
+            asked = if t ? mergeDefs.headJudge then refuses else null;
           };
       settleTallied =
         a: b:
-        if all (v: v) a.valid && (if a ? choice then a.choice != null else a.judged == null) then
+        if all (v: v) a.valid && (if a ? choice then a.choice != null else !a.refuses) then
           handed true a
-        else if all (v: v) b.valid && (if b ? choice then b.choice != null else b.judged == null) then
+        else if a ? choice && all (v: v) a.valid && builtins.seq a.asked false then
+          null
+        else if all (v: v) b.valid && (if b ? choice then b.choice != null else !b.refuses) then
           handed false b
         else
           null;
-      takes = m: if m ? choice then m.choice != null else m.judged == null;
+      takes = m: if m ? choice then m.choice != null else !m.refuses;
       handed =
         own: m:
         if !(m ? choice) || m.choice == "itself" then
@@ -2783,9 +2808,7 @@ let
             first
           else if right ? choose.fold then
             (m: if all (v: v) m.valid && takes m then handed false m else null) (tally right loc defs)
-          else if
-            all (d: isValid right d.value) defs && interface.importedHeadJudge right loc defs == null
-          then
+          else if all (d: isValid right d.value) defs && !(interface.importedRefuses right loc defs) then
             false
           else
             null
@@ -2795,8 +2818,17 @@ let
             if left ? choose.fold && !(left.choose.left ? choose.fold) then
               (if all (d: isValid left d.value) defs then settleWhole true left loc defs else null)
             else if left ? choose.fold then
-              (m: if all (v: v) m.valid && takes m then handed true m else null) (tally left loc defs)
-            else if all (d: isValid left d.value) defs && interface.importedHeadJudge left loc defs == null then
+              (
+                m:
+                if !(all (v: v) m.valid) then
+                  null
+                else if takes m then
+                  handed true m
+                else
+                  builtins.seq m.asked null
+              )
+                (tally left loc defs)
+            else if all (d: isValid left d.value) defs && !(interface.importedRefuses left loc defs) then
               true
             else
               null
@@ -2814,7 +2846,7 @@ let
           (
             below:
             if below == null then
-              settleLast right loc defs
+              builtins.seq (tally t loc defs).asked (settleLast right loc defs)
             else if builtins.isBool below then
               {
                 within = t;
@@ -2824,7 +2856,7 @@ let
               below
           )
             ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
-        else if interface.importedHeadJudge t loc defs == null then
+        else if !(interface.importedRefuses t loc defs) then
           true
         else
           settleLast right loc defs;
@@ -2838,11 +2870,13 @@ let
                 within = t;
                 left = below;
               }
+            else if own && below == null then
+              builtins.seq (tally t loc defs).asked null
             else
               below
           )
             ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
-        else if interface.importedHeadJudge t loc defs == null then
+        else if !(interface.importedRefuses t loc defs) then
           own
         else
           null;
@@ -2857,12 +2891,10 @@ let
       # The member a union takes at its own step (`split`, the key walk): `choose`, applied.
       chosen =
         a: b: loc: defs:
-        if
-          defs != [ ] && all (d: isValid a d.value) defs && interface.importedHeadJudge a loc defs == null
-        then
+        if defs != [ ] && all (d: isValid a d.value) defs && !(interface.importedRefuses a loc defs) then
           a
         else if
-          defs == [ ] || all (d: isValid b d.value) defs && interface.importedHeadJudge b loc defs == null
+          defs == [ ] || all (d: isValid b d.value) defs && !(interface.importedRefuses b loc defs)
         then
           b
         else
@@ -2901,7 +2933,7 @@ let
             why m.t
               (
                 if !(m ? choice) then
-                  m.judged
+                  interface.importedHeadJudge m.t loc defs
                 else if !(builtins.tryEval (stands m.t)).value then
                   interface.importedHeadJudge m.t loc defs
                 else if takes m then
@@ -2923,6 +2955,24 @@ let
       refused =
         a: b: loc: defs:
         throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal a b loc defs})";
+      # Whether a union's head judgement refuses, its members' judgements asked and no word built, for a record whose
+      # judgement is still its constructor's, whatever else of it a copy rewrote (`ownJudgement`).
+      ownJudgement =
+        let
+          read =
+            { headJudge, ... }:
+            {
+              h = headJudge;
+            };
+        in
+        t: t ? choose.fold && read t.mergeDefs == read t.choose.fold;
+      refuses =
+        { choose, ... }:
+        loc: defs:
+        choose.judgeAt loc defs == null
+        && builtins.seq (tally choose.left loc defs).asked (
+          builtins.seq (tally choose.right loc defs).asked true
+        );
       # A choice handed up, as the member it ends at.
       memberOf = choice: if choice.left then choice.within.choose.left else choice.within.choose.right;
       # The member a union's fold ends at, past every member union whose choice stands (the key walk). Any other union
@@ -2945,7 +2995,7 @@ let
           all (d: isValid t.choose.left d.value) defs
           && (
             (t.choose.left ? choose && (t.choose.left.check or null) == (t.choose.left._checkWitness or false))
-            || interface.importedHeadJudge t.choose.left loc defs == null
+            || !(interface.importedRefuses t.choose.left loc defs)
           )
         then
           (
@@ -2962,7 +3012,7 @@ let
             (
               t.choose.right ? choose && (t.choose.right.check or null) == (t.choose.right._checkWitness or false)
             )
-            || interface.importedHeadJudge t.choose.right loc defs == null
+            || !(interface.importedRefuses t.choose.right loc defs)
           )
         then
           (
@@ -3010,7 +3060,7 @@ let
               all (d: isValid a d.value) defs
               && (
                 a ? choose && (a.check or null) == (a._checkWitness or false)
-                || interface.importedHeadJudge a loc defs == null
+                || !(interface.importedRefuses a loc defs)
               )
             then
               (
@@ -3023,7 +3073,7 @@ let
               all (d: isValid b d.value) defs
               && (
                 b ? choose && (b.check or null) == (b._checkWitness or false)
-                || interface.importedHeadJudge b loc defs == null
+                || !(interface.importedRefuses b loc defs)
               )
             then
               (
@@ -3043,7 +3093,7 @@ let
                 __functor = applied;
                 left = a;
                 right = b;
-                inherit admits;
+                inherit admits judgeAt;
                 fold = self.mergeDefs;
               };
           admits = v: isValid a v || isValid b v;
@@ -3174,7 +3224,7 @@ let
                             mergeDefsThreaded ev loc a defs
                           else
                             mergeDefsThreaded ev loc m defs
-                        else if isValid b (head defs).value && interface.importedHeadJudge b loc defs == null then
+                        else if isValid b (head defs).value && !(interface.importedRefuses b loc defs) then
                           mergeDefsThreaded ev loc b defs
                         else
                           refused a b loc defs
@@ -3201,7 +3251,7 @@ let
                               && !(a.check v)
                             then
                               false
-                            else if interface.importedHeadJudge x loc defs == null then
+                            else if !(interface.importedRefuses x loc defs) then
                               x
                             else if isValid (elemAt a.carries.alternatives 1) v then
                               let
@@ -3209,7 +3259,7 @@ let
                               in
                               if !(y ? verify || y ? admits || y ? check) && interface.typeDefect y != null then
                                 y
-                              else if interface.importedHeadJudge y loc defs == null then
+                              else if !(interface.importedRefuses y loc defs) then
                                 y
                               else
                                 false
@@ -3233,7 +3283,7 @@ let
                               && !(a.check v)
                             then
                               false
-                            else if interface.importedHeadJudge y loc defs == null then
+                            else if !(interface.importedRefuses y loc defs) then
                               y
                             else
                               false
@@ -3246,7 +3296,8 @@ let
                         # split share this thunk. Addressed and property passes can change
                         # the request, so they must dispatch through the original child.
                         member = a.choose loc defs;
-                        result = if member != null && all (d: isValid a d.value) defs then true else judgeAt loc defs;
+                        # membership before the child's choice: a child that admits less is asked no judgement
+                        result = if all (d: isValid a d.value) defs && member != null then true else judgeAt loc defs;
                       in
                       if result == null then
                         refused a b loc defs
@@ -3294,7 +3345,12 @@ let
         self;
     in
     {
-      inherit build ending;
+      inherit
+        build
+        ending
+        ownJudgement
+        refuses
+        ;
     };
 
   either = unions.build null;
@@ -3992,7 +4048,11 @@ in
                   threaded =
                     ev: loc: defs:
                     g (mergeDefsThreaded ev loc element defs);
-                  headJudge = loc: defs: interface.importedHeadJudge element loc defs;
+                  headJudge = {
+                    __functor = self: interface.importedHeadJudge self.element;
+                    refuses = self: interface.importedRefuses self.element;
+                    inherit element;
+                  };
                 };
               }
           );
