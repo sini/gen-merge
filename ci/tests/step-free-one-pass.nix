@@ -338,7 +338,7 @@ in
         "if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved"
         "if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved"
         "homedFoldResolved"
-        "mergeDefsResolved"
+        "mergeDefsResolved;"
       ];
     };
   };

@@ -117,7 +117,7 @@
           cellBlocks="foreign-chain-cost shared-choice-cost one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
+            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -646,6 +646,38 @@
           done
           maxCallDepth="" chainK=""
           [ -z "$chainFails" ] || die either-chain "$evaluatorFamily:''${chainFails#; }"
+          endblk; fi
+
+          if sel union-choice; then blk union-choice 25
+          # ONE CHOICE PER POSITION. A union that asks its member union again, or folds it as a union, repeats that
+          # member's whole walk at every layer, so calls grow with the square or cube of the depth. Each interval's
+          # increments must be the one before's, layer for layer, on calls, thunks, bytes and primops, and the last
+          # interval's no larger (type construction shares a walk there).
+          for arm in union-choice-left union-choice-right union-choice-oneof union-choice-left-several union-choice-right-several; do
+            prev=0 first=""
+            for chainK in 4 8 16 32 64; do
+              statsOf "$arm"
+              [ "$val" = 5 ] || die "$arm" "expected 5 at $chainK layers, got '$val'"
+              if [ "$prev" -ne 0 ]; then
+                step=$((chainK - prev))
+                read -r d1 d2 d3 d4 <<< "$((calls - pc)) $((thunks - pt)) $((bytes - pb)) $((primops - pp))"
+                if [ -z "$first" ]; then
+                  first="$((d1 / step)) $((d2 / step)) $((d3 / step)) $((d4 / step))"
+                  read -r f1 f2 f3 f4 <<< "$first"
+                fi
+                if [ "$chainK" -lt 64 ]; then
+                  [ "$d1 $d2 $d3 $d4" = "$((f1 * step)) $((f2 * step)) $((f3 * step)) $((f4 * step))" ] ||
+                    die "$arm" "a layer's cost moves with depth: calls/thunks/bytes/primops over $prev..$chainK are $d1/$d2/$d3/$d4, expected $step times $first"
+                else
+                  [ "$d1" -le "$((f1 * step))" ] && [ "$d2" -le "$((f2 * step))" ] && [ "$d3" -le "$((f3 * step))" ] && [ "$d4" -le "$((f4 * step))" ] ||
+                    die "$arm" "a layer's cost grows with depth: calls/thunks/bytes/primops over $prev..$chainK are $d1/$d2/$d3/$d4, above $step times $first"
+                fi
+              fi
+              prev=$chainK pc=$calls pt=$thunks pb=$bytes pp=$primops
+            done
+            echo "$arm: calls/thunks/bytes/primops per layer $first"
+          done
+          chainK=""
           endblk; fi
 
           if sel nullor-tail; then blk nullor-tail 2
@@ -1520,7 +1552,7 @@
           # union-fold-pin: the diagnosis micro (lead 0, n = 60), nrFunctionCalls and nrThunks pinned exactly per family.
           # Each pin is below this point's figure at the base without held answers (Nix 835659 calls and 529677 thunks), where every type-only
           # predicate was asked once per value node.
-          pc=$(ufFam 497345 497345 497346) pt=$(ufFam 392107 392107 392107)
+          pc=$(ufFam 497050 497050 497051) pt=$(ufFam 391964 391964 391964)
           ufInt "the $fam calls pin" "$pc"
           ufInt "the $fam thunks pin" "$pt"
           [ "$uc_gen_w0_n60" = "$pc" ] || die uf-gen-w0-n60 "union-fold-pin: $uc_gen_w0_n60 calls on $fam, pinned at $pc"

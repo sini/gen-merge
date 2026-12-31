@@ -6712,13 +6712,14 @@ let
       foreignDeclAtRefusal =
         group: loc: t:
         "gen-merge: `declAt': option `${showOption group}': the definition at `${showOption loc}' was built by the foreign merge of `${t.name or "<container>"}', which hands each definition only `{ file; value; }' and states no declaring position, so it has no declaration address${(import ./definition-text.nix).uniqueAdvice t}";
-      # The member a union's fold folds through: `choose`, repeated through nested unions; `null` where
-      # no member takes every definition (the fold's refusal).
+      # The member a union's fold folds through: the choice it made, ended below its member unions (`union.ending`),
+      # and again where a member is homed as a union; `null` where no member takes every definition (the fold's
+      # refusal).
       chosenAt =
         loc: defs: t:
         if isAttrs t && t ? choose then
           let
-            c = t.choose loc (plainDefs defs);
+            c = strategies.union.ending t loc (plainDefs defs);
           in
           if c == null then null else chosenAt loc defs (interface.homedAt "evalModuleTree" loc c)
         else
@@ -6738,7 +6739,9 @@ let
         if !(isAttrs t) then
           null
         else if t ? choose then
-          memberChain (interface.homedAt "evalModuleTree" loc (t.choose loc (plainDefs defs))) rel loc defs
+          memberChain (interface.homedAt "evalModuleTree" loc (
+            strategies.union.ending t loc (plainDefs defs)
+          )) rel loc defs
         else if interface.isNesting t || !(t ? split) then
           (if rel == [ ] then t else null)
         else

@@ -119,6 +119,29 @@ let
       ]
       ++ map (d: { config.s = d; }) defs;
     }).config.s;
+  # `chainK` unions around `int`, nested to one side or built by `oneOf`, holding `defs`; every other member is `str`.
+  unionChoice =
+    shape: defs:
+    let
+      t = m.types;
+      members = builtins.genList (_: t.str) (builtins.fromJSON chainK);
+    in
+    (eval (
+      [
+        {
+          options.s = m.mkOption {
+            type =
+              if shape == "left" then
+                builtins.foldl' t.either t.int members
+              else if shape == "right" then
+                builtins.foldl' (below: member: t.either member below) t.int members
+              else
+                t.oneOf ([ t.int ] ++ members);
+          };
+        }
+      ]
+      ++ map (d: { s = d; }) defs
+    )).config.s;
   # whether a value serves: `false` is a catchable refusal
   serves = v: (builtins.tryEval (builtins.deepSeq v v)).success;
   # k options p1 … pk at the root or under `q` (a group with no definitions), p_i's default reading p_(i-1)
@@ -1758,6 +1781,19 @@ let
     # below that frame (on Lix, where the refusal sat at its floor before, the depth is a no-rise pin).
     nullor-tail-serve-gen = nullorTailGen [ 5 ];
     nullor-tail-refuse-gen = serves (nullorTailGen [ "s" ]);
+    # ONE CHOICE PER POSITION: a union hands the choice made below it up, so each layer adds the same work however deep
+    # the chain is. The runner holds the increments equal.
+    union-choice-left = unionChoice "left" [ 5 ];
+    union-choice-right = unionChoice "right" [ 5 ];
+    union-choice-oneof = unionChoice "oneof" [ 5 ];
+    union-choice-left-several = unionChoice "left" [
+      5
+      5
+    ];
+    union-choice-right-several = unionChoice "right" [
+      5
+      5
+    ];
     # PER-HOP FRAME EVIDENCE: `L(k)` (`eitherChainGen`) holding 5 serves 5, and holding "s" or the conflict 5, 5, 6 is
     # refused catchably, on gen and on nixpkgs, at the runner's k under a max-call-depth the runner sets per family
     # and side: the gen depth admits gen's own landed chain and refuses one more frame per hop; the nixpkgs depth admits
