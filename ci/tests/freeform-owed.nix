@@ -153,6 +153,50 @@ let
     );
   copySeven = x: if x == 7 then "rewritten" else null;
   leaf = door: door (g.int // { verify = ok; }) // { verify = copySeven; };
+
+  # freeform types gen threads: the fold is taken from the threaded record, the `verify` from the declared one
+  int0 = {
+    options.k = genMerge.mkOption {
+      type = g.int;
+      default = 0;
+    };
+  };
+  part = g.submodule int0;
+  deepBad = x: if x.q.k or 0 == 7 then "deep" else null;
+  threaded = [
+    (g.attrsOf part)
+    (g.attrsOf (g.nullOr part))
+    (g.attrsOf (g.either part g.str))
+    (g.attrsOf (g.submodule { freeformType = g.attrsOf g.int; }))
+  ];
+  threadedDoors = [
+    (c: c // { verify = deepBad; })
+    (c: g.defineType (c // { verify = deepBad; }))
+    (c: g.mkOptionType (c // { verify = deepBad; }))
+    (c: g.defineType (c // { verify = ok; }) // { verify = deepBad; })
+    (c: g.defineType (c // { verify = deepBad; }) // { verify = deepBad; })
+  ];
+  threadedAt = v: map (c: map (d: one (d c) v) threadedDoors) threaded;
+  everyThreaded = v: map (_: map (_: v) threadedDoors) threaded;
+  rootBad = x: if x.k or 0 == 7 then "root" else null;
+  atRoot =
+    v:
+    map (d: one (d (part // { verify = rootBad; })) v) [
+      (t: t)
+      g.defineType
+      g.mkOptionType
+    ];
+  below =
+    v:
+    read
+      (run [
+        {
+          options.o = m.mkOption {
+            type = g.submodule { freeformType = g.defineType (g.attrsOf part // { verify = deepBad; }); };
+          };
+        }
+        { o = v; }
+      ]).config.o;
 in
 {
   flake.tests.freeform-owed = {
@@ -238,6 +282,52 @@ in
           "refused"
           { k = 7; }
         ];
+    test-threaded-verify = cell (threadedAt { q.k = 7; }) (everyThreaded "refused");
+    test-threaded-verify-served = cell (threadedAt { q.k = 1; }) (everyThreaded {
+      q.k = 1;
+    });
+    test-threaded-verify-below-a-submodule =
+      cell
+        (map below [
+          { q.k = 7; }
+          { q.k = 1; }
+        ])
+        [
+          "refused"
+          { q.k = 1; }
+        ];
+    test-root-submodule-verify = cell (atRoot { k = 7; }) [
+      "refused"
+      "refused"
+      "refused"
+    ];
+    test-root-submodule-verify-served = cell (atRoot { k = 1; }) (
+      map (_: { k = 1; }) [
+        1
+        2
+        3
+      ]
+    );
+    test-threaded-emptied-definition-is-judged = cell (one
+      (g.defineType (g.attrsOf part // { verify = x: if x == { } then "empty" else null; }))
+      {
+        q = genMerge.mkIf false { };
+      }
+    ) "refused";
+    test-threaded-names-ask-nothing = cell (read (
+      b.attrNames (run (free (g.attrsOf part // { verify = _: throw "asked"; }) { q.k = 1; })).config
+    )) [ "q" ];
+    test-threaded-declared-sibling-unread = cell (read
+      (run [
+        {
+          freeformType = g.attrsOf part // {
+            verify = _: throw "asked";
+          };
+          options.l = limit;
+        }
+        { q.k = 1; }
+      ]).config.l
+    ) 5;
     # an unmodified container is judged the same whether or not the record around it states a `verify`
     test-inner-rejection-under-accepting-outer = cell (one (outer (s.attrsOf copy) (_: null)) {
       k = 7;

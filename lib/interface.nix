@@ -5599,18 +5599,20 @@ let
     #   the check nixpkgs' freeform site never asks either (ADR-0039 leaves it open).
     # `owes` is asked first, so a type owing neither keeps `fold` itself at no allocation. A root obligation states the
     # pair `freeformConfigCold` reads, and called directly it is strict.
+    # `d` is the freeform type as declared, asked for its own `verify`; `t` is the record the fold was taken from,
+    # asked for its elements. A threaded record states neither what it wraps nor that it nests.
     completed =
-      t: fold:
+      d: t: fold:
       let
         elem = rebuildClosed.elements importedTypeWalkFuel t;
         root =
-          t ? verify
-          && (statesWrapped t || t ? nests)
-          && !(fold ? __functor.unjudged && rebuildClosed.verifiedMerge.asked t fold);
+          d ? verify
+          && (statesWrapped d || d ? nests)
+          && !(fold ? __functor.unjudged && rebuildClosed.verifiedMerge.asked d fold);
         why =
           v:
           let
-            r = t.verify v;
+            r = d.verify v;
           in
           if r == null then null else r.message or r;
         at = if elem == null then _: v: v else elem;
@@ -5791,8 +5793,9 @@ let
         );
       # THE EVIDENCE OF WHICH `verify` A PAIR ASKS. A door laying `verifiedMerge` on a record's `merge` stamps the merge
       # with the `verify` slot of the record it returns, and with the merge's own two folds. `asked` reads it: the record's
-      # `verify` and both folds are still the slots stamped, so no `//` has rewritten one since. Slots are compared by
-      # pointer, never a function by value, so what was not stamped, or was replaced, reads unasked and is asked again.
+      # `verify` and both folds are still the slots stamped, so no `//` has rewritten one since. Slots are compared with
+      # `==`, which holds two functions equal only where they are one slot (a set-valued `verify` is compared through),
+      # so what was not stamped, or was replaced, reads unasked and is asked again.
       stamped =
         r: m:
         m
