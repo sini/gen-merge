@@ -114,6 +114,45 @@ let
   deep = n: if n == 0 then copy else s.attrsOf (deep (n - 1));
   deepv = n: v: if n == 0 then v else { a = deepv (n - 1) v; };
   at = n: v: one (deep n) { k = deepv (n - 1) v; };
+
+  # a `verify` rewritten by `//` over a door's return, whose merge still carries the one before
+  ok = _: null;
+  noSeven = x: if x.k or 0 == 7 then "rewritten" else null;
+  stockAny = s.attrsOf s.anything;
+  genAny = g.attrsOf g.anything;
+  rewritten = door: base: {
+    after = door (base // { verify = ok; }) // {
+      verify = noSeven;
+    };
+    twice = door (base // { verify = ok; }) // { verify = ok; } // { verify = noSeven; };
+    redoor = door (door (base // { verify = ok; }) // { verify = noSeven; });
+    same = door (base // { verify = noSeven; }) // {
+      verify = noSeven;
+    };
+  };
+  rewrites = f: [
+    (f (rewritten g.defineType stockAny))
+    (f (rewritten g.defineType genAny))
+    (f (rewritten g.mkOptionType stockAny))
+    (f (rewritten g.mkOptionType genAny))
+  ];
+  every =
+    v:
+    b.listToAttrs (
+      map
+        (name: {
+          inherit name;
+          value = v;
+        })
+        [
+          "after"
+          "redoor"
+          "same"
+          "twice"
+        ]
+    );
+  copySeven = x: if x == 7 then "rewritten" else null;
+  leaf = door: door (g.int // { verify = ok; }) // { verify = copySeven; };
 in
 {
   flake.tests.freeform-owed = {
@@ -163,6 +202,41 @@ in
           "refused"
           "refused"
           "refused"
+        ];
+    # a rewritten `verify` is asked at the whole value and at an element, at both doors, over a stock and a gen container
+    test-rewritten-verify = cell (rewrites (b.mapAttrs (_: t: one t { k = 7; }))) (
+      rewrites (_: every "refused")
+    );
+    test-rewritten-verify-served = cell (rewrites (b.mapAttrs (_: t: one t { k = 1; }))) (
+      rewrites (_: every { k = 1; })
+    );
+    test-rewritten-element-verify = cell (rewrites (
+      b.mapAttrs (_: t: one (s.attrsOf t) { q.k = 7; })
+    )) (rewrites (_: every "refused"));
+    test-rewritten-element-verify-served = cell (rewrites (
+      b.mapAttrs (_: t: one (s.attrsOf t) { q.k = 1; })
+    )) (rewrites (_: every { q.k = 1; }));
+    test-rewritten-leaf-verify =
+      cell
+        (map (door: one (s.attrsOf (leaf door)) { q = 7; }) [
+          g.defineType
+          g.mkOptionType
+        ])
+        [
+          "refused"
+          "refused"
+        ];
+    # a rewrite that accepts more is read as the declared option reads it: the door's own `verify` stays laid in a stock
+    # container's merge, and a gen container's fold never held it
+    test-rewritten-to-accept-more =
+      cell
+        (map (base: one (g.defineType (base // { verify = noSeven; }) // { verify = ok; }) { k = 7; }) [
+          stockAny
+          genAny
+        ])
+        [
+          "refused"
+          { k = 7; }
         ];
     # an unmodified container is judged the same whether or not the record around it states a `verify`
     test-inner-rejection-under-accepting-outer = cell (one (outer (s.attrsOf copy) (_: null)) {

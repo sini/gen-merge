@@ -4845,24 +4845,36 @@ let
               if !(t ? verify) then
                 { }
               else if isV2 c then
-                {
-                  inherit (t) verify;
-                  # `carryBy` carries the record's `verify` with its check wherever it runs
-                  merge = if moduleSet || !top then c.merge else rebuildClosed.verifiedMerge t.verify c.merge;
-                }
+                (
+                  v:
+                  v
+                  // {
+                    # `carryBy` carries the record's `verify` with its check wherever it runs
+                    merge = rebuildClosed.verifiedMerge.stamped v (
+                      if moduleSet || !top then c.merge else rebuildClosed.verifiedMerge t.verify c.merge
+                    );
+                  }
+                )
+                  (builtins.intersectAttrs { verify = null; } t)
               else
                 # a non-v2 merge states no `headError`, and a union asks it by `check` per definition, which a merged-value
                 # judgement is not: the record is lifted into the v2 protocol, its own check per definition, then `verify`
-                {
-                  inherit (t) verify;
-                  check = {
-                    __functor = _: c.check;
-                    isV2MergeCoherent = true;
-                  };
-                  merge = rebuildClosed.verifiedMerge t.verify (
-                    rebuildClosed.verifiedMerge.lifted c.check (c.merge.__verifiedMerge or c.merge)
-                  );
-                }
+                (
+                  v:
+                  v
+                  // {
+                    check = {
+                      __functor = _: c.check;
+                      isV2MergeCoherent = true;
+                    };
+                    merge = rebuildClosed.verifiedMerge.stamped v (
+                      rebuildClosed.verifiedMerge t.verify (
+                        rebuildClosed.verifiedMerge.lifted c.check (c.merge.__verifiedMerge or c.merge)
+                      )
+                    );
+                  }
+                )
+                  (builtins.intersectAttrs { verify = null; } t)
             )
             // (
               if isList (r.getSubModules or null) then
@@ -4898,17 +4910,18 @@ let
     # root states it for gen's fold
     verify =
       top: vf: r:
+      let
+        v.verify = vf;
+      in
       r
-      // {
-        verify = vf;
-      }
+      // v
       // (
         if top || !(r ? merge) then
           { }
         else
           (
             if isV2 r then
-              { merge = rebuildClosed.verifiedMerge vf r.merge; }
+              { merge = rebuildClosed.verifiedMerge.stamped v (rebuildClosed.verifiedMerge vf r.merge); }
             else
               # lifted, as `rebuildClosed`'s own non-v2 record is
               {
@@ -4916,8 +4929,10 @@ let
                   __functor = _: r.check;
                   isV2MergeCoherent = true;
                 };
-                merge = rebuildClosed.verifiedMerge vf (
-                  rebuildClosed.verifiedMerge.lifted r.check (r.merge.__verifiedMerge or r.merge)
+                merge = rebuildClosed.verifiedMerge.stamped v (
+                  rebuildClosed.verifiedMerge vf (
+                    rebuildClosed.verifiedMerge.lifted r.check (r.merge.__verifiedMerge or r.merge)
+                  )
                 );
               }
           )
@@ -4967,6 +4982,7 @@ let
         r
       else
         r
+        // builtins.intersectAttrs { verify = null; } t
         // {
           # the coherence `t` declared: `adHocChecked`'s predicate without its module-set clause, so an unmarked
           # `// { check }` copy of a v2 type reads incoherent to nixpkgs' guard as it does raw (ADR-0039 ledger,
@@ -4975,8 +4991,10 @@ let
             __functor = _: t.check;
             isV2MergeCoherent = !(isV2 t) || (t.check.isV2MergeCoherent or false);
           };
-          merge = rebuildClosed.verifiedMerge t.verify (
-            rebuildClosed.verifiedMerge.lifted t.check (t.merge.__verifiedMerge or t.merge)
+          merge = rebuildClosed.verifiedMerge.stamped t (
+            rebuildClosed.verifiedMerge t.verify (
+              rebuildClosed.verifiedMerge.lifted t.check (t.merge.__verifiedMerge or t.merge)
+            )
           );
         }
         # and its rebuilds, which nixpkgs re-derives the declared type through (the fixup's `substSubModules`, a
@@ -5485,8 +5503,10 @@ let
               check = projection;
               ${if own == r._checkWitness || r.check == r._checkWitness then "_checkWitness" else null} =
                 projection;
-              merge = rebuildClosed.verifiedMerge r.verify (
-                if base ? v2 then base else rebuildClosed.verifiedMerge.lifted own base
+              merge = rebuildClosed.verifiedMerge.stamped r (
+                rebuildClosed.verifiedMerge r.verify (
+                  if base ? v2 then base else rebuildClosed.verifiedMerge.lifted own base
+                )
               );
             }
             # a rebuild carrying no `verify` of this record's (`owed`): its completion's (`stale`), or the
@@ -5583,7 +5603,10 @@ let
       t: fold:
       let
         elem = rebuildClosed.elements importedTypeWalkFuel t;
-        root = t ? verify && (statesWrapped t || t ? nests) && !(fold ? __functor.unjudged);
+        root =
+          t ? verify
+          && (statesWrapped t || t ? nests)
+          && !(fold ? __functor.unjudged && rebuildClosed.verifiedMerge.asked t fold);
         why =
           v:
           let
@@ -5615,7 +5638,13 @@ let
               in
               {
                 value = at loc v;
-                judged = if root then guardedVerify loc reason else below.judged;
+                judged =
+                  if !root then
+                    below.judged
+                  else if fold ? __functor.unjudged then
+                    x: below.judged (guardedVerify loc reason x)
+                  else
+                    guardedVerify loc reason;
               };
           };
         };
@@ -5669,7 +5698,7 @@ let
         let
           e = t.nestedTypes.elemType;
           below = rebuildClosed.elements (fuel - 1) e;
-          own = replacesVerify e && !((e.merge or { }) ? __verifiedMerge);
+          own = replacesVerify e && !(e ? merge && rebuildClosed.verifiedMerge.asked e e.merge);
           at =
             loc: x:
             let
@@ -5760,6 +5789,31 @@ let
           else
             { }
         );
+      # THE EVIDENCE OF WHICH `verify` A PAIR ASKS. A door laying `verifiedMerge` on a record's `merge` stamps the merge
+      # with the `verify` slot of the record it returns, and with the merge's own two folds. `asked` reads it: the record's
+      # `verify` and both folds are still the slots stamped, so no `//` has rewritten one since. Slots are compared by
+      # pointer, never a function by value, so what was not stamped, or was replaced, reads unasked and is asked again.
+      stamped =
+        r: m:
+        m
+        // {
+          over =
+            builtins.intersectAttrs { verify = null; } r
+            // builtins.intersectAttrs {
+              __functor = null;
+              v2 = null;
+            } m;
+        };
+      asked =
+        t: m:
+        m ? over
+        &&
+          m.over == builtins.intersectAttrs { verify = null; } t
+          // builtins.intersectAttrs {
+            __functor = null;
+            v2 = null;
+          } m;
+      # Members of `verifiedMerge`, so a process asking no `verify` and laying no merge pays for neither.
       projection = own: vf: base: {
         __functor =
           _: v:
