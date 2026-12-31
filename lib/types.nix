@@ -2356,7 +2356,7 @@ let
   # Private to the boundary. The public either accepts ordinary operands only.
   union = {
     rebuild = left: unions.build left (left false);
-    inherit (unions) ending ownJudgement refuses;
+    inherit (unions) ending refusesWhole;
     # A UNION'S CHECKED MEMBERSHIP, AS A VALUE (P3 row 34): `true` or `false`, or the defect of the first member that is no
     # type which `v`'s path reaches. One walk, composed through each member union's own. The published `check` refuses a
     # defect loc-less (`lib/interface.nix` `exportTypeWith`); a fold reading a check defers it to its own fold, which names
@@ -2401,7 +2401,7 @@ let
       emptyNull = {
         value = null;
       };
-      # The head judgement, worded, and whether it refuses, with no word built (`interface.importedRefuses`).
+      # The head judgement, worded, and whether it refuses, with no word built (`union.refusesWhole`).
       nullJudged =
         self: loc: defs:
         let
@@ -2420,7 +2420,7 @@ let
         let
           nulls = length (filter (d: d.value == null) defs);
         in
-        nulls != length defs && (nulls != 0 || interface.importedRefuses self.element loc defs);
+        nulls != length defs && (nulls != 0 || union.refusesWhole self.element loc defs);
       nullOr =
         element:
         let
@@ -2717,7 +2717,7 @@ let
           choice:
           if
             choice != null
-            && !(interface.importedRefuses (
+            && !(refusesWhole (
               if choice == true then
                 left
               else if choice == false then
@@ -2757,7 +2757,7 @@ let
               choice =
                 if stands t then
                   settleTallied a b
-                else if !(interface.importedRefuses t loc defs) then
+                else if !(refusesWhole t loc defs) then
                   "itself"
                 else
                   null;
@@ -2765,7 +2765,7 @@ let
                 if (builtins.tryEval (stands t)).value then
                   builtins.seq (choice == null) (builtins.seq a.asked b.asked)
                 else
-                  interface.importedRefuses t loc defs;
+                  refusesWhole t loc defs;
             }
           )
             t.choose
@@ -2773,7 +2773,7 @@ let
           rec {
             inherit t;
             valid = map (d: isValid t d.value) defs;
-            refuses = interface.importedRefuses t loc defs;
+            refuses = refusesWhole t loc defs;
             asked = if t ? mergeDefs.headJudge then refuses else null;
           };
       settleTallied =
@@ -2808,7 +2808,7 @@ let
             first
           else if right ? choose.fold then
             (m: if all (v: v) m.valid && takes m then handed false m else null) (tally right loc defs)
-          else if all (d: isValid right d.value) defs && !(interface.importedRefuses right loc defs) then
+          else if all (d: isValid right d.value) defs && !(refusesWhole right loc defs) then
             false
           else
             null
@@ -2828,7 +2828,7 @@ let
                   builtins.seq m.asked null
               )
                 (tally left loc defs)
-            else if all (d: isValid left d.value) defs && !(interface.importedRefuses left loc defs) then
+            else if all (d: isValid left d.value) defs && !(refusesWhole left loc defs) then
               true
             else
               null
@@ -2856,7 +2856,7 @@ let
               below
           )
             ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
-        else if !(interface.importedRefuses t loc defs) then
+        else if !(refusesWhole t loc defs) then
           true
         else
           settleLast right loc defs;
@@ -2876,7 +2876,7 @@ let
               below
           )
             ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
-        else if !(interface.importedRefuses t loc defs) then
+        else if !(refusesWhole t loc defs) then
           own
         else
           null;
@@ -2891,11 +2891,9 @@ let
       # The member a union takes at its own step (`split`, the key walk): `choose`, applied.
       chosen =
         a: b: loc: defs:
-        if defs != [ ] && all (d: isValid a d.value) defs && !(interface.importedRefuses a loc defs) then
+        if defs != [ ] && all (d: isValid a d.value) defs && !(refusesWhole a loc defs) then
           a
-        else if
-          defs == [ ] || all (d: isValid b d.value) defs && !(interface.importedRefuses b loc defs)
-        then
+        else if defs == [ ] || all (d: isValid b d.value) defs && !(refusesWhole b loc defs) then
           b
         else
           null;
@@ -2955,6 +2953,45 @@ let
       refused =
         a: b: loc: defs:
         throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal a b loc defs})";
+      # WHETHER a type's head judgement refuses the set, read to the judgement's head and no further: its text is a
+      # second question, and an abort in it is not an abort in the judgement (`interface.importedHeadJudge` answers
+      # both at once). A judgement a constructor publishes as a record says so itself (`mergeDefs.headJudge.refuses`);
+      # one a record states as a bare function is its text or `null`, and is applied. It is bound here, not at the
+      # boundary, because the engine is built once per mounted foreign option and most of those meet no union.
+      refusesWhole =
+        let
+          stated =
+            t: loc: defs:
+            if t ? mergeDefs.headJudge.refuses then
+              t.mergeDefs.headJudge.refuses t.mergeDefs.headJudge loc defs
+            else if ownJudgement t then
+              refuses t loc defs
+            else
+              t.mergeDefs.headJudge loc defs != null;
+        in
+        t:
+        if
+          t ? verify && (!(t ? typeMergeRel || t ? __typeSelf) || t ? carries)
+          || t ? carries && (t.mergeDefs.container or null) == "unique" && t ? carries.element
+        then
+          loc: defs:
+          t ? mergeDefs.headJudge && stated t loc defs || interface.importedHeadJudge t loc defs != null
+        else if t ? mergeDefs.headJudge then
+          stated t
+        else if !(t ? typeMergeRel) && t ? merge.v2 then
+          # a v2 answer is read through the closed pattern nixpkgs reads it by, as the boundary reads one
+          loc: defs:
+          (
+            {
+              headError,
+              value,
+              valueMeta,
+            }:
+            headError != null
+          )
+            (t.merge.v2 { inherit loc defs; })
+        else
+          _: _: false;
       # Whether a union's head judgement refuses, its members' judgements asked and no word built, for a record whose
       # judgement is still its constructor's, whatever else of it a copy rewrote (`ownJudgement`).
       ownJudgement =
@@ -2995,7 +3032,7 @@ let
           all (d: isValid t.choose.left d.value) defs
           && (
             (t.choose.left ? choose && (t.choose.left.check or null) == (t.choose.left._checkWitness or false))
-            || !(interface.importedRefuses t.choose.left loc defs)
+            || !(refusesWhole t.choose.left loc defs)
           )
         then
           (
@@ -3012,7 +3049,7 @@ let
             (
               t.choose.right ? choose && (t.choose.right.check or null) == (t.choose.right._checkWitness or false)
             )
-            || !(interface.importedRefuses t.choose.right loc defs)
+            || !(refusesWhole t.choose.right loc defs)
           )
         then
           (
@@ -3058,10 +3095,7 @@ let
               false
             else if
               all (d: isValid a d.value) defs
-              && (
-                a ? choose && (a.check or null) == (a._checkWitness or false)
-                || !(interface.importedRefuses a loc defs)
-              )
+              && (a ? choose && (a.check or null) == (a._checkWitness or false) || !(refusesWhole a loc defs))
             then
               (
                 if a ? choose && (a.check or null) == (a._checkWitness or false) then
@@ -3071,10 +3105,7 @@ let
               )
             else if
               all (d: isValid b d.value) defs
-              && (
-                b ? choose && (b.check or null) == (b._checkWitness or false)
-                || !(interface.importedRefuses b loc defs)
-              )
+              && (b ? choose && (b.check or null) == (b._checkWitness or false) || !(refusesWhole b loc defs))
             then
               (
                 if b ? choose && (b.check or null) == (b._checkWitness or false) then
@@ -3224,7 +3255,7 @@ let
                             mergeDefsThreaded ev loc a defs
                           else
                             mergeDefsThreaded ev loc m defs
-                        else if isValid b (head defs).value && !(interface.importedRefuses b loc defs) then
+                        else if isValid b (head defs).value && !(refusesWhole b loc defs) then
                           mergeDefsThreaded ev loc b defs
                         else
                           refused a b loc defs
@@ -3251,7 +3282,7 @@ let
                               && !(a.check v)
                             then
                               false
-                            else if !(interface.importedRefuses x loc defs) then
+                            else if !(refusesWhole x loc defs) then
                               x
                             else if isValid (elemAt a.carries.alternatives 1) v then
                               let
@@ -3259,7 +3290,7 @@ let
                               in
                               if !(y ? verify || y ? admits || y ? check) && interface.typeDefect y != null then
                                 y
-                              else if !(interface.importedRefuses y loc defs) then
+                              else if !(refusesWhole y loc defs) then
                                 y
                               else
                                 false
@@ -3283,7 +3314,7 @@ let
                               && !(a.check v)
                             then
                               false
-                            else if !(interface.importedRefuses y loc defs) then
+                            else if !(refusesWhole y loc defs) then
                               y
                             else
                               false
@@ -3345,12 +3376,7 @@ let
         self;
     in
     {
-      inherit
-        build
-        ending
-        ownJudgement
-        refuses
-        ;
+      inherit build ending refusesWhole;
     };
 
   either = unions.build null;
@@ -4050,7 +4076,7 @@ in
                     g (mergeDefsThreaded ev loc element defs);
                   headJudge = {
                     __functor = self: interface.importedHeadJudge self.element;
-                    refuses = self: interface.importedRefuses self.element;
+                    refuses = self: union.refusesWhole self.element;
                     inherit element;
                   };
                 };

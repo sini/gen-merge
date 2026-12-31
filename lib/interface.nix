@@ -1347,33 +1347,6 @@ let
     else
       _: _: null;
 
-  # WHETHER a type's head judgement refuses the set, read to the judgement's head and no further: its text is a second
-  # question, and an abort in it is not an abort in the judgement. A judgement a constructor publishes says so itself
-  # (`mergeDefs.headJudge.refuses`); one a record states as a bare function is its text or `null`, and is applied.
-  importedRefuses =
-    let
-      stated =
-        t: loc: defs:
-        if t ? mergeDefs.headJudge.refuses then
-          t.mergeDefs.headJudge.refuses t.mergeDefs.headJudge loc defs
-        else if constructors.union.ownJudgement t then
-          constructors.union.refuses t loc defs
-        else
-          t.mergeDefs.headJudge loc defs != null;
-    in
-    t:
-    if
-      t ? verify && (!(t ? typeMergeRel || t ? __typeSelf) || t ? carries)
-      || t ? carries && (t.mergeDefs.container or null) == "unique" && t ? carries.element
-    then
-      loc: defs: t ? mergeDefs.headJudge && stated t loc defs || importedHeadJudge t loc defs != null
-    else if t ? mergeDefs.headJudge then
-      stated t
-    else if !(t ? typeMergeRel) && isV2 t then
-      loc: defs: (v2Result (t.merge.v2 { inherit loc defs; })).headError != null
-    else
-      _: _: false;
-
   # The value predicate, as a gen-shaped one. A gen leaf's own `check` is CURRIED and must never be
   # applied as `v -> bool`, which is why `verify` is preferred rather than merely tried first.
   # A foreign `check` is the domain, conjoined with an `admits` the record states beside it; a gen
@@ -11684,7 +11657,6 @@ in
 {
   inherit
     importedHeadJudge
-    importedRefuses
     admitsCarried
     checkedFold
     closuresFirst
