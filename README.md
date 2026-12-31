@@ -1937,6 +1937,43 @@ merges it (`freeformType.merge prefix defs`): no `check`, no coherence guard, no
 there. The keys it owns are still checked by that merge. A record that crossed `mkOptionType` has lost
 `merge`, so its checked fold carries the raw one on it as `mergeDefs.unchecked`.
 
+**What a type's own `verify` rejects is refused at a declared option and at a freeform site alike.** The
+freeform site keeps the type's own `merge`, and so does a declared nixpkgs type that states a `verify`.
+In both, each `verify` below is asked of the value that `merge` built, at the position its type
+declares, and only when that position is read. A container's `verify` adds a judgement on the container.
+It never takes its element's away.
+
+```nix
+port = types.int // { verify = v: if v == 7 then "seven" else null; };
+
+# each refuses 7 and serves 1, as an option's type and as `freeformType`
+attrsOf (submodule { options.k = mkOption { type = port; }; })
+attrsOf (either port str)
+attrsOf port // { name = "settings"; }
+attrsOf port // { verify = _: null; }
+```
+
+A union takes its first member that admits the value and whose `verify` does not reject it. nixpkgs does
+not report which member it chose, so at a freeform site the value alone decides. Two programs differ
+there from the declared option:
+
+| Type                                       | Definition | Declared option | Freeform site |
+| ------------------------------------------ | ---------- | --------------- | ------------- |
+| `either port (coercedTo int (x: x+1) int)` | `7`        | `8`             | `7`           |
+| `either (coercedTo str (_: 7) port) str`   | `"x"`      | `"x"`           | refused       |
+
+Known limits (`ci/tests/verify-at-every-site.nix` pins one of each). A `verify` is served unasked at a
+freeform site in these types, because the value does not say where it came from:
+
+- a nixpkgs `submodule` below `uniq`, `attrTag` or `functionTo`: their `merge` returns a value and no
+  metadata, so the submodule's options are unknown. A declared `uniq (submodule ...)` has the same limit;
+- a nixpkgs `submodule` below a container whose `merge` the author replaced with a function;
+- a hand-written container that names its element in `nestedTypes` only. A declared option refuses such a
+  type by name.
+
+In all of them state the condition with `types.addCheck` on the original type. The element's own fold
+asks it of every definition.
+
 ### `either` — a union's merge is total
 
 **Every definition is merged through a member that accepts it, or the merge refuses by name.** The

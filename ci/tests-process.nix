@@ -305,20 +305,12 @@
 
           if sel shared-choice-cost; then blk shared-choice-cost 21
           cells_native=$cells cells=${import ./tests-process-shared-choice.nix { inherit pkgs; }}
-          # Parent slopes per position, then the two admitted increments.
-          # The fresh arm instantiates judgedBelow at every position. Only
-          # a property forces dischargeProperties on the shared instance.
+          # Slopes per position. The fresh arm instantiates the shared judgement (`rebuildClosed.guard.judged`) at
+          # every position. The property arms read as the plain one: over elements that owe nothing below them no
+          # definition is asked, so no property is discharged.
           choiceSlope() {
             local choice=$1 dt=$2 dc=$3 db=$4 pt pc pb pn gap
             if [ "$fam" = lix ]; then db=$5; fi
-            case "$choice" in
-              fresh)
-                dt=$((dt + 2))
-                if [ "$fam" = lix ]; then db=$((db + 16)); else db=$((db + 48)); fi ;;
-              override|merge|order|conditional)
-                dc=$((dc + 1))
-                db=$((db + 16)) ;;
-            esac
             for chainK in 1 8 64; do
               statsOf "$choice"
               [ "$val" = "$chainK" ] || die "$choice" "expected $chainK empty lists, got $val"
@@ -333,13 +325,13 @@
               pt=$thunks pc=$calls pb=$bytes pn=$chainK
             done
           }
-          choiceSlope plain       24 15 1024  528
-          choiceSlope distinct    33 20 1624  888
-          choiceSlope fresh       37 21 1736  936
-          choiceSlope override    46 23 1872  928
-          choiceSlope merge       50 31 2088 1048
-          choiceSlope order       49 28 2176 1200
-          choiceSlope conditional 45 27 1904  976
+          choiceSlope plain       18 33 1120  736
+          choiceSlope distinct    29 38 1808 1136
+          choiceSlope fresh       57 39 2648 1480
+          choiceSlope override    18 33 1120  736
+          choiceSlope merge       18 33 1120  736
+          choiceSlope order       18 33 1120  736
+          choiceSlope conditional 18 33 1120  736
           cells=$cells_native chainK=""
           endblk; fi
 

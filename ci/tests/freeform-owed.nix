@@ -1,4 +1,4 @@
-# The checks a freeform fold owes (`interface.rebuildClosed.owedFold`): an owed copy's `verify` in a stock
+# The checks a freeform fold owes (`interface.rebuildClosed.completed`): an owed copy's `verify` in a stock
 # container, and a container's own `verify` where its fold states no pair carrying it. Every obligation is laid on
 # the value the selected raw callable built, at the declared position, and read only there.
 {

@@ -7705,8 +7705,12 @@ let
             type =
               if optDecl ? type && optDecl.type == null then
                 throw (declaredTypeRefusal loc null)
+              # a stock record stating a `verify` keeps its fold, what is below it judged (`interface.rebuildClosed.guard.stated`)
               else if (optDecl.type or null) ? verify && !(optDecl.type ? mergeDefs.threaded) then
-                optDecl.type
+                if optDecl.type ? typeMergeRel && !(optDecl.type ? mergeDefs.unchecked) then
+                  optDecl.type
+                else
+                  interface.rebuildClosed.guard.stated optDecl.type
               # a crossed module set, or a container carrying one, is mounted (`interface.crossedRoot`)
               else if
                 (optDecl.type or null) ? carries
@@ -11239,8 +11243,22 @@ let
                 } ${interface.typeDefect freeform}"
             else if realized.unmatched == [ ] then
               { }
+            # A type stating no `verify` that `canNest` walked to its end keeps its fold, judged where something below it owes
+            # a judgement the fold does not ask (`interface.rebuildClosed.owes`). It calls rawFold directly, with no result
+            # pair, and a type owing nothing allocates nothing for the question.
+            else if !(freeform ? verify) && !(interface.canNest freeform) then
+              (
+                if
+                  freeform ? mergeDefs && !(freeform.mergeDefs ? unchecked)
+                  || !(interface.rebuildClosed.owes freeform)
+                then
+                  rawFold freeform
+                else
+                  interface.rebuildClosed.completed freeform freeform (rawFold freeform)
+              )
+                prefix
+                (coalesceUnmatched false (length topDefs) realized.unmatched)
             else
-              # The unguarded path still calls rawFold directly, without allocating a result pair.
               (
                 if freeform ? verify && !((knot.mode or null) == "projection" || (self.projection or false)) then
                   (
@@ -11273,17 +11291,20 @@ let
                             go declaredConfig pair.value;
                       }
                   )
-                # a type gen folds itself owes nothing its fold does not ask, unless it states a `verify`
-                else if
-                  !(freeform ? mergeDefs && !(freeform ? verify) && !(freeform.mergeDefs ? unchecked))
-                  && interface.rebuildClosed.owes freeform
-                then
-                  type: interface.rebuildClosed.completed freeform type (rawFold type)
-                else
+                # a type gen folds itself, its own or one it re-homed, asks its own elements
+                else if freeform ? mergeDefs && !(freeform ? verify) && !(freeform.mergeDefs ? unchecked) then
                   rawFold
+                else
+                  (
+                    type:
+                    if type ? mergeDefs && !(freeform ? verify) && !(type.mergeDefs ? unchecked) then
+                      rawFold type
+                    else
+                      interface.rebuildClosed.completed freeform type (rawFold type)
+                  )
               )
                 (
-                  if interface.canNest freeform then
+                  if !(freeform ? verify) || interface.canNest freeform then
                     threadedAs
                       (evAt {
                         reader = self;
