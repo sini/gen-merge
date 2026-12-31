@@ -11246,15 +11246,15 @@ let
                 } ${interface.typeDefect freeform}"
             else if realized.unmatched == [ ] then
               { }
-            # A type stating no `verify` that `canNest` walked to its end keeps its fold, judged where something below it owes
-            # a judgement the fold does not ask (`interface.rebuildClosed.owes`). It calls rawFold directly, with no result
-            # pair, and a type owing nothing allocates nothing for the question.
+            # A type that neither nests nor owes a judgement is its raw fold, by one question (`interface.rebuildClosed.owes`).
+            else if
+              !(freeform ? verify || freeform ? mergeDefs) && !(interface.rebuildClosed.owes freeform)
+            then
+              rawFold freeform prefix (coalesceUnmatched false (length topDefs) realized.unmatched)
+            # One that does not nest keeps its fold too, judged where something below it owes a judgement the fold does not ask.
             else if !(freeform ? verify) && !(interface.canNest freeform) then
               (
-                if
-                  freeform ? mergeDefs && !(freeform.mergeDefs ? unchecked)
-                  || !(interface.rebuildClosed.owes freeform)
-                then
+                if freeform ? mergeDefs && !(freeform.mergeDefs ? unchecked) then
                   rawFold freeform
                 else
                   interface.rebuildClosed.guard.completed freeform freeform (rawFold freeform)

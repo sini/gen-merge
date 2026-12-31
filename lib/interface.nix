@@ -2554,6 +2554,15 @@ let
               # the record's own empty value rides on its functor's rebuild, as its check does: the functor rebuilds the
               # constructor, not a `//` over it (nixpkgs `nonEmptyListOf`'s `{ }` over `listOf`'s)
               carryBy false t (if t ? emptyValue then x // { inherit (t) emptyValue; } else x)
+            # a container copy as the final type: what is below it is judged on the value the fold built
+            else if
+              e == null
+              && t ? merge
+              && replacesVerify final
+              && rebuildClosed.pending.copied final
+              && !(owedCopyAt coerced)
+            then
+              rebuildClosed.guard.marked t
             else if e == null && replacesVerify final && !(owedCopyAt coerced) && t ? merge then
               valueRestrictedBy (completedElement door loc final) t
             else if e == null && owedCopyAt coerced && !(owedCopyAt final) && t ? merge then
@@ -3264,12 +3273,13 @@ let
               f = t.nestedTypes.finalType;
               k = t.nestedTypes.coercedType;
               # a copy below `finalType` (a container's element, an `either`'s member): the merged value judged along
-              # `finalType`'s frontier, each element at its own read (`judgedBelow`)
+              # `finalType`'s frontier, each element at its own read (`judgedBelow`, asked of `t`, which knows whether a definition
+              # was coerced)
               final =
                 if replacesVerify f then
                   valueRestrictedBy (completedElement "evalModuleTree" l f) t
                 else if frontierAt judgedAt f then
-                  judgedBelow f (metaGuarded t)
+                  judgedBelow t (metaGuarded t)
                 else
                   metaGuarded t;
             in
@@ -3413,9 +3423,20 @@ let
   # door does not carry; any other element homed at its own position, so a foreign container below is
   # re-homed in turn.
   completedElement =
-    door: loc: e:
+    door: loc: record:
     let
       c = carriedCopy e;
+      # a container copy's own `verify` stands beside what its elements state (`rebuildClosed.guard.stated`)
+      e =
+        if
+          isAttrs record
+          && record ? verify
+          && ((record.getSubModules or null) != null || { } != (record.nestedTypes or { }))
+          && !(record ? typeMergeRel && !(record ? mergeDefs.unchecked))
+        then
+          rebuildClosed.guard.stated record
+        else
+          record;
     in
     if !(isAttrs e) then
       e
@@ -3592,7 +3613,12 @@ let
               if v.headError != null || !(refuses args.defs v.value) then
                 v
               else
-                v // { headError.message = message; };
+                v
+                // {
+                  headError.message = message;
+                  # a caller of the merge alone (`uniq`'s) reads the value and no `headError`
+                  value = throw "gen-merge: option `${showOption args.loc}': ${message}";
+                };
           }
         else
           loc: defs:
@@ -5460,23 +5486,35 @@ let
     # selected before anything here is read, run once over the same pieces, and never rebuilt, so a `merge` an author
     # replaced stays the fold. `guard` holds what lays it.
     #
-    # The freeform site's first question, asked of a type `canNest` walked to its end, by presence alone where the type is
-    # a stock map over a leaf, so that type allocates nothing. A type stating a `verify` is asked by its own arm there.
+    # THE FREEFORM SITE'S ONE QUESTION, asked in place of `canNest`: may this type nest, or does it owe a judgement? `false`
+    # is certain on both counts, so the type's raw fold is the whole answer; `true` sends the site to `canNest` and then
+    # to `guard.completed`. It reads what `canNest` reads, never later than `canNest` exhausts: a step to an element
+    # costs six of its fuel and one between a union's members costs one, so a self-referential type (`pkgs.formats`)
+    # ends soon. Its levels are held once for the library, as `canNest`'s are, and a child is bound by formals, so a
+    # visit allocates no thunk: every instance of a submodule asks this of its own freeform type. A stock map over a
+    # leaf is answered by presence alone.
     owes =
       t:
-      (t.getSubModules or null) != null
-      ||
-        { } != (t.nestedTypes or { })
+      !(
+        t ? nestedTypes.elemType
+        && (t.getSubModules or null) == null
+        && !(t ? carries || t ? canNest || t ? importedTypeWalkFuel)
         && !(
-          t ? nestedTypes.elemType
-          && !(t.nestedTypes.elemType ? verify)
-          && { } == (t.nestedTypes.elemType.nestedTypes or { })
+          t.nestedTypes.elemType ? verify
+          || t.nestedTypes.elemType ? carries
+          || t.nestedTypes.elemType ? nests
+          || t.nestedTypes.elemType ? canNest
+          || t.nestedTypes.elemType ? importedTypeWalkFuel
+          || t.nestedTypes.elemType ? elemType
         )
-        && rebuildClosed.pending.any t;
+        && { } == (t.nestedTypes.elemType.nestedTypes or { })
+      )
+      && rebuildClosed.pending.asks t;
     # Whether something is owed BELOW `t`, by what a record states it wraps: `copied`, a `verify` whose record's `merge`
-    # does not carry it (`verifiedMerge.asked`); `modules`, a stock submodule, whose options only its evaluation shows;
-    # `any`, either. No functor of a type that wraps nothing is read, and no module set evaluated. A type gen folds asks
-    # its own elements. At the fuel's end the answer is `true`: the judgement follows the value, which ends.
+    # does not carry it (`verifiedMerge.asked`); `modules`, a stock submodule, whose options only its evaluation shows.
+    # No functor of a type that wraps nothing is read, and no module set evaluated. A type gen folds asks
+    # its own elements. At the fuel's end the answer is `true`: the judgement follows the value, which ends. `asks` is the
+    # walk of `owes`.
     pending =
       let
         # nothing is at or below: a leaf stating no `verify`
@@ -5508,53 +5546,113 @@ let
               )
               && prelude.any (m: isAttrs m && member (fuel - 1) m) (builtins.attrValues nestedTypes)
           );
+        # a stock union asks its own members one level down, so the rest of a `oneOf` is walked once
+        offered =
+          fuel: t:
+          if (t.functor.name or null) == "either" && !(t ? mergeDefs) then
+            replacesVerify t
+          else
+            member fuel t;
+        # its levels are held once for each question, as `canNest`'s are, so a visit allocates no thunk for its fuel
         below =
           unions: p:
           let
-            at =
-              fuel: t:
-              if (t._type or null) == "option" then
-                !(leaf t.type) && at fuel t.type
-              else
-                (t ? verify || (t.getSubModules or null) != null) && p t || inside fuel t;
-            inside =
-              fuel: t:
-              !(t ? mergeDefs && !(t.mergeDefs ? unchecked))
-              && !((t.getSubModules or null) != null && t ? functor.payload.modules)
-              && (fuel <= 0 && { } != (t.nestedTypes or { }) || wraps fuel t);
-            # formals, so a child is bound and not a thunk
-            wraps =
+            go =
               fuel:
-              {
-                nestedTypes ? { },
-                ...
-              }:
-              each fuel nestedTypes;
-            each =
-              fuel:
-              {
-                elemType ? null,
-                left ? null,
-                right ? null,
-                ...
-              }@n:
-              if elemType != null then
-                !(leaf elemType) && at (fuel - 1) elemType
-              else if left != null then
-                !(leaf left) && (at (fuel - 1) left || unions && member fuel left)
-                || !(leaf right) && (at (fuel - 1) right || unions && member fuel right)
-              else
-                prelude.any (t: !(leaf t) && at (fuel - 1) t) (builtins.attrValues n);
+              let
+                next = go (fuel - 1);
+                # formals, so a child is bound and not a thunk
+                children =
+                  {
+                    nestedTypes ? { },
+                    ...
+                  }:
+                  each nestedTypes;
+                each =
+                  {
+                    elemType ? null,
+                    left ? null,
+                    right ? null,
+                    ...
+                  }@n:
+                  if elemType != null then
+                    !(leaf elemType) && next.at elemType
+                  else if left != null then
+                    !(leaf left) && (next.at left || unions && offered fuel left)
+                    || !(leaf right) && (next.at right || unions && offered fuel right)
+                  else
+                    prelude.any (t: !(leaf t) && next.at t) (builtins.attrValues n);
+              in
+              rec {
+                at =
+                  t:
+                  if (t._type or null) == "option" then
+                    !(leaf t.type) && at t.type
+                  else
+                    (t ? verify || (t.getSubModules or null) != null) && p t || inside t;
+                inside =
+                  t:
+                  !(t ? mergeDefs && !(t.mergeDefs ? unchecked))
+                  && !((t.getSubModules or null) != null && t ? functor.payload.modules)
+                  && (fuel <= 0 && { } != (t.nestedTypes or { }) || children t);
+              };
           in
-          inside importedTypeWalkFuel;
+          (go importedTypeWalkFuel).inside;
       in
       {
-        any = below true (t: rebuildClosed.guard.module t || replacesVerify t);
+        asks =
+          let
+            go =
+              fuel:
+              let
+                next = go (fuel - 1);
+                deep = go (fuel - 6);
+                children =
+                  {
+                    nestedTypes ? { },
+                    ...
+                  }:
+                  each nestedTypes;
+                each =
+                  {
+                    elemType ? null,
+                    left ? null,
+                    right ? null,
+                    finalType ? null,
+                    coercedType ? null,
+                    ...
+                  }@n:
+                  if elemType != null then
+                    deep elemType
+                  else if left != null && right != null then
+                    next left || next right
+                  else if finalType != null && coercedType != null then
+                    deep finalType || deep coercedType
+                  else
+                    prelude.any deep (builtins.attrValues n);
+              in
+              t:
+              if !(isAttrs t) then
+                isList t
+              else
+                t ? carries
+                || t ? nests
+                || t ? __threadedForeign
+                || t ? __openForeign
+                || t ? canNest
+                || t ? importedTypeWalkFuel
+                || t ? elemType
+                || (t._type or null) == "option"
+                || (t.getSubModules or null) != null
+                || t ? verify && replacesVerify t
+                || { } != (t.nestedTypes or { }) && (fuel <= 0 || children t);
+          in
+          go importedTypeWalkFuel;
         copied = below true rebuildClosed.guard.copy;
-        modules =
-          t:
-          (t.getSubModules or null) != null && rebuildClosed.guard.module t
-          || below false rebuildClosed.guard.module t;
+        # `below` is applied once, so its levels are shared by every type asked
+        modules = (inner: t: (t.getSubModules or null) != null && rebuildClosed.guard.module t || inner t) (
+          below false rebuildClosed.guard.module
+        );
       };
     # What a kept fold owes, and the two readers that lay it. One member, so a process laying nothing pays for one.
     guard = {
@@ -5668,7 +5766,9 @@ let
       # keeps its fold, its `verify` and its callable. A rejection at its own position (a `nullOr`'s or a union's member) is
       # stated in `headError`, so a union above moves on to its next member; one below is at that position's read.
       # `__guardedSubmodule` marks it laid, as `guardedSubmodule` marks its own.
-      stated =
+      stated = t: if t ? verify then rebuildClosed.guard.marked t else t;
+      # The same for a stock type stating none, where no rebuild reaches what it owes (`completedOver`'s `coercedTo`).
+      marked =
         t:
         let
           copied = rebuildClosed.pending.copied t;
@@ -5710,13 +5810,24 @@ let
                   rebuildClosed.guard.over t loc defs (base loc defs);
               };
         in
-        if !(t ? verify) || t ? __guardedSubmodule || !(t ? merge) || !(copied || modules) then
+        if t ? __guardedSubmodule || !(t ? merge) || !(copied || modules) then
           t
         else if t ? mergeDefs.unchecked then
           # an import is folded by its checked fold: gen's reading of the same v2 answer, or the checked fold judged
           t
           // {
             __guardedSubmodule = true;
+            # what a foreign container's fold calls
+            merge =
+              if isV2 t then
+                merge
+              else
+                {
+                  __verifiedMerge = t.merge;
+                  __functor =
+                    _: loc: defs:
+                    rebuildClosed.guard.over t loc defs (t.merge loc defs);
+                };
             mergeDefs = t.mergeDefs // {
               __functor =
                 _:
@@ -5790,53 +5901,79 @@ let
             to = null;
             ps = null;
           };
-          reason = r: if r == null then null else r.message or r;
-          # does a union's member admit the value, as nixpkgs asks it: its v2 merge's `headError`, else its `check`
+          # why `e`'s own `verify` rejects `v`, asked of a value its own `check` takes: a `verify` refines its type, and an
+          # author's `merge` may return a value of another
+          refused =
+            e: v:
+            if
+              e ? check
+              && !(e ? __typeSelf && !(e ? _checkWitness))
+              && !((e.check.__verifyProjection or e.check) v)
+            then
+              null
+            else
+              (r: if r == null then null else r.message or r) (e.verify v);
+          # does a union's member take these definitions, as nixpkgs asks it: its v2 merge's `headError` over them all, else
+          # its `check` of each
           admits =
-            l: m: v:
+            l: m: ps:
             if isV2 m then
               (m.merge.v2 {
                 loc = l;
-                defs = [
-                  {
-                    file = "<definition>";
-                    value = v;
-                  }
-                ];
+                defs = map (value: {
+                  file = "<definition>";
+                  inherit value;
+                }) ps;
               }).headError == null
             else
-              m.check v;
+              prelude.all m.check ps;
           union = e: isAttrs e && (e.functor.name or null) == "either" && e ? nestedTypes.left;
+          # a constructor that adds no step, by the name its functor keeps
+          alternatives = n: n == "either" || n == "nullOr" || n == "unique" || n == "coercedTo";
           member =
-            kept: l: m: v: ps:
-            if union m && !(m ? mergeDefs) && !(rebuildClosed.guard.copy m) || admits l m v then
+            kept: l: m: v: by: ps:
+            if union m && !(m ? mergeDefs) && !(rebuildClosed.guard.copy m) || admits l m by then
               answer kept l m v ps
             else
-              none // { why = rejects m v; };
-          # Why a member admitting no `v` rejects it: the reason of a `verify` it states at its own position, over a value
-          # its own `check` takes, or `false`, a value that is not of its type.
+              none // { why = prelude.foldl' (why: p: if why != false then why else rejects m p) false by; };
+          # Why a member taking no definition `v` rejects it: the reason of a `verify` it states at its own position, or
+          # `false`, a value that is not of its type.
           rejects =
             m: v:
             if !(isAttrs m) then
               false
-            else if m ? verify && (m.check.__verifyProjection or m.check) v && m.verify v != null then
-              reason (m.verify v)
-            else if
-              (m.functor.name or null) == "either"
-              || (m.functor.name or null) == "nullOr"
-              || (m.functor.name or null) == "unique"
-              || (m.functor.name or null) == "coercedTo"
-            then
+            else if m ? verify && refused m v != null then
+              refused m v
+            else if alternatives (m.functor.name or null) then
               prelude.foldl' (why: x: if why != false then why else rejects x v) false (
                 builtins.attrValues (m.nestedTypes or { })
               )
             else
               false;
+          # Why no member of `m` can have made `v`: every one rejects it by a `verify` at its own position, else `false`.
+          refusal =
+            m: v:
+            if !(isAttrs m) then
+              false
+            else if m ? verify && refused m v != null then
+              refused m v
+            else if union m then
+              (if refusal m.nestedTypes.right v == false then false else refusal m.nestedTypes.left v)
+            else if (m.functor.name or null) == "coercedTo" then
+              refusal (m.nestedTypes.finalType or null) v
+            else if alternatives (m.functor.name or null) && v != null then
+              refusal (element m) v
+            else
+              false;
           element = e: e.nestedTypes.elemType or e.functor.payload.elemType;
           # What `v` answers at `e`'s own position, through the constructors that add no step: `why`, the reason a copy
-          # there rejects it, `false` where a union has no member admitting it (nixpkgs' refusal, or a value no member
-          # made), else `null`; `to`, the container whose elements are below, or `null`. A union takes its first member
-          # that admits the value and rejects it by no `verify`: nixpkgs does not say which member it chose.
+          # there rejects it, `false` where a union has no member taking the definitions (nixpkgs' refusal), else `null`;
+          # `to`, the container whose elements are below, or `null`.
+          # ★ WHICH MEMBER OF A UNION MADE `v` is asked of the definitions, as nixpkgs' `either` asks it: the first that
+          # takes them. Where its `verify` rejects what it made, the union passes on to its next member, asked of that
+          # value. Where the definitions are not known (below a coercion that ran), nothing says which member it was, and
+          # `v` is refused only where every member rejects it. A rebuilt frontier (`kept` false, inside a stock submodule)
+          # is asked of the value there, as its own fold was.
           answer =
             kept: l: e: v: ps:
             if isAttrs e && rebuildClosed.guard.copy e then
@@ -5845,7 +5982,7 @@ let
                 if r.why != null && r.why != false then
                   r
                 else
-                  (why: if why == null then r else none // { inherit why; }) (reason (e.verify v))
+                  (why: if why == null then r else none // { inherit why; }) (refused e v)
               )
                 (inside kept l e v ps)
             else
@@ -5861,15 +5998,22 @@ let
               none
             else if union e then
               (
-                a:
-                if a.why == null then
-                  a
+                ps:
+                if ps == null && kept then
+                  none // { why = (r: if r == false then null else r) (refusal e v); }
                 else
-                  (b: if b.why == null || a.why == false then b else a) (
-                    member kept l e.nestedTypes.right v (resolved ps)
+                  (
+                    a:
+                    if a.why == null then
+                      a
+                    else
+                      (b: if b.why == null || a.why == false then b else a) (
+                        member kept l e.nestedTypes.right v (if a.why != false || ps == null then [ v ] else ps) ps
+                      )
                   )
+                    (member kept l e.nestedTypes.left v (if ps == null then [ v ] else ps) ps)
               )
-                (member kept l e.nestedTypes.left v (resolved ps))
+                ((ps: if known ps && ps != [ ] then ps else null) (resolved ps))
             else if
               !(builtins.isString (e.functor.name or null) && sameValue.foreignForwarding ? ${e.functor.name})
               || !kept && frontierOf e == [ ]
@@ -5901,8 +6045,8 @@ let
                     a: p:
                     if a != null then
                       a
-                    else if admits l k p then
-                      reason (k.verify p)
+                    else if admits l k [ p ] then
+                      refused k p
                     else
                       null
                   ) null ps
@@ -5913,13 +6057,15 @@ let
               none // { why = bad; }
             else if e.nestedTypes.finalType.check v then
               answer kept l e.nestedTypes.finalType v (
-                if known ps && !(prelude.any (admits l k) ps) then ps else null
+                if known ps && !(prelude.any (p: admits l k [ p ]) ps) then ps else null
               )
             else
               none;
           # each key's definitions, in order, where every definition is a set of them: grouped once for the whole value
           keyed =
             ps: if known ps && prelude.all isAttrs ps then builtins.zipAttrsWith (_: vs: vs) ps else { };
+          # the definitions of a function's result, as nixpkgs' `functionTo` merges them
+          called = ps: a: if known ps && prelude.all isFunction ps then map (p: p a) ps else null;
           items =
             kept: l: x: ps: v:
             let
@@ -5940,7 +6086,20 @@ let
               )
             ) (length v);
           entries =
-            kept: l: x: v:
+            kept: l: x: ps: v:
+            let
+              flat = if known ps && prelude.all isList ps then builtins.concatLists ps else [ ];
+              # entry by entry where the names agree and no entry states a property (an order marker moves it)
+              whole =
+                length flat == length v
+                && prelude.all (
+                  i:
+                  isAttrs (elemAt flat i)
+                  && isAttrs (elemAt v i)
+                  && attrNames (elemAt flat i) == attrNames (elemAt v i)
+                  && plain (builtins.attrValues (elemAt flat i))
+                ) (prelude.genList (i: i) (length v));
+            in
             prelude.genList (
               i:
               if isAttrs (elemAt v i) then
@@ -5952,7 +6111,7 @@ let
                       "[entry ${toString (i + 1)}]"
                       n
                     ]
-                  ) x u null
+                  ) x u (if whole then [ (elemAt flat i).${n} ] else null)
                 ) (elemAt v i)
               else
                 elemAt v i
@@ -5980,14 +6139,14 @@ let
             else if isList v then
               (
                 if e.functor.name == "attrListOf" then
-                  entries kept l (element e) v
+                  entries kept l (element e) ps v
                 else
                   items kept l (element e) ps v
               )
             else if isFunction v then
-              (a: judgeAt kept l (element e) (v a) null)
+              (a: judgeAt kept l (element e) (v a) (called ps a))
             else if isAttrs v && v ? __functor then
-              v // { __functor = _: a: judgeAt kept l (element e) (v a) null; }
+              v // { __functor = _: a: judgeAt kept l (element e) (v a) (called ps a); }
             else if isAttrs v then
               (ks: builtins.mapAttrs (n: u: judgeAt kept (l ++ [ n ]) (element e) u (ks.${n} or null)) v) (
                 keyed ps
@@ -6001,7 +6160,7 @@ let
             kept: l: e: v: ps:
             # a leaf, the common element, answers at its own position alone
             if !(isAttrs e) || (e.getSubModules or null) == null && { } == (e.nestedTypes or { }) then
-              (if isAttrs e && rebuildClosed.guard.copy e then guardedVerify l (reason (e.verify v)) v else v)
+              (if isAttrs e && rebuildClosed.guard.copy e then guardedVerify l (refused e v) v else v)
             else
               let
                 k = if rebuildClosed.guard.copy e then answer kept l e v ps else inside kept l e v ps;

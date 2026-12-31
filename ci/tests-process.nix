@@ -117,7 +117,7 @@
           cellBlocks="foreign-chain-cost shared-choice-cost one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
+            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice freeform-question nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -303,17 +303,17 @@
             bytes=$statsB totalBytes=$statsTotal
           }
 
-          if sel shared-choice-cost; then blk shared-choice-cost 21
+          if sel shared-choice-cost; then blk shared-choice-cost 24
           cells_native=$cells cells=${import ./tests-process-shared-choice.nix { inherit pkgs; }}
           # Slopes per position. The fresh arm instantiates the shared judgement (`rebuildClosed.guard.judged`) at
-          # every position. The property arms read as the plain one: over elements that owe nothing below them no
-          # definition is asked, so no property is discharged.
+          # every position. In `owed` and the property arms an element's coercion side states a `verify`, which is asked of
+          # the definitions: a property around them is discharged once, over `owed`.
           choiceSlope() {
             local choice=$1 dt=$2 dc=$3 db=$4 pt pc pb pn gap
             if [ "$fam" = lix ]; then db=$5; fi
             for chainK in 1 8 64; do
               statsOf "$choice"
-              [ "$val" = "$chainK" ] || die "$choice" "expected $chainK empty lists, got $val"
+              [ "$val" = "$chainK" ] || die "$choice" "expected $chainK lists, got $val"
               echo "shared-choice $choice $chainK $thunks $calls $bytes"
               if [ "$chainK" != 1 ]; then
                 gap=$((chainK - pn))
@@ -326,12 +326,13 @@
             done
           }
           choiceSlope plain       18 33 1120  736
-          choiceSlope distinct    29 38 1808 1136
-          choiceSlope fresh       58 39 2672 1488
-          choiceSlope override    18 33 1120  736
-          choiceSlope merge       18 33 1120  736
-          choiceSlope order       18 33 1120  736
-          choiceSlope conditional 18 33 1120  736
+          choiceSlope distinct    27 38 1776 1136
+          choiceSlope fresh       59 39 2712 1512
+          choiceSlope owed        46 94 2784 1872
+          choiceSlope override    68 103 3648 2288
+          choiceSlope merge       72 111 3864 2408
+          choiceSlope order       71 108 3952 2560
+          choiceSlope conditional 67 107 3680 2336
           cells=$cells_native chainK=""
           endblk; fi
 
@@ -670,6 +671,24 @@
             echo "$arm: calls/thunks/bytes/primops per layer $first"
           done
           chainK=""
+          endblk; fi
+
+          if sel freeform-question; then blk freeform-question 6
+          # ONE QUESTION FOR A FREEFORM TYPE. Every instance of a submodule asks whether its freeform type nests or owes a
+          # judgement. A walk that asks a `oneOf`'s rest again at every member makes an instance's cost grow with the
+          # square of the members: the thunks four members add to an instance must be the same from 4 to 8 as from 8 to 12.
+          for members in 4 8 12; do
+            for chainK in 8 24; do
+              statsOf "freeform-question-$members"
+              [ "$val" = "$chainK" ] || die "freeform-question-$members" "expected $chainK instances, got '$val'"
+              [ "$chainK" = 8 ] && pt=$thunks pc=$calls
+            done
+            declare "ft$members=$(((thunks - pt) / 16))" "fc$members=$(((calls - pc) / 16))"
+          done
+          chainK=""
+          echo "freeform-question: thunks per instance $ft4 / $ft8 / $ft12, calls $fc4 / $fc8 / $fc12 at 4 / 8 / 12 members"
+          [ $((ft12 - ft8)) -eq $((ft8 - ft4)) ] && [ $((fc12 - fc8)) -eq $((fc8 - fc4)) ] ||
+            die freeform-question "an instance's cost is not linear in the members: thunks $ft4 / $ft8 / $ft12, calls $fc4 / $fc8 / $fc12"
           endblk; fi
 
           if sel nullor-tail; then blk nullor-tail 2
@@ -1699,12 +1718,12 @@
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "395" ] || die runner "expected 395 evaluations, ran $ran"
-            echo "tests-process: 395 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "404" ] || die runner "expected 404 evaluations, ran $ran"
+            echo "tests-process: 404 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 395 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 404 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''

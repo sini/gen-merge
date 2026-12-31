@@ -119,6 +119,31 @@ let
       ]
       ++ map (d: { config.s = d; }) defs;
     }).config.s;
+  # `chainK` instances of a gen submodule under a stock freeform `attrsOf (oneOf …)` of `members` members, read whole.
+  freeformQuestion =
+    members:
+    let
+      np = import "${nixpkgsSrc}/lib";
+      n = builtins.fromJSON chainK;
+      type = np.types.attrsOf (
+        np.types.oneOf (
+          builtins.genList (i: np.types.enum [ "m${toString i}" ]) (members - 1) ++ [ np.types.int ]
+        )
+      );
+      v =
+        (eval [
+          { options.o = m.mkOption { type = m.types.attrsOf (m.types.submodule { freeformType = type; }); }; }
+          {
+            o = builtins.listToAttrs (
+              builtins.genList (i: {
+                name = "k${toString i}";
+                value.a = i;
+              }) n
+            );
+          }
+        ]).config.o;
+    in
+    builtins.deepSeq v (builtins.length (builtins.attrNames v));
   # `chainK` unions around `int`, nested to one side or built by `oneOf`, holding `defs`; every other member is `str`.
   unionChoice =
     shape: defs:
@@ -1783,6 +1808,11 @@ let
     nullor-tail-refuse-gen = serves (nullorTailGen [ "s" ]);
     # ONE CHOICE PER POSITION: a union hands the choice made below it up, so each layer adds the same work however deep
     # the chain is. The runner holds the increments equal.
+    # THE FREEFORM SITE'S QUESTION, `chainK` instances of a gen submodule whose freeform type is a stock map of a
+    # `oneOf` that owes nothing, at three widths. The runner holds the cost of an instance linear in the members.
+    freeform-question-4 = freeformQuestion 4;
+    freeform-question-8 = freeformQuestion 8;
+    freeform-question-12 = freeformQuestion 12;
     union-choice-left = unionChoice "left" [ 5 ];
     union-choice-right = unionChoice "right" [ 5 ];
     union-choice-oneof = unionChoice "oneof" [ 5 ];

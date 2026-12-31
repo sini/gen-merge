@@ -1953,21 +1953,23 @@ attrsOf port // { name = "settings"; }
 attrsOf port // { verify = _: null; }
 ```
 
-A union takes its first member that admits the value and whose `verify` does not reject it. nixpkgs does
-not report which member it chose, so at a freeform site the value alone decides. Two programs differ
-there from the declared option:
+A union's member is the first that takes the definitions, as nixpkgs' `either` chooses it. Where that
+member's `verify` rejects the value, the union passes on to its next member. A freeform site keeps the
+value nixpkgs built, where a declared option folds again by the next member, so two programs differ:
 
 | Type                                       | Definition | Declared option | Freeform site |
 | ------------------------------------------ | ---------- | --------------- | ------------- |
 | `either port (coercedTo int (x: x+1) int)` | `7`        | `8`             | `7`           |
 | `either (coercedTo str (_: 7) port) str`   | `"x"`      | `"x"`           | refused       |
 
-Known limits (`ci/tests/verify-at-every-site.nix` pins one of each). A `verify` is served unasked at a
-freeform site in these types, because the value does not say where it came from:
+Known limits (`ci/tests/verify-at-every-site.nix` pins them). In these types a value that a `verify`
+rejects is served, because nothing says which type made it:
 
 - a nixpkgs `submodule` below `uniq`, `attrTag` or `functionTo`: their `merge` returns a value and no
   metadata, so the submodule's options are unknown. A declared `uniq (submodule ...)` has the same limit;
 - a nixpkgs `submodule` below a container whose `merge` the author replaced with a function;
+- a union below a `coercedTo` whose function ran: the coerced definition is not known, so a value is
+  refused only where every member rejects it;
 - a hand-written container that names its element in `nestedTypes` only. A declared option refuses such a
   type by name.
 

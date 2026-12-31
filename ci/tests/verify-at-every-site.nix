@@ -346,6 +346,116 @@ let
     (s.nullOr c)
   ];
   replaced = v: s.attrsOf union // { merge = _: _: v; };
+  range = g.int // {
+    verify = v: if v > 100 then "too big" else null;
+  };
+  # an author's type whose `merge` turns a string into its length
+  parsed = m.mkOptionType {
+    name = "parsed";
+    check = b.isString;
+    merge = _: defs: b.stringLength (b.head defs).value;
+  };
+  # type, a definition of the second member, its value, a definition the first member rejects
+  chosen = [
+    [
+      (s.either (s.attrsOf range) (
+        s.coercedTo s.str (n: { name = n; }) (s.submodule { options.name = option s.str; })
+      ))
+      "x"
+      { name = "x"; }
+      { a = 101; }
+    ]
+    [
+      (s.either (s.attrsOf range) (s.coercedTo s.str (n: { name = n; }) (s.attrsOf s.str)))
+      "x"
+      { name = "x"; }
+      { a = 101; }
+    ]
+    [
+      (s.either (s.listOf range) (s.coercedTo s.str (n: [ n ]) (s.listOf s.str)))
+      "x"
+      [ "x" ]
+      [ 101 ]
+    ]
+    [
+      (s.either (s.attrsOf c) (s.functionTo s.int))
+      (_: 7)
+      7
+      { a = 7; }
+    ]
+    [
+      (s.either (s.attrsOf range) (s.functionTo (s.attrsOf range)))
+      (_: { k = 1; })
+      { k = 1; }
+      (_: { k = 101; })
+    ]
+    [
+      (s.either c parsed)
+      "1234567"
+      7
+      7
+    ]
+    [
+      (s.either s.bool (s.either parsed c))
+      "1234567"
+      7
+      7
+    ]
+    [
+      (s.functionTo (s.either c s.str))
+      (_: "x")
+      "x"
+      (_: 7)
+    ]
+    [
+      (s.attrListOf (s.either (s.listOf range) (s.coercedTo s.str (n: [ n ]) (s.listOf s.str))))
+      [ { a = "x"; } ]
+      [ { a = [ "x" ]; } ]
+      [ { a = [ 101 ]; } ]
+    ]
+  ];
+  # type, a rejected definition, a good one, its value
+  V = s.attrsOf c // {
+    verify = accept;
+  };
+  wrapped = [
+    [
+      (s.attrsOf (s.uniq V))
+      { k.a = 7; }
+      { k.a = 1; }
+      { k.a = 1; }
+    ]
+    [
+      (s.attrsOf (s.uniq (g.defineType V)))
+      { k.a = 7; }
+      { k.a = 1; }
+      { k.a = 1; }
+    ]
+    [
+      (s.attrsOf (s.coercedTo s.str (n: { a = b.stringLength n; }) V))
+      { k = "sevenxx"; }
+      { k = "x"; }
+      { k.a = 1; }
+    ]
+    [
+      (s.attrsOf (s.functionTo V))
+      { k = _: { a = 7; }; }
+      { k = _: { a = 1; }; }
+      { k.a = 1; }
+    ]
+    [
+      (s.attrsOf (s.attrTag { t = option V; }))
+      { k.t.a = 7; }
+      { k.t.a = 1; }
+      { k.t.a = 1; }
+    ]
+    [
+      (s.attrsOf (s.uniq (s.coercedTo s.str b.stringLength c)))
+      { k = "sevenxx"; }
+      { k = "x"; }
+      { k = 1; }
+    ]
+  ];
 in
 {
   flake.tests.verify-at-every-site =
@@ -408,6 +518,64 @@ in
             })
           ) (doors e)
         ) members;
+      };
+
+      # ★ THE MEMBER IS THE ONE THE DEFINITIONS CHOSE. Each second member turns its definition into a value of the first's
+      # form, and the first member's `verify` aborts on a value of another type: it is never asked.
+      test-union-member-by-definition = {
+        expr = map (x: both (f: read (called (f (s.attrsOf (b.elemAt x 0)) { k = b.elemAt x 1; })))) chosen;
+        expected = map (
+          x:
+          both (_: {
+            k = b.elemAt x 2;
+          })
+        ) chosen;
+      };
+      test-union-member-by-definition-rejects = {
+        expr = map (x: both (f: read (called (f (s.attrsOf (b.elemAt x 0)) { k = b.elemAt x 3; })))) chosen;
+        expected = map (_: both (_: "refused")) chosen;
+      };
+      # below a coercion that ran the definitions are not known: a value is refused only where no member can have made it
+      test-union-below-a-coercion = {
+        expr = map (t: both (f: read (f (s.attrsOf (s.coercedTo s.bool (_: "1234567") t)) { k = true; }))) [
+          (s.either c parsed)
+          (s.either parsed c)
+        ];
+        expected =
+          map
+            (
+              _:
+              both (_: {
+                k = 7;
+              })
+            )
+            [
+              1
+              2
+            ];
+      };
+      test-union-below-a-coercion-rejects = {
+        expr = both (
+          f: read (f (s.attrsOf (s.coercedTo s.bool (_: 7) (s.either c (s.uniq c)))) { k = true; })
+        );
+        expected = both (_: "refused");
+      };
+      # a `verify` refines its own type, so a value of another type that an author's `merge` returns is not its to judge
+      test-verify-is-asked-of-its-own-type = {
+        expr = both (f: read (f (s.attrsOf range // { merge = _: _: { k = "x"; }; }) { k = 1; }));
+        expected = both (_: {
+          k = "x";
+        });
+      };
+
+      # a container's accepting `verify` below a type a declared option rebuilds or keeps
+      test-container-below-a-wrapper = {
+        expr = map (x: everywhere (f: f (b.elemAt x 0) (b.elemAt x 1))) wrapped;
+        expected = map (_: everywhere (_: "refused")) wrapped;
+      };
+      test-container-below-a-wrapper-served = {
+        expr = map (x: everywhere (f: f (b.elemAt x 0) (b.elemAt x 2))) wrapped;
+        expected = map (x: everywhere (_: b.elemAt x 3)) wrapped;
       };
 
       # names, neighbours, lengths and uncalled functions ask nothing
