@@ -2554,18 +2554,15 @@ let
               # the record's own empty value rides on its functor's rebuild, as its check does: the functor rebuilds the
               # constructor, not a `//` over it (nixpkgs `nonEmptyListOf`'s `{ }` over `listOf`'s)
               carryBy false t (if t ? emptyValue then x // { inherit (t) emptyValue; } else x)
-            # a container copy as the final type: what is below it is judged on the value the fold built
-            else if
-              e == null
-              && t ? merge
-              && replacesVerify final
-              && ((final.getSubModules or null) != null || { } != (final.nestedTypes or { }))
-              && rebuildClosed.pending.copied final
-              && !(owedCopyAt coerced)
-            then
-              rebuildClosed.guard.marked t
             else if e == null && replacesVerify final && !(owedCopyAt coerced) && t ? merge then
-              valueRestrictedBy (completedElement door loc final) t
+              # a container copy as the final type: what is below it is judged on the value the fold built
+              if
+                ((final.getSubModules or null) != null || { } != (final.nestedTypes or { }))
+                && rebuildClosed.pending.copied final
+              then
+                rebuildClosed.guard.marked t
+              else
+                valueRestrictedBy (completedElement door loc final) t
             else if e == null && owedCopyAt coerced && !(owedCopyAt final) && t ? merge then
               coercionRestrictedBy (completedElement door loc coerced) t
             # nixpkgs `attrTag`: its functor rebuilds it over its tags, each tag's type completed
@@ -3424,64 +3421,66 @@ let
   # door does not carry; any other element homed at its own position, so a foreign container below is
   # re-homed in turn.
   completedElement =
-    door: loc: record:
-    let
-      c = carriedCopy e;
-      # a container copy's own `verify` stands beside what its elements state (`rebuildClosed.guard.stated`)
-      e =
-        if
-          isAttrs record
-          && record ? verify
-          && ((record.getSubModules or null) != null || { } != (record.nestedTypes or { }))
-          && !(record ? typeMergeRel && !(record ? mergeDefs.unchecked))
-        then
-          rebuildClosed.guard.stated record
-        else
-          record;
-    in
+    door: loc: e:
     if !(isAttrs e) then
       e
     else if replacesVerify e then
       (
-        if c != null then
-          c
-        else
-          e
-          // {
-            check =
-              witnessRecord (if e ? _checkWitness && e.check == e._checkWitness then copyDomain e else e.check)
-              // {
-                isV2MergeCoherent = true;
-              };
-          }
-          // (
-            if e ? merge.v2 then
-              {
-                merge = e.merge // {
-                  __functor =
-                    self: loc: defs:
-                    (self.v2 { inherit loc defs; }).value;
-                  v2 =
-                    args:
-                    let
-                      m = e.merge.v2 args;
-                    in
-                    m // { value = guardedVerify args.loc (e.verify m.value) m.value; };
+        e:
+        let
+          c = carriedCopy e;
+        in
+        (
+          if c != null then
+            c
+          else
+            e
+            // {
+              check =
+                witnessRecord (if e ? _checkWitness && e.check == e._checkWitness then copyDomain e else e.check)
+                // {
+                  isV2MergeCoherent = true;
                 };
-              }
-            else if e ? merge then
-              {
-                merge =
-                  l: defs:
-                  let
-                    m = e.merge l defs;
-                  in
-                  guardedVerify l (e.verify m) m;
-              }
-            else
-              { }
-          )
+            }
+            // (
+              if e ? merge.v2 then
+                {
+                  merge = e.merge // {
+                    __functor =
+                      self: loc: defs:
+                      (self.v2 { inherit loc defs; }).value;
+                    v2 =
+                      args:
+                      let
+                        m = e.merge.v2 args;
+                      in
+                      m // { value = guardedVerify args.loc (e.verify m.value) m.value; };
+                  };
+                }
+              else if e ? merge then
+                {
+                  merge =
+                    l: defs:
+                    let
+                      m = e.merge l defs;
+                    in
+                    guardedVerify l (e.verify m) m;
+                }
+              else
+                { }
+            )
+        )
       )
+        # a container copy's own `verify` stands beside what its elements state (`rebuildClosed.guard.stated`)
+        (
+          if
+            ((e.getSubModules or null) != null || { } != (e.nestedTypes or { }))
+            && !(e ? typeMergeRel && !(e ? mergeDefs.unchecked))
+          then
+            rebuildClosed.guard.stated e
+          else
+            e
+        )
     else
       (if door ? stock then homedAt "evalModuleTree" else homedAt door) loc e;
   # a merged value as a copy's `verify` judges it, through the `either` member nixpkgs' merge chose for it: the message

@@ -325,14 +325,14 @@
               pt=$thunks pc=$calls pb=$bytes pn=$chainK
             done
           }
-          choiceSlope plain       18 33 1120  736
-          choiceSlope distinct    27 38 1776 1136
-          choiceSlope fresh       59 39 2712 1512
-          choiceSlope owed        46 94 2784 1872
-          choiceSlope override    68 103 3648 2288
-          choiceSlope merge       72 111 3864 2408
-          choiceSlope order       71 108 3952 2560
-          choiceSlope conditional 67 107 3680 2336
+          choiceSlope plain       19 33 1152  752
+          choiceSlope distinct    28 38 1808 1152
+          choiceSlope fresh       62 39 2792 1544
+          choiceSlope owed        48 94 2832 1888
+          choiceSlope override    70 103 3696 2304
+          choiceSlope merge       74 111 3912 2424
+          choiceSlope order       73 108 4000 2576
+          choiceSlope conditional 69 107 3728 2352
           cells=$cells_native chainK=""
           endblk; fi
 
