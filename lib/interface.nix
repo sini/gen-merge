@@ -2629,6 +2629,8 @@ let
             if
               t ? verify
               && !(t ? typeMergeRel && !(t ? mergeDefs.unchecked) || t ? __guardedSubmodule || isNesting t)
+              # a leaf is answered here, by presence
+              && ((t.getSubModules or null) != null || { } != (t.nestedTypes or { }))
               && (door != "mkOptionType")
             then
               (
@@ -3397,7 +3399,7 @@ let
     isAttrs e
     && e ? verify
     && !(e ? typeMergeRel && !(e ? mergeDefs.unchecked) || e ? __guardedSubmodule || isNesting e)
-    && !(canNest e)
+    && ((e.getSubModules or null) != null || { } != (e.nestedTypes or { }))
     && rebuildClosed.guard.stated e ? __guardedSubmodule
     ||
       isAttrs e
@@ -5464,162 +5466,163 @@ let
       t:
       (t.getSubModules or null) != null
       ||
-        !(
+        { } != (t.nestedTypes or { })
+        && !(
           t ? nestedTypes.elemType
           && !(t.nestedTypes.elemType ? verify)
           && { } == (t.nestedTypes.elemType.nestedTypes or { })
         )
-        && rebuildClosed.guard.owed.any t;
-    # `d` is the freeform type as declared, asked for its own `verify`; `t` is the record the fold was taken from,
-    # asked for what is below it: a threaded record states neither what it wraps nor that it nests. The record's own
-    # `verify` is asked on the whole value where the record wraps a type, nests or holds a module set and the fold states
-    # no pair that carries it (`verifiedMerge`'s `unjudged` does, by construction). A leaf's own `verify` is its domain,
-    # the check nixpkgs' freeform site never asks either (ADR-0039 leaves it open). A root obligation states the pair
-    # `freeformConfigCold` reads, and called directly it is strict.
-    completed =
-      d: t: raw:
+        && rebuildClosed.pending.any t;
+    # Whether something is owed BELOW `t`, by what a record states it wraps: `copied`, a `verify` whose record's `merge`
+    # does not carry it (`verifiedMerge.asked`); `modules`, a stock submodule, whose options only its evaluation shows;
+    # `any`, either. No functor of a type that wraps nothing is read, and no module set evaluated. A type gen folds asks
+    # its own elements. At the fuel's end the answer is `true`: the judgement follows the value, which ends.
+    pending =
       let
-        below = rebuildClosed.guard.owed.copied t;
-        fold =
-          if rebuildClosed.guard.owed.modules t then
-            rebuildClosed.guard.through (r: guardedMeta (r.valueMeta or { }) r.value) raw
-          else
-            raw;
-        root =
-          d ? verify
-          && (statesWrapped d || d ? nests || (d.getSubModules or null) != null)
-          && !(raw ? __functor.unjudged && rebuildClosed.verifiedMerge.asked d raw);
-        why =
-          v:
+        # nothing is at or below: a leaf stating no `verify`
+        leaf =
+          t:
+          !(isAttrs t)
+          ||
+            !(t ? verify)
+            && (t.getSubModules or null) == null
+            && { } == (t.nestedTypes or { })
+            && (t._type or null) != "option";
+        # a union's member stating a `verify` at its own position, carried or not, gen's own types included: where no
+        # member admits the value, nixpkgs' union hands the definition on as it is
+        member =
+          fuel:
+          {
+            nestedTypes ? { },
+            ...
+          }@t:
+          fuel > 0
+          && (
+            replacesVerify t
+            ||
+              (
+                (t.functor.name or null) == "either"
+                || (t.functor.name or null) == "nullOr"
+                || (t.functor.name or null) == "unique"
+                || (t.functor.name or null) == "coercedTo"
+              )
+              && prelude.any (m: isAttrs m && member (fuel - 1) m) (builtins.attrValues nestedTypes)
+          );
+        below =
+          unions: p:
           let
-            r = d.verify v;
-          in
-          if r == null then null else r.message or r;
-        at =
-          if below then
-            rebuildClosed.guard.over t
-          else
-            _: _: v:
-            v;
-      in
-      if !root && !below then
-        fold
-      else if !root && !(fold ? __functor.unjudged) then
-        loc: defs: at loc defs (fold loc defs)
-      else
-        {
-          __functor = {
-            __functor =
-              _: _: loc: defs:
-              let
-                v = fold loc defs;
-                y = at loc defs v;
-              in
-              if root then guardedVerify loc (why v) y else y;
-            unjudged =
-              loc: defs:
-              let
-                below = fold.__functor.unjudged loc defs;
-                v = if fold ? __functor.unjudged then below.value else fold loc defs;
-                reason = why v;
-              in
+            at =
+              fuel: t:
+              if (t._type or null) == "option" then
+                !(leaf t.type) && at fuel t.type
+              else
+                (t ? verify || (t.getSubModules or null) != null) && p t || inside fuel t;
+            inside =
+              fuel: t:
+              !(t ? mergeDefs && !(t.mergeDefs ? unchecked))
+              && !((t.getSubModules or null) != null && t ? functor.payload.modules)
+              && (fuel <= 0 && { } != (t.nestedTypes or { }) || wraps fuel t);
+            # formals, so a child is bound and not a thunk
+            wraps =
+              fuel:
               {
-                value = at loc defs v;
-                judged =
-                  if !root then
-                    below.judged
-                  else if fold ? __functor.unjudged then
-                    x: below.judged (guardedVerify loc reason x)
-                  else
-                    guardedVerify loc reason;
-              };
-          };
-        };
+                nestedTypes ? { },
+                ...
+              }:
+              each fuel nestedTypes;
+            each =
+              fuel:
+              {
+                elemType ? null,
+                left ? null,
+                right ? null,
+                ...
+              }@n:
+              if elemType != null then
+                !(leaf elemType) && at (fuel - 1) elemType
+              else if left != null then
+                !(leaf left) && (at (fuel - 1) left || unions && member fuel left)
+                || !(leaf right) && (at (fuel - 1) right || unions && member fuel right)
+              else
+                prelude.any (t: !(leaf t) && at (fuel - 1) t) (builtins.attrValues n);
+          in
+          inside importedTypeWalkFuel;
+      in
+      {
+        any = below true (t: rebuildClosed.guard.module t || replacesVerify t);
+        copied = below true rebuildClosed.guard.copy;
+        modules =
+          t:
+          (t.getSubModules or null) != null && rebuildClosed.guard.module t
+          || below false rebuildClosed.guard.module t;
+      };
     # What a kept fold owes, and the two readers that lay it. One member, so a process laying nothing pays for one.
     guard = {
-      # Whether something is owed BELOW `t`, by what a record states it wraps: `copied`, a `verify` whose record's `merge`
-      # does not carry it (`verifiedMerge.asked`); `modules`, a stock submodule, whose options only its evaluation shows;
-      # `any`, either. No functor of a type that wraps nothing is read, and no module set evaluated. A type gen folds asks
-      # its own elements. At the fuel's end the answer is `true`: the judgement follows the value, which ends.
-      owed =
+      # `d` is the freeform type as declared, asked for its own `verify`; `t` is the record the fold was taken from,
+      # asked for what is below it: a threaded record states neither what it wraps nor that it nests. The record's own
+      # `verify` is asked on the whole value where the record wraps a type, nests or holds a module set and the fold states
+      # no pair that carries it (`verifiedMerge`'s `unjudged` does, by construction). A leaf's own `verify` is its domain,
+      # the check nixpkgs' freeform site never asks either (ADR-0039 leaves it open). A root obligation states the pair
+      # `freeformConfigCold` reads, and called directly it is strict.
+      completed =
+        d: t: raw:
         let
-          # nothing is at or below: a leaf stating no `verify`
-          leaf =
-            t:
-            !(isAttrs t)
-            ||
-              !(t ? verify)
-              && (t.getSubModules or null) == null
-              && { } == (t.nestedTypes or { })
-              && (t._type or null) != "option";
-          # a union's member stating a `verify` at its own position, carried or not, gen's own types included: where no
-          # member admits the value, nixpkgs' union hands the definition on as it is
-          member =
-            fuel:
-            {
-              nestedTypes ? { },
-              ...
-            }@t:
-            fuel > 0
-            && (
-              replacesVerify t
-              ||
-                (
-                  (t.functor.name or null) == "either"
-                  || (t.functor.name or null) == "nullOr"
-                  || (t.functor.name or null) == "unique"
-                  || (t.functor.name or null) == "coercedTo"
-                )
-                && prelude.any (m: isAttrs m && member (fuel - 1) m) (builtins.attrValues nestedTypes)
-            );
-          below =
-            unions: p:
+          below = rebuildClosed.pending.copied t;
+          fold =
+            if rebuildClosed.pending.modules t then
+              rebuildClosed.guard.through (r: guardedMeta (r.valueMeta or { }) r.value) raw
+            else
+              raw;
+          root =
+            d ? verify
+            && (statesWrapped d || d ? nests || (d.getSubModules or null) != null)
+            && !(raw ? __functor.unjudged && rebuildClosed.verifiedMerge.asked d raw);
+          why =
+            v:
             let
-              at =
-                fuel: t:
-                if (t._type or null) == "option" then
-                  !(leaf t.type) && at fuel t.type
-                else
-                  (t ? verify || (t.getSubModules or null) != null) && p t || inside fuel t;
-              inside =
-                fuel: t:
-                !(t ? mergeDefs && !(t.mergeDefs ? unchecked))
-                && !(rebuildClosed.guard.module t)
-                && (fuel <= 0 && { } != (t.nestedTypes or { }) || wraps fuel t);
-              # formals, so a child is bound and not a thunk
-              wraps =
-                fuel:
-                {
-                  nestedTypes ? { },
-                  ...
-                }:
-                each fuel nestedTypes;
-              each =
-                fuel:
-                {
-                  elemType ? null,
-                  left ? null,
-                  right ? null,
-                  ...
-                }@n:
-                if elemType != null then
-                  !(leaf elemType) && at (fuel - 1) elemType
-                else if left != null then
-                  !(leaf left) && (at (fuel - 1) left || unions && member fuel left)
-                  || !(leaf right) && (at (fuel - 1) right || unions && member fuel right)
-                else
-                  prelude.any (t: !(leaf t) && at (fuel - 1) t) (builtins.attrValues n);
+              r = d.verify v;
             in
-            inside importedTypeWalkFuel;
+            if r == null then null else r.message or r;
+          at =
+            if below then
+              rebuildClosed.guard.over t
+            else
+              _: _: v:
+              v;
         in
-        {
-          any = below true (t: rebuildClosed.guard.module t || replacesVerify t);
-          copied = below true rebuildClosed.guard.copy;
-          modules =
-            t:
-            (t.getSubModules or null) != null && rebuildClosed.guard.module t
-            || below false rebuildClosed.guard.module t;
-        };
+        if !root && !below then
+          fold
+        else if !root && !(fold ? __functor.unjudged) then
+          loc: defs: at loc defs (fold loc defs)
+        else
+          {
+            __functor = {
+              __functor =
+                _: _: loc: defs:
+                let
+                  v = fold loc defs;
+                  y = at loc defs v;
+                in
+                if root then guardedVerify loc (why v) y else y;
+              unjudged =
+                loc: defs:
+                let
+                  below = fold.__functor.unjudged loc defs;
+                  v = if fold ? __functor.unjudged then below.value else fold loc defs;
+                  reason = why v;
+                in
+                {
+                  value = at loc defs v;
+                  judged =
+                    if !root then
+                      below.judged
+                    else if fold ? __functor.unjudged then
+                      x: below.judged (guardedVerify loc reason x)
+                    else
+                      guardedVerify loc reason;
+                };
+            };
+          };
       # a stock submodule, whatever a `//` renamed it to or states beside it
       module = t: (t.getSubModules or null) != null && t ? functor.payload.modules;
       copy = e: replacesVerify e && !(e ? merge && rebuildClosed.verifiedMerge.asked e e.merge);
@@ -5668,8 +5671,8 @@ let
       stated =
         t:
         let
-          copied = rebuildClosed.guard.owed.copied t;
-          modules = rebuildClosed.guard.owed.modules t;
+          copied = rebuildClosed.pending.copied t;
+          modules = rebuildClosed.pending.modules t;
           # an import whose exported `merge` states no v2 answer keeps the author's callable beside its checked fold
           base = if isV2 t then t.merge else t.mergeDefs.unchecked or t.merge;
           merge =
@@ -5746,7 +5749,7 @@ let
             t ? __guardedSubmodule && isV2 t && !(t ? mergeDefs.unchecked)
             || t ? typeMergeRel && !(t ? mergeDefs.unchecked)
           )
-          && rebuildClosed.guard.owed.copied t
+          && rebuildClosed.pending.copied t
           && k.why != null
           && k.why != false
         then

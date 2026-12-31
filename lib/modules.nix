@@ -7707,7 +7707,10 @@ let
                 throw (declaredTypeRefusal loc null)
               # a stock record stating a `verify` keeps its fold, what is below it judged (`interface.rebuildClosed.guard.stated`)
               else if (optDecl.type or null) ? verify && !(optDecl.type ? mergeDefs.threaded) then
-                if optDecl.type ? typeMergeRel && !(optDecl.type ? mergeDefs.unchecked) then
+                if
+                  (optDecl.type ? typeMergeRel || optDecl.type ? __typeSelf) && !(optDecl.type ? mergeDefs.unchecked)
+                  || !(interface.owesThroughForeign optDecl.type)
+                then
                   optDecl.type
                 else
                   interface.rebuildClosed.guard.stated optDecl.type
@@ -11254,7 +11257,7 @@ let
                 then
                   rawFold freeform
                 else
-                  interface.rebuildClosed.completed freeform freeform (rawFold freeform)
+                  interface.rebuildClosed.guard.completed freeform freeform (rawFold freeform)
               )
                 prefix
                 (coalesceUnmatched false (length topDefs) realized.unmatched)
@@ -11264,7 +11267,7 @@ let
                   (
                     type: loc: defs:
                     let
-                      fold = interface.rebuildClosed.completed freeform type (rawFold type);
+                      fold = interface.rebuildClosed.guard.completed freeform type (rawFold type);
                     in
                     if !(fold ? __functor.unjudged) then
                       { value = fold loc defs; }
@@ -11300,7 +11303,7 @@ let
                     if type ? mergeDefs && !(freeform ? verify) && !(type.mergeDefs ? unchecked) then
                       rawFold type
                     else
-                      interface.rebuildClosed.completed freeform type (rawFold type)
+                      interface.rebuildClosed.guard.completed freeform type (rawFold type)
                   )
               )
                 (
