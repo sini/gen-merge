@@ -2559,6 +2559,7 @@ let
               e == null
               && t ? merge
               && replacesVerify final
+              && ((final.getSubModules or null) != null || { } != (final.nestedTypes or { }))
               && rebuildClosed.pending.copied final
               && !(owedCopyAt coerced)
             then
@@ -5509,11 +5510,11 @@ let
         )
         && { } == (t.nestedTypes.elemType.nestedTypes or { })
       )
-      && rebuildClosed.pending.asks t;
+      && rebuildClosed.pending.walk t;
     # Whether something is owed BELOW `t`, by what a record states it wraps: `copied`, a `verify` whose record's `merge`
     # does not carry it (`verifiedMerge.asked`); `modules`, a stock submodule, whose options only its evaluation shows.
     # No functor of a type that wraps nothing is read, and no module set evaluated. A type gen folds asks
-    # its own elements. At the fuel's end the answer is `true`: the judgement follows the value, which ends. `asks` is the
+    # its own elements. At the fuel's end the answer is `true`: the judgement follows the value, which ends. `walk` is the
     # walk of `owes`.
     pending =
       let
@@ -5600,7 +5601,7 @@ let
           (go importedTypeWalkFuel).inside;
       in
       {
-        asks =
+        walk =
           let
             go =
               fuel:
