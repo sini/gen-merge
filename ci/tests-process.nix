@@ -327,7 +327,7 @@
           }
           choiceSlope plain       18 33 1120  736
           choiceSlope distinct    29 38 1808 1136
-          choiceSlope fresh       57 39 2648 1480
+          choiceSlope fresh       58 39 2672 1488
           choiceSlope override    18 33 1120  736
           choiceSlope merge       18 33 1120  736
           choiceSlope order       18 33 1120  736
