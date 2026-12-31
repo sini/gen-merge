@@ -725,12 +725,14 @@ in
           (sites.freeform (s.attrsOf sub // { merge = loc: defs: (s.attrsOf sub).merge loc defs; }) {
             q.k = 7;
           })
+          (sites.freeform (s.attrsOf (s.coercedTo s.bool (_: 7) union)) { k = true; })
         ];
         expected = [
           { q = subWith 7; }
           { q.t = subWith 7; }
           { k = subWith 7; }
           { q = subWith 7; }
+          { k = 7; }
         ];
       };
       # what the README says to write there instead
