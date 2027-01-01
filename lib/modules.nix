@@ -6228,7 +6228,9 @@ let
         whenEmpty =
           # presence first (a nesting record, or one stating gen's word, which `keptEmpty`'s rebuild branch asks), so a
           # record no rebuild reaches pays no call; every foreign field is read by `interface` (C-1)
-          if type ? __openEmpty then
+          if type ? __threadedForeign then
+            if carry == 2 || ev.child ev then whenEmptyOf type else interface.importedEmpty type
+          else if type ? __openEmpty then
             if type.__openEmpty.reached && ev.child ev then
               type.__openEmpty.rebuilt
             else
@@ -6555,7 +6557,13 @@ let
                   ((import ./positions.nix).at host.result._nested.positions (
                     if !(arg ? read) then arg else arg.name
                   )).group or {
-                    type = null;
+                    # A returned function can have neither a captured child nor an open group.
+                    type =
+                      if site ? __threadedForeign then
+                        (builtins.foldl' (v: k: v.${k} or { }) host.result.options (builtins.fromJSON (arg.name or arg)))
+                        .type or null
+                      else
+                        null;
                   };
               }
               ).group
