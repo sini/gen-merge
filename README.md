@@ -2827,7 +2827,9 @@ at an option group stays silent. Use `types.defineType` on that set's type to ch
 inside an option group under a `uniq` or `nullOr` freeform type also needs `types.defineType` on the
 element. For `attrsOf (either c str)`, `either (attrsOf c) int`, and containers of nested submodules such as
 `attrsOf (submodule …)` and `attrsOf (listOf (submodule …))`, use `types.defineType` on the element or
-option that states the refinement. At a freeform key, nixpkgs supplies neither the selected union
+option that states the refinement. On a gen leaf type write
+`types.defineType (types.addCheck T condition)`, since a new `verify` replaces the leaf's own type test.
+At a freeform key, nixpkgs supplies neither the selected union
 member nor a nested submodule's option metadata. At the same value position, another union, a
 repeated transparent wrapper, or a wrapper's own check cannot establish which member made the value.
 Such a union can serve a rejected value. For example, with `R = either c (nullOr R)` or

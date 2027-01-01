@@ -6170,29 +6170,6 @@ let
               refusal (element m) v
             else
               false;
-          # With no definitions, a terminal refinement reached through distinct transparent wrappers
-          # can supply a refusal. The wrapper's check would ask a member that might never have run.
-          pair =
-            m: v:
-            let
-              at =
-                seen: t:
-                let
-                  name = t.functor.name or null;
-                in
-                if !(isAttrs t) || name == "either" then
-                  false
-                else if alternatives name then
-                  if builtins.elem name seen || (v == null && name != "coercedTo") then
-                    false
-                  else
-                    at (seen ++ [ name ]) (if name == "coercedTo" then t.nestedTypes.finalType or null else element t)
-                else if t ? verify && { } == (t.nestedTypes or { }) && !(t ? functor.payload.modules) then
-                  (why: if why == null then false else why) (refused t v)
-                else
-                  false;
-            in
-            if at [ ] m.nestedTypes.right == false then false else at [ ] m.nestedTypes.left;
           element = e: e.nestedTypes.elemType or e.functor.payload.elemType;
           # What `v` answers at `e`'s own position, through the constructors that add no step: `why`, the reason a copy
           # there rejects it, `false` where a union has no member taking the definitions (nixpkgs' refusal), else `null`;
@@ -6220,7 +6197,12 @@ let
             if
               !(isAttrs e)
               || e ? mergeDefs && !(e.mergeDefs ? unchecked)
-              || (if site >= 3 then rebuildClosed.guard.submodule e else rebuildClosed.guard.module e)
+              || (
+                if e ? nestedTypes && site >= 3 then
+                  rebuildClosed.guard.submodule e
+                else
+                  rebuildClosed.guard.module e
+              )
               || { } == (e.nestedTypes or { })
             then
               none
@@ -6230,7 +6212,32 @@ let
                 if ps == null && site != 0 then
                   none
                   // {
-                    why = (r: if r == false then null else r) (if site >= 3 then pair e v else refusal e v);
+                    why = (r: if r == false then null else r) (
+                      if site < 3 then
+                        refusal e v
+                      else
+                        let
+                          # Without definitions, only a terminal refinement reached through distinct transparent wrappers
+                          # supplies a refusal. A wrapper's check could ask a member that never ran.
+                          at =
+                            seen: t:
+                            let
+                              name = t.functor.name or null;
+                            in
+                            if !(isAttrs t) || name == "either" then
+                              false
+                            else if alternatives name then
+                              if builtins.elem name seen || (v == null && name != "coercedTo") then
+                                false
+                              else
+                                at (seen ++ [ name ]) (if name == "coercedTo" then t.nestedTypes.finalType or null else element t)
+                            else if t ? verify && { } == (t.nestedTypes or { }) && !(t ? functor.payload.modules) then
+                              (why: if why == null then false else why) (refused t v)
+                            else
+                              false;
+                        in
+                        if at [ ] e.nestedTypes.right == false then false else at [ ] e.nestedTypes.left
+                    );
                   }
                 else
                   (
