@@ -525,6 +525,7 @@ let
             if a.getSubModules == null then m.getSubModules or null else a.getSubModules;
           # and the rebuild's empty value, never a `//` the rebuild drops
           ${if a ? emptyValue then "emptyValue" else null} = keptEmpty m;
+          ${if a ? _mergeWitness then "merge" else null} = a._mergeWitness.merge;
           ${if a ? description then "description" else null} =
             if a.description == b.description or null then a.description else m.description or a.description;
           ${if a ? descriptionClass then "descriptionClass" else null} =
@@ -11821,10 +11822,6 @@ let
       else
         throw (showConflict loc defs);
 
-  leafWitness = {
-    merge = leafFold;
-  };
-
   # An authored leaf fold judges its inputs before invocation; only a replaced verify judges its output.
   statedLeafFold =
     t: loc: defs:
@@ -12386,6 +12383,8 @@ let
         };
 
       phrase = phraseOf t;
+      # one value per export, so two constructions still differ at their merge
+      leafMerge = if t ? mergeDefs then null else leafFold;
       # the export completes the record, so it re-ties the stamp the import tied; a demoted copy keeps
       # its stale witness (`restamp`). Lazy for the reason `restamp` is, and a key of the one attrset
       # below rather than a `//` layer of its own (a null name adds no attribute).
@@ -12438,7 +12437,7 @@ let
         # reads only this, never `check`, so the pointwise half is what keeps a gen leaf verified
         # there. The functor calls the fold directly, so a caller applying `merge` pays no
         # judgement, and the judgement is written inside `v2`, so a type nothing asks pays nothing.
-        ${if t ? mergeDefs then null else "merge"} = leafFold;
+        ${if t ? mergeDefs then null else "merge"} = leafMerge;
         ${if t ? mergeDefs then "merge" else null} =
           let
             fold = bridged t.mergeDefs;
@@ -12609,7 +12608,9 @@ let
         # fold through the type. The field retires with the completion, not with the engine's read.
         ${if t ? mergeDefs then "_protoLeafMerge" else null} = false;
         ${if t ? mergeDefs then null else "_protoLeafMerge"} = true;
-        ${if t ? mergeDefs then null else "_mergeWitness"} = leafWitness;
+        ${if t ? mergeDefs then null else "_mergeWitness"} = {
+          merge = leafMerge;
+        };
       };
     in
     if !(t ? typeMergeRel) then

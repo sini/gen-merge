@@ -223,6 +223,9 @@ first line of each).
   `true` where the gen record states no `mergeDefs`, so the merge the export published is the
   boundary's leaf fold, not the type's. Read on the foreign path, where a completed record stripped
   of its gen half would otherwise re-enter the core's fold through the type.
+- `_mergeWitness` — writer `exportTypeWith`, readers `sameValue.kept` and `importType0` (`lib/interface.nix`) and
+  `mergeOptionWith` (`lib/modules.nix`). The export binds the default leaf merge beside its public slot.
+  The declaration fold restores it on an agreeing redeclaration. The import strips it at its door.
 - `_substSubModulesWitness` — writer `exportTypeWith` (`lib/interface.nix`, beside `substSubModules`), readers `importedOwnSubstructure` and `rebuildClosed`, stripped by `importType0` (`lib/interface.nix`), declared in `deriveClasses.derived`:
   the rebuild the export published. A copy whose `substSubModules` no longer equals it rewrote the
   rebuild (gen-schema's `refined`), and that rebuild is the copy's own; one that still equals it is

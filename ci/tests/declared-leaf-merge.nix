@@ -13,6 +13,22 @@ let
   copy = t.int // {
     verify = _: null;
   };
+  collect =
+    verify:
+    t.int
+    // {
+      inherit verify;
+      merge = _: map (d: d.value);
+    };
+  redeclared =
+    type: values:
+    (gm.evalModuleTree { } (
+      [
+        { options.o = gm.mkOption { inherit type; }; }
+        { options.o = gm.mkOption { inherit type; }; }
+      ]
+      ++ map (o: { inherit o; }) values
+    )).config.o;
   ordered = t.int // {
     merge = loc: defs: {
       inherit loc;
@@ -164,6 +180,24 @@ in
         }
       ) 1;
       expected = 8;
+    };
+    test-redeclaration-rebuilds-the-leaf-merge = {
+      expr = redeclared (collect (_: null)) [ 7 ];
+      expected = 7;
+    };
+    test-redeclaration-keeps-default-leaf-conflicts = {
+      expr =
+        (builtins.tryEval (
+          redeclared (collect (_: null)) [
+            7
+            9
+          ]
+        )).success;
+      expected = false;
+    };
+    test-redeclaration-verifies-the-rebuilt-value = {
+      expr = redeclared (collect (x: t.int.verify x)) [ 7 ];
+      expected = 7;
     };
     test-declared-copy-alone-still-serves = {
       expr = one copy "x";
