@@ -5787,7 +5787,7 @@ let
                         )
                         null
                   )
-                    (rebuildClosed.guard.setType t)
+                    (rebuildClosed.guard.freeformType t)
               )
                 valueMeta.configuration.options._module.freeformType.value;
         in
@@ -5827,14 +5827,14 @@ let
       # a nixpkgs map
       keyed = t: (t.functor.name or null) == "attrsWith" && t ? nestedTypes.elemType;
       # Skip the set's own verify, following the stock wrappers that handed off its merge at the same position.
-      setType =
+      freeformType =
         t:
         if t == null || (t.functor.name or null) == "either" then
           null
         else if (t.functor.name or null) == "coercedTo" then
-          rebuildClosed.guard.setType (t.nestedTypes.finalType or null)
+          rebuildClosed.guard.freeformType (t.nestedTypes.finalType or null)
         else if (t.functor.name or null) == "nullOr" || (t.functor.name or null) == "unique" then
-          rebuildClosed.guard.setType (t.functor.payload.elemType or null)
+          rebuildClosed.guard.freeformType (t.functor.payload.elemType or null)
         else if t ? verify then
           builtins.removeAttrs t [ "verify" ]
         else
