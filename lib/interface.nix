@@ -1310,16 +1310,14 @@ let
             null
           else
             inner;
-        choice = stated importedTypeWalkFuel t;
+        same = stated importedTypeWalkFuel t;
         written = builtins.tryEval (
           if t.emptyValue ? value then builtins.seq t.emptyValue.value t.emptyValue else { }
         );
       in
-      if choice == false then
+      if same == false then
         importedEmpty t
-      else if
-        choice == true && written.success && written.value ? value && t.check written.value.value
-      then
+      else if same == true && written.success && written.value ? value && t.check written.value.value then
         written.value
       else
         importedEmpty (t.substSubModules t.getSubModules)
