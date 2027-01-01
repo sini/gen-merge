@@ -7703,6 +7703,8 @@ let
   # once per evaluation. `carried` says whether this evaluation's undeclared report is read by anyone;
   # `strict` is this evaluation's effective strictness, which the reporting fold hands down to the
   # nested tree whose report it carries.
+  # A rebound default may compare unequal and safely run the same fold.
+  mergeSlot = builtins.intersectAttrs { merge = null; };
   mergeOptionWith =
     mode: parent: key: optDecl: inputDefs:
     let
@@ -8120,6 +8122,10 @@ let
                   else
                     result.value
                 )
+              else if
+                type ? _mergeWitness && mergeSlot type != type._mergeWitness && winners != [ ] && fold == null
+              then
+                interface.statedLeafFold type loc typeDefs
               # the checked value, read only here, so it is spelled in place rather than bound: a binding is a thunk on
               # every declared leaf
               else if type != null && type ? verify then
