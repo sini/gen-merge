@@ -188,6 +188,17 @@ in
         1
       ];
     };
+    test-empty-leaf-does-not-read-its-merge = {
+      expr = at (
+        t.int
+        // {
+          whenEmpty.value = 2;
+          emptyValue.value = 2;
+          merge = throw "unexpected merge read";
+        }
+      ) [ ];
+      expected = 2;
+    };
     test-declared-replacement-leaves-unused-inputs-unread = {
       expr = [
         (one nameUnread 1)

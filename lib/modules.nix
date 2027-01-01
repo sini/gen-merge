@@ -8123,7 +8123,7 @@ let
                     result.value
                 )
               else if
-                type ? _mergeWitness && mergeSlot type != type._mergeWitness && winners != [ ] && fold == null
+                type ? _mergeWitness && winners != [ ] && fold == null && mergeSlot type != type._mergeWitness
               then
                 interface.statedLeafFold type loc typeDefs
               # the checked value, read only here, so it is spelled in place rather than bound: a binding is a thunk on
