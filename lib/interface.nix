@@ -3350,14 +3350,14 @@ let
           (
             let
               x = rebuiltOverAt "element" (
-                let
-                  e = head (frontierOf t);
-                  r = frontierCompleted l e;
-                in
-                if t.functor.name or null == "functionTo" && e ? emptyValue then
-                  r // { inherit (e) emptyValue; }
+                if t.functor.name or null == "functionTo" then
+                  let
+                    e = head (frontierOf t);
+                    r = frontierCompleted l e;
+                  in
+                  if e ? emptyValue then r // { inherit (e) emptyValue; } else r
                 else
-                  r
+                  frontierCompleted l (head (frontierOf t))
               ) t;
             in
             if isAttrs x && x ? merge && x ? check then
