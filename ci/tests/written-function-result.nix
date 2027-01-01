@@ -116,6 +116,145 @@ let
     in
     if r.success then r.value else "REFUSED";
   read = stock: builtins.mapAttrs (_: judge) (run stock);
+  behindFunction =
+    stock: t:
+    let
+      sub = t.submodule {
+        options.p = nl.mkOption {
+          type = t.int;
+          default = 7;
+        };
+      };
+      co = N.coercedTo N.bool (_: throw "not coerced");
+      off = nl.mkIf false [ ];
+
+      eval =
+        modules:
+        (if stock then nl.evalModules { inherit modules; } else gm.evalModuleTree { } modules).config;
+      call =
+        outer: elem:
+        let
+          fn = outer (N.functionTo (t.lazyAttrsOf elem));
+          u = t.either fn t.int;
+          body = _: { e = off; };
+          declared =
+            ty: value:
+            (eval [
+              { options.o = nl.mkOption { type = ty; }; }
+              { o = value; }
+            ]).o;
+          free =
+            ty:
+            (eval [
+              { freeformType = ty; }
+              { k = body; }
+            ]).k;
+          ask = f: judge ((f null).e);
+        in
+        {
+          direct = ask (declared u body);
+          nested = ask (declared (t.lazyAttrsOf fn) { k = body; }).k;
+          lazy = ask (free (t.lazyAttrsOf fn));
+          freeEither = ask (free (t.lazyAttrsOf u));
+          attrs = ask (free (t.attrsOf fn));
+          live = judge ((declared u (_: { })) null);
+        };
+      run = outer: {
+        list = call outer (N.uniq (N.listOf sub));
+        value = call outer (co (co sub));
+      };
+    in
+    {
+      unique = run N.uniq;
+      coerced = run co;
+    };
+  rows =
+    list: value:
+    let
+      allFive = v: {
+        direct = v;
+        nested = v;
+        attrs = v;
+        lazy = v;
+        freeEither = v;
+        live = { };
+      };
+      pair = {
+        list = allFive list;
+        value = allFive value;
+      };
+    in
+    {
+      unique = pair;
+      coerced = pair;
+    };
+  lazyUnderUnion =
+    t: eval:
+    let
+      sub = t.submodule {
+        options.x = nl.mkOption {
+          type = t.int;
+          default = 9;
+        };
+      };
+      list = t.listOf sub;
+      co = N.coercedTo N.int (x: [ { inherit x; } ]);
+      wrappers = [
+        N.uniq
+        co
+      ];
+      forms = [
+        (x: t.either x t.int)
+        (
+          x:
+          t.oneOf [
+            t.int
+            x
+          ]
+        )
+      ];
+      at =
+        form: sibling: value:
+        let
+          modules = [
+            { options.o = nl.mkOption { type = form (t.lazyAttrsOf value); }; }
+            { config.o.k = nl.mkIf false (throw "inactive"); }
+          ]
+          ++ nl.optional sibling {
+            options.z = nl.mkOption {
+              type = t.int;
+              default = 1;
+            };
+          };
+        in
+        (eval modules).config.o.k;
+    in
+    nl.concatMap (
+      outer:
+      nl.concatMap (
+        inner:
+        nl.concatMap (
+          form:
+          nl.concatMap
+            (
+              sibling:
+              let
+                wrap = l: outer (inner l);
+                el = wrap (list // { emptyValue.value = "EL"; });
+              in
+              map (at form sibling) [
+                el
+                ((wrap list) // { emptyValue.value = "WR"; })
+                (el // { emptyValue.value = "WR"; })
+              ]
+            )
+            [
+              false
+              true
+            ]
+        ) forms
+      ) wrappers
+    ) wrappers;
   answers = {
     lazy = [ ];
     nullable = [ ];
@@ -142,6 +281,23 @@ let
 in
 {
   flake.tests.written-function-result = {
+    test-an-empty-key-below-an-unexposed-function = {
+      expr = {
+        stock = behindFunction true N;
+        mounted = behindFunction true G;
+        native = behindFunction false G;
+      };
+      expected = {
+        stock = rows [ ] { p = 7; };
+        mounted = rows [ ] { p = 7; };
+        # Gen's own engine still refuses these unexposed reads.
+        native = rows "REFUSED" "REFUSED";
+      };
+    };
+    test-a-lazy-key-below-a-union-keeps-the-written-field = {
+      expr = lazyUnderUnion G (gm.evalModuleTree { });
+      expected = lazyUnderUnion N (modules: nl.evalModules { inherit modules; });
+    };
     test-stock = {
       expr = read true;
       inherit expected;

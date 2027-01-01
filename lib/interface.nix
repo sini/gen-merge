@@ -7921,7 +7921,7 @@ let
                 # accessor's to state; only a read refuses.
                 child =
                   site:
-                  if site ? __genMergeMinted then
+                  if site ? __genMergeMinted || site ? containerNodes then
                     at.ev.child site
                   else
                     throw (
