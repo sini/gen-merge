@@ -117,7 +117,7 @@
           cellBlocks="foreign-chain-cost shared-choice-cost one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice freeform-question nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
+            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice checked-union freeform-question nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -669,6 +669,41 @@
               prev=$chainK pc=$calls pt=$thunks pb=$bytes pp=$primops
             done
             echo "$arm: calls/thunks/bytes/primops per layer $first"
+          done
+          chainK=""
+          endblk; fi
+
+          if sel checked-union; then blk checked-union 17
+          # ONE QUESTION PER CHECK. A checked union asked through its whole check asks every member below it again, and a
+          # union asks it for its membership and its verdict, so a layer doubles the work of the one below. No layer may cost
+          # more than the first ones, on calls, thunks, bytes or primops, and over one definition an author's check is asked
+          # once; over two, each asks it at most four times.
+          for arm in checked-union-left checked-union-right checked-union-left-several; do
+            prev=0 first="" depths="2 4 8 16 32 64"
+            # over two definitions the first union is asked in place, so a layer is one only from the fourth
+            [ "$arm" != checked-union-left-several ] || depths="4 8 16 32 64"
+            for chainK in $depths; do
+              statsOf "$arm"
+              [ "$val" = 5 ] || die "$arm" "expected 5 at $chainK layers, got '$val'"
+              asked=$(grep -c 'author asked' "$TMPDIR/err" || true)
+              if [ "$arm" = checked-union-left-several ]; then
+                [ "$asked" -ge "$chainK" ] && [ "$asked" -le "$((8 * chainK))" ] || die "$arm" "$chainK checks were asked $asked times of two definitions"
+              else
+                [ "$asked" -eq "$chainK" ] || die "$arm" "$chainK checks were asked $asked times of one definition"
+              fi
+              if [ "$prev" -ne 0 ]; then
+                step=$((chainK - prev))
+                read -r d1 d2 d3 d4 <<< "$((calls - pc)) $((thunks - pt)) $((bytes - pb)) $((primops - pp))"
+                if [ -z "$first" ]; then
+                  first="$((d1 / step)) $((d2 / step)) $((d3 / step)) $((d4 / step))"
+                fi
+                read -r f1 f2 f3 f4 <<< "$first"
+                [ "$d1" -le "$((f1 * step))" ] && [ "$d2" -le "$((f2 * step))" ] && [ "$d3" -le "$((f3 * step))" ] && [ "$d4" -le "$((f4 * step))" ] ||
+                  die "$arm" "a layer's cost grows with depth: calls/thunks/bytes/primops over $prev..$chainK are $d1/$d2/$d3/$d4, above $step times $first"
+              fi
+              prev=$chainK pc=$calls pt=$thunks pb=$bytes pp=$primops
+            done
+            echo "$arm: calls/thunks/bytes/primops per layer $first, $asked questions at 64"
           done
           chainK=""
           endblk; fi
