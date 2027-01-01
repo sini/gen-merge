@@ -96,6 +96,7 @@ let
         "__typeSelf"
         "__witness"
         "_checkWitness"
+        "_mergeWitness"
         "_protoLeafMerge"
         "_substSubModulesWitness"
         "substructure"
@@ -168,6 +169,7 @@ let
       raw = [
         "__phraseWithin"
         "_checkWitness"
+        "_mergeWitness"
         "_protoLeafMerge"
         "_substSubModulesWitness"
         "typeMergeRel"

@@ -231,6 +231,7 @@ let
       "retainedRelation"
       "withArgs"
       "_protoLeafMerge"
+      "_mergeWitness"
     ];
     identity = [
       "__mint"
@@ -11690,6 +11691,7 @@ let
             exportFields
             ++ [
               "_protoLeafMerge"
+              "_mergeWitness"
               "_checkWitness"
               "_substSubModulesWitness"
             ]
@@ -11818,6 +11820,45 @@ let
         )
       else
         throw (showConflict loc defs);
+
+  leafWitness = {
+    merge = leafFold;
+  };
+
+  # An authored leaf fold judges its inputs before invocation; only a replaced verify judges its output.
+  statedLeafFold =
+    t: loc: defs:
+    let
+      errors = filter (e: e != null) (
+        map (
+          d:
+          if t ? verify then
+            t.verify d.value
+          else if t.check d.value then
+            null
+          else
+            "check failed"
+        ) defs
+      );
+      value =
+        if isV2 t then
+          let
+            result = v2Result (t.merge.v2 { inherit loc defs; });
+          in
+          if result.headError != null then refuse result.headError else result.value
+        else
+          t.merge loc defs;
+      verdict = if replacesVerify t then t.verify value else null;
+      refuse =
+        e:
+        throw "gen-merge: a definition for option `${showOption loc}' is not of the expected type: ${e.message or e}";
+    in
+    if errors != [ ] then
+      refuse (head errors)
+    else if verdict != null then
+      refuse verdict
+    else
+      value;
 
   # isOptionType — the DUAL of the `_type = "option-type"` stamp `exportType` applies below, asked
   # here rather than spelled at the asking site. The engine needs it at the declaration boundary,
@@ -12397,9 +12438,10 @@ let
         # reads only this, never `check`, so the pointwise half is what keeps a gen leaf verified
         # there. The functor calls the fold directly, so a caller applying `merge` pays no
         # judgement, and the judgement is written inside `v2`, so a type nothing asks pays nothing.
-        merge =
+        ${if t ? mergeDefs then null else "merge"} = leafFold;
+        ${if t ? mergeDefs then "merge" else null} =
           let
-            fold = if !(t ? mergeDefs) then leafFold else bridged t.mergeDefs;
+            fold = bridged t.mergeDefs;
           in
           if !(t ? mergeDefs.headJudge) then
             fold
@@ -12567,6 +12609,7 @@ let
         # fold through the type. The field retires with the completion, not with the engine's read.
         ${if t ? mergeDefs then "_protoLeafMerge" else null} = false;
         ${if t ? mergeDefs then null else "_protoLeafMerge"} = true;
+        ${if t ? mergeDefs then null else "_mergeWitness"} = leafWitness;
       };
     in
     if !(t ? typeMergeRel) then
@@ -12641,6 +12684,7 @@ in
     rebuildsRecord
     foreignValueMeta
     importedFold
+    statedLeafFold
     importedHeldAt
     importedWalkDeclares
     importedMerge
