@@ -551,19 +551,14 @@ in
         "REFUSED"
       ]) mixPool;
     };
-    # A held step does not hold a partner recovered from its functor: holding that rebuilt fold beside an ad-hoc held
-    # record refuses free values main and nixpkgs' twin serve (ADR-0039 parity-defect rule (2)). So the element 7 or 9
-    # a refinement rejects is served at every spelling, raw and through the door, as main serves it: an open defect
-    # (SILENT-D), asserted as the value it produces so a build refusing it reds it. The element every
-    # declaration admits is served.
-    test-a-held-step-serves-what-a-recovered-partner-rejects = {
+    test-a-held-step-enforces-the-recovered-members-check = {
       expr = heldGrid;
       expected = nl.mapAttrs (
         _: _:
         nl.genAttrs [ "raw" "door" ] (
           _:
-          nl.genAttrs [ "ABG" "ABGG" "AGBG" "BAG" ] (w: [
-            [ (if w == "BAG" then 9 else 7) ]
+          nl.genAttrs [ "ABG" "ABGG" "AGBG" "BAG" ] (_: [
+            "REFUSED"
             [ 8 ]
           ])
         )

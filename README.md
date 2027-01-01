@@ -1635,6 +1635,8 @@ Two rules that look like details and are not:
   where the door serves and the raw copy is refused by the container's own `check`, its base's.
   Gen's engine drops at no door. Under nixpkgs' `evalModules`, nixpkgs merges two declarations by
   asking the later one's `typeMerge` and handing it only the earlier one's functor.
+  For a Gen `attrsOf int` copy with a `verify` beside stock `attrsOf int`, declare the door copy last
+  to enforce its check in nixpkgs, or use Gen's engine to enforce it in either order.
   A door copy's functor therefore names the copy as the declaration (`functor.__declared`) beside
   its completion's `type`, which stays the completion, and where the later relation is gen's (an
   exported `typeMerge`, derived or retained) it meets the join with that declaration, closing a
