@@ -607,14 +607,16 @@ in
       expr =
         let
           r = V.defineType { typeMergeRel = _: { }; };
+          hasSavedMerge = r@{ merge, ... }: r._protoLeafMerge == [ merge ];
         in
         {
-          inherit (r) name _protoLeafMerge deprecationMessage;
+          inherit (r) name deprecationMessage;
+          savedMerge = hasSavedMerge r;
           functorName = r.functor.name;
         };
       expected = {
         name = "raw";
-        _protoLeafMerge = true;
+        savedMerge = true;
         deprecationMessage = null;
         functorName = "raw";
       };

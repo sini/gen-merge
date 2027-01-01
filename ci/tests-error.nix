@@ -29,6 +29,7 @@
     ./tests-error/cannest-held-shape.nix
     ./tests-error/carriage-and-verify.nix
     ./tests-error/declaration-merge.nix
+    ./tests-error/declared-leaf-merge.nix
     ./tests-error/declaration-misuse-walk.nix
     ./tests-error/declaring-sites-trie.nix
     ./tests-error/default-merge-and-redeclaration.nix

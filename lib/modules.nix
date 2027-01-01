@@ -7886,16 +7886,19 @@ let
                   map (d: if isCoreValue d.value then d // { value = d.value.values; } else d) rawDefs
                 )
               else
-                # A bare definition already has its file and value. Keep all tags on the priority path.
+                # Bind file and value once for both the discharge and bare priority paths.
                 concatMap (
-                  d:
-                  if d.value ? _type then
-                    dischargeIn d.file d.value
+                  d@{
+                    file ? d.file,
+                    value,
+                    ...
+                  }:
+                  if value ? _type then
+                    dischargeIn file value
                   else
                     [
                       {
-                        file = d.file;
-                        value = d.value;
+                        inherit file value;
                         priority = defaultPriority;
                       }
                     ]
@@ -7975,6 +7978,8 @@ let
             fold =
               if mode.carried && type != null && type ? mergeDefs.reported then
                 type.mergeDefs.reported mode.strict
+              else if type ? typeMergeRel && type ? _checkWitness && type ? merge && !(type ? mergeDefs) then
+                interface.declaredFold type
               else
                 ownFold type;
             # A reporting seam's EMPTY value is its lax fold over no definitions, run where its reference
@@ -8122,6 +8127,15 @@ let
                 )
               # the checked value, read only here, so it is spelled in place rather than bound: a binding is a thunk on
               # every declared leaf
+              else if
+                type ? typeMergeRel
+                && type ? _checkWitness
+                && type ? merge
+                && !(type ? mergeDefs)
+                && winners != [ ]
+                && fold == false
+              then
+                interface.statedLeafFold type loc typeDefs
               else if type != null && type ? verify then
                 (
                   let

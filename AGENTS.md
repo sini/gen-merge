@@ -219,10 +219,11 @@ first line of each).
 - `__phraseWithin` — writer `exportTypeWith` (`lib/interface.nix`, on every exported type), reader `phraseOfMember` (`lib/interface.nix`), declared in `deriveClasses.derived`:
   `b: phrase`, the type's own description renderer within budget `b`. A container reads a gen
   member's phrase through it, never through its stated fields.
-- `_protoLeafMerge` — writer `exportTypeWith` (`lib/interface.nix`), readers `importedFold` and `importedRawFold`, stripped by `importType0` (`lib/interface.nix`), declared in `deriveClasses.tied`:
-  `true` where the gen record states no `mergeDefs`, so the merge the export published is the
-  boundary's leaf fold, not the type's. Read on the foreign path, where a completed record stripped
-  of its gen half would otherwise re-enter the core's fold through the type.
+- `_protoLeafMerge` — writer `exportTypeWith`, readers `declaredFold`, `sameValue.kept`, `importedFold` and `importedRawFold`, stripped by `importType0` (all in `lib/interface.nix`), declared in `deriveClasses.tied`:
+  `false` when the descriptor states `mergeDefs`, otherwise the exported default merge slot in a
+  singleton list. A declared leaf compares its merge with that slot. An agreeing redeclaration
+  restores the slot. The foreign readers recognize the marker so a completed record stripped of
+  its gen half cannot re-enter the core's fold through the type.
 - `_substSubModulesWitness` — writer `exportTypeWith` (`lib/interface.nix`, beside `substSubModules`), readers `importedOwnSubstructure` and `rebuildClosed`, stripped by `importType0` (`lib/interface.nix`), declared in `deriveClasses.derived`:
   the rebuild the export published. A copy whose `substSubModules` no longer equals it rewrote the
   rebuild (gen-schema's `refined`), and that rebuild is the copy's own; one that still equals it is
