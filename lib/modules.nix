@@ -340,7 +340,14 @@ let
           "its type `${interface.nameOf (head typed).type}'";
       rebuild = interface.importedGroupRebuild (prelude.last leaves).type;
     in
-    if blocking != [ ] then
+    if leaves == [ ] then
+      if all (y: y ? _type || (y ? type && y ? outPath && y.type == "derivation")) ys then
+        ys
+      else if lk == null then
+        null
+      else
+        throw "gen-merge: option `${showOption lk}' is declared both as a non-option value and as an option-group; move the non-option value under `config' or declare an option with `mkOption'"
+    else if blocking != [ ] then
       if lk == null then
         null
       else
@@ -350,6 +357,8 @@ let
         y:
         if isOptLeaf y then
           y
+        else if y ? _type || (y ? type && y ? outPath && y.type == "derivation") then
+          throw "gen-merge: option `${showOption lk}' is declared both as an option and as a non-option value; move the non-option value under `config' or declare an option with `mkOption'"
         else
           {
             _type = "option";
@@ -516,17 +525,22 @@ let
         lk = loc ++ [ k ];
       in
       # isOptLeaf inlined: the stamp runs once per staged pass, and the call costs a frame on each
-      if isAttrs v && (v._type or null) == "option" then
-        v
-        // unansweredOptionKeys
-        // {
-          options = [ ];
-          loc = lk;
-          declarations = map (s: s.file) (reverse (trie.under.${k}.sites or [ ]));
-          __toString = _: showOption lk;
-        }
+      if isAttrs v then
+        if (v._type or null) == "option" then
+          v
+          // unansweredOptionKeys
+          // {
+            options = [ ];
+            loc = lk;
+            declarations = map (s: s.file) (reverse (trie.under.${k}.sites or [ ]));
+            __toString = _: showOption lk;
+          }
+        else if v ? _type || (v ? type && v ? outPath && v.type == "derivation") then
+          v
+        else
+          stampOptions (trie.under.${k} or { }) lk v
       else
-        stampOptions (trie.under.${k} or { }) lk v
+        v
     ) tree;
 
   # ── isOptLeaf's missing THIRD arm: a declaration-plane misuse ─────────────
@@ -584,20 +598,24 @@ let
       + "DECLARATIONS); move it under `config'/`imports', or write one plain attrset here";
 
   # Walks a module's declaration subtree, refusing BY NAME the instant it meets a misplaced tag at
-  # ANY depth. Stops at a genuine leaf — an option descriptor's own internals (`type`, `default`, …)
-  # are not a declaration tree — and otherwise recurses exactly where `isOptLeaf`'s group arm would,
-  # so the per-key `mapAttrs` thunks keep today's laziness. A leaf child is returned without its
-  # location, which only a refusal below it reads, and the tag is re-derived on the refusing branch
-  # rather than bound on every group node. An attrset with no `_type` is neither a leaf nor a misuse,
-  # so a group child the parent already classified is not classified again on entry.
+  # ANY depth. Stops structurally at a genuine leaf (`_type == "option"`), any other typed value
+  # (`_type` outside the seven misuse tags), or a derivation (`type == "derivation"` with `outPath`,
+  # so an option group carrying an unread `type` key is never forced) — their internals are not a
+  # declaration tree. Otherwise recurses exactly where `isOptLeaf`'s group arm
+  # would, keeping per-key `mapAttrs` laziness and zero extra checks on plain groups.
   validateDeclSubtree =
     loc: v:
     if !(isAttrs v) then
       v
-    else if v ? _type && isOptLeaf v then
+    else if v ? _type then
+      if isOptLeaf v then
+        v
+      else if declPlaneMisuseTag v != null then
+        throw (declPlaneMisuseMessage loc v (declPlaneMisuseTag v))
+      else
+        v
+    else if v ? type && v ? outPath && v.type == "derivation" then
       v
-    else if v ? _type && declPlaneMisuseTag v != null then
-      throw (declPlaneMisuseMessage loc v (declPlaneMisuseTag v))
     else
       mapAttrs (
         k: c: if ((c._type or null) == "option") then c else validateDeclSubtree (loc ++ [ k ]) c
@@ -2142,13 +2160,16 @@ let
         # WHNF as it is made (a lazy accumulator would be forced from the outside, to depth k); `j` is the
         # position of the step's later operand in the loc's list
         ys:
-        (foldl' (
-          acc: j:
-          let
-            v = step j acc.v (prelude.elemAt ys j);
-          in
-          builtins.seq v { inherit v; }
-        ) { v = head ys; } (prelude.genList (j: j + 1) (length ys - 1))).v;
+        if ((head ys)._type or null) != "option" then
+          prelude.last ys
+        else
+          (foldl' (
+            acc: j:
+            let
+              v = step j acc.v (prelude.elemAt ys j);
+            in
+            builtins.seq v { inherit v; }
+          ) { v = head ys; } (prelude.genList (j: j + 1) (length ys - 1))).v;
     in
     redeclareDecl;
 
@@ -2249,8 +2270,13 @@ let
               y:
               if ((y._type or null) == "option") then
                 leaf
-              else if y ? _type && declPlaneMisuseTag y != null then
-                throw (declPlaneMisuseMessage lk y (declPlaneMisuseTag y))
+              else if y ? _type then
+                if declPlaneMisuseTag y != null then
+                  throw (declPlaneMisuseMessage lk y (declPlaneMisuseTag y))
+                else
+                  false
+              else if y ? type && y ? outPath && y.type == "derivation" then
+                false
               else
                 !leaf
             ) ys)
@@ -2288,7 +2314,17 @@ let
             # `isOptLeaf`'s test read off the head in place: the call's argument would be a thunk
             leaf = (head ys)._type or null == "option";
           in
-          if !(all (y: ((y._type or null) == "option") == leaf) ys) then
+          if
+            !(all (
+              y:
+              if ((y._type or null) == "option") then
+                leaf
+              else if y ? _type || (y ? type && y ? outPath && y.type == "derivation") then
+                false
+              else
+                !leaf
+            ) ys)
+          then
             onRedeclare lk (nestedGroupDecls lk ys)
           else if leaf then
             onRedeclare lk ys
@@ -4603,7 +4639,7 @@ let
                 opt = v;
               }
             ]
-          else if isAttrs v then
+          else if isAttrs v && !(v ? _type) && !(v ? type && v ? outPath && v.type == "derivation") then
             go lk v
           else
             [ ]
@@ -5780,7 +5816,9 @@ let
           n:
           let
             v = t.${n};
-            w = builtins.tryEval (!(isAttrs v) || (v._type or null) == "option");
+            w = builtins.tryEval (
+              !(isAttrs v) || v ? _type || (v ? type && v ? outPath && v.type == "derivation")
+            );
           in
           if !w.success then
             [ (p ++ [ n ]) ]
@@ -5795,7 +5833,10 @@ let
       # forces the nodes the recursion would, in the same order, and stops at the first throw; named by a symbol the
       # library already interns (interface.nix's `spine` row field), so the hub's load pays no new symbol
       spine =
-        t: all (v: !(isAttrs v) || (v._type or null) == "option" || spine v) (builtins.attrValues t);
+        t:
+        all (
+          v: !(isAttrs v) || v ? _type || (v ? type && v ? outPath && v.type == "derivation") || spine v
+        ) (builtins.attrValues t);
       refuse =
         t: p:
         builtins.seq (isOptLeaf (getAttrByPath p t.options)) (
@@ -5849,7 +5890,7 @@ let
           let
             v = getAttrByPath p sk.options;
           in
-          !(isAttrs v) || (v._type or null) == "option"
+          !(isAttrs v) || v ? _type || (v ? type && v ? outPath && v.type == "derivation")
         );
       }) pending0;
       grouped = map (x: x.p) (filter (x: x.w.success && !x.w.value) tried);
@@ -5879,6 +5920,8 @@ let
           && (
             if isOptLeaf v then
               isAttrs (v.type or null) && interface.foreignValueMeta.own v.type
+            else if v ? _type || (v ? type && v ? outPath && v.type == "derivation") then
+              false
             else
               prelude.any own (builtins.attrValues v)
           );
@@ -9443,7 +9486,10 @@ let
         else
           let
             spine =
-              t: all (v: !(isAttrs v) || (v._type or null) == "option" || spine v) (builtins.attrValues t);
+              t:
+              all (
+                v: !(isAttrs v) || v ? _type || (v ? type && v ? outPath && v.type == "derivation") || spine v
+              ) (builtins.attrValues t);
           in
           let
             s =
@@ -10841,6 +10887,31 @@ let
                       name = k;
                       m = mergeHere k o (defsByKey.${k} or [ ]);
                     }
+                else if
+                  (spine.${k} or opts.${k}) ? _type
+                  || (
+                    (spine.${k} or opts.${k}) ? type
+                    && (spine.${k} or opts.${k}) ? outPath
+                    && (spine.${k} or opts.${k}).type == "derivation"
+                  )
+                then
+                  {
+                    name = k;
+                    group = true;
+                    m = {
+                      # Declared values win over freeform values. A raw declaration must never win as data.
+                      value = throw "gen-merge: expected an option declaration at `${
+                        showOption (prefix ++ (if parent == null then [ ] else builtins.head parent) ++ [ k ])
+                      }'; move the value under `config' or declare an option with `mkOption'";
+                      prov = { };
+                      typeDefs = { };
+                      unmatched = map (d: {
+                        inherit (d) file modIndex value;
+                        path = (if parent == null then [ ] else builtins.head parent) ++ [ k ];
+                      }) (defsByKey.${k} or [ ]);
+                      reported = [ ];
+                    };
+                  }
                 else
                   {
                     name = k;
@@ -11953,7 +12024,9 @@ let
                           }
                         ]
                     )
-                  else if isAttrs d && isAttrs v then
+                  else if
+                    isAttrs d && !(d ? _type) && !(d ? type && d ? outPath && d.type == "derivation") && isAttrs v
+                  then
                     # an evaluation's config holds no `_module` (`uncheckedConfig` drops it), so the engine's group is not read
                     concatMap (
                       k: if k == "_module" && !(v ? _module) then [ ] else go (loc ++ [ k ]) d.${k} (v.${k} or null)
@@ -12460,7 +12533,12 @@ let
             let
               lk = loc ++ [ k ];
             in
-            if isOptLeaf v then v // { type = servedType (reverse (sitesAt lk)) v; } else serveStampedTypes lk v
+            if isOptLeaf v then
+              v // { type = servedType (reverse (sitesAt lk)) v; }
+            else if v ? _type || (v ? type && v ? outPath && v.type == "derivation") then
+              v
+            else
+              serveStampedTypes lk v
           ) tree;
         # the four `_module` records typed as `moduleOwn.serve` types them: the engine's stated type, else a
         # re-declaration's, else nixpkgs' `fixupOptionType` default
