@@ -161,6 +161,29 @@ let
         };
       })
     ]).config.o.a;
+  recursiveMap = t.attrsOf recursiveMap;
+  recursiveNullableMap = t.nullOr (t.attrsOf recursiveNullableMap);
+  recursiveMapOfLists = t.attrsOf (t.listOf recursiveMapOfLists);
+  recursiveTagMap =
+    leaf:
+    let
+      type = t.attrsOf (
+        t.attrTag {
+          leaf = mkOption { type = leaf; };
+          node = mkOption { inherit type; };
+        }
+      );
+    in
+    type;
+  recursiveCoercion = t.attrsOf (t.coercedTo t.int (_: { }) recursiveCoercion);
+  rightRecursiveUnion = t.either t.int (t.nullOr rightRecursiveUnion);
+  nullableRecursiveUnion = t.nullOr (t.either t.int nullableRecursiveUnion);
+  recursiveCoercedUnion = t.either t.int (
+    t.coercedTo t.str builtins.stringLength recursiveCoercedUnion
+  );
+  recursiveWrappedUnion = t.either (t.uniq t.int) (t.nullOr recursiveWrappedUnion);
+  leftRecursiveWrappedUnion = t.either (t.nullOr leftRecursiveWrappedUnion) (t.uniq t.int);
+
 in
 {
   flake.tests.freeform-in-a-stock-submodule = {
@@ -342,6 +365,137 @@ in
         group = 7;
         abortingNeighbour = 1;
         retainsElements = [
+          "refused"
+          1
+        ];
+      };
+    };
+    test-a-recursive-freeform-map-follows-its-value = {
+      expr = free recursiveMap [ { a.b.c = { }; } ];
+      expected.a.b.c = { };
+    };
+    test-a-recursive-freeform-map-follows-its-value-inside-a-group = {
+      expr = option (t.submodule {
+        freeformType = recursiveMap;
+        options.g.x = mkOption {
+          type = t.int;
+          default = 1;
+        };
+      }) [ { g.z.y = { }; } ];
+      expected.g = {
+        x = 1;
+        z.y = { };
+      };
+    };
+    test-a-nullable-recursive-freeform-map-ends-at-null = {
+      expr = free recursiveNullableMap [ { a.b = null; } ];
+      expected.a.b = null;
+    };
+    test-a-recursive-freeform-map-of-lists-ends-at-an-empty-set = {
+      expr = free recursiveMapOfLists [ { a = [ { } ]; } ];
+      expected.a = [ { } ];
+    };
+    test-a-recursive-freeform-tag-map-follows-the-tag-in-the-value = {
+      expr = free (recursiveTagMap t.int) [ { x.node.y.leaf = 1; } ];
+      expected.x.node.y.leaf = 1;
+    };
+    test-a-recursive-freeform-tag-map-refuses-a-rejected-leaf = {
+      expr = pair (n: (free (recursiveTagMap intExceptSeven) [ { x.node.y.leaf = n; } ]).x.node.y.leaf);
+      expected = [
+        "refused"
+        1
+      ];
+    };
+    test-a-recursive-freeform-map-follows-the-coerced-value = {
+      expr = free recursiveCoercion [ { a.b = 1; } ];
+      expected.a.b = { };
+    };
+    test-a-recursive-freeform-union-reaches-a-plain-member = {
+      expr = free (t.attrsOf rightRecursiveUnion) [ { q = 1; } ];
+      expected.q = 1;
+    };
+    test-a-nullable-recursive-freeform-union-reaches-a-plain-member = {
+      expr = free (t.attrsOf nullableRecursiveUnion) [ { q = 1; } ];
+      expected.q = 1;
+    };
+    test-a-recursive-freeform-union-keeps-a-coerced-value = {
+      expr = free (t.attrsOf recursiveCoercedUnion) [ { q = "abc"; } ];
+      expected.q = 3;
+    };
+    test-a-recursive-freeform-union-can-have-two-wrapped-members = {
+      expr = {
+        right = (free (t.attrsOf recursiveWrappedUnion) [ { q = 1; } ]).q;
+        left = (free (t.attrsOf leftRecursiveWrappedUnion) [ { q = null; } ]).q;
+        siblingVerify =
+          (free (t.attrsOf (recursiveWrappedUnion // { verify = _: null; })) [ { q = 1; } ]).q;
+      };
+      expected = {
+        right = 1;
+        left = null;
+        siblingVerify = 1;
+      };
+    };
+    test-an-unresolved-recursive-union-does-not-guess-a-member = {
+      expr =
+        let
+          recursive = t.either intExceptSeven (t.nullOr recursive);
+          length = nixpkgsLib.mkOptionType {
+            name = "length";
+            check = builtins.isString;
+            merge = _: defs: builtins.stringLength (builtins.head defs).value;
+          };
+        in
+        {
+          recursive = pair (wholeAt (t.attrsOf recursive));
+          length = (free (t.attrsOf (t.either intExceptSeven length)) [ { q = "aaaaaaa"; } ]).q;
+        };
+      expected = {
+        recursive = [
+          7
+          1
+        ];
+        length = 7;
+      };
+    };
+    test-union-refusal-needs-a-finite-proof-from-each-member = {
+      expr =
+        let
+          plain = t.nullOr plain;
+          verified = t.nullOr verified // {
+            verify = _: "unread wrapper";
+          };
+          length = t.coercedTo t.str builtins.stringLength intExceptSeven;
+          standalone = t.nullOr t.int // {
+            verify = n: if n == 7 then "seven" else null;
+          };
+        in
+        {
+          plain = pair (wholeAt (t.attrsOf (t.either (t.uniq t.int) plain)));
+          verified = pair (wholeAt (t.attrsOf (t.either intExceptSeven verified)));
+          finite = pair (wholeAt (t.attrsOf (t.either intExceptSeven (t.uniq length))));
+          repeated = pair (
+            wholeAt (t.attrsOf (t.either intExceptSeven (t.nullOr (t.nullOr intExceptSeven))))
+          );
+          standalone = pair (wholeAt (t.attrsOf standalone));
+        };
+      expected = {
+        plain = [
+          7
+          1
+        ];
+        verified = [
+          7
+          1
+        ];
+        finite = [
+          "refused"
+          1
+        ];
+        repeated = [
+          7
+          1
+        ];
+        standalone = [
           "refused"
           1
         ];

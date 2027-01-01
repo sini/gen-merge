@@ -2822,11 +2822,17 @@ through a sibling's cross-read inside the evaluation (`config.z = config.y`, rea
 holds the evaluation's returned value and not its fixpoint; a copy below a record outside nixpkgs'
 vocabulary (a hand-rolled `mkOptionType` merging over it), since walking an unknown record forces what
 nixpkgs may not force. At a freeform key, gen asks the element's `verify` when the merged value is
-read from outside the submodule. A `verify` on the entire freeform set stays silent here. Use
-`types.defineType (attrsOf T // { verify = …; })` to check the whole set. For `attrsOf (either c str)`,
-`either (attrsOf c) int` and `attrsOf (submodule …)`, use `types.defineType c` on the element or option
-that states the refinement, since nixpkgs does not publish the selected union member or the nested
-submodule's option metadata at a freeform key. A further open defect, not yet pinned: a
+read from outside the submodule. A `verify` on the whole freeform set or on a set that also stands
+at an option group stays silent. Use `types.defineType` on that set's type to check it. An element
+inside an option group under a `uniq` or `nullOr` freeform type also needs `types.defineType` on the
+element. For `attrsOf (either c str)`, `either (attrsOf c) int`, and containers of nested submodules such as
+`attrsOf (submodule …)` and `attrsOf (listOf (submodule …))`, use `types.defineType` on the element or
+option that states the refinement. At a freeform key, nixpkgs supplies neither the selected union
+member nor a nested submodule's option metadata. At the same value position, another union, a
+repeated transparent wrapper, or a wrapper's own check cannot establish which member made the value.
+Such a union can serve a rejected value. For example, with `R = either c (nullOr R)` or
+`R = either c S; S = nullOr S`, the freeform read can serve `7` even when `c` rejects it.
+A further open defect, not yet pinned: a
 copy of a gen container over a gen nesting element (`listOf (submodule …)`, `attrsOf (submodule …)`) is
 served at a value its `verify` rejects, where gen's root refuses it.
 

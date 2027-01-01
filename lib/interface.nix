@@ -5742,7 +5742,7 @@ let
             };
           };
       # The value of a stock submodule's evaluation that settled on a freeform type, each option guarded at its own read and
-      # each undeclared key judged as Gen's own freeform site judges it (`completed`), at the read of the key. nixpkgs
+      # each undeclared key judged by the same reader as Gen's own freeform site, at the read of the key. nixpkgs
       # reads that type before it has a value to return, so the callers (`guardedSubmodule`, `guardedMeta`) read it no
       # earlier. It publishes no definition of an undeclared key, so none is stated (`[ ]`).
       configuration =
@@ -5755,6 +5755,7 @@ let
               && !(
                 valueMeta.configuration.options._module.freeformType.value ? verify
                 || valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType ? verify
+                || rebuildClosed.guard.submodule valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType
               )
               &&
                 { } == (valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType.nestedTypes
@@ -5773,18 +5774,18 @@ let
                     if set == null then
                       null
                     else
-                      rebuildClosed.guard.completed set set
+                      rebuildClosed.guard.judged 3
+                        (prelude.genList (elemAt valueMeta.configuration.options._module.freeformType.loc) (
+                          length valueMeta.configuration.options._module.freeformType.loc - 2
+                        ))
+                        set
                         (
-                          _: _:
                           if rebuildClosed.guard.keyed set then
                             value
                           else
                             builtins.removeAttrs value (attrNames valueMeta.configuration.options)
                         )
-                        (prelude.genList (elemAt valueMeta.configuration.options._module.freeformType.loc) (
-                          length valueMeta.configuration.options._module.freeformType.loc - 2
-                        ))
-                        [ ]
+                        null
                   )
                     (rebuildClosed.guard.setType t)
               )
@@ -5838,35 +5839,25 @@ let
           builtins.removeAttrs t [ "verify" ]
         else
           t;
-      # Would `completed` ask anything of a value of `t` whose definitions are not known? It follows the constructors `judged`
-      # follows. A union is asked only where every member states a `verify` at its own position (`refusal`), so nothing below
-      # one is walked, and a `pkgs.formats` value type ends at its union. Children are bound by formals and the levels held
-      # once, as `owes` holds them.
+      # Can `judged` ask anything of the merged value? A union with a plain member cannot prove refusal without
+      # definitions, so a `pkgs.formats` value type ends there. Children are bound by formals and the levels held once.
       asked =
         let
-          own =
-            {
-              nestedTypes ? { },
-              ...
-            }@m:
-            m ? verify || !(m ? mergeDefs) && members nestedTypes m;
-          members =
-            {
-              left ? null,
-              right ? null,
-              finalType ? null,
-              elemType ? null,
-              ...
-            }:
+          # A member must state a verify or lead to one at the same position.
+          open =
             m:
-            if left != null then
-              isAttrs right && own right && own left
-            else if finalType != null then
-              own finalType
-            else
-              elemType != null
-              && ((m.functor.name or null) == "nullOr" || (m.functor.name or null) == "unique")
-              && own elemType;
+            isAttrs m
+            && (
+              m ? verify
+              ||
+                !(m ? mergeDefs)
+                && (
+                  (m.functor.name or null) == "either"
+                  || (m.functor.name or null) == "nullOr"
+                  || (m.functor.name or null) == "unique"
+                  || (m.functor.name or null) == "coercedTo"
+                )
+            );
           go =
             fuel:
             let
@@ -5882,7 +5873,7 @@ let
                 if elemType != null then
                   fuel <= 0 || next elemType
                 else if left != null then
-                  members n t
+                  open (n.right or null) && open left
                 else if finalType != null then
                   fuel <= 0 || next finalType
                 else
@@ -5894,13 +5885,22 @@ let
                   ...
                 }@t:
                 t ? verify && rebuildClosed.guard.copy t
-                || !(t ? mergeDefs && !(t.mergeDefs ? unchecked)) && below nestedTypes t;
+                ||
+                  !(t ? mergeDefs && !(t.mergeDefs ? unchecked))
+                  && !(rebuildClosed.guard.submodule t)
+                  && below nestedTypes t;
             in
             t: isAttrs t && at t;
         in
         go importedTypeWalkFuel;
       # a stock submodule, whatever a `//` renamed it to or states beside it
       module = t: (t.getSubModules or null) != null && t ? functor.payload.modules;
+      # At the stock freeform reader, only module-set records may read getSubModules before their roles.
+      submodule =
+        t:
+        ((t.name or null) == "submodule" || t ? nestedTypes.freeformType)
+        && t ? functor.payload.modules
+        && (t.getSubModules or null) != null;
       copy = e: replacesVerify e && !(e ? merge && rebuildClosed.verifiedMerge.asked e e.merge);
       # `v`, the value `t`'s fold built from `defs`, with every owed copy below `t` judged; `t`'s own `verify` is its site's
       over =
@@ -6047,7 +6047,8 @@ let
           t.verify v;
       # `v`, each owed copy's `verify` laid on the value at its declared position and read only there, by the constructor
       # the functor names. `site` is where the fold is kept: 1 the freeform plane, 2 a declared type; 0 is a frontier rebuilt inside
-      # a stock submodule. A kept fold is the author's to choose, so below a `//` override of a constructor's `merge` the value
+      # a stock submodule. Sites 3 and 4 are the corresponding freeform and element reads of a stock merged value,
+      # which has no definition evidence. A kept fold is the author's to choose, so below a `//` override of a constructor's `merge` the value
       # is judged at what it returns, where the rebuilt frontier (`frontierOf`) does not walk one. A `merge` may return a value
       # of another type. Gen asks a `verify` of every value along a freeform type's maps, lists and nullables (1) and in a
       # rebuilt frontier (0); everywhere else, only of a value its type's `check` takes. `ps` is the
@@ -6098,8 +6099,11 @@ let
           # `e`'s own `verify`, as its site asks it: of every value where gen asked it before (see `site`), else of its type's
           asked =
             site: e: v:
-            if site == 2 then refused e v else (r: if r == null then null else r.message or r) (e.verify v);
-          apart = site: if site == 1 then 2 else site;
+            if site == 2 || site == 4 then
+              refused e v
+            else
+              (r: if r == null then null else r.message or r) (e.verify v);
+          apart = site: if site == 1 || site == 3 then site + 1 else site;
           # does a union's member take these definitions, as nixpkgs asks it: its v2 merge's `headError` over them all, else
           # its `check` of each
           admits =
@@ -6152,6 +6156,29 @@ let
               refusal (element m) v
             else
               false;
+          # With no definitions, a terminal refinement reached through distinct transparent wrappers
+          # can supply a refusal. The wrapper's check would ask a member that might never have run.
+          pair =
+            m: v:
+            let
+              at =
+                seen: t:
+                let
+                  name = t.functor.name or null;
+                in
+                if !(isAttrs t) || name == "either" then
+                  false
+                else if alternatives name then
+                  if builtins.elem name seen || (v == null && name != "coercedTo") then
+                    false
+                  else
+                    at (seen ++ [ name ]) (if name == "coercedTo" then t.nestedTypes.finalType or null else element t)
+                else if t ? verify && { } == (t.nestedTypes or { }) && !(t ? functor.payload.modules) then
+                  (why: if why == null then false else why) (refused t v)
+                else
+                  false;
+            in
+            if at [ ] m.nestedTypes.right == false then false else at [ ] m.nestedTypes.left;
           element = e: e.nestedTypes.elemType or e.functor.payload.elemType;
           # What `v` answers at `e`'s own position, through the constructors that add no step: `why`, the reason a copy
           # there rejects it, `false` where a union has no member taking the definitions (nixpkgs' refusal), else `null`;
@@ -6179,7 +6206,7 @@ let
             if
               !(isAttrs e)
               || e ? mergeDefs && !(e.mergeDefs ? unchecked)
-              || rebuildClosed.guard.module e
+              || (if site >= 3 then rebuildClosed.guard.submodule e else rebuildClosed.guard.module e)
               || { } == (e.nestedTypes or { })
             then
               none
@@ -6187,7 +6214,10 @@ let
               (
                 ps:
                 if ps == null && site != 0 then
-                  none // { why = (r: if r == false then null else r) (refusal e v); }
+                  none
+                  // {
+                    why = (r: if r == false then null else r) (if site >= 3 then pair e v else refusal e v);
+                  }
                 else
                   (
                     a:
@@ -6215,7 +6245,9 @@ let
               }
             else if e.functor.name == "coercedTo" then
               coerced site l e v (resolved ps)
-            else if e.functor.name == "nullOr" && site == 1 && v != null then
+            else if site >= 3 && e.functor.name == "nullOr" && v == null then
+              none
+            else if e.functor.name == "nullOr" && (site == 1 || site == 3) && v != null then
               answer site l (element e) v (resolved ps)
             else if (element e).check v then
               answer (apart site) l (element e) v (resolved ps)
@@ -6349,7 +6381,16 @@ let
           judgeAt =
             site: l: e: v: ps:
             # a leaf, the common element, answers at its own position alone
-            if !(isAttrs e) || (e.getSubModules or null) == null && { } == (e.nestedTypes or { }) then
+            if
+              !(isAttrs e)
+              || (
+                if site >= 3 then
+                  rebuildClosed.guard.submodule e
+                  || { } == (e.nestedTypes or { }) && (e.getSubModules or null) == null
+                else
+                  (e.getSubModules or null) == null && { } == (e.nestedTypes or { })
+              )
+            then
               (if isAttrs e && rebuildClosed.guard.copy e then guardedVerify l (asked site e v) v else v)
             else
               let
