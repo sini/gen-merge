@@ -1281,33 +1281,44 @@ let
       t.whenEmpty or { }
     else if t ? __threadedForeign && rebuildsRecord t then
       let
-        # A forwarding constructor writes its own slot even when the element supplied the value.
+        # true asks the source check, false inherits the default, null defers to an authored rebuild.
         stated =
           fuel: x:
           let
             pos = builtins.unsafeGetAttrPos "emptyValue" x;
             ctor = builtins.unsafeGetAttrPos "_type" x;
+            rebuilt = builtins.unsafeGetAttrPos "substSubModules" x;
             name = x.functor.name or null;
             step = forwardStep x;
+            inner =
+              if fuel == 0 then
+                null
+              else if (name == "unique" || name == "coercedTo") && step != null then
+                stated (fuel - 1) step.element
+              else if
+                x ? __typeSelf
+                || name == "submodule"
+                || (builtins.isString name && sameValue.foreignForwarding ? ${name})
+              then
+                false
+              else
+                true;
           in
-          pos == null
-          || ctor == null
-          || pos.file != ctor.file
-          || (
-            fuel > 0
-            && (name == "unique" || name == "coercedTo")
-            && step != null
-            && stated (fuel - 1) step.element
-          );
+          if pos == null || ctor == null || pos.file != ctor.file then
+            true
+          else if inner == false && (rebuilt == null || rebuilt.file != ctor.file) then
+            null
+          else
+            inner;
+        choice = stated importedTypeWalkFuel t;
         written = builtins.tryEval (
           if t.emptyValue ? value then builtins.seq t.emptyValue.value t.emptyValue else { }
         );
       in
-      if
-        stated importedTypeWalkFuel t
-        && written.success
-        && written.value ? value
-        && t.check written.value.value
+      if choice == false then
+        importedEmpty t
+      else if
+        choice == true && written.success && written.value ? value && t.check written.value.value
       then
         written.value
       else

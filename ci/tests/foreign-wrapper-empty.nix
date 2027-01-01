@@ -120,6 +120,80 @@ in
       }
     ))
     // {
+      test-an-unknown-constructor-can-supply-its-own-empty-value =
+        let
+          sub = gt.submodule {
+            options.p = nl.mkOption {
+              type = gt.int;
+              default = 7;
+            };
+          };
+          list = gt.listOf sub;
+          e9 = [ { p = 9; } ];
+          leaf = list // {
+            emptyValue.value = e9;
+          };
+          one =
+            t:
+            nl.mkOptionType {
+              name = "one";
+              inherit (t)
+                description
+                descriptionClass
+                check
+                emptyValue
+                getSubOptions
+                getSubModules
+                ;
+              merge = nl.mergeUniqueOption {
+                message = "";
+                inherit (t) merge;
+              };
+              substSubModules = ms: one (t.substSubModules ms);
+              functor = nl.defaultFunctor "one" // {
+                wrapped = t;
+              };
+              nestedTypes.elemType = t;
+            };
+          custom = nl.mkOptionType {
+            name = "custom";
+            inherit (list)
+              description
+              check
+              merge
+              getSubOptions
+              getSubModules
+              substSubModules
+              ;
+            nestedTypes.elemType = list;
+            emptyValue.value = e9;
+          };
+          mapped = builtins.mapAttrs (_: x: x) sub;
+          read = type: (gm.evalModuleTree { } [ { options.o = gm.mkOption { inherit type; }; } ]).config.o;
+          wrap = t: np.uniq (np.coercedTo np.bool (_: [ ]) t);
+        in
+        {
+          expr = {
+            values = map read [
+              (wrap (one leaf))
+              (one (one leaf))
+              (one (np.uniq leaf))
+              custom
+            ];
+            check =
+              (builtins.tryEval (read (np.addCheck (np.uniq (np.uniq mapped)) (_: throw "no field position"))).p)
+              .success;
+          };
+          expected = {
+            values = [
+              e9
+              e9
+              e9
+              e9
+            ];
+            check = false;
+          };
+        };
       test-constructor-empty-does-not-ask-an-authors-check =
         let
           run =
