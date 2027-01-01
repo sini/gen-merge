@@ -1258,8 +1258,8 @@ let
   # different fact from `{ value = null; }`, which is a declared null.
   importedEmpty = t: if (t.emptyValue or { }) ? value then { inherit (t.emptyValue) value; } else { };
 
-  # The empty value nixpkgs reads: the `emptyValue` of the record nixpkgs KEEPS, so a `//` over a
-  # record's protocol field is honoured where nixpkgs honours it and dropped where nixpkgs drops it.
+  # By default read the `emptyValue` of the record nixpkgs keeps. Gen's threaded foreign fold also
+  # keeps a stated value that the source check admits when the option rebuild would drop it.
   # A declared option's record stating a module set is rebuilt by `fixupOptionType`
   # (`substSubModules` over its `getSubModules`), so the rebuild's field is read; any other record's own.
   # A record carrying no foreign field (the engine's own bound records) states its empty value in
@@ -1279,8 +1279,36 @@ let
       { }
     else if !(t ? emptyValue) then
       t.whenEmpty or { }
-    else if t ? whenEmpty && rebuildsRecord t then
-      importedEmpty (t.substSubModules t.getSubModules)
+    else if (t ? whenEmpty || t ? __threadedForeign) && rebuildsRecord t then
+      let
+        rebuilt = importedEmpty (t.substSubModules t.getSubModules);
+        # A foreign rebuild can drop both the author's empty value and the check that governs it.
+        stated = builtins.tryEval (
+          if t.emptyValue ? value then builtins.seq t.emptyValue.value t.emptyValue else { }
+        );
+        value = stated.value.value;
+        sameEmpty = builtins.tryEval (
+          (value == null && rebuilt ? value && rebuilt.value == null)
+          || (isList value && value == [ ] && rebuilt ? value && rebuilt.value == [ ])
+          || (
+            isAttrs value
+            && attrNames value == [ ]
+            && rebuilt ? value
+            && isAttrs rebuilt.value
+            && attrNames rebuilt.value == [ ]
+          )
+        );
+      in
+      if
+        t ? __threadedForeign
+        && stated.success
+        && stated.value ? value
+        && !(sameEmpty.success && sameEmpty.value)
+        && t.check value
+      then
+        stated.value
+      else
+        rebuilt
     # the record's own field, read as it is: its readers ask `? value` and `.value` alone
     else if t.emptyValue ? value then
       t.emptyValue
@@ -8204,8 +8232,18 @@ let
                         [ ]
                     ) ds;
                   ws = go importedTypeWalkFuel declared;
+                  element = head declared;
                 in
-                if !(e ? _checkWitness) || ev.child ev || length ws != 1 then
+                # A function with no surviving definitions reads its immediate result type, before the marker crossed it.
+                if
+                  (t.functor.name or null) == "functionTo"
+                  && length declared == 1
+                  && !(element ? _checkWitness)
+                  && (forwardStep element).row.level or null == false
+                  && !(ev.child (ev // { __threadedForeign = true; }))
+                then
+                  element.emptyValue or { }
+                else if !(e ? _checkWitness) || ev.child ev || length ws != 1 then
                   e.emptyValue
                 else
                   (head ws).emptyValue or e.emptyValue;
