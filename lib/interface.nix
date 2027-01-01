@@ -5755,7 +5755,20 @@ let
               && !(
                 valueMeta.configuration.options._module.freeformType.value ? verify
                 || valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType ? verify
-                || rebuildClosed.guard.submodule valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType
+                || (
+                  (
+                    (valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType.name or null)
+                    == "submodule"
+                    || valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType
+                      ? nestedTypes.freeformType
+                  )
+                  && valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType
+                    ? functor.payload.modules
+                  &&
+                    (valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType.getSubModules
+                      or null
+                    ) != null
+                )
               )
               &&
                 { } == (valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType.nestedTypes
@@ -5865,6 +5878,7 @@ let
               below =
                 {
                   left ? null,
+                  right ? null,
                   finalType ? null,
                   elemType ? null,
                   ...
@@ -5873,7 +5887,7 @@ let
                 if elemType != null then
                   fuel <= 0 || next elemType
                 else if left != null then
-                  open (n.right or null) && open left
+                  open right && open left
                 else if finalType != null then
                   fuel <= 0 || next finalType
                 else
