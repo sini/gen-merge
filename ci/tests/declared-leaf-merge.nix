@@ -254,5 +254,21 @@ in
         x = 2;
       };
     };
-  };
+  }
+  # Lix already equates these slots on the baseline.
+  // (
+    if builtins.match ".*-lix" builtins.nixVersion != null then
+      { }
+    else
+      {
+        test-independent-leaf-exports-have-distinct-merge-slots = {
+          expr =
+            let
+              slot = _: builtins.intersectAttrs { merge = null; } (t.struct "s" { a = t.int; });
+            in
+            slot 0 == slot 1;
+          expected = false;
+        };
+      }
+  );
 }
