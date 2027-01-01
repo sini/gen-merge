@@ -11942,7 +11942,7 @@ let
                       else
                         x
                     )
-                      (constructors.union.checkedMembership t v)
+                      (constructors.union.wholeMembership t v)
                   )
                 else
                   t.admits
@@ -12134,17 +12134,22 @@ let
               v2 =
                 { loc, defs }:
                 let
+                  # A definition marked `__admitted` is one this type is known to admit: a wrapper over this merge is asked
+                  # what it adds (`union.adds`), and the type's own answer is not read again.
                   headError =
                     let
-                      bad = filter (d: !(check d.value)) defs;
+                      bad = filter (d: d ? __admitted || !(check d.value)) defs;
                       judged = t.mergeDefs.headJudge loc defs;
                     in
                     if bad != [ ] then
-                      {
-                        message = "Definition values: ${
-                          concatStringsSep ", " (map (d: "`${toString (d.file or "<def>")}'") bad)
-                        }";
-                      }
+                      if (builtins.head bad) ? __admitted then
+                        null
+                      else
+                        {
+                          message = "Definition values: ${
+                            concatStringsSep ", " (map (d: "`${toString (d.file or "<def>")}'") bad)
+                          }";
+                        }
                     else if t ? mergeDefs.headJudge && judged != null then
                       { message = judged; }
                     else
@@ -12161,7 +12166,16 @@ let
                       builtins.seq (fold loc defs) (
                         throw "gen-merge: the value of option `${showOption loc}' was read past its own refusal: ${headError.message}"
                       );
-                  valueMeta = { };
+                  # the mark handed back, where this check is the type's own
+                  valueMeta =
+                    if
+                      defs != [ ]
+                      && (builtins.head defs) ? __admitted
+                      && !(t ? _checkWitness && t.check != t._checkWitness)
+                    then
+                      builtins.head defs
+                    else
+                      { };
                 };
             };
         # A nesting type's empty value is its own `whenEmpty`, ONE construction for the native and

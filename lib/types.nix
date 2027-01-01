@@ -323,7 +323,10 @@ let
             && !(
               (t ? carries || ((t.substructure or { }).modules or null) != null)
               && !(
-                all (f: (t.substructure or { }) ? ${f}) subFormals
+                # `subFormals`, spelled: a walk over the list is a call per name on every construction
+                t ? substructure.declares
+                && t ? substructure.modules
+                && t ? substructure.rebuild
                 && (!(t ? carries) || t ? recarry || t ? retainedRelation)
               )
             )
@@ -2334,7 +2337,7 @@ let
       # a leaf's curried one rides beside its completion stamp
       && (t ? _checkWitness || !(t ? check) || t ? __typeSelf || t.check v)
     else if t ? admits then
-      t.admits v
+      (if t ? admits.pick then t.admits.pick v != null else t.admits v)
       && (
         !(t ? _checkWitness && t ? check)
         || t.check == t._checkWitness
@@ -2361,35 +2364,70 @@ let
     # type which `v`'s path reaches. One walk, composed through each member union's own. The published `check` refuses a
     # defect loc-less (`lib/interface.nix` `exportTypeWith`); a fold reading a check defers it to its own fold, which names
     # the option (`isValid`, `checkedFold`).
-    checkedMembership =
-      t: v:
+    checkedMembership = union.membership false;
+    # As the published `check` asks it, where a defect below is thrown and not handed up.
+    wholeMembership = union.membership true;
+    membership =
+      whole:
       let
-        read =
-          m:
-          if !(m ? verify || m ? admits || m ? check) && interface.typeDefect m != null then
-            interface.typeDefect m
-          else if
-            (
-              m ? mergeDefs.headJudge
-              && (m ? carries.alternatives || (m.mergeDefs.container or null) == "nullOr" && m ? carries.element)
+        walk =
+          t: v:
+          let
+            read =
+              m:
+              if !(m ? verify || m ? admits || m ? check) && interface.typeDefect m != null then
+                interface.typeDefect m
+              else if
+                (
+                  m ? mergeDefs.headJudge
+                  && (m ? carries.alternatives || (m.mergeDefs.container or null) == "nullOr" && m ? carries.element)
+                )
+              then
+                if !(m ? _checkWitness && m ? check) || m.check == m._checkWitness then
+                  walk m v
+                else if
+                  (m.check.isV2MergeCoherent or false) && (!(m ? choose) || m ? choose.built) && union.adds m
+                then
+                  if whole then m.check v else (x: if builtins.isString x then x else x && union.added m v) (walk m v)
+                else
+                  (x: if builtins.isString x then x else m.check v) (walk m v)
+              else
+                isValid m v;
+          in
+          if t ? carries.alternatives then
+            (x: if x == true || builtins.isString x then x else read (elemAt t.carries.alternatives 1)) (
+              read (head t.carries.alternatives)
             )
-          then
-            if !(m ? _checkWitness && m ? check) || m.check == m._checkWitness then
-              union.checkedMembership m v
-            else
-              (x: if builtins.isString x then x else m.check v) (union.checkedMembership m v)
+          else if v == null then
+            true
           else
-            isValid m v;
+            read t.carries.element;
       in
-      if t ? carries.alternatives then
-        (x: if x == true || builtins.isString x then x else read (elemAt t.carries.alternatives 1)) (
-          read (head t.carries.alternatives)
-        )
-      else if v == null then
-        true
-      else
-        read t.carries.element;
-
+      walk;
+    # Is `t` a copy whose coherent check adds to its record's own, as nixpkgs' `addCheck` builds one? Its merge is no
+    # longer the record's, and hands back what the record's `merge.v2` says of a definition marked as admitted. What it
+    # adds is asked alone (`added`): its whole `check` asks the members again. A merge that reads the value is no such one.
+    adds =
+      t:
+      (t.check.isV2MergeCoherent or false)
+      && t ? merge.v2
+      && t ? mergeDefs.completed.merge
+      && t._checkWitness == t.mergeDefs.completed._checkWitness or null
+      &&
+        builtins.intersectAttrs { merge = null; } t
+        != builtins.intersectAttrs { merge = null; } t.mergeDefs.completed
+      && (builtins.tryEval ((t.merge.v2 (admitted (throw "unread"))).valueMeta ? __admitted)).value;
+    added = t: v: (t.merge.v2 (admitted v)).headError == null;
+  };
+  admitted = value: {
+    loc = [ ];
+    defs = [
+      {
+        file = "<def>";
+        inherit value;
+        __admitted = true;
+      }
+    ];
   };
 
   # nullOr — a MERGE-aware nullable (NOT gen-types' verify-only `checkedOption`, which would drop
@@ -2646,9 +2684,9 @@ let
       #   `{ within; left; }` handed up: the union below that selected, and which of its members;
       #   `null`              no member takes them.
       # A union's `choose` names what its constructor built: its two members, the `admits` that reads them and the
-      # completed `fold` over them. A record keeps those names through every `//` and every door, so what it states now
-      # is held against them, and a copy that changed one is asked, and folded, as it states. (A fold's own completion
-      # is no such proof: a door ties the fold it is handed, an edited one too.)
+      # completed record (`built`), whose fold is over them. A record keeps those names through every `//` and every door,
+      # so what it states now is held against them, and a copy that changed one is asked, and folded, as it states. (A
+      # fold's own completion is no such proof: a door ties the fold it is handed, an edited one too.)
 
       # Does a member union still admit by its members alone? Compared by slot, so nothing is forced.
       asBuilt =
@@ -2666,77 +2704,120 @@ let
       # fold of its own, says no. Asked once `admits` said yes, where the record's check is read anyway (`isValid`). A door
       # writes a new witness, so the constructor's is compared first and a record a door re-tied never reaches the fold
       # comparison, which would walk its completion, a whole type; past it `==` ends at the folds' slots.
+      # A check that only adds to the record's own stands too, once what it adds has been asked (`pickIn`, `tally`).
       stands =
         t:
         !(t ? verify)
-        && ownCheck t
-        && t._checkWitness == t.choose.fold.completed._checkWitness
-        && t.mergeDefs == t.choose.fold;
-      # The first member to admit ONE value, down every member union, as the choice of it; no head judgement is asked. A
-      # copy that judges or folds for itself ends the walk; what it states is held against its constructor before a union
-      # around it has answered, so an abort in a slot nothing may read is no answer here. A layer spends one call frame (`let`, never an applied
-      # lambda), under the two asking `admits` spends, so a chain reaches as deep as it did (`either-chain`).
-      reach =
-        { left, right, ... }:
-        v:
-        let
-          below = reach left.choose v;
-        in
-        if !(left ? choose.fold && asBuilt left) then
-          (if isValid left v then true else reachLast right v)
-        else if below == null then
-          reachLast right v
-        else if !(builtins.tryEval (stands left)).value then
-          (if isValid left v then true else reachLast right v)
-        else if builtins.isBool below then
-          {
-            within = left;
-            left = below;
-          }
+        && (ownCheck t || t ? check && t ? _checkWitness && union.adds t)
+        && t._checkWitness == t.choose.built._checkWitness
+        && t.mergeDefs == t.choose.built.mergeDefs;
+      # Is the member a definition's walk ended at no defect, so that what a copy above it adds is asked?
+      sound =
+        m: v:
+        (m ? verify || m ? admits || m ? check || interface.typeDefect m == null)
+        && (
+          !(m ? mergeDefs.headJudge && (m ? carries.alternatives || m ? carries.element))
+          || union.checkedMembership m v == true
+        );
+      # Does a rewritten copy, whose members admit `v`, hold it? A defect is the fold's to name. The whole check is asked
+      # where the walk ended among `t`'s own members and no union was asked on the way (`flat`).
+      holds =
+        t: v: ends: flat:
+        if ends && !flat then
+          union.added t v
         else
-          below;
-      reachLast =
+          !ends && builtins.isString (union.checkedMembership t v) || t.check v;
+      # The first member to admit ONE value, down every member union; no head judgement is asked (`admits.pick`, built with
+      # the union: a copy that rewrote `admits` has none, and answers as it states). `null`, none; `true` or `false`, a
+      # member of this union that is asked as it is; `{ first; below; }` or `{ last; below; }`, a member union, with what
+      # its own walk said. Where that union's check adds to its record's own, what it adds has been asked, once, and
+      # `ends` says whether the walk ended at no defect. `pickIn`: such an answer, for a member union whose check is not
+      # its record's own.
+      pickIn =
+        isFirst: t: v: below:
+        if standing t then
+          (
+            ends:
+            if holds t v ends (below == true || below == false && !(t.choose.left ? choose)) then
+              {
+                ${if isFirst then "first" else "last"} = t;
+                inherit below ends;
+              }
+            else
+              null
+          )
+            (endsAt t v below)
+        else if
+          (!(t ? _checkWitness && t ? check) || holds t v false false)
+          && (t ? _checkWitness || !(t ? check) || t.check v)
+        then
+          isFirst
+        else
+          null;
+      pickLast =
         right: v:
-        let
-          below = reach right.choose v;
-        in
-        if !(right ? choose.fold && asBuilt right) then
-          (if isValid right v then false else null)
-        else if below == null then
-          null
-        else if !(builtins.tryEval (stands right)).value then
-          (if isValid right v then false else null)
-        else if builtins.isBool below then
-          {
-            within = right;
-            left = below;
-          }
+        if right ? admits.pick && !(right ? verify) then
+          (
+            below:
+            if below == null then
+              null
+            else if right ? _checkWitness && right ? check && right.check == right._checkWitness then
+              {
+                last = right;
+                inherit below;
+              }
+            else
+              pickIn false right v below
+          )
+            (right.admits.pick v)
+        else if isValid right v then
+          false
         else
-          below;
-      # The choice of one definition: the member `reach` ends at, where it takes the definition whole. Where it refuses,
-      # a later member may still take it, and the members are asked as over several.
+          null;
+      endsAt =
+        t: v: picked:
+        if picked == true then
+          sound t.choose.left v
+        else if picked == false then
+          sound t.choose.right v
+        else
+          picked.ends or (endsAt (picked.first or picked.last) v picked.below);
+      # The answer as a choice. A copy that judges or folds for itself ends it; what it states is held against its
+      # constructor before it is looked past, so an abort in a slot nothing may read is no answer here.
+      standing = t: t ? choose.built && (builtins.tryEval (stands t)).value;
+      resolved =
+        picked:
+        if picked == true || picked == false then
+          picked
+        else if !(standing (picked.first or picked.last)) then
+          picked ? first
+        else
+          (
+            end:
+            if end == true || end == false then
+              {
+                within = picked.first or picked.last;
+                left = end;
+              }
+            else
+              end
+          )
+            (resolved picked.below);
+      # The choice of one definition: the member its walk ended at, where it takes the definition whole. Where it
+      # refuses, a later member may still take it, and the members are asked as over several.
       settleOne =
-        { left, right, ... }@members:
-        loc: defs:
-        (
-          choice:
-          if
-            choice != null
-            &&
-              refusesWhole (
-                if choice == true then
-                  left
-                else if choice == false then
-                  right
-                else
-                  memberOf choice
-              ) loc defs == null
-          then
-            choice
-          else
-            settleMany members loc defs
-        )
-          (reach members (head defs).value);
+        picked: left: right: loc: defs:
+        if picked == null then
+          null
+        else
+          (
+            choice:
+            if refusesWhole (taken left right choice) loc defs == null then
+              choice
+            else
+              settleMany { inherit left right; } loc defs
+          )
+            (resolved picked);
 
       # OVER SEVERAL DEFINITIONS a union is asked of each before it is asked of them whole, so a chain holds what each
       # member said of each definition: `valid`, a lazy answer per definition, and a union's `choice` (`"itself"` where it
@@ -2748,7 +2829,7 @@ let
       # states no head judgement beside its fold is asked nothing more.
       tally =
         t: loc: defs:
-        if t ? choose.fold && asBuilt t then
+        if t ? choose.built && asBuilt t then
           (
             { left, right, ... }:
             let
@@ -2758,8 +2839,24 @@ let
             rec {
               inherit t a b;
               valid = builtins.genList (
-                i: (elemAt a.valid i || elemAt b.valid i) && (ownCheck t || isValid t (elemAt defs i).value)
+                i:
+                (elemAt a.valid i || elemAt b.valid i)
+                && (
+                  t ? _checkWitness && t ? check && t.check == t._checkWitness
+                  || (
+                    if standing t then
+                      holds t (elemAt defs i).value (soundAt t a b defs i) (
+                        !(a ? choice) && (elemAt a.valid i || !(b ? choice))
+                      )
+                    else
+                      isValid t (elemAt defs i).value
+                  )
+                )
               ) (length defs);
+              # where a check adds to the members', whether definition `i` ends at no defect, held for the next one
+              ${if t ? _checkWitness && t ? check && t.check == t._checkWitness then null else "ends"} =
+                builtins.genList (soundAt t a b defs)
+                  (length defs);
               choice =
                 if stands t then
                   settleTallied a b
@@ -2769,7 +2866,7 @@ let
                   null;
               asked =
                 if (builtins.tryEval (stands t)).value then
-                  builtins.seq (choice == null) (builtins.seq a.asked b.asked)
+                  if choice == null || ownCheck t then builtins.seq a.asked b.asked else null
                 else
                   refusesWhole t loc defs;
             }
@@ -2782,6 +2879,18 @@ let
             refuses = refusesWhole t loc defs;
             asked = if t ? mergeDefs.headJudge then refuses else null;
           };
+      soundAt =
+        t: a: b: defs: i:
+        (
+          m:
+          if m ? ends then
+            elemAt m.ends i
+          else if m ? a then
+            soundAt m.t m.a m.b defs i
+          else
+            sound m.t (elemAt defs i).value
+        )
+          (if elemAt a.valid i then a else b);
       settleTallied =
         a: b:
         if all (v: v) a.valid && (if a ? choice then a.choice != null else a.refuses == null) then
@@ -2791,7 +2900,9 @@ let
         else if all (v: v) b.valid && (if b ? choice then b.choice != null else b.refuses == null) then
           handed false b
         else
-          null;
+          dropped b;
+      # A member union whose check is its own is asked nothing when it is the last one dropped; any other judges itself.
+      dropped = m: if m ? ends && all (v: v) m.valid then builtins.seq m.asked null else null;
       takes = m: if m ? choice then m.choice != null else m.refuses == null;
       handed =
         own: m:
@@ -2812,8 +2923,8 @@ let
           first:
           if first != null then
             first
-          else if right ? choose.fold then
-            (m: if all (v: v) m.valid && takes m then handed false m else null) (tally right loc defs)
+          else if right ? choose.built then
+            (m: if all (v: v) m.valid && takes m then handed false m else dropped m) (tally right loc defs)
           else if all (d: isValid right d.value) defs && refusesWhole right loc defs == null then
             false
           else
@@ -2821,9 +2932,13 @@ let
         )
           (
             # one layer deep, asking in place costs less than holding the answers
-            if left ? choose.fold && !(left.choose.left ? choose.fold) then
+            if
+              left ? choose.built
+              && !(left.choose.left ? choose.built)
+              && (left.check or null) == (left._checkWitness or null)
+            then
               (if all (d: isValid left d.value) defs then settleWhole true left loc defs else null)
-            else if left ? choose.fold then
+            else if left ? choose.built then
               (
                 m:
                 if !(all (v: v) m.valid) then
@@ -2848,7 +2963,7 @@ let
         if all (d: isValid right d.value) defs then settleWhole false right loc defs else null;
       settleFirst =
         t: right: loc: defs:
-        if t ? choose.fold && stands t then
+        if t ? choose.built && stands t then
           (
             below:
             if below == null then
@@ -2861,14 +2976,14 @@ let
             else
               below
           )
-            ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
+            (settleMany t.choose loc defs)
         else if refusesWhole t loc defs == null then
           true
         else
           settleLast right loc defs;
       settleWhole =
         own: t: loc: defs:
-        if t ? choose.fold && stands t then
+        if t ? choose.built && stands t then
           (
             below:
             if builtins.isBool below then
@@ -2876,12 +2991,12 @@ let
                 within = t;
                 left = below;
               }
-            else if own && below == null then
+            else if below == null && (own || !(ownCheck t)) then
               builtins.seq (tally t loc defs).asked null
             else
               below
           )
-            ((if builtins.tail defs == [ ] then settleOne else settleMany) t.choose loc defs)
+            (settleMany t.choose loc defs)
         else if refusesWhole t loc defs == null then
           own
         else
@@ -2925,11 +3040,14 @@ let
             else if rejects != [ ] then
               "`${nameOf t}' rejects ${concatStringsSep ", " (map (d: toString (d.file or "<def>")) rejects)}"
             else
-              "`${nameOf t}' refuses them whole: ${judged}";
+              "`${nameOf t}' refuses them whole: ${if judged == null then "by its own check" else judged}";
           one =
             t: loc: defs:
-            if t ? choose.fold && asBuilt t && (builtins.tryEval (stands t)).value then
-              "${one t.choose.left loc defs}; ${one t.choose.right loc defs}"
+            if t ? choose.built && asBuilt t && (builtins.tryEval (stands t)).value then
+              if t.check == t._checkWitness then
+                "${one t.choose.left loc defs}; ${one t.choose.right loc defs}"
+              else
+                many loc defs (tally t loc defs)
             else
               why t (interface.importedHeadJudge t loc defs) (filter (d: !(isValid t d.value)) defs);
           many =
@@ -3011,12 +3129,12 @@ let
             };
         in
         t:
-        t ? choose.fold
+        t ? choose.built
         && (
           t ? _checkWitness
-          && t._checkWitness == t.choose.fold.completed._checkWitness
-          && t.mergeDefs == t.choose.fold
-          || read t.mergeDefs == read t.choose.fold
+          && t._checkWitness == t.choose.built._checkWitness
+          && t.mergeDefs == t.choose.built.mergeDefs
+          || read t.mergeDefs == read t.choose.built.mergeDefs
         );
       refuses =
         { choose, ... }:
@@ -3029,58 +3147,37 @@ let
           );
       # A choice handed up, as the member it ends at.
       memberOf = choice: if choice.left then choice.within.choose.left else choice.within.choose.right;
+      taken =
+        left: right: choice:
+        if choice == null then
+          null
+        else if choice == true then
+          left
+        else if choice == false then
+          right
+        else
+          memberOf choice;
       # The member a union's fold ends at, past every member union whose choice stands (the key walk). Any other union
       # answers its own step.
       ending =
-        let
-          named =
-            t: choice:
-            if choice == null then
-              null
-            else if builtins.isBool choice then
-              (if choice then t.choose.left else t.choose.right)
-            else
-              memberOf choice;
-        in
         t: loc: defs:
-        if !(t ? choose.fold && defs != [ ]) then
+        if !(t ? choose.built && defs != [ ]) then
           t.choose loc defs
-        else if
-          all (d: isValid t.choose.left d.value) defs
-          && (
-            (t.choose.left ? choose && (t.choose.left.check or null) == (t.choose.left._checkWitness or false))
-            || refusesWhole t.choose.left loc defs == null
-          )
-        then
-          (
-            if
-              !(t.choose.left ? choose && (t.choose.left.check or null) == (t.choose.left._checkWitness or false))
-            then
-              t.choose.left
-            else
-              named t (settleFirst t.choose.left t.choose.right loc defs)
-          )
-        else if
-          all (d: isValid t.choose.right d.value) defs
-          && (
-            (
-              t.choose.right ? choose && (t.choose.right.check or null) == (t.choose.right._checkWitness or false)
-            )
-            || refusesWhole t.choose.right loc defs == null
-          )
-        then
-          (
-            if
-              !(
-                t.choose.right ? choose && (t.choose.right.check or null) == (t.choose.right._checkWitness or false)
-              )
-            then
-              t.choose.right
-            else
-              named t (settleWhole false t.choose.right loc defs)
-          )
         else
-          null;
+          taken t.choose.left t.choose.right (t.choose.judgeAt loc defs);
+      # A union's members introduce no path level, so it declares nothing of its own — stated
+      # rather than inherited, because the pair lives in `carries` and this does not read it.
+      substructure = {
+        declares = _prefix: { };
+        modules = null;
+        rebuild = _m: null;
+      };
+      recarry =
+        c:
+        if isAttrs c && c ? alternatives && isList c.alternatives && length c.alternatives == 2 then
+          either (head c.alternatives) (elemAt c.alternatives 1)
+        else
+          throw (import ./carries-text.nix "either" "alternatives");
       build =
         # `role`: `null`, or the selector the rehome producer alone supplies (`union.rebuild`)
         role: a: b:
@@ -3104,36 +3201,28 @@ let
           # or a foreign member's own `merge.v2` `headError`, so no constructor is recognised by name.
           # The pointwise conjunct stays for a refined member (nixpkgs' `addCheck`
           # keeps the record's fold), whose `headError` is its base's or else the added check's.
-          # A member that is itself a union hands its choice up (`settleWhole`); the rule is written out here for members
-          # that are none, so a flat union calls nothing. A failed child still forces its original located diagnostic before right.
+          # A member that is itself a union hands its choice up (`settleOne`, `settleWhole`); the rule is written out here
+          # for members that are none, so a flat union calls nothing. A failed child still forces its original located
+          # diagnostic before right.
           judgeAt =
             loc: defs:
             if defs == [ ] then
               false
-            else if
-              all (d: isValid a d.value) defs
-              && (
-                a ? choose && (a.check or null) == (a._checkWitness or false) || refusesWhole a loc defs == null
-              )
-            then
+            else if a ? admits.pick && !(a ? verify) && builtins.tail defs == [ ] then
               (
-                if a ? choose && (a.check or null) == (a._checkWitness or false) then
-                  settleFirst a b loc defs
+                picked:
+                if picked == null || picked == false && refusesWhole b loc defs == null then
+                  picked
                 else
-                  true
+                  settleOne picked a b loc defs
               )
-            else if
-              all (d: isValid b d.value) defs
-              && (
-                b ? choose && (b.check or null) == (b._checkWitness or false) || refusesWhole b loc defs == null
-              )
-            then
-              (
-                if b ? choose && (b.check or null) == (b._checkWitness or false) then
-                  settleWhole false b loc defs
-                else
-                  false
-              )
+                (pick (head defs).value)
+            else if all (d: isValid a d.value) defs && (a ? choose || refusesWhole a loc defs == null) then
+              if a ? choose then settleFirst a b loc defs else true
+            else if b ? admits.pick && !(b ? verify) && builtins.tail defs == [ ] then
+              settleOne (pickLast b (head defs).value) a b loc defs
+            else if all (d: isValid b d.value) defs && (b ? choose || refusesWhole b loc defs == null) then
+              if b ? choose then settleWhole false b loc defs else false
             else
               null;
           # A re-homed union is folded under its foreign record's check, so its choice stands for nothing and names nothing.
@@ -3146,21 +3235,45 @@ let
                 left = a;
                 right = b;
                 inherit admits judgeAt;
-                fold = self.mergeDefs;
+                built = self;
               };
-          admits = v: isValid a v || isValid b v;
+          pick =
+            v:
+            if a ? admits.pick && !(a ? verify) then
+              let
+                below = a.admits.pick v;
+              in
+              if below != null && a ? _checkWitness && a ? check && a.check == a._checkWitness then
+                {
+                  first = a;
+                  inherit below;
+                }
+              else if below != null then
+                (taken: if taken == null then pickLast b v else taken) (pickIn true a v below)
+              else if b ? admits.pick && !(b ? verify) then
+                pickLast b v
+              else if isValid b v then
+                false
+              else
+                null
+            else if isValid a v then
+              true
+            else
+              pickLast b v;
+          admits =
+            if role != null then
+              v: isValid a v || isValid b v
+            else
+              {
+                __functor = _: v: pick v != null;
+                inherit pick;
+              };
           self = defineType (
             identified "either" members (ids: ids) [ ] {
               name = "either";
               # The members are carried POSITIONALLY, not as a set — `either str int` and `either int str`
               # are distinct types, and two `either`s merge iff both members merge pairwise.
               carries.alternatives = members;
-              recarry =
-                c:
-                if isAttrs c && c ? alternatives && isList c.alternatives && length c.alternatives == 2 then
-                  either (head c.alternatives) (elemAt c.alternatives 1)
-                else
-                  throw (import ./carries-text.nix "either" "alternatives");
               # ★ ONE CARVE-OUT, against a RAW FOREIGN partner (nixpkgs' `either`, whose relation is in its
               # `typeMerge` and not its functor): the partner rebuilt from its published functor decides
               # (`interface.joinInRebuiltPartner`), as `elementRel`'s carve-out does for a container. The
@@ -3199,14 +3312,7 @@ let
                   else
                     eitherMemberwise mkMerge a b other;
               };
-              substructure = {
-                # A union's members introduce no path level, so it declares nothing of its own — stated
-                # rather than inherited, because the pair lives in `carries` and this does not read it.
-                declares = _prefix: { };
-                modules = null;
-                rebuild = _m: null;
-              };
-              inherit admits;
+              inherit substructure recarry admits;
               # A UNION'S FOLD IS TOTAL: every definition is merged through a member that accepts it, or the
               # merge refuses by name. Choosing the member from the FIRST definition's shape and then merging
               # ALL of them through it hands a definition that member cannot consume straight to the

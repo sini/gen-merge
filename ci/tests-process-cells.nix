@@ -167,6 +167,27 @@ let
       ]
       ++ map (d: { s = d; }) defs
     )).config.s;
+  # `chainK` unions around `either int bool`, each holding the one below under an author's check beside `str`, holding
+  # `defs`; a check says when it is asked.
+  checkedUnion =
+    shape: defs:
+    let
+      t = m.types;
+      np = import "${nixpkgsSrc}/lib";
+      checked = below: np.types.addCheck below (_: builtins.trace "author asked" true);
+    in
+    (eval (
+      [
+        {
+          options.s = m.mkOption {
+            type = builtins.foldl' (
+              below: _: if shape == "left" then t.either (checked below) t.str else t.either t.str (checked below)
+            ) (t.either t.int t.bool) (builtins.genList (i: i) (builtins.fromJSON chainK));
+          };
+        }
+      ]
+      ++ map (d: { s = d; }) defs
+    )).config.s;
   # whether a value serves: `false` is a catchable refusal
   serves = v: (builtins.tryEval (builtins.deepSeq v v)).success;
   # k options p1 … pk at the root or under `q` (a group with no definitions), p_i's default reading p_(i-1)
@@ -1821,6 +1842,13 @@ let
       5
     ];
     union-choice-right-several = unionChoice "right" [
+      5
+      5
+    ];
+    # ONE QUESTION PER CHECK: an author's check between unions is asked once, and its layer costs what the first one does.
+    checked-union-left = checkedUnion "left" [ 5 ];
+    checked-union-right = checkedUnion "right" [ 5 ];
+    checked-union-left-several = checkedUnion "left" [
       5
       5
     ];
