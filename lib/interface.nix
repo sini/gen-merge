@@ -1258,8 +1258,8 @@ let
   # different fact from `{ value = null; }`, which is a declared null.
   importedEmpty = t: if (t.emptyValue or { }) ? value then { inherit (t.emptyValue) value; } else { };
 
-  # By default read the `emptyValue` of the record nixpkgs keeps. Gen's threaded foreign fold also
-  # keeps a stated value that the source check admits when the option rebuild would drop it.
+  # The empty value nixpkgs reads: the `emptyValue` of the record nixpkgs KEEPS, so a `//` over a
+  # record's protocol field is honoured where nixpkgs honours it and dropped where nixpkgs drops it.
   # A declared option's record stating a module set is rebuilt by `fixupOptionType`
   # (`substSubModules` over its `getSubModules`), so the rebuild's field is read; any other record's own.
   # A record carrying no foreign field (the engine's own bound records) states its empty value in
@@ -1279,49 +1279,6 @@ let
       { }
     else if !(t ? emptyValue) then
       t.whenEmpty or { }
-    else if t ? __threadedForeign && rebuildsRecord t then
-      let
-        # true asks the source check, false inherits the default, null defers to an authored rebuild.
-        stated =
-          fuel: x:
-          let
-            pos = builtins.unsafeGetAttrPos "emptyValue" x;
-            ctor = builtins.unsafeGetAttrPos "_type" x;
-            rebuilt = builtins.unsafeGetAttrPos "substSubModules" x;
-            name = x.functor.name or null;
-            step = forwardStep x;
-            inner =
-              if fuel == 0 then
-                null
-              else if (name == "unique" || name == "coercedTo") && step != null then
-                stated (fuel - 1) step.element
-              else if
-                x ? __typeSelf
-                || name == "submodule"
-                || (builtins.isString name && sameValue.foreignForwarding ? ${name})
-              then
-                false
-              else
-                isAttrs ((x.nestedTypes or { }).elemType or null)
-                && stated (fuel - 1) x.nestedTypes.elemType == true;
-          in
-          if pos == null || ctor == null || pos.file != ctor.file then
-            true
-          else if inner == false && (rebuilt == null || rebuilt.file != ctor.file) then
-            null
-          else
-            inner;
-        same = stated importedTypeWalkFuel t;
-        written = builtins.tryEval (
-          if t.emptyValue ? value then builtins.seq t.emptyValue.value t.emptyValue else { }
-        );
-      in
-      if same == false then
-        importedEmpty t
-      else if same == true && written.success && written.value ? value && t.check written.value.value then
-        written.value
-      else
-        importedEmpty (t.substSubModules t.getSubModules)
     else if t ? whenEmpty && rebuildsRecord t then
       importedEmpty (t.substSubModules t.getSubModules)
     # the record's own field, read as it is: its readers ask `? value` and `.value` alone
@@ -8247,18 +8204,8 @@ let
                         [ ]
                     ) ds;
                   ws = go importedTypeWalkFuel declared;
-                  element = head declared;
                 in
-                # A function with no surviving definitions reads its immediate result type, before the marker crossed it.
-                if
-                  (t.functor.name or null) == "functionTo"
-                  && length declared == 1
-                  && !(element ? _checkWitness)
-                  && (forwardStep element).row.level or null == false
-                  && !(ev.child (ev // { __threadedForeign = true; }))
-                then
-                  element.emptyValue or { }
-                else if !(e ? _checkWitness) || ev.child ev || length ws != 1 then
+                if !(e ? _checkWitness) || ev.child ev || length ws != 1 then
                   e.emptyValue
                 else
                   (head ws).emptyValue or e.emptyValue;
