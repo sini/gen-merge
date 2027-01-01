@@ -3349,7 +3349,16 @@ let
         else if frontierOf t != [ ] then
           (
             let
-              x = rebuiltOverAt "element" (frontierCompleted l (head (frontierOf t))) t;
+              x = rebuiltOverAt "element" (
+                let
+                  e = head (frontierOf t);
+                  r = frontierCompleted l e;
+                in
+                if t.functor.name or null == "functionTo" && e ? emptyValue then
+                  r // { inherit (e) emptyValue; }
+                else
+                  r
+              ) t;
             in
             if isAttrs x && x ? merge && x ? check then
               carryBy false t x

@@ -68,8 +68,12 @@ let
           substSubModules = m: N.uniq (x.substSubModules m) // { emptyValue.value = "SR"; };
         };
       a = F sub;
+      foreign = N.uniq (EL (N.either (N.submodule { }) N.int));
+      stockCall = x: v: (eval { type = N.either (F x) N.int; } [ (_: v) ]) 1;
     in
     {
+      stockResult = stockCall (WR foreign) off;
+      stockDefined = stockCall (foreign // { emptyValue = throw "unused"; }) 3;
       unique = call (N.uniq (F q));
       coerce = call (co (F q));
       nested = (eval { type = T.either (F (F q)) T.int; } [ (_: _: off) ]) 1 2;
@@ -98,6 +102,8 @@ let
     if r.success then r.value else "REFUSED";
   read = stock: builtins.mapAttrs (_: judge) (run stock);
   expected = {
+    stockResult = "WR";
+    stockDefined = 3;
     unique = "EL";
     coerce = "EL";
     nested = "EL";
