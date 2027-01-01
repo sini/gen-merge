@@ -93,7 +93,7 @@ let
   # `v ? _type` is total: on a value that is not an attribute set it answers false, on every evaluator, so the
   # presence test is the whole predicate and no `isAttrs` guard stands in front of it.
   isProperty = v: v ? _type;
-  isOrderMarker = v: isAttrs v && (v._type or null) == "order";
+  isOrderMarker = v: isAttrs v && (v._type or null) == "order" && v ? priority && v ? content;
 
   # A lift has no priority field. Both discharge paths keep it unranked until
   # provenance exposes the absent rank as null.
@@ -107,7 +107,11 @@ let
     # A property-free value, or a property this algebra does not interpret, is one bare def.
     if
       !(v ? _type)
-      || v._type != "merge" && v._type != "if" && v._type != "override" && v._type != "definition"
+      ||
+        v._type != "merge"
+        && v._type != "if"
+        && v._type != "override"
+        && !(v._type == "definition" && v ? file && v ? value)
     then
       [
         {
@@ -298,7 +302,7 @@ let
               path = path ++ [ "content" ];
             }
           ]
-        else if v._type == "definition" then
+        else if v._type == "definition" && v ? file && v ? value then
           [
             (
               definitionOf v

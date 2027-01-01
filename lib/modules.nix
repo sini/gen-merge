@@ -5089,7 +5089,12 @@ let
       r = filterOverridesRich discharged;
       winners = r.winners;
       sorted =
-        if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners;
+        if
+          any (w: (w.value._type or null) == "order" && w.value ? priority && w.value ? content) winners
+        then
+          sortProperties winners
+        else
+          winners;
       typeDefs = map (
         w:
         if w ? orderStated then
@@ -5284,7 +5289,12 @@ let
         # `isOrderMarker`'s body inline, at all three twins: `or null` answers a non-attrset, and the
         # call's argument thunk per winner is not paid.
         sorted =
-          if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners;
+          if
+            any (w: (w.value._type or null) == "order" && w.value ? priority && w.value ? content) winners
+          then
+            sortProperties winners
+          else
+            winners;
         typeDefs = map (
           w:
           if w ? orderStated then
@@ -5375,7 +5385,12 @@ let
         winners = filterOverrides (concatMap (d: dischargeIn d.file d.value) rawDefs);
       in
       map (w: { inherit (w) file value; }) (
-        if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners
+        if
+          any (w: (w.value._type or null) == "order" && w.value ? priority && w.value ? content) winners
+        then
+          sortProperties winners
+        else
+          winners
       );
 
   # ── A NESTED POSITION, AND THE REPORT MODE IT CARRIES ─────
@@ -7851,7 +7866,12 @@ let
             # OVERRIDE axis upstream of this sort: the record's `priority` field means the override number
             # the filter selected, and the order axis must not be allowed to answer that question.
             sorted =
-              if any (w: (w.value._type or null) == "order") winners then sortProperties winners else winners;
+              if
+                any (w: (w.value._type or null) == "order" && w.value ? priority && w.value ? content) winners
+              then
+                sortProperties winners
+              else
+                winners;
             typeDefs = map (
               w:
               if w ? orderStated then
