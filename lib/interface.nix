@@ -1302,7 +1302,8 @@ let
               then
                 false
               else
-                true;
+                isAttrs ((x.nestedTypes or { }).elemType or null)
+                && stated (fuel - 1) x.nestedTypes.elemType == true;
           in
           if pos == null || ctor == null || pos.file != ctor.file then
             true

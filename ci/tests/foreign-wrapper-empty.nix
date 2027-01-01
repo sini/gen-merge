@@ -168,12 +168,39 @@ in
             nestedTypes.elemType = list;
             emptyValue.value = e9;
           };
+          partial = gt.submodule {
+            options.p = nl.mkOption { type = gt.int; };
+            options.r = nl.mkOption {
+              type = gt.int;
+              default = 2;
+            };
+          };
+          dagOf =
+            t:
+            let
+              attrs = np.attrsOf t;
+            in
+            nl.mkOptionType {
+              name = "dagOf";
+              inherit (attrs)
+                description
+                check
+                merge
+                emptyValue
+                getSubOptions
+                getSubModules
+                ;
+              substSubModules = ms: dagOf (t.substSubModules ms);
+              nestedTypes.elemType = t;
+            };
           mapped = builtins.mapAttrs (_: x: x) sub;
           read = type: (gm.evalModuleTree { } [ { options.o = gm.mkOption { inherit type; }; } ]).config.o;
           wrap = t: np.uniq (np.coercedTo np.bool (_: [ ]) t);
         in
         {
           expr = {
+            inherited = (read (np.addCheck (np.uniq (one partial)) (x: x.p != 3))).r;
+            dag = read (np.addCheck (np.uniq (dagOf sub)) (d: d.a.p == 7));
             values = map read [
               (wrap (one leaf))
               (one (one leaf))
@@ -185,6 +212,8 @@ in
               .success;
           };
           expected = {
+            inherited = 2;
+            dag = { };
             values = [
               e9
               e9
