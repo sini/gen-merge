@@ -1096,7 +1096,7 @@ let
                   configuration = builtins.seq v (
                     m.configuration
                     // {
-                      config = guardedConfig (m.configuration.options or { }) v;
+                      config = guardedMeta m v;
                       options = options m.configuration.options;
                     }
                   );
@@ -2977,9 +2977,8 @@ let
   # A stock nixpkgs submodule's nested evaluation reads each option's `check` alone, so a `//` copy declared inside
   # it is not read there. Its merge is kept, its headError untouched, and its value served with each option guarded
   # AT ITS OWN READ (`guardedConfig`), on what nixpkgs' read of that option checks: its final definitions, before
-  # `apply`, along the members nixpkgs forces. A freeform value is nixpkgs' own: its definitions are internal to
-  # nixpkgs' `freeformConfig` and its merged value is not a definition, so a copy below a freeform type is served
-  # (an OPEN DEFECT), as is one read through a sibling's cross-read inside the evaluation.
+  # `apply`, along the members nixpkgs forces. Undeclared keys are guarded at their own read, using the merged
+  # value because nixpkgs publishes no definitions for them. Sibling reads inside the evaluation see its raw config.
   guardedSubmodule =
     t:
     if !(isStockSubmodule t) || t ? __guardedSubmodule then
@@ -3002,7 +3001,14 @@ let
             if v.valueMeta.configuration or { } ? provenance then
               v
             else
-              v // { value = guardedConfig (v.valueMeta.configuration.options or { }) v.value; };
+              v
+              // {
+                value =
+                  if (v.valueMeta.configuration.options._module.freeformType.value or null) == null then
+                    guardedConfig (v.valueMeta.configuration.options or { }) v.value
+                  else
+                    rebuildClosed.guard.configuration v;
+              };
         };
       };
   # an evaluated configuration's value, each option guarded at its own read; `_module` and a freeform value are
@@ -3336,7 +3342,21 @@ let
   guardedMeta =
     m: v:
     if m ? configuration then
-      guardedConfig (m.configuration.options or { }) v
+      (
+        # the value first: the metadata of one whose definitions were refused may abort. `?` forces it without a call.
+        # A configuration gen's own engine evaluated judged its undeclared keys there
+        if
+          v ? _module
+          || m.configuration ? provenance
+          || (m.configuration.options._module.freeformType.value or null) == null
+        then
+          guardedConfig (m.configuration.options or { }) v
+        else
+          rebuildClosed.guard.configuration {
+            valueMeta = m;
+            value = v;
+          }
+      )
     else if m ? attrs && isAttrs v then
       builtins.mapAttrs (k: x: if m.attrs ? ${k} then guardedMeta m.attrs.${k} x else x) v
     else if m ? list && isList v && length m.list == length v then
@@ -3556,7 +3576,7 @@ let
                       else if m ? headError then
                         v
                       else if m ? configuration then
-                        guardedConfig (m.configuration.options or { }) v
+                        guardedMeta m v
                       else if m ? attrs && isAttrs v then
                         builtins.mapAttrs (k: x: if m.attrs ? ${k} then guarded m.attrs.${k} x else x) v
                       else if m ? list && isList v && length m.list == length v then
@@ -5721,6 +5741,164 @@ let
                 };
             };
           };
+      # The value of a stock submodule's evaluation that settled on a freeform type, each option guarded at its own read and
+      # each undeclared key judged as Gen's own freeform site judges it (`completed`), at the read of the key. nixpkgs
+      # reads that type before it has a value to return, so the callers (`guardedSubmodule`, `guardedMeta`) read it no
+      # earlier. It publishes no definition of an undeclared key, so none is stated (`[ ]`).
+      configuration =
+        { valueMeta, value, ... }:
+        let
+          # A plain map needs no judge. Keep this test lazy in the options beside the key.
+          free =
+            if
+              valueMeta.configuration.options._module.freeformType.value ? nestedTypes.elemType
+              && !(
+                valueMeta.configuration.options._module.freeformType.value ? verify
+                || valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType ? verify
+              )
+              &&
+                { } == (valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType.nestedTypes
+                  or { }
+                )
+            then
+              null
+            else
+              (
+                t:
+                if !(rebuildClosed.guard.asked t) then
+                  null
+                else
+                  (
+                    set:
+                    if set == null then
+                      null
+                    else
+                      rebuildClosed.guard.completed set set
+                        (
+                          _: _:
+                          if rebuildClosed.guard.keyed set then
+                            value
+                          else
+                            builtins.removeAttrs value (attrNames valueMeta.configuration.options)
+                        )
+                        (prelude.genList (elemAt valueMeta.configuration.options._module.freeformType.loc) (
+                          length valueMeta.configuration.options._module.freeformType.loc - 2
+                        ))
+                        [ ]
+                  )
+                    (rebuildClosed.guard.setType t)
+              )
+                valueMeta.configuration.options._module.freeformType.value;
+        in
+        if !(isAttrs value) then
+          value
+        else
+          builtins.mapAttrs (
+            n:
+            if !(valueMeta.configuration.options ? ${n}) then
+              (v: if free == null then v else free.${n})
+            else if valueMeta.configuration.options.${n}._type or null == "option" then
+              guardedAt valueMeta.configuration.options.${n}
+            else
+              v:
+              rebuildClosed.guard.configuration {
+                value = v;
+                valueMeta.configuration.options = valueMeta.configuration.options.${n} // {
+                  _module.freeformType = {
+                    value =
+                      if rebuildClosed.guard.keyed valueMeta.configuration.options._module.freeformType.value then
+                        valueMeta.configuration.options._module.freeformType.value.nestedTypes.elemType
+                      else
+                        null;
+                    loc =
+                      prelude.genList (elemAt valueMeta.configuration.options._module.freeformType.loc) (
+                        length valueMeta.configuration.options._module.freeformType.loc - 2
+                      )
+                      ++ [
+                        n
+                        "_module"
+                        "freeformType"
+                      ];
+                  };
+                };
+              }
+          ) value;
+      # a nixpkgs map
+      keyed = t: (t.functor.name or null) == "attrsWith" && t ? nestedTypes.elemType;
+      # Skip the set's own verify, following the stock wrappers that handed off its merge at the same position.
+      setType =
+        t:
+        if t == null || (t.functor.name or null) == "either" then
+          null
+        else if (t.functor.name or null) == "coercedTo" then
+          rebuildClosed.guard.setType (t.nestedTypes.finalType or null)
+        else if (t.functor.name or null) == "nullOr" || (t.functor.name or null) == "unique" then
+          rebuildClosed.guard.setType (t.functor.payload.elemType or null)
+        else if t ? verify then
+          builtins.removeAttrs t [ "verify" ]
+        else
+          t;
+      # Would `completed` ask anything of a value of `t` whose definitions are not known? It follows the constructors `judged`
+      # follows. A union is asked only where every member states a `verify` at its own position (`refusal`), so nothing below
+      # one is walked, and a `pkgs.formats` value type ends at its union. Children are bound by formals and the levels held
+      # once, as `owes` holds them.
+      asked =
+        let
+          own =
+            {
+              nestedTypes ? { },
+              ...
+            }@m:
+            m ? verify || !(m ? mergeDefs) && members nestedTypes m;
+          members =
+            {
+              left ? null,
+              right ? null,
+              finalType ? null,
+              elemType ? null,
+              ...
+            }:
+            m:
+            if left != null then
+              isAttrs right && own right && own left
+            else if finalType != null then
+              own finalType
+            else
+              elemType != null
+              && ((m.functor.name or null) == "nullOr" || (m.functor.name or null) == "unique")
+              && own elemType;
+          go =
+            fuel:
+            let
+              next = go (fuel - 1);
+              below =
+                {
+                  left ? null,
+                  finalType ? null,
+                  elemType ? null,
+                  ...
+                }@n:
+                t:
+                if elemType != null then
+                  fuel <= 0 || next elemType
+                else if left != null then
+                  members n t
+                else if finalType != null then
+                  fuel <= 0 || next finalType
+                else
+                  (t.functor.name or null) == "attrTag"
+                  && (fuel <= 0 || prelude.any (o: next (o.type or null)) (builtins.attrValues n));
+              at =
+                {
+                  nestedTypes ? { },
+                  ...
+                }@t:
+                t ? verify && rebuildClosed.guard.copy t
+                || !(t ? mergeDefs && !(t.mergeDefs ? unchecked)) && below nestedTypes t;
+            in
+            t: isAttrs t && at t;
+        in
+        go importedTypeWalkFuel;
       # a stock submodule, whatever a `//` renamed it to or states beside it
       module = t: (t.getSubModules or null) != null && t ? functor.payload.modules;
       copy = e: replacesVerify e && !(e ? merge && rebuildClosed.verifiedMerge.asked e e.merge);

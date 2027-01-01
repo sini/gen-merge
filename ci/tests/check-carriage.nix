@@ -370,7 +370,6 @@ in
     # `submodule` (or as an `attrTag` tag) was served at the value its `verify` rejects. Each reach is read at
     # the rejected value and its passing twin; `lazy` reads `y` beside a sibling whose type is an error, which
     # nixpkgs never forces while only `y` is read, so the guard judges an option only where it is read.
-    # `freeform` pins an OPEN DEFECT as a value: a copy below a freeform type is still served.
     test-a-verify-copy-inside-a-nixpkgs-submodule-is-enforced-at-its-read =
       let
         C = gt.int // {
@@ -435,7 +434,10 @@ in
             twin = accepted (w.w C) (w.v 1);
           }) reach;
           lazy = (opt lazy { y = 1; }).y;
-          freeform = (opt (np.submodule { freeformType = np.attrsOf C; }) { k = 7; }).k;
+          freeform = {
+            rejected = accepted (np.submodule { freeformType = np.attrsOf C; }) { k = 7; };
+            twin = accepted (np.submodule { freeformType = np.attrsOf C; }) { k = 1; };
+          };
         };
         expected = {
           reach = builtins.mapAttrs (_: _: {
@@ -443,7 +445,10 @@ in
             twin = true;
           }) reach;
           lazy = 1;
-          freeform = 7;
+          freeform = {
+            rejected = false;
+            twin = true;
+          };
         };
       };
 
