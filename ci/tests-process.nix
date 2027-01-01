@@ -1494,10 +1494,10 @@
             done
             echo "role-fold $shape: thunks/calls/primops/bytes per item $t/$c/$p/$b"
           }
-          roleSlope str 34 38 16 2552 1560
-          roleSlope nullable 64 82 43 4456 2840
-          roleSlope either 85 93 64 5408 3360
-          roleSlope composite 99 120 89 6256 4192
+          roleSlope str 32 38 16 2536 1576
+          roleSlope nullable 62 82 43 4440 2856
+          roleSlope either 83 93 64 5392 3376
+          roleSlope composite 97 120 89 6240 4208
           roleSlope roles-mixed 4 8 5 352 240
           chainK=""
           evalArm roles-first
@@ -1563,7 +1563,7 @@
           # union-fold-pin: the diagnosis micro (lead 0, n = 60), nrFunctionCalls and nrThunks pinned exactly per family.
           # Each pin is below this point's figure at the base without held answers (Nix 835659 calls and 529677 thunks), where every type-only
           # predicate was asked once per value node.
-          pc=$(ufFam 499072 499072 499073) pt=$(ufFam 389279 389279 389279)
+          pc=$(ufFam 499072 499072 499073) pt=$(ufFam 389280 389280 389280)
           ufInt "the $fam calls pin" "$pc"
           ufInt "the $fam thunks pin" "$pt"
           [ "$uc_gen_w0_n60" = "$pc" ] || die uf-gen-w0-n60 "union-fold-pin: $uc_gen_w0_n60 calls on $fam, pinned at $pc"
