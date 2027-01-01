@@ -1,0 +1,129 @@
+{ genMerge, nixpkgsLib, ... }:
+let
+  gm = genMerge;
+  nl = nixpkgsLib;
+  N = nl.types;
+  G = N // {
+    inherit (gm.types)
+      listOf
+      attrsOf
+      lazyAttrsOf
+      nullOr
+      either
+      oneOf
+      submodule
+      int
+      str
+      ;
+  };
+  run =
+    stock:
+    let
+      T = if stock then N else G;
+      sub = T.submodule {
+        options.p = nl.mkOption {
+          type = T.int;
+          default = 7;
+        };
+      };
+      EL = x: x // { emptyValue.value = "EL"; };
+      WR = x: x // { emptyValue.value = "WR"; };
+      leaf = EL (T.listOf sub);
+      off = nl.mkIf false (throw "forced");
+      F = N.functionTo;
+      co = N.coercedTo N.bool (_: throw "coerced");
+      eval =
+        o: ds:
+        let
+          mods = [ { options.o = nl.mkOption o; } ] ++ map (v: { config.o = v; }) ds;
+        in
+        (if stock then nl.evalModules { modules = mods; } else gm.evalModuleTree { } mods).config.o;
+      call = ty: (eval { type = T.either ty T.int; } [ (_: off) ]) 1;
+      q = N.uniq leaf;
+      mt =
+        x:
+        nl.mkOptionType {
+          name = "mt";
+          inherit (x)
+            check
+            emptyValue
+            getSubOptions
+            getSubModules
+            merge
+            ;
+          substSubModules = m: mt (x.substSubModules m);
+          nestedTypes.elemType = x;
+          functor = {
+            name = "mt";
+            type = p: mt p.e;
+            wrapped = null;
+            payload.e = x;
+            binOp = a: b: a;
+          };
+        };
+      rew =
+        x:
+        (N.uniq x)
+        // {
+          substSubModules = m: N.uniq (x.substSubModules m) // { emptyValue.value = "SR"; };
+        };
+      a = F sub;
+    in
+    {
+      unique = call (N.uniq (F q));
+      coerce = call (co (F q));
+      nested = (eval { type = T.either (F (F q)) T.int; } [ (_: _: off) ]) 1 2;
+      nullable = call (F (WR (N.nullOr a)));
+      attrs = call (F (WR (N.attrsOf a)));
+      lazy = call (F (WR (N.lazyAttrsOf a)));
+      list = call (F (WR (N.listOf a)));
+      hand = call (F (WR (mt (T.listOf sub))));
+      rewrite = call (F (WR (rew a)));
+      unused = builtins.seq (eval {
+        type = T.either (F (q // { emptyValue = throw "unused"; })) T.int;
+      } [ (_: off) ]) true;
+      defined =
+        (eval { type = T.either (F (q // { emptyValue = throw "defined"; })) T.int; } [ (_: [ ]) ])
+          0;
+      inherited = call (F (N.addCheck (N.uniq (T.listOf sub)) (_: throw "default check")));
+      lawful = call (N.uniq (F (N.uniq ((T.listOf sub) // { emptyValue.value = [ { p = 9; } ]; }))));
+      plain = call (F q);
+      direct = (eval { type = F q; } [ (_: off) ]) 1;
+    };
+  judge =
+    v:
+    let
+      r = builtins.tryEval (builtins.deepSeq v v);
+    in
+    if r.success then r.value else "REFUSED";
+  read = stock: builtins.mapAttrs (_: judge) (run stock);
+  expected = {
+    unique = "EL";
+    coerce = "EL";
+    nested = "EL";
+    nullable = "WR";
+    attrs = "WR";
+    lazy = "WR";
+    list = "WR";
+    hand = "WR";
+    rewrite = "WR";
+    plain = "EL";
+    direct = [ ];
+    unused = true;
+    defined = [ ];
+    inherited = [ ];
+    lawful = [ { p = 9; } ];
+  };
+in
+{
+  flake.tests.written-function-result = {
+    test-stock = {
+      expr = read true;
+      inherit expected;
+    };
+    test-native = {
+      expr = read false;
+      inherit expected;
+    };
+  };
+}
