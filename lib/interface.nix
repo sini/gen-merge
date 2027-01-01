@@ -1279,7 +1279,7 @@ let
       { }
     else if !(t ? emptyValue) then
       t.whenEmpty or { }
-    else if t ? whenEmpty && rebuildsRecord t then
+    else if (t ? whenEmpty || t ? __threadedForeign) && rebuildsRecord t then
       importedEmpty (t.substSubModules t.getSubModules)
     # the record's own field, read as it is: its readers ask `? value` and `.value` alone
     else if t.emptyValue ? value then
@@ -8204,8 +8204,18 @@ let
                         [ ]
                     ) ds;
                   ws = go importedTypeWalkFuel declared;
+                  element = head declared;
                 in
-                if !(e ? _checkWitness) || ev.child ev || length ws != 1 then
+                # A function with no surviving definitions reads its immediate result type, before the marker crossed it.
+                if
+                  (t.functor.name or null) == "functionTo"
+                  && length declared == 1
+                  && !(element ? _checkWitness)
+                  && (forwardStep element).row.level or null == false
+                  && !(ev.child (ev // { __threadedForeign = true; }))
+                then
+                  element.emptyValue or { }
+                else if !(e ? _checkWitness) || ev.child ev || length ws != 1 then
                   e.emptyValue
                 else
                   (head ws).emptyValue or e.emptyValue;
