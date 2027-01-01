@@ -93,7 +93,7 @@ let
   # `v ? _type` is total: on a value that is not an attribute set it answers false, on every evaluator, so the
   # presence test is the whole predicate and no `isAttrs` guard stands in front of it.
   isProperty = v: v ? _type;
-  isOrderMarker = v: isAttrs v && (v._type or null) == "order";
+  isOrderMarker = v: isAttrs v && (v._type or null) == "order" && (v ? content || v ? priority);
 
   # A lift has no priority field. Both discharge paths keep it unranked until
   # provenance exposes the absent rank as null.
