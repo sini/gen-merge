@@ -224,6 +224,7 @@ first line of each).
   singleton list. A declared leaf compares its merge with that slot. An agreeing redeclaration
   restores the slot. The foreign readers recognize the marker so a completed record stripped of
   its gen half cannot re-enter the core's fold through the type.
+  gen-schema reads the marker in `lib/derived.nix`.
 - `_substSubModulesWitness` — writer `exportTypeWith` (`lib/interface.nix`, beside `substSubModules`), readers `importedOwnSubstructure` and `rebuildClosed`, stripped by `importType0` (`lib/interface.nix`), declared in `deriveClasses.derived`:
   the rebuild the export published. A copy whose `substSubModules` no longer equals it rewrote the
   rebuild (gen-schema's `refined`), and that rebuild is the copy's own; one that still equals it is
