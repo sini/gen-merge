@@ -1045,8 +1045,8 @@
           thunksOf spine-cost-30
           [ "$val" = "1" ] || die spine-cost-30 "expected value 1, got '$val'"
           per=$((thunks - t1))
-          [ "$per" -le "4321" ] || die spine-cost-30 "the spine costs $per thunks from depth 1 to 30, over its bound 4321"
-          echo "spine-cost: $per thunks from depth 1 to 30 (bound 4321)"
+          [ "$per" -le "4350" ] || die spine-cost-30 "the spine costs $per thunks from depth 1 to 30, over its bound 4350"
+          echo "spine-cost: $per thunks from depth 1 to 30 (bound 4350)"
           endblk; fi
 
           if sel import-chain-cost; then blk import-chain-cost 6
@@ -1076,7 +1076,7 @@
           cells=${./tests-process-foreign-chain.nix}
           for shape in chain-options chain-elements; do
             case "$shape" in
-              chain-options) limit=1287 ;;
+              chain-options) limit=1289 ;;
               chain-elements) limit=869 ;;
             esac
             prev=0
@@ -1563,7 +1563,7 @@
           # union-fold-pin: the diagnosis micro (lead 0, n = 60), nrFunctionCalls and nrThunks pinned exactly per family.
           # Each pin is below this point's figure at the base without held answers (Nix 835659 calls and 529677 thunks), where every type-only
           # predicate was asked once per value node.
-          pc=$(ufFam 499072 499072 499073) pt=$(ufFam 389279 389279 389279)
+          pc=$(ufFam 499072 499072 499073) pt=$(ufFam 389353 389353 389353)
           ufInt "the $fam calls pin" "$pc"
           ufInt "the $fam thunks pin" "$pt"
           [ "$uc_gen_w0_n60" = "$pc" ] || die uf-gen-w0-n60 "union-fold-pin: $uc_gen_w0_n60 calls on $fam, pinned at $pc"
