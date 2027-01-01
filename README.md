@@ -2817,12 +2817,16 @@ refuses there with no copy anywhere, at an option typed by an `either` or by a c
 description. An option read both by a sibling inside the evaluation and from outside it is folded
 twice, once by nixpkgs and once by the guard, so its `apply` runs twice; the values agree. **Open
 defects**, served at a value the copy's `verify` rejects, each pinned as a value in
-`check-carriage.test-a-verify-copy-inside-a-nixpkgs-submodule-is-read-where-nixpkgs-reads`: a copy read
+`check-carriage.test-a-verify-copy-inside-a-nixpkgs-submodule-is-enforced-at-its-read`: a copy read
 through a sibling's cross-read inside the evaluation (`config.z = config.y`, read at `z`), since the guard
 holds the evaluation's returned value and not its fixpoint; a copy below a record outside nixpkgs'
 vocabulary (a hand-rolled `mkOptionType` merging over it), since walking an unknown record forces what
-nixpkgs may not force; and a copy below a freeform type, since nixpkgs merges the freeform definitions
-internally and its merged value cannot be merged again unchanged. A further open defect, not yet pinned: a
+nixpkgs may not force. At a freeform key, gen asks the element's `verify` when the merged value is
+read from outside the submodule. A `verify` on the entire freeform set stays silent here. Use
+`types.defineType (attrsOf T // { verify = …; })` to check the whole set. For `attrsOf (either c str)`,
+`either (attrsOf c) int` and `attrsOf (submodule …)`, use `types.defineType c` on the element or option
+that states the refinement, since nixpkgs does not publish the selected union member or the nested
+submodule's option metadata at a freeform key. A further open defect, not yet pinned: a
 copy of a gen container over a gen nesting element (`listOf (submodule …)`, `attrsOf (submodule …)`) is
 served at a value its `verify` rejects, where gen's root refuses it.
 

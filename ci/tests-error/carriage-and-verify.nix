@@ -28,6 +28,36 @@ let
     ;
 in
 {
+  flake.testsError.stock-submodule-freeform-refinement =
+    let
+      leaf = t.int // {
+        verify = n: if n == 7 then "seven" else null;
+      };
+      read =
+        type: o:
+        (gm.evalModuleTree { } [
+          { options.o = gm.mkOption { inherit type; }; }
+          { inherit o; }
+        ]).config.o;
+      stock = nixpkgsLib.types.submodule {
+        freeformType = nixpkgsLib.types.attrsOf leaf;
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-merge: a definition for option `o[.]q' is not of the expected type: seven$";
+      };
+    in
+    {
+      test-the-freeform-key-names-the-option-path-and-the-verify = {
+        expr = (read stock { q = 7; }).q;
+        inherit expectedError;
+      };
+      test-the-declared-option-speaks-in-the-same-words = {
+        expr = (read (t.submodule { options.q = gm.mkOption { type = leaf; }; }) { q = 7; }).q;
+        inherit expectedError;
+      };
+    };
+
   # A CHECK A FOREIGN WRAPPER STATES OVER A GEN RECORD (`../tests/check-carriage.nix`
   # holds the values). Carried, its refusal is the checked fold's, naming the option and the file.
   # Over a member holding the nested tree the rewritten check is evaluated too (the tree's `check`
