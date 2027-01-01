@@ -9965,14 +9965,14 @@ let
                               in
                               metWith.core false c [ y ];
                             el = carriedAt "element" j;
-                            pe = carriedAt "element" p;
+                            element = carriedAt "element" p;
                             al = carriedAt "alternatives" j;
                             pa = carriedAt "alternatives" p;
                             rebuilt =
                               if fuel == 0 then
                                 null
-                              else if el != null && pe != null then
-                                rebuiltOverAt "element" (one el pe) j
+                              else if el != null && element != null then
+                                rebuiltOverAt "element" (one el element) j
                               else if al != null && pa != null then
                                 rebuiltOverAt "alternatives" (builtins.genList (i: one (elemAt al i) (elemAt pa i)) 2) j
                               else
