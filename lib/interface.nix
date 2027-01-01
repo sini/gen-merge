@@ -9956,14 +9956,25 @@ let
                             if isAttrs p then [ p ] else [ ]
                         );
                         carry =
-                          fuel: j: p:
+                          fuel: tag: j: p:
                           let
                             one =
-                              x: y:
+                              i: x: y:
                               let
-                                c = carry (fuel - 1) x y;
+                                # Pass the comparison down once so nested roles do not rewalk the same subtree.
+                                child =
+                                  if tag == null then
+                                    metWith.anything.node (metWith.anything.shapeOf importedTypeWalkFuel y) (
+                                      metWith.anything.shapeOf importedTypeWalkFuel x
+                                    )
+                                  else
+                                    metWith.anything.nodeAt j tag i p;
+                                c = carry (fuel - 1) child x y;
                               in
-                              metWith.core false c [ y ];
+                              if child == null || (carriedAt "element" y == null && carriedAt "alternatives" y == null) then
+                                metWith.core false c [ y ]
+                              else
+                                (meetOf c [ (metWith.anything.seen child c y) ]) // { inherit (c) typeMerge; };
                             el = carriedAt "element" j;
                             element = carriedAt "element" p;
                             al = carriedAt "alternatives" j;
@@ -9972,9 +9983,9 @@ let
                               if fuel == 0 then
                                 null
                               else if el != null && element != null then
-                                rebuiltOverAt "element" (one el element) j
+                                rebuiltOverAt "element" (one 0 el element) j
                               else if al != null && pa != null then
-                                rebuiltOverAt "alternatives" (builtins.genList (i: one (elemAt al i) (elemAt pa i)) 2) j
+                                rebuiltOverAt "alternatives" (builtins.genList (i: one i (elemAt al i) (elemAt pa i)) 2) j
                               else
                                 null;
                           in
@@ -9983,7 +9994,7 @@ let
                           if declared == [ ] || carriedAt "alternatives" r == null then
                             r
                           else
-                            carry importedTypeWalkFuel r (head declared);
+                            carry importedTypeWalkFuel null r (head declared);
                       in
                       metWith.metWith {
                         answers = [ h ];

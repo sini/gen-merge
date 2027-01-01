@@ -551,6 +551,34 @@ in
         "REFUSED"
       ]) mixPool;
     };
+    test-each-declaration-keeps-its-own-element-check =
+      let
+        nested = c: t: c.either (c.listOf (c.listOf t)) c.str;
+        inputs = [
+          1
+          2
+          3
+          4
+          5
+        ];
+        checks = map (n: nested np (rejInt.addCheck n)) [
+          1
+          2
+          3
+          4
+        ];
+        types = checks ++ [ (nested gt gt.int) ];
+      in
+      {
+        expr = map (n: read types [ [ n ] ]) inputs;
+        expected = [
+          "REFUSED"
+          "REFUSED"
+          "REFUSED"
+          "REFUSED"
+          [ [ 5 ] ]
+        ];
+      };
     test-a-held-step-enforces-the-recovered-members-check = {
       expr = heldGrid;
       expected = nl.mapAttrs (
