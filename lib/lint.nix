@@ -87,7 +87,9 @@ let
     isFunction
     functionArgs
     ;
-  inherit (priority) dischargeProperties pushDownProperties isOrderMarker;
+  inherit (priority) dischargeProperties pushDownProperties;
+  # A bare order tag still enters nixpkgs' order pass.
+  isOrderMarker = v: isAttrs v && (v._type or null) == "order";
   inherit (core)
     isOptLeaf
     configOf

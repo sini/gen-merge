@@ -254,6 +254,52 @@ in
     };
 
     # REJECT — one construct per fixture, exact finding (kind + loc + file) pinned.
+    test-order-tags-in-portable-config = {
+      expr =
+        builtins.mapAttrs
+          (
+            _: x:
+            strict (
+              proj (lint [
+                { options.x = mkOption { type = t.raw; }; }
+                {
+                  _file = "order.nix";
+                  config = { inherit x; };
+                }
+              ])
+            )
+          )
+          {
+            bare = {
+              _type = "order";
+            };
+            extra = {
+              _type = "order";
+              name = "data";
+            };
+            complete = mkAfter [ "z" ];
+            plain = {
+              name = "data";
+            };
+          };
+      expected =
+        let
+          issue = [
+            {
+              kind = "order-pass";
+              loc = [ "x" ];
+              file = "order.nix";
+            }
+          ];
+        in
+        {
+          bare = issue;
+          extra = issue;
+          complete = issue;
+          plain = [ ];
+        };
+    };
+
     test-reject-order-pass-in-config = {
       expr = proj (lint orderConfigMods);
       expected = [
