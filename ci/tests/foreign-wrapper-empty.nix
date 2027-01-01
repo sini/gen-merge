@@ -120,6 +120,86 @@ in
       }
     ))
     // {
+      test-constructor-empty-does-not-ask-an-authors-check =
+        let
+          run =
+            native:
+            let
+              t = if native then gt else np;
+              sub = t.submodule {
+                options = {
+                  p = nl.mkOption { type = t.int; };
+                  r = nl.mkOption {
+                    type = t.int;
+                    default = 2;
+                  };
+                };
+              };
+              read =
+                type:
+                let
+                  modules = [ { options.o = nl.mkOption { inherit type; }; } ];
+                in
+                (if native then gm.evalModuleTree { } modules else nl.evalModules { inherit modules; }).config.o;
+              twice = x: np.uniq (np.uniq x);
+              check = x: x.p != 3;
+              wrap = x: np.uniq (np.coercedTo np.bool (_: { }) x);
+              replace =
+                x:
+                let
+                  emptyValue.value = {
+                    p = 9;
+                    r = 5;
+                  };
+                in
+                x // { inherit emptyValue; };
+              edited = sub // {
+                inherit (sub) getSubModules;
+                emptyValue.value = {
+                  p = throw "unused p";
+                  r = 6;
+                };
+              };
+              rewrite =
+                x:
+                (np.uniq x)
+                // {
+                  substSubModules = ms: (np.uniq (x.substSubModules ms)) // { emptyValue.value = "SR"; };
+                };
+            in
+            {
+              outer = (read (np.addCheck (twice sub) check)).r;
+              inner = (read (wrap (np.addCheck sub check))).r;
+              untouched = (read (np.addCheck (twice sub) (_: abort "unexpected default check"))).r;
+              helper = (read (twice (replace sub))).r;
+              otherField = (read (twice edited)).r;
+              rewritten = read (np.uniq (rewrite sub));
+              rewrittenList = read (np.uniq (rewrite (t.listOf sub)));
+            };
+          common = {
+            outer = 2;
+            inner = 2;
+            untouched = 2;
+            rewritten = "SR";
+            rewrittenList = "SR";
+          };
+        in
+        {
+          expr = {
+            gen = run true;
+            stock = run false;
+          };
+          expected = {
+            gen = common // {
+              helper = 5;
+              otherField = 6;
+            };
+            stock = common // {
+              helper = 2;
+              otherField = 2;
+            };
+          };
+        };
       test-dcn8s-open-foreign-rebuild-divergence = {
         expr = {
           gen = admitted true;

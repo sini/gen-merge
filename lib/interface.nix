@@ -1279,36 +1279,41 @@ let
       { }
     else if !(t ? emptyValue) then
       t.whenEmpty or { }
-    else if (t ? whenEmpty || t ? __threadedForeign) && rebuildsRecord t then
+    else if t ? __threadedForeign && rebuildsRecord t then
       let
-        rebuilt = importedEmpty (t.substSubModules t.getSubModules);
-        # A foreign rebuild can drop both the author's empty value and the check that governs it.
-        stated = builtins.tryEval (
-          if t.emptyValue ? value then builtins.seq t.emptyValue.value t.emptyValue else { }
-        );
-        value = stated.value.value;
-        same = builtins.tryEval (
-          (value == null && rebuilt ? value && rebuilt.value == null)
-          || (isList value && value == [ ] && rebuilt ? value && rebuilt.value == [ ])
+        # A forwarding constructor writes its own slot even when the element supplied the value.
+        stated =
+          fuel: x:
+          let
+            pos = builtins.unsafeGetAttrPos "emptyValue" x;
+            ctor = builtins.unsafeGetAttrPos "_type" x;
+            name = x.functor.name or null;
+            step = forwardStep x;
+          in
+          pos == null
+          || ctor == null
+          || pos.file != ctor.file
           || (
-            isAttrs value
-            && attrNames value == [ ]
-            && rebuilt ? value
-            && isAttrs rebuilt.value
-            && attrNames rebuilt.value == [ ]
-          )
+            fuel > 0
+            && (name == "unique" || name == "coercedTo")
+            && step != null
+            && stated (fuel - 1) step.element
+          );
+        written = builtins.tryEval (
+          if t.emptyValue ? value then builtins.seq t.emptyValue.value t.emptyValue else { }
         );
       in
       if
-        t ? __threadedForeign
-        && stated.success
-        && stated.value ? value
-        && !(same.success && same.value)
-        && t.check value
+        stated importedTypeWalkFuel t
+        && written.success
+        && written.value ? value
+        && t.check written.value.value
       then
-        stated.value
+        written.value
       else
-        rebuilt
+        importedEmpty (t.substSubModules t.getSubModules)
+    else if t ? whenEmpty && rebuildsRecord t then
+      importedEmpty (t.substSubModules t.getSubModules)
     # the record's own field, read as it is: its readers ask `? value` and `.value` alone
     else if t.emptyValue ? value then
       t.emptyValue
