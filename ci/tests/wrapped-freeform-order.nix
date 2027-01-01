@@ -83,9 +83,18 @@ let
     check = _: true;
     merge = _: defs: (builtins.head defs) ? priority;
   };
-  rankModules = [
+  bareOrders = {
+    tag = {
+      _type = "order";
+    };
+    extra = {
+      _type = "order";
+      name = "data";
+    };
+  };
+  rankModules = x: [
     { options.x = np.mkOption { type = rank; }; }
-    { config.x._type = "order"; }
+    { config = { inherit x; }; }
   ];
 in
 {
@@ -98,24 +107,24 @@ in
     )
   );
   flake.tests.wrapped-freeform-order.test-bare-order-tag-does-not-carry-rank = {
-    expr = {
-      gen = (genMerge.evalModuleTree { } rankModules).config.x;
-      stock = (np.evalModules { modules = rankModules; }).config.x;
-    };
-    expected = {
+    expr = builtins.mapAttrs (_: x: {
+      gen = (genMerge.evalModuleTree { } (rankModules x)).config.x;
+      stock = (np.evalModules { modules = rankModules x; }).config.x;
+    }) bareOrders;
+    expected = builtins.mapAttrs (_: _: {
       gen = false;
       stock = true;
-    };
+    }) bareOrders;
   };
   # nixpkgs aborts here, Gen serves the data as written.
   flake.tests.wrapped-freeform-order.test-bare-order-tag-is-data = {
-    expr =
+    expr = builtins.mapAttrs (
+      _: x:
       (genMerge.evalModuleTree { } [
         { options.x = np.mkOption { type = gen.anything; }; }
-        { config.x._type = "order"; }
-      ]).config.x;
-    expected = {
-      _type = "order";
-    };
+        { config = { inherit x; }; }
+      ]).config.x
+    ) bareOrders;
+    expected = bareOrders;
   };
 }
