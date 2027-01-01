@@ -6544,7 +6544,10 @@ let
             type,
             ...
           }:
-          name != "freeform" && (type == null || interface.rebuildsRecord type)
+          if site ? unkeyed && type == null then
+            null
+          else
+            name != "freeform" && (type == null || interface.rebuildsRecord type)
         )
           (
             if arg == "container" then

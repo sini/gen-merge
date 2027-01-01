@@ -7921,8 +7921,14 @@ let
                 # accessor's to state; only a read refuses.
                 child =
                   site:
+                  let
+                    # A missing root is not evidence of a rebuild at an unexposed position.
+                    answer = if site ? containerNodes then at.ev.child (site // { unkeyed = true; }) else null;
+                  in
                   if site ? __genMergeMinted then
                     at.ev.child site
+                  else if answer != null then
+                    answer
                   else
                     throw (
                       if un then
