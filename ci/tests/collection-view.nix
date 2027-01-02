@@ -567,10 +567,15 @@ in
       );
       expected = same [ 9 ];
     };
-    # and the check is refused in every one of them in this library's evaluation
+    # and the check is refused in every one of them in this library's evaluation. Not asked of `pair`, a check stated with its own
+    # witness: on Lix a plain container declared twice serves it, and the cell above holds the collection to the same answer.
     test-the-programs-above-are-refused-here = {
       expr = L.unique (
-        builtins.concatMap builtins.attrValues (builtins.attrValues (checked t.attrsOf (x: x) engines.gen))
+        builtins.concatMap builtins.attrValues (
+          builtins.attrValues (
+            L.filterAttrs (k: _: !(L.hasSuffix ".pair" k)) (checked t.attrsOf (x: x) engines.gen)
+          )
+        )
       );
       expected = [ "REFUSED" ];
     };
