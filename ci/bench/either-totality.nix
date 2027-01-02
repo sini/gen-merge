@@ -26,21 +26,7 @@
   arm ? "shipped",
 }:
 let
-  fromLock =
-    name:
-    let
-      lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  fromLock = (import ../bench-lock.nix).fetch;
   # Each library's own flake wires these; the bench reads the same locked revisions and applies the
   # same arguments, so it binds what `./ci` binds without going through a flake.
   prelude = import "${fromLock "gen-prelude"}/lib";

@@ -22,21 +22,7 @@
   n,
 }:
 let
-  fromLock =
-    name:
-    let
-      lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  fromLock = (import ../bench-lock.nix).fetch;
   prelude = import "${fromLock "gen-prelude"}/lib";
   genTypes = import "${fromLock "gen-types"}" { inherit prelude; };
   genMemo = import "${fromLock "gen-memo"}" { inherit prelude; };

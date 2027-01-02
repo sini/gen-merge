@@ -829,4 +829,118 @@ in
       ) nodes;
       expected = builtins.mapAttrs (_: _: true) nodes;
     };
+
+  # Bench lock resolution (`ci/bench-lock.nix`): must follow `lock.root` across both direct edges
+  # and `follows` array paths when duplicate node names exist (never indexing `nodes.${name}`
+  # directly or assuming `lock.root == "root"`).
+  flake.tests.entry.test-bench-lock-resolves-duplicate-names-follows-and-nondefault-root =
+    let
+      benchLock = import ../bench-lock.nix;
+      fixture = {
+        root = "custom-root";
+        nodes = {
+          custom-root.inputs = {
+            gen-prelude = "gen-prelude_3";
+            gen-scope = "gen-scope_node";
+          };
+          gen-scope_node.inputs.gen-prelude = [ "gen-prelude" ];
+          gen-prelude.locked = {
+            rev = "0000000000000000000000000000000000000000";
+            narHash = "sha256-0000000000000000000000000000000000000000000=";
+          };
+          gen-prelude_3.locked = {
+            rev = "3333333333333333333333333333333333333333";
+            narHash = "sha256-3333333333333333333333333333333333333333333=";
+          };
+        };
+      };
+      direct = benchLock.lockedOf fixture "gen-prelude";
+      followed = benchLock.lockedOf fixture [
+        "gen-scope"
+        "gen-prelude"
+      ];
+    in
+    {
+      expr = {
+        directRev = direct.rev;
+        directHash = direct.narHash;
+        followedRev = followed.rev;
+        followedHash = followed.narHash;
+        # Control: bare-name indexing hits the stale decoy node.
+        bareNameIsDecoy = fixture.nodes.gen-prelude.locked.rev != direct.rev;
+      };
+      expected = {
+        directRev = "3333333333333333333333333333333333333333";
+        directHash = "sha256-3333333333333333333333333333333333333333333=";
+        followedRev = "3333333333333333333333333333333333333333";
+        followedHash = "sha256-3333333333333333333333333333333333333333333=";
+        bareNameIsDecoy = true;
+      };
+    };
+
+  flake.tests.entry.test-bench-lock-matches-root-and-ci-locks =
+    let
+      benchLock = import ../bench-lock.nix;
+      ciLockData = builtins.fromJSON (builtins.readFile ../flake.lock);
+      rootInputs = builtins.attrNames lock.nodes.${lock.root}.inputs;
+      summary = n: {
+        rev = n.rev or null;
+        url = n.url or null;
+        inherit (n) narHash;
+      };
+    in
+    {
+      expr = {
+        root = builtins.listToAttrs (
+          map (name: {
+            inherit name;
+            value = summary (benchLock.lockedOf lock name);
+          }) rootInputs
+        );
+        ciNixpkgs = summary (benchLock.lockedOf ciLockData "nixpkgs");
+      };
+      expected = {
+        root = builtins.listToAttrs (
+          map (name: {
+            inherit name;
+            value = summary lock.nodes.${shimResolve lock [ name ]}.locked;
+          }) rootInputs
+        );
+        ciNixpkgs = summary ciLockData.nodes.${shimResolve ciLockData [ "nixpkgs" ]}.locked;
+      };
+    };
+
+  flake.tests.entry.test-every-lock-reading-bench-uses-bench-lock =
+    let
+      benchDir = ../bench;
+      benchFiles = builtins.filter (n: lib.hasSuffix ".nix" n) (
+        builtins.attrNames (builtins.readDir benchDir)
+      );
+      hasDirectLockNodes =
+        text:
+        let
+          code = builtins.concatStringsSep "\n" (
+            map (l: builtins.head (builtins.split commentMarker l)) (
+              builtins.filter builtins.isString (builtins.split "\n" text)
+            )
+          );
+        in
+        builtins.match ".*(lock|ciLock|ciLockData)[.]nodes[.].*" code != null;
+      offenders = builtins.filter (
+        f: hasDirectLockNodes (builtins.readFile (benchDir + "/${f}"))
+      ) benchFiles;
+    in
+    {
+      expr = {
+        inherit offenders;
+        # Positive control: the predicate catches planted direct lock.nodes lookups.
+        catchesRoot = hasDirectLockNodes "node = lock.nodes.\${name}.locked;";
+        catchesCi = hasDirectLockNodes "ciLock.nodes.\${ciLock.nodes.root.inputs.nixpkgs}.locked";
+      };
+      expected = {
+        offenders = [ ];
+        catchesRoot = true;
+        catchesCi = true;
+      };
+    };
 }

@@ -32,39 +32,19 @@
   arm ? "guarded-json",
 }:
 let
-  fromLock =
-    lockFile: name:
-    let
-      lock = builtins.fromJSON (builtins.readFile lockFile);
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree (
-      if node.type == "tarball" then
-        { inherit (node) type url narHash; }
-      else
-        {
-          inherit (node)
-            type
-            owner
-            repo
-            rev
-            narHash
-            ;
-        }
-    );
-  rootLock = ../../flake.lock;
-  # nixpkgs is the CI lock's, resolved BY PATH FROM ROOT rather than by the node's own name: the
-  # node literally spelled `nixpkgs` in that file is a transitive decoy at a different revision.
-  ciLock = ../flake.lock;
-  ciLockData = builtins.fromJSON (builtins.readFile ciLock);
-  nixpkgsSrc = fromLock ciLock ciLockData.nodes.${ciLockData.root}.inputs.nixpkgs;
+  benchLock = import ../bench-lock.nix;
+  fromLock = benchLock.fetch;
+  # nixpkgs is the CI lock's, resolved through `bench-lock.nix` (delegating to `default.nix`'s
+  # `fetch.resolve` over `ciLockData.root`, never bare `nodes.nixpkgs`).
+  ciLockData = builtins.fromJSON (builtins.readFile ../flake.lock);
+  nixpkgsSrc = benchLock.fetchFrom ciLockData "nixpkgs";
 
   # Each library's own flake wires these; the bench reads the same locked revisions and applies the
   # same arguments, so it binds what `./ci` binds without going through a flake.
-  prelude = import "${fromLock rootLock "gen-prelude"}/lib";
-  genTypes = import "${fromLock rootLock "gen-types"}" { inherit prelude; };
-  genMemo = import "${fromLock rootLock "gen-memo"}" { inherit prelude; };
-  genScope = import "${fromLock rootLock "gen-scope"}" { inherit prelude; };
+  prelude = import "${fromLock "gen-prelude"}/lib";
+  genTypes = import "${fromLock "gen-types"}" { inherit prelude; };
+  genMemo = import "${fromLock "gen-memo"}" { inherit prelude; };
+  genScope = import "${fromLock "gen-scope"}" { inherit prelude; };
   core = import ../../lib/modules.nix {
     inherit prelude;
     priority = import ../../lib/priority.nix { inherit prelude; };

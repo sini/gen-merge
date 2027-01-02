@@ -35,21 +35,7 @@
   n ? "64",
 }:
 let
-  fromLock =
-    name:
-    let
-      lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  fromLock = (import ../bench-lock.nix).fetch;
   prelude = import "${fromLock "gen-prelude"}/lib";
   # Through gen-types' own standalone entry, never its bare `./lib` — the root shim's rule: a
   # hand-named formal list is a SECOND SIGNATURE nothing compares against the first, and this

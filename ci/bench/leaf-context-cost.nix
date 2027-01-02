@@ -36,23 +36,10 @@
   libDir ? "",
 }:
 let
-  fromLock =
-    name:
-    let
-      lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-      node = lock.nodes.${name}.locked;
-    in
-    builtins.fetchTree {
-      inherit (node)
-        type
-        owner
-        repo
-        rev
-        narHash
-        ;
-    };
+  benchLock = import ../bench-lock.nix;
+  fromLock = benchLock.fetch;
   ciLock = builtins.fromJSON (builtins.readFile ../flake.lock);
-  lib = import "${builtins.fetchTree ciLock.nodes.${ciLock.nodes.root.inputs.nixpkgs}.locked}/lib";
+  lib = import "${benchLock.fetchFrom ciLock "nixpkgs"}/lib";
   prelude = import "${fromLock "gen-prelude"}/lib";
   genTypes = import "${fromLock "gen-types"}" { inherit prelude; };
   genMemo = import "${fromLock "gen-memo"}" { inherit prelude; };
