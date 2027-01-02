@@ -335,8 +335,11 @@ in
       expected = [
         "mergeDefsResolved"
         "homedFoldResolved = loc: type: mergeDefsResolved loc (interface.homedAt \"evalModuleTree\" loc type);"
-        "if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved"
-        "if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved"
+        "foldNull split homedFoldResolved"
+        "mergeDefsResolved loc element defs"
+        "foldNull split mergeDefsResolved loc defs"
+        "homedFoldResolved loc element defs"
+        "mergeDefsResolved loc element defs"
         "homedFoldResolved"
         "mergeDefsResolved;"
       ];

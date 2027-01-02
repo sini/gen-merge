@@ -484,25 +484,21 @@ let
     # subject compares, and deep, so `==` over two evaluations of one set forces their options; outside
     # `ownEvaluation`, whose fields a door's WHNF read forces, because `emptyValue`'s WHNF forces nothing.
     subject =
+      let
+        phrase = [
+          "description"
+          "descriptionClass"
+        ];
+        own = [
+          "description"
+          "emptyValue"
+        ]
+        ++ ownEvaluation;
+      in
       v:
       let
         r =
-          if !(isAttrs v) then
-            v
-          else
-            builtins.removeAttrs v (
-              if evaluatesOwnRoles v then
-                [
-                  "description"
-                  "emptyValue"
-                ]
-                ++ ownEvaluation
-              else
-                [
-                  "description"
-                  "descriptionClass"
-                ]
-            );
+          if !(isAttrs v) then v else builtins.removeAttrs v (if evaluatesOwnRoles v then own else phrase);
       in
       [
         (closuresOf r)
@@ -1184,18 +1180,18 @@ let
       # a union's own check is its checked membership; this fold names the option, so it reads membership (a defect
       # is the fold's), and through a rewritten check it defers a defect to the fold the same way
       bad = filter (
-        d:
+        { value, ... }:
         if
           !(
             t ? mergeDefs.headJudge
             && (t ? carries.alternatives || (t.mergeDefs.container or null) == "nullOr" && t ? carries.element)
           )
         then
-          !(t.check d.value)
+          !(t.check value)
         else if t.check == t._checkWitness then
-          !(t.admits d.value)
+          !(t.admits value)
         else
-          !(builtins.isString (constructors.union.checkedMembership t d.value) || t.check d.value)
+          !(builtins.isString (constructors.union.checkedMembership t value) || t.check value)
       ) defs;
     in
     # `adHocChecked` with the coherence mark read first, on a witnessed record: the law enforces an ad-hoc override
@@ -8597,18 +8593,14 @@ let
   # A fold as the foreign protocol publishes it: through the bridge where it carries the sibling,
   # and itself where it does not (a foreign fold, or a fold nothing nests under) — the export's
   # presence arm (gate C3).
-  bridged =
-    let
-      # The export's accessor: a foreign caller (nixpkgs' fix-up, gen's of a foreign root, a hand call) hands the exported
-      # merge the record its own fix-up kept, so the record here is the one written. Do not derive a consumer accessor from
-      # this record: `exportBridge // { … }` inherits `rootRebuilds = false` silently (`//` copies every field, so no record
-      # can tell it was copied); derive from `bridge`, which refuses an accessor stating none
-      exportBridge = bridge // {
-        rootRebuilds = false;
-      };
-      bridged = f: if f ? threaded then f.threaded exportBridge else f;
-    in
-    bridged;
+  bridged = f: if f ? threaded then f.threaded exportBridge else f;
+  # The export's accessor: a foreign caller (nixpkgs' fix-up, gen's of a foreign root, a hand call) hands the exported
+  # merge the record its own fix-up kept, so the record here is the one written. Do not derive a consumer accessor from
+  # this record: `exportBridge // { … }` inherits `rootRebuilds = false` silently (`//` copies every field, so no record
+  # can tell it was copied); derive from `bridge`, which refuses an accessor stating none
+  exportBridge = bridge // {
+    rootRebuilds = false;
+  };
 
   # THE FOREIGN-PROTOCOL TYPE MERGE, which is where the engine reaches this half. A foreign partner
   # has no gen relation and never will, so the question "do these two merge?" is asked in the
@@ -12450,53 +12442,53 @@ let
         merge =
           if !(t ? mergeDefs) then
             leafFold
+          else if !(t ? choose || t ? mergeDefs.headJudge) then
+            # `bridged`, applied: a reader of the slot builds nothing
+            (
+              loc: defs:
+              if t ? mergeDefs.threaded then t.mergeDefs.threaded exportBridge loc defs else t.mergeDefs loc defs
+            )
           else
-            let
-              fold = bridged t.mergeDefs;
-            in
-            if !(t ? mergeDefs.headJudge) then
-              fold
-            else
-              {
-                __functor = _: fold;
-                # The verdict travels with the value: `value` refuses whenever `headError` is non-null, so a
-                # caller that keeps this record's value and erases its head still serves no rejected value.
-                # The fold is forced to WHNF first, preserving a refusal there. The head's
-                # text is thrown if the fold reaches WHNF. `headError` is one binding, read by
-                # both fields, so the judgement runs once whichever field is read first.
-                v2 =
-                  { loc, defs }:
-                  let
-                    headError =
-                      let
-                        bad = filter (d: !(check d.value)) defs;
-                        judged = t.mergeDefs.headJudge loc defs;
-                      in
-                      if bad != [ ] then
-                        {
-                          message = "Definition values: ${
-                            concatStringsSep ", " (map (d: "`${toString (d.file or "<def>")}'") bad)
-                          }";
-                        }
-                      else if t ? mergeDefs.headJudge && judged != null then
-                        { message = judged; }
-                      else
-                        null;
-                  in
-                  {
-                    inherit headError;
-                    # One call of `fold` on each branch, and no binding for it: the accepting branch
-                    # allocates nothing the unguarded field did not.
-                    value =
-                      if headError == null then
-                        fold loc defs
-                      else
-                        builtins.seq (fold loc defs) (
-                          throw "gen-merge: the value of option `${showOption loc}' was read past its own refusal: ${headError.message}"
-                        );
-                    valueMeta = { };
-                  };
-              };
+            {
+              __functor = _: bridged t.mergeDefs;
+              # The verdict travels with the value: `value` refuses whenever `headError` is non-null, so a
+              # caller that keeps this record's value and erases its head still serves no rejected value.
+              # The fold is forced to WHNF first, preserving a refusal there. The head's
+              # text is thrown if the fold reaches WHNF. `headError` is one binding, read by
+              # both fields, so the judgement runs once whichever field is read first.
+              v2 =
+                { loc, defs }:
+                let
+                  headError =
+                    let
+                      bad = filter (d: !(check d.value)) defs;
+                      judged = t.mergeDefs.headJudge loc defs;
+                    in
+                    if bad != [ ] then
+                      {
+                        message = "Definition values: ${
+                          concatStringsSep ", " (map (d: "`${toString (d.file or "<def>")}'") bad)
+                        }";
+                      }
+                    else if t ? mergeDefs.headJudge && judged != null then
+                      { message = judged; }
+                    else
+                      null;
+                in
+                {
+                  inherit headError;
+                  # One call of `fold` on each branch, and no binding for it: the accepting branch
+                  # allocates nothing the unguarded field did not.
+                  value =
+                    if headError == null then
+                      bridged t.mergeDefs loc defs
+                    else
+                      builtins.seq (bridged t.mergeDefs loc defs) (
+                        throw "gen-merge: the value of option `${showOption loc}' was read past its own refusal: ${headError.message}"
+                      );
+                  valueMeta = { };
+                };
+            };
         # A nesting type's empty value is its own `whenEmpty`, ONE construction for the native and
         # the exported field: an evaluation's own type reads its child
         # over no definitions, and a free-standing `submodule' the bridge's one root evaluation.
