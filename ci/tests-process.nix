@@ -80,6 +80,7 @@
           export roleCells=${pkgs.writeText "tests-process-roles.nix" "import ${./tests-process-roles.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
           export foldCells=${pkgs.writeText "tests-process-fold-cells.nix" "import ${./tests-process-fold-cells.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
           export nestingElideCells=${pkgs.writeText "tests-process-nesting-elide.nix" "import ${./tests-process-nesting-elide.nix} { seamSrc = ${./modules-sh-lib.nix}; }"}
+          export generatedRowCells=${pkgs.writeText "tests-process-generated.nix" "import ${./tests-process-generated.nix} { genDifferentialSrc = ${inputs.gen-differential}; generatedFixtureSrc = ${./tests/_fixtures/generated.nix}; }"}
           export genPreludeSrc=${inputs.gen-prelude} genIdentitySrc=${inputs.gen-scope.inputs.gen-identity}
           export genGraphSrc=${inputs.gen-scope.inputs.gen-graph} genTypesSrc=${inputs.gen-types}
           export genAlgebraSrc=${inputs.gen-types.inputs.gen-algebra}
@@ -117,7 +118,7 @@
           cellBlocks="foreign-chain-cost shared-choice-cost one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
             prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
-            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice freeform-question nullor-tail nullor-first-force stock-abort stock-frame nesting-elide"
+            graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice freeform-question nullor-tail nullor-first-force stock-abort stock-frame nesting-elide generated-differential-rows"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
           [ -z "''${TESTS_PROCESS_ONLY+x}" ] || tpsel_partial=1
@@ -1715,15 +1716,40 @@
           cells=$cells_native
           endblk; fi
 
+          # Bounded per-row outcome classification sample (rows 1..14, 54, 72, 73 + uncatchable-control; 36 evals)
+          if sel generated-differential-rows; then blk generated-differential-rows 36
+          cells=$generatedRowCells
+          for rk in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 54 72 73; do
+            label="$rk" chainK=candidate evalArm "gd-row-$rk-cand"
+            [ "$rc" -eq 0 ] || die "gd-row-$rk-cand" "unexpected non-zero exit $rc: $(cat "$TMPDIR/err")"
+            c_cls="$val"
+            case "$c_cls" in '"value"'|'"refusal"') ;; *) die "gd-row-$rk-cand" "invalid outcome class: $c_cls" ;; esac
+            label="$rk" chainK=reference evalArm "gd-row-$rk-ref"
+            [ "$rc" -eq 0 ] || die "gd-row-$rk-ref" "unexpected non-zero exit $rc: $(cat "$TMPDIR/err")"
+            r_cls="$val"
+            case "$r_cls" in '"value"'|'"refusal"') ;; *) die "gd-row-$rk-ref" "invalid outcome class: $r_cls" ;; esac
+            [ "$c_cls" = "$r_cls" ] || die "gd-row-$rk" "outcome class mismatch: candidate=$c_cls reference=$r_cls"
+            echo "generated-differential-row[$rk]: candidate=$c_cls reference=$r_cls"
+          done
+          label=uncatchable-control chainK=candidate evalArm gd-uncatchable-cand
+          [ "$rc" -ne 0 ] || die gd-uncatchable-cand "expected abort exit, got 0"
+          grep -qE 'evaluation aborted|attribute .* missing|infinite recursion' "$TMPDIR/err" || die gd-uncatchable-cand "classified as infra-error, not interpreter abort: $(cat "$TMPDIR/err")"
+          label=uncatchable-control chainK=reference evalArm gd-uncatchable-ref
+          [ "$rc" -ne 0 ] || die gd-uncatchable-ref "expected abort exit, got 0"
+          grep -qE 'evaluation aborted|attribute .* missing|infinite recursion' "$TMPDIR/err" || die gd-uncatchable-ref "classified as infra-error, not interpreter abort: $(cat "$TMPDIR/err")"
+          echo "generated-differential-row[uncatchable-control]: candidate=uncatchable(abort) reference=uncatchable(abort)"
+          cells=$cells_native
+          endblk; fi
+
           # 0/0 is a false pass: the runner must have executed every cell above.
           if [ "$tpsel_partial" = 0 ]; then
             [ "$tpsel_blkSeen" = "$(echo $cellBlocks | wc -w)" ] || die runner "ran $tpsel_blkSeen cell blocks, want $(echo $cellBlocks | wc -w)"
-            [ "$ran" = "404" ] || die runner "expected 404 evaluations, ran $ran"
-            echo "tests-process: 404 cells, every exit read unpiped, every death on its named channel, every count read" > $out
+            [ "$ran" = "440" ] || die runner "expected 440 evaluations, ran $ran"
+            echo "tests-process: 440 cells, every exit read unpiped, every death on its named channel, every count read" > $out
           else
             [ "$ran" = "$tpsel_blkWant" ] || die runner "the selected blocks declare $tpsel_blkWant evaluations, ran $ran"
             [ "$(echo $tpsel_picked | wc -w)" = "$tpsel_n" ] && [ -n "$tpsel_picked" ] || die runner "selected $tpsel_n blocks ($tpsel_selected), ran:''${tpsel_picked:- none}"
-            echo "tests-process: PARTIAL — $ran of 404 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
+            echo "tests-process: PARTIAL — $ran of 440 evaluations; ran:''${tpsel_picked:- none}; skipped:''${tpsel_skipped:- none}; NOT a plane pass" > $out
           fi
         ''
         + ''
