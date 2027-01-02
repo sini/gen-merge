@@ -71,9 +71,10 @@ let
   # of, and a source that moved unnoticed is the shape this whole seam exists to make visible.
   #
   # ★ IT IS NOT ALL SUBSTRATE, AND SAYING SO WOULD BE WRONG IN THE DIRECTION THAT MISLEADS. Every
-  # class below includes `_protoLeafMerge`, `_checkWitness` and
+  # class below includes `_checkWitness` and
   # `_substSubModulesWitness`, which the boundary
-  # MINTS (`interface.nix`, `_protoLeafMerge`, saves the merge slot where `t` has no `mergeDefs`) and is never handed — a reader
+  # MINTS (so does it `_protoLeafMerge`, a leaf's merge slot, saved where `t` has no `mergeDefs`, and `_mergeWitness` and
+  # `_asBuilt`, a container's or a union's slot and its fold without the merges replaced below it) and is never handed — a reader
   # told this set is "what the boundary is handed" would conclude `mkType` stamps the marker, which
   # it does not. The rest of each
   # list IS gen's own record, and `test-the-fourteen-are-minted-at-the-boundary-and-nowhere-else`
@@ -123,7 +124,8 @@ let
         ++ [
           "__phraseWithin"
           "_checkWitness"
-          "_protoLeafMerge"
+          "_asBuilt"
+          "_mergeWitness"
           "_substSubModulesWitness"
           "admits"
           "carries"
@@ -141,7 +143,6 @@ let
         ++ [
           "__phraseWithin"
           "_checkWitness"
-          "_protoLeafMerge"
           "_substSubModulesWitness"
           "admits"
           "carries"
@@ -175,7 +176,6 @@ let
       anything = [
         "__phraseWithin"
         "_checkWitness"
-        "_protoLeafMerge"
         "_substSubModulesWitness"
         "mergeDefs"
         "typeMergeRel"
@@ -183,7 +183,6 @@ let
       custom = [
         "__phraseWithin"
         "_checkWitness"
-        "_protoLeafMerge"
         "_substSubModulesWitness"
         "admits"
         "mergeDefs"
@@ -200,7 +199,6 @@ let
         "__typeSelf"
         "__witness"
         "_checkWitness"
-        "_protoLeafMerge"
         "_substSubModulesWitness"
         "admits"
         "mergeDefs"
@@ -213,7 +211,8 @@ let
         ++ [
           "__phraseWithin"
           "_checkWitness"
-          "_protoLeafMerge"
+          "_asBuilt"
+          "_mergeWitness"
           "_substSubModulesWitness"
           "admits"
           "carries"
@@ -414,23 +413,32 @@ in
     # question gets wrong.
     test-leaf-merge-marker = {
       expr = builtins.mapAttrs (
-        _n: t@{ merge, ... }: if t._protoLeafMerge == [ merge ] then "saved" else t._protoLeafMerge
+        _n:
+        t@{ merge, ... }:
+        if t ? _protoLeafMerge && t._protoLeafMerge == [ merge ] then
+          "a leaf's"
+        else if
+          t ? _mergeWitness && t._mergeWitness == (if t ? mergeDefs.headJudge then merge else [ merge ])
+        then
+          "a container's"
+        else
+          "unsaved"
       ) completedByClass;
       expected = {
-        str = "saved";
-        int = "saved";
-        bool = "saved";
-        raw = "saved";
-        anything = false;
-        deferredModule = false;
-        submodule = false;
-        partialSubmodule = false;
-        attrsOf = false;
-        lazyAttrsOf = false;
-        listOf = false;
-        nullOr = false;
-        either = false;
-        custom = false;
+        str = "a leaf's";
+        int = "a leaf's";
+        bool = "a leaf's";
+        raw = "a leaf's";
+        anything = "unsaved";
+        deferredModule = "unsaved";
+        submodule = "unsaved";
+        partialSubmodule = "unsaved";
+        attrsOf = "a container's";
+        lazyAttrsOf = "a container's";
+        listOf = "a container's";
+        nullOr = "a container's";
+        either = "a container's";
+        custom = "unsaved";
       };
     };
     # THE DEFINITIVE WITNESS — a gen-merge leaf mounts in nixpkgs `evalModules` (the corpus's
