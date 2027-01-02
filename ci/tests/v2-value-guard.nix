@@ -465,16 +465,19 @@ in
       expr = tryV (doors.np maskOverBrk 5);
       expected = "REFUSED";
     };
-    # gen's door: the breach record is refused by gen's own engine (unchanged by the guard), and gen's door
-    # does not run the authored v2 of the masking record, so it folds `either int str` and serves 5 legitimately
+    # gen's door: the breach record is refused by gen's own engine (unchanged by the guard)
     test-breach-on-gen-door = {
       expr = {
         breach = tryV (doors.gen brk 5);
+        # the author's merge runs on this door as on nixpkgs', and reads the value its base rejected
         masked = tryV (doors.gen maskOverBrk 5);
+        # a recovery that never forces the rejected value is served
+        consulted = tryV (doors.gen consultOverBrk 5);
       };
       expected = {
         breach = "REFUSED";
-        masked.ok = 5;
+        masked = "REFUSED";
+        consulted.ok = "K";
       };
     };
     # authored recovery that tests the verdict as data and never forces the rejected value still serves
