@@ -225,6 +225,7 @@ first line of each).
   restores the slot. The foreign readers recognize the marker so a completed record stripped of
   its gen half cannot re-enter the core's fold through the type.
   gen-schema reads the marker in `lib/derived.nix`.
+  A leaf without a fold (`int`, `str`, `raw`) whose `check` and `_checkWitness` are both written over is not caught (12 routes on Nix and Determinate, 24 on Lix). A twice-declared plain `attrsOf` container with a pair-rewritten element on Lix (6 of 192 wrong programs, vs 14 on `main`) remains open in the join.
 - `_substSubModulesWitness` — writer `exportTypeWith` (`lib/interface.nix`, beside `substSubModules`), readers `importedOwnSubstructure` and `rebuildClosed`, stripped by `importType0` (`lib/interface.nix`), declared in `deriveClasses.derived`:
   the rebuild the export published. A copy whose `substSubModules` no longer equals it rewrote the
   rebuild (gen-schema's `refined`), and that rebuild is the copy's own; one that still equals it is
