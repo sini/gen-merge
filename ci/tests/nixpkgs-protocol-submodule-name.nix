@@ -205,7 +205,8 @@ in
     # `baseArgNames` (lib/modules.nix), the one list `refusingSubmodule` reads, is every base
     # module argument a module receives: root and positioned, declaration and value strata, an engine built
     # with nixpkgs' `lib` and one built with none, no caller key. A key added to or dropped from `declArgs` or
-    # `baseArgs` without the list reds here.
+    # `baseArgs` without the list reds here. `name` is given to a module whose header names it, as in
+    # nixpkgs, so a positioned submodule's `named` module is the one that shows it.
     test-baseArgNames-is-every-key-the-engine-supplies =
       let
         keysOf =
@@ -233,12 +234,21 @@ in
               (a@{ ... }: decl a)
               (a@{ ... }: val a)
             ];
+            # a positioned evaluation serves `name` to the module whose header names it
+            named =
+              a@{ name, ... }:
+              {
+                options.n = gm.mkOption {
+                  type = T.raw;
+                  default = builtins.attrNames a;
+                };
+              };
             root = (gm.evalModuleTree { } mods).config;
             sub =
               (gm.evalModuleTree { } [
                 {
                   options.s = gm.mkOption {
-                    type = T.attrsOf (T.submodule mods);
+                    type = T.attrsOf (T.submodule (mods ++ [ named ]));
                     default = { };
                   };
                   config.s.x = { };
@@ -250,7 +260,7 @@ in
                 builtins.filter (n: builtins.substring 0 2 n == "d_") (builtins.attrNames c)
               );
           in
-          dk root ++ root.v ++ dk sub ++ sub.v;
+          dk root ++ root.v ++ dk sub ++ sub.v ++ sub.n;
       in
       {
         expr = builtins.attrNames (

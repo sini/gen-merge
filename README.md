@@ -405,7 +405,8 @@ Inside a module, `config._module` carries
 re-declared `type` or `apply`, while the arguments a module receives stay the caller's set. A nested
 tree's modules also receive
 `name`, the last step of their position: `types.submodule` and the tree-as-a-type state it as
-nixpkgs' `submoduleWith` does, an overridable `_module.args.name` definition. Every evaluation also
+nixpkgs' `submoduleWith` does, an overridable `_module.args.name` definition. As every `_module.args` value it reaches the
+module whose header names it, and no other: an `@`-binder or a bare lambda holds the base arguments and its own formals. Every evaluation also
 serves nixpkgs' `internalModule` arguments, `extendModules` and `moduleType` (the evaluation's own
 type, whose empty value is its on-demand `type` child), through `config._module.args` and as formals,
 and `_class` as a formal. A module's own definition of one is a second definition beside the engine's:

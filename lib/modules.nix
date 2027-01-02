@@ -2863,8 +2863,9 @@ let
     );
   };
   # The base module argument names this engine supplies to a module before any caller key: the keys of
-  # `declArgs` and `baseArgs` below, over every shape (positioned or not, an engine built with `lib` or
-  # without), sorted. A type may refuse a caller's value only for one of these (`refusingSubmodule`):
+  # `declArgs` and `baseArgs` below, over every shape (an engine built with `lib` or without), and the
+  # `name` of `namedDeclArgs` and `namedArgs`, which a positioned evaluation serves to a module naming it,
+  # sorted. A type may refuse a caller's value only for one of these (`refusingSubmodule`):
   # a key outside them is no argument the evaluation supplies. The literals stay written out
   # per shape (each is a thunk on every evaluation's hot path), so `ci/tests/nixpkgs-protocol.nix`
   # `test-baseArgNames-is-every-key-the-engine-supplies` holds this list to the arguments a module receives.
@@ -5471,7 +5472,8 @@ let
   # so the position's name is a `config` value a module can override and a caller's `specialArgs.name`
   # outranks. A nested tree over definitions at a position (the positioned knots,
   # `knotChildPositioned` and `knotRootPositioned`) carries this value as the `name` key of the
-  # argument sets its modules are applied to (`baseArgs`, and `declArgs` on the declaration plane);
+  # sets applied to its modules whose formals name it (`namedArgs`, `namedDeclArgs` on the declaration
+  # plane), as nixpkgs' base arguments hold no `name`;
   # it enters a merge, as one priority-100 definition, only in `positionNameOf`, when a module states
   # `name`. `moduleArgs` zips the modules' own sets alone, except where a module declares
   # `options._module`, whose `apply` nixpkgs runs over the set holding `name` (`moduleOwnArgs`). A nested tree over no definitions
@@ -8276,8 +8278,8 @@ let
   # plane names the files that declared the option, and a second walk to recover them would be a
   # second answer to `which module declared this` that can drift from the first.
   #
-  # `positioned`: a positioned evaluation's `name` is a key of `declArgs` too, refusing as any
-  # value-stratum argument does unless a caller supplied it, so a module reading `name` takes
+  # `positioned`: a positioned evaluation's `name` is a key of `namedDeclArgs` too, refusing as any
+  # value-stratum argument does unless a caller supplied it, so a module naming `name` takes
   # `callD`'s elided application. A curried flag, and not a key of the argument set: every nested
   # evaluation's guard builds that set, and a key on it is paid per evaluation.
   #
@@ -8377,49 +8379,7 @@ let
         # evaluation, with no key the engine adds.
         declArgs =
           (
-            if positioned && !(specialArgs ? config) then
-              if req ? instance then
-                {
-                  lib = instance;
-                  _class = class;
-                  _prefix = prefix;
-                  config = inadmissible "config" "read `config'";
-                  options =
-                    if optionsView == null || optionsView.options == null then
-                      inadmissible "options" "read `options'"
-                    else
-                      optionsView.options;
-                  inherit specialArgs;
-                  name = inadmissible "config" "read the module argument `name'";
-                }
-              else if !(engine ? lib) then
-                {
-                  _class = class;
-                  _prefix = prefix;
-                  config = inadmissible "config" "read `config'";
-                  options =
-                    if optionsView == null || optionsView.options == null then
-                      inadmissible "options" "read `options'"
-                    else
-                      optionsView.options;
-                  inherit specialArgs;
-                  name = inadmissible "config" "read the module argument `name'";
-                }
-              else
-                {
-                  inherit lib;
-                  _class = class;
-                  _prefix = prefix;
-                  config = inadmissible "config" "read `config'";
-                  options =
-                    if optionsView == null || optionsView.options == null then
-                      inadmissible "options" "read `options'"
-                    else
-                      optionsView.options;
-                  inherit specialArgs;
-                  name = inadmissible "config" "read the module argument `name'";
-                }
-            else if req ? instance then
+            if req ? instance then
               {
                 lib = instance;
                 _class = class;
@@ -8460,6 +8420,13 @@ let
           )
           // specialArgs;
 
+        # `declArgs` for a module whose formals name `name`: `callM`'s `namedArgs`, refusing here.
+        namedDeclArgs =
+          if positioned && !(specialArgs ? config) then
+            { name = inadmissible "config" "read the module argument `name'"; } // declArgs
+          else
+            declArgs;
+
         # `callM`'s shape, over the declaration stratum's arguments. A module arg that is not in
         # `declArgs` comes from `_module.args`, which is a `config` value and therefore stratum 2's:
         # it refuses with the same reason rather than resolving to a different one, unless a staged
@@ -8488,7 +8455,18 @@ let
             # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
             # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
             if
-              (
+              formals ? name
+              && (
+                if m ? __functor then
+                  all (name: namedDeclArgs ? ${name}) (attrNames formals)
+                else
+                  formals == builtins.intersectAttrs namedDeclArgs formals
+              )
+            then
+              m namedDeclArgs
+            else if
+              !(formals ? name)
+              && (
                 if m ? __functor then
                   all (name: declArgs ? ${name}) (attrNames formals)
                 else
@@ -8533,7 +8511,7 @@ let
                         }"
                   )
                 ) formals
-                // declArgs
+                // (if formals ? name then namedDeclArgs else declArgs)
               )
           else if isAttrs m then
             if m ? __functor then callD (m.__functor m) else m
@@ -9951,69 +9929,7 @@ let
           # The caller's set is the RIGHT operand, as at `declArgs` and as in nixpkgs.
           baseArgs =
             (
-              # A positioned evaluation carries its `name` here, resolved as a definition
-              # (`positionNameOf`) and outranked by a caller's: a key in the set every module is
-              # applied to, so a module reading `name` takes `callM`'s elided application. Where a
-              # module declares `options._module`, `moduleArgs` holds it, after any `apply`. Under a
-              # caller's `config` it is looked up there, as any unsupplied formal is (`callM`).
-              if knot.positioned && !(specialArgs ? config) then
-                if request ? instance then
-                  {
-                    lib = instance;
-                    _class = class;
-                    _prefix = prefix;
-                    options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                        result.options
-                    );
-                    # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
-                    # parity); the returned `result.config` stays `_module`-free.
-                    config = result.moduleConfig;
-                    inherit specialArgs;
-                    name =
-                      if allOptions ? _module then
-                        moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
-                      else
-                        positionNameOf prefix moduleArgs pushed;
-                  }
-                else if !(engine ? lib) then
-                  {
-                    _class = class;
-                    _prefix = prefix;
-                    options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                        result.options
-                    );
-                    # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
-                    # parity); the returned `result.config` stays `_module`-free.
-                    config = result.moduleConfig;
-                    inherit specialArgs;
-                    name =
-                      if allOptions ? _module then
-                        moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
-                      else
-                        positionNameOf prefix moduleArgs pushed;
-                  }
-                else
-                  {
-                    inherit lib;
-                    _class = class;
-                    _prefix = prefix;
-                    options = moduleOwn.serve prefix result.optionDefs.moduleOwn (
-                      serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
-                        result.options
-                    );
-                    # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
-                    # parity); the returned `result.config` stays `_module`-free.
-                    config = result.moduleConfig;
-                    inherit specialArgs;
-                    name =
-                      if allOptions ? _module then
-                        moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
-                      else
-                        positionNameOf prefix moduleArgs pushed;
-                  }
-              else if request ? instance then
+              if request ? instance then
                 {
                   lib = instance;
                   _class = class;
@@ -10022,6 +9938,8 @@ let
                     serveOptions sitesAt prefix result.provenance result.optionDefs.defs result.optionDefs.values
                       result.options
                   );
+                  # Modules see the `_module`-bearing view so `config._module.args` resolves (nixpkgs
+                  # parity); the returned `result.config` stays `_module`-free.
                   config = result.moduleConfig;
                   inherit specialArgs;
                 }
@@ -10050,6 +9968,25 @@ let
                 }
             )
             // specialArgs;
+
+          # The set for a module whose formals name `name`. nixpkgs' base arguments hold no `name`: it is a
+          # `_module.args` value, served to a module that asks for it and to no other, so an `@`-binder or a
+          # bare lambda does not see it. A positioned evaluation resolves it as a definition
+          # (`positionNameOf`), outranked by a caller's; where a module declares `options._module`,
+          # `moduleArgs` holds it, after any `apply`. Under a caller's `config` it is looked up there, as any
+          # unsupplied formal is (`callM`). One set per evaluation, built on the first such module.
+          namedArgs =
+            if knot.positioned && !(specialArgs ? config) then
+              {
+                name =
+                  if allOptions ? _module then
+                    moduleArgs.name or (throw "gen-merge: module argument `name' is not defined")
+                  else
+                    positionNameOf prefix moduleArgs pushed;
+              }
+              // baseArgs
+            else
+              baseArgs;
 
           # Apply a module by its declared formals, sourcing each from baseArgs then the dynamic
           # module-args set. Using `functionArgs` (static) is what breaks the spine cycle.
@@ -10133,7 +10070,18 @@ let
                     # a lambda's formals are booleans, so the served test is one set comparison over two variables, with no
                     # thunk for a predicate or a name list; a functor record's stated `__functionArgs` keeps the per-name test
                     if
-                      (
+                      formals ? name
+                      && (
+                        if isAttrs m then
+                          all (name: namedArgs ? ${name}) (attrNames formals)
+                        else
+                          formals == builtins.intersectAttrs namedArgs formals
+                      )
+                    then
+                      namedArgs
+                    else if
+                      !(formals ? name)
+                      && (
                         if isAttrs m then
                           all (name: baseArgs ? ${name}) (attrNames formals)
                         else
@@ -10184,7 +10132,7 @@ let
                         )
                         )
                       ) formals
-                      // baseArgs
+                      // (if formals ? name then namedArgs else baseArgs)
                   )
             # an attribute set (the condition refused every other value): a functor record re-enters with its
             # functor's value, any other is the module itself
