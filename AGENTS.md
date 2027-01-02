@@ -101,18 +101,19 @@ decision trace.
 
 **Structural merge strategies** — `lib/types.nix`
 
-| Export                    | Signature                                                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `submodule`               | `module\|[module] -> type` (a child of the one evaluation; binds per-key `name`)                                                      |
-| `listOf`                  | `type -> type` (concat in def order, each element merged through the element type)                                                    |
-| `attrsOf` / `lazyAttrsOf` | `type -> type` (per-key merge; byte-identical output, distinct functor names)                                                         |
-| `deferredModule`          | `type` (a value) — merges defs into `{ imports = [ … ]; }`, never forced                                                              |
-| `nullOr`                  | `type -> type`; null defs drop                                                                                                        |
-| `postFold`                | `(value -> value) -> type -> type` — `g ∘ fold`: folds the element at its own position, then `g` over the folded value; sealed in `g` |
-| `either`                  | `type -> type -> type`                                                                                                                |
-| `oneOf`                   | `[type] -> type` (left-nested `either`, as nixpkgs; empty list throws)                                                                |
-| `raw`                     | `type` (a value) — one winner, or all-equal winners                                                                                   |
-| `anything`                | `type` (a value) — lists concat, attrsets recurse per key, else the leaf fold; a value carrying `__mint` is carried whole             |
+| Export                    | Signature                                                                                                                                                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `submodule`               | `module\|[module] -> type` (a child of the one evaluation; binds per-key `name`)                                                                                                                                                                                |
+| `listOf`                  | `type -> type` (concat in def order, each element merged through the element type)                                                                                                                                                                              |
+| `attrsOf` / `lazyAttrsOf` | `type -> type` (per-key merge; byte-identical output, distinct functor names)                                                                                                                                                                                   |
+| `collectionOf`            | `{ args; finish?; } -> type -> type` (an `attrsOf` whose entries receive the collection: `args` is handed `{ raw; finished; }` and answers the entries' module arguments; `finish` maps the merged collection to the type's value, before the option's `apply`) |
+| `deferredModule`          | `type` (a value) — merges defs into `{ imports = [ … ]; }`, never forced                                                                                                                                                                                        |
+| `nullOr`                  | `type -> type`; null defs drop                                                                                                                                                                                                                                  |
+| `postFold`                | `(value -> value) -> type -> type` — `g ∘ fold`: folds the element at its own position, then `g` over the folded value; sealed in `g`                                                                                                                           |
+| `either`                  | `type -> type -> type`                                                                                                                                                                                                                                          |
+| `oneOf`                   | `[type] -> type` (left-nested `either`, as nixpkgs; empty list throws)                                                                                                                                                                                          |
+| `raw`                     | `type` (a value) — one winner, or all-equal winners                                                                                                                                                                                                             |
+| `anything`                | `type` (a value) — lists concat, attrsets recurse per key, else the leaf fold; a value carrying `__mint` is carried whole                                                                                                                                       |
 
 **Unified type namespace**
 

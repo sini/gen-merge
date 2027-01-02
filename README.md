@@ -1042,7 +1042,7 @@ evaluation runs through it, so a prior's refusal is never the next evaluation's.
 `genMerge.types` = gen-types leaf **checkers** ⊎ gen-merge structural **strategies** — the `lib.types`
 drop-in the re-host points at (`lib.types.X` → `genMerge.types.X`):
 
-- from gen-merge (merge-bearing): `submodule`, `listOf`, `attrsOf`, `lazyAttrsOf`, `deferredModule`,
+- from gen-merge (merge-bearing): `submodule`, `listOf`, `attrsOf`, `lazyAttrsOf`, `collectionOf`, `deferredModule`,
   `either`, `unique`, `uniq`, `raw`, `anything`, `unspecified`, `optionType`, plus `mkOption` / `mkOptionType` /
   `deriveType`. `unspecified` and `optionType` are published here only, not at the top level.
 
@@ -1121,6 +1121,61 @@ and read through (a gen-types older than that protocol lacks them)
 A nixpkgs `lib.types` value is still accepted wherever a type is, as a foreign value at an option
 (below). It is never the vocabulary: the foreign-vocabulary mode `types` once documented is
 withdrawn, and a consumer that needs one gets a parameter of its own, not this slot. The namespace carries the three protocol names beside the leaves.
+
+### `collectionOf` — a collection its entries can read
+
+`types.collectionOf { args; finish; } entry` is an attribute set of entries, as `attrsOf entry` is, whose entries
+receive the collection they stand in. It is for attribute sets only, not for lists. `entry` is a submodule, or a container
+of one (`nullOr (submodule …)`).
+
+```nix
+options.hosts = mkOption {
+  type = types.collectionOf {
+    args = own: { siblings = own; };
+    finish = hosts: builtins.mapAttrs (_: h: h // { label = "${h.role}:${toString h.port}"; }) hosts;
+  } (types.submodule ({ siblings, ... }: {
+    options.role = mkOption { type = types.str; default = "web"; };
+    options.port = mkOption { type = types.int; default = siblings.raw.db.port + 1; };
+    options.sees = mkOption { type = types.str; default = siblings.finished.db.label; };
+  }));
+};
+config.hosts.db = { role = "db"; port = 5432; sees = "-"; };
+config.hosts.web = { };
+# config.hosts.web.port ⇒ 5433
+# config.hosts.web.sees ⇒ "db:5432"
+# config.hosts.db.label ⇒ "db:5432"
+```
+
+- **`args`** is a function of the collection's two views. It answers the module arguments each entry receives, under the
+  names you choose. It runs once for a collection, so what it computes is shared by the entries. Nothing above the
+  collection is reached, so an entry of a nested collection reads the inner one.
+- **`raw`** is the merged collection.
+- **`finished`** is the collection after `finish`. It is the value before the option's own `apply`: an entry never sees
+  what `apply` makes of it. It needs a `finish`; without one, reading it is refused by name, and `raw` is there.
+- **`finish`** is optional: a function of the merged collection, whose answer is the value of the option's type.
+
+Both views are lazy. An entry that reads a field of a sibling opens that sibling and no other; an entry that reads the very
+field it defines recurses, as any module does.
+
+`args` may be a pattern if it takes both views, or ends in `...`. Further names must be optional: `{ raw, finished }`,
+`{ raw, ... }` and `{ raw ? null, finished ? null, x ? 1 }` are served, `{ raw }` is refused by name.
+
+**Refused by name**, each catchably: an `args` that answers no set; an argument that every evaluation supplies itself
+(`config`, `options`, `lib`, `name`, `specialArgs`, `_class`, `_prefix`), or that the entry type already states
+(`withArgs`); an entry type that is no submodule; and an unknown key beside `args` and `finish`.
+
+**Two declarations of one option join**, and nothing that either states is lost: a plain container beside the collection keeps
+the arguments and `finish`, and two collections give both their arguments. Two `finish` are refused, since nothing orders
+them, and so is one argument name given by two declarations. Two declarations that use one and the same
+`collectionOf` value are two. To share one, give the module that declares it a `key`, or import it by path.
+
+**Joining with a container from nixpkgs.** Under `lib.evalModules`, the last declaration of an option decides how its
+type joins. If that is nixpkgs' own `attrsOf`, or a container of nixpkgs around one, it would rebuild a plain container and
+lose `finish` and the arguments, so the two are refused. Declare the nixpkgs type before the collection, or write the other
+declaration with Gen's `attrsOf`. nixpkgs reports only that the option "is already declared"; it does not name this cause.
+Inside an `attrTag` that is declared twice, the same holds in Gen's own evaluation.
+
+Documentation reads an entry's options outside any collection, so a default that reads a view needs a `defaultText`.
 
 ### When a container merge is skipped
 

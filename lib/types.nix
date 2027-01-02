@@ -796,6 +796,9 @@ let
     rewrites: embedding: name: rebuild: element: other:
     if !(isAttrs other) || (keyOf other) != name then
       { refused = "`${name}' and `${nameOf other}'"; }
+    else if other ? collects && !(embedding ? collects) then
+      # a collection its entries can read stays one whichever declaration decides
+      elementRelIn rewrites (embedding // { collects = true; }) name other.collects.over element other
     else
       let
         partnerElem = interface.importedOffered "element" other;
@@ -925,16 +928,41 @@ let
         # beside parameters gen does not carry; its join refused above, so the refusal names that element.
         if stated == null then
           { refused = "`${name}' and a partner that states no element type of its own"; }
-        else if mergeElemTypes element stated == null then
+        # (a pair that met above is not met again: a second descent at every level doubles with each level)
+        else if metFirst == null && mergeElemTypes element stated == null then
           elementRefusal stated
         else if foreignJoin ? adHocChecked then
           {
             refused = "`${name}' over `${nameOf element}' and a partner over `${nameOf stated}' whose own relation joins this pair with an ad-hoc `type // { check = ...; }' override, which the v2 merge protocol refuses";
           }
         else
-          {
-            refused = "`${name}' over `${nameOf element}' and a partner over `${nameOf stated}' whose own relation does not join this one's parameters";
-          }
+          let
+            # A partner holding a collection its entries can read does not join itself (its `finish` would be two), so its
+            # parameters are asked for over an element that does, and the met element is laid back.
+            over =
+              if interface.collections.held stated then interface.rebuiltOverAt "element" raw other else null;
+            own = (if embedding ? collects then attrsOf else rebuild) raw;
+            joined =
+              if metFirst == null || over == null then
+                null
+              else
+                interface.joinCarriedInStatedRelation {
+                  inherit name embedding;
+                  role = "element";
+                  carried = raw;
+                  self = own;
+                } over;
+          in
+          if joined != null then
+            {
+              merged = interface.rebuiltOverAt "element" metFirst joined;
+              meets = true;
+              rolesMet = true;
+            }
+          else
+            {
+              refused = "`${name}' over `${nameOf element}' and a partner over `${nameOf stated}' whose own relation does not join this one's parameters";
+            }
       else
         let
           merged =
@@ -2091,6 +2119,285 @@ let
   # Its own constructor, and not an overlay on `lazyAttrsOf`: the relation, `recarry` and `rebuild` each answer
   # with a partial container.
   partialAttrsOf = attrsOfWith "partialAttrsOf";
+
+  # collectionOf { args; finish; } element — an `attrsOf` whose entries are handed the collection they stand in.
+  # `args` takes the collection's two views, `{ raw; finished; }`, both lazy, and answers the module arguments its
+  # entries receive, under the names the container's author chose; it is applied once for a collection, so what it
+  # builds over a view is shared by the entries. `raw` is the merged collection and `finished` is `finish raw`, the
+  # value this type answers: an `apply` the option states runs after it, and no entry sees that. The tie is the
+  # container's own: nothing above it is reachable, and a collection inside a collection gives its entries the inner
+  # one. In this engine the collection is a container node of the one tree (lib/modules.nix `childTree`) whose
+  # children are the entries; under the bridge each entry is a root, as it is there without the view. The names
+  # `args` answers may not depend on a view.
+  #
+  # Two declarations join whichever decides, and nothing either states is dropped: their arguments are both given,
+  # an argument name two of them give is refused where an entry is read, and two `finish` have no order, as two
+  # `apply` have none. Two declarations are two providers even of one function, which nothing can tell from two.
+  # THE ONE ORDER THIS LIBRARY DOES NOT DECIDE: in nixpkgs' evaluation the last declaration's own relation rebuilds
+  # its own container (`f.type (f.binOp f.payload f'.payload)`), which holds neither view nor `finish`. So the
+  # published `lazy` is neither of nixpkgs' two, and that relation finds no common parameter and refuses. The same holds
+  # in this library's evaluation inside an `attrTag` declared twice: nixpkgs' own declaration merge joins a tag's option.
+  collectionOf =
+    prelude.door
+      {
+        name = "gen-merge.types.collectionOf";
+        required = [ "args" ];
+        optional = [ "finish" ];
+      }
+      (
+        given:
+        let
+          pattern = prelude.patternOf given.args;
+          takesViews =
+            pattern.kind != "set"
+            ||
+              (pattern.ellipsis || pattern.formals ? raw && pattern.formals ? finished)
+              && all (f: f == "raw" || f == "finished" || pattern.formals.${f}) (attrNames pattern.formals);
+          # the arguments an evaluation supplies itself: an entry would lose its own
+          supplied = {
+            config = null;
+            options = null;
+            lib = null;
+            name = null;
+            specialArgs = null;
+            _class = null;
+            _prefix = null;
+          };
+          # one provider's own answer, asked of each provider before two are laid together
+          answer =
+            a:
+            if isAttrs a then
+              a
+            else
+              throw "gen-merge: `collectionOf': `args' answered a value of type `${builtins.typeOf a}', where it answers the set of arguments its entries receive";
+          answered =
+            element: a:
+            if !(isAttrs a) then
+              answer a
+            else if builtins.intersectAttrs supplied a != { } then
+              throw "gen-merge: `collectionOf': `args' gives `${head (attrNames (builtins.intersectAttrs supplied a))}', an argument every evaluation supplies itself, so an entry would lose its own. Give it another name"
+            else if builtins.intersectAttrs (interface.collections.args element) a != { } then
+              throw "gen-merge: `collectionOf': `args' gives `${head (attrNames (builtins.intersectAttrs (interface.collections.args element) a))}', which the entry type already states as its own argument. Give it another name"
+            else
+              a;
+          build =
+            opts: element:
+            let
+              inherit (opts) args finish tree;
+              rebuild = build opts;
+              plain = attrsOf element;
+              joinedOpts = other: {
+                tree = if tree == null then other.tree else tree;
+                finish = if finish == null then other.finish else finish;
+                args =
+                  own:
+                  let
+                    a = answer (args own);
+                    b = answer (other.args own);
+                    both = builtins.intersectAttrs a b;
+                  in
+                  if both != { } then
+                    throw "gen-merge: two `collectionOf' declarations of one option each give their entries the argument `${head (attrNames both)}'. Give one of them another name"
+                  else
+                    a // b;
+              };
+              relation =
+                rewrites: other:
+                if other ? collects && finish != null && other.collects.finish != null then
+                  { refused = "two `collectionOf' types that each state a `finish'"; }
+                else if
+                  other ? collects && tree != null && other.collects.tree != null && tree != other.collects.tree
+                then
+                  { refused = "two `collectionOf' types joined with foreign containers of different parameters"; }
+                else
+                  let
+                    over = if other ? collects then build (joinedOpts other.collects) else rebuild;
+                    joined = elementRelIn rewrites (
+                      interface.embeddings.attrsOf
+                      // {
+                        collects = true;
+                        ${if tree == null then null else "params"} = tree;
+                      }
+                    ) "attrsOf" over element other;
+                    parameters = (interface.metWith.anything.shapeOf 0 joined.merged).p;
+                  in
+                  # a foreign partner's join is that partner's plain container: the collection is rebuilt over its element
+                  if joined ? merged && !(joined.merged ? collects) then
+                    joined
+                    // {
+                      merged = build (
+                        opts // { tree = if parameters == interface.embeddings.attrsOf.params then null else parameters; }
+                      ) (interface.carriedAt "element" joined.merged);
+                    }
+                  else
+                    joined;
+              # the entry type holding the arguments: gen's by its inlet, another engine's by one more module; what the
+              # entry's record states beside its constructor (a check) is carried over it, as over every rebuild
+              handed =
+                a:
+                let
+                  checked = answered element a;
+                in
+                (
+                  if element ? withArgs then
+                    interface.rebuildClosed.element element (element.withArgs checked)
+                  else
+                    # as the declaration fixup rebuilds an `attrsOf`: what each level states is carried at that level
+                    (interface.carriedAtDepth true [ plain ] (
+                      plain.substructure.rebuild (
+                        (subOf element).modules ++ [ (builtins.seq checked { config._module.args = checked; }) ]
+                      )
+                    )).carries.element
+                )
+                # a refusal of the entry prints its type: the phrase made with the arguments would read the collection that
+                # is being merged
+                // {
+                  inherit (element) description;
+                };
+              # a collection over its merged value, lazily: its value, and the container whose entries hold both views
+              collection =
+                raw:
+                let
+                  value = if finish == null then raw else finish raw;
+                in
+                {
+                  inherit value;
+                  member = attrsOf (
+                    handed (args {
+                      inherit raw;
+                      finished =
+                        if finish == null then
+                          throw "gen-merge: `collectionOf': the `finished' view was asked for, and this collection states no `finish'. An option's own `apply' runs after the collection and its entries cannot see it. Read the `raw' view, or state that step as the collection's `finish'"
+                        else
+                          value;
+                    })
+                  );
+                };
+              # the collection where no node holds it: `fold` merges the tied container
+              tiedBy =
+                fold:
+                let
+                  tied = collection (fold tied.member);
+                in
+                tied.value;
+              documented =
+                if !(element ? withArgs) then
+                  element
+                else
+                  let
+                    outside = throw "gen-merge: `collectionOf': the collection was read outside one, as documentation reads an entry's options. State a `defaultText' on the option whose default reads it";
+                  in
+                  handed (args {
+                    raw = outside;
+                    finished = outside;
+                  });
+            in
+            if (subOf element).modules == null then
+              throw "gen-merge: `collectionOf': an entry is a submodule, or a container of one, and this element is `${interface.nameOf element}'"
+            else
+              # its published `lazy` is neither of the two: a foreign relation deciding a join finds no common parameter
+              defineEmbedded
+                (
+                  interface.embeddings.attrsOf
+                  // {
+                    params = interface.embeddings.attrsOf.params // {
+                      lazy = "collectionOf";
+                    };
+                  }
+                )
+                (
+                  identified "collectionOf" [ element ] head
+                    (
+                      [
+                        {
+                          path = [ "args" ];
+                          value = args;
+                        }
+                      ]
+                      ++ optional (finish != null) {
+                        path = [ "finish" ];
+                        value = finish;
+                      }
+                    )
+                    {
+                      name = "attrsOf";
+                      admits = isAttrs;
+                      whenEmpty = if finish == null then emptySet else { value = finish { }; };
+                      carries.element = element;
+                      recarry =
+                        c:
+                        rebuild (
+                          if isAttrs c && c ? element then
+                            c.element
+                          else
+                            throw (import ./carries-text.nix "attrsOf" "element")
+                        );
+                      typeMergeRel = {
+                        exact = true;
+                        __functor = _: relation null;
+                        rewrites = relation;
+                      };
+                      substructure = (attrsOf documented).substructure // {
+                        rebuild =
+                          m:
+                          rebuild (
+                            if carriesSub element then
+                              interface.rebuildClosed.element element ((subOf element).rebuild m)
+                            else
+                              element
+                          );
+                      };
+                      inherit (plain) split;
+                      inherit collection;
+                      # Its parameters, as the meet reads them: an `attrsOf`'s, or those of the foreign container it was joined
+                      # with (`tree`; nixpkgs' `placeholder`). Read off the published `lazy`, or short of that container's
+                      # own, a join would look like a wider one, which owes the other declaration's check only where that
+                      # declaration's own parameters refuse the value.
+                      __shapeTree =
+                        interface.metWith.anything.shapeOf interface.importedTypeWalkFuel plain
+                        // (if tree == null then { } else { p = tree; });
+                      collects = {
+                        inherit args finish tree;
+                        over = rebuild;
+                      };
+                      mergeDefs = {
+                        __functor =
+                          _: loc: defs:
+                          tiedBy (m: m.mergeDefs loc defs);
+                        container = "attrsOf";
+                        threaded =
+                          ev: loc: defs:
+                          if ev.containerNodes or false then
+                            (ev.child { inherit (ev) position; }).value
+                          else
+                            # each entry's root reads the names of its arguments, as a child of a node does (`childTree`)
+                            tiedBy (
+                              m:
+                              m.mergeDefs.threaded (
+                                ev
+                                // {
+                                  child =
+                                    site: if site ? nests then builtins.seq site.nests.specialArgs (ev.child site) else ev.child site;
+                                }
+                              ) loc defs
+                            );
+                      };
+                    }
+                );
+        in
+        if !(prelude.isFunction given.args) then
+          throw "gen-merge: `collectionOf': `args' is a function of the collection's views, `own: { … }', and this is a value of type `${builtins.typeOf given.args}'"
+        else if !takesViews then
+          throw "gen-merge: `collectionOf': `args' is called with the two views `raw' and `finished', and its pattern does not take them. Write `own: { … }', or end the pattern with `...'"
+        else if (given.finish or null) != null && !(prelude.isFunction given.finish) then
+          throw "gen-merge: `collectionOf': `finish' is a function of the merged collection, and this is a value of type `${builtins.typeOf given.finish}'"
+        else
+          build {
+            inherit (given) args;
+            finish = given.finish or null;
+            tree = null;
+          }
+      );
 
   # attrs — the NULLARY container: an attribute set whose KEYS are its whole content, with no element
   # type to descend into. The injected leaf library answers "is this value an attribute set", which is
@@ -3801,6 +4108,7 @@ in
     attrs
     attrsOf
     lazyAttrsOf
+    collectionOf
     partialAttrsOf
     deferredModule
     nullOr

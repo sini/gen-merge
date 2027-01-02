@@ -1028,6 +1028,45 @@ let
       vals = map (k: s.show e.config.${k}) names;
     in
     builtins.deepSeq vals (builtins.length vals);
+  # one option declared twice, gen's containers `k` deep around the first declaration and nixpkgs' around the second:
+  # two plain containers of entries, or a collection its entries can read for the second
+  collectionJoinCost =
+    form: k:
+    let
+      t = m.types;
+      nl = import "${nixpkgsSrc}/lib";
+      np = nl.types;
+      deep =
+        n: f: x:
+        if n == 0 then x else f (deep (n - 1) f x);
+      entry =
+        name:
+        t.submodule {
+          options.${name} = m.mkOption {
+            type = t.int;
+            default = 7;
+          };
+        };
+      second =
+        if form then
+          t.collectionOf {
+            args = own: { siblings = own; };
+            finish = r: r;
+          } (entry "n")
+        else
+          t.attrsOf (entry "n");
+      r = eval [
+        {
+          options.o = m.mkOption {
+            type = deep k t.attrsOf (np.attrsOf (np.submodule { options.w = nl.mkOption { default = 7; }; }));
+          };
+        }
+        { options.o = m.mkOption { type = deep k np.attrsOf second; }; }
+        { config.o = deep k (a: { inherit a; }) { c = { }; }; }
+      ];
+      c = (deep k (v: v.a) r.config.o).c;
+    in
+    c.n + c.w;
   childResult =
     r: key:
     (r._evaluation.get (scope.mintNtaId {
@@ -1448,6 +1487,10 @@ let
     witnessed-fold-cost-decl-optionType-200 = witnessedFoldCost "decl-optionType" 200;
     witnessed-fold-cost-attrsOf-attrs-100 = witnessedFoldCost "attrsOf-attrs" 100;
     witnessed-fold-cost-attrsOf-attrs-200 = witnessedFoldCost "attrsOf-attrs" 200;
+    collection-join-cost-plain = collectionJoinCost false 10;
+    collection-join-cost-form = collectionJoinCost true 10;
+    collection-join-cost-shallow-plain = collectionJoinCost false 5;
+    collection-join-cost-shallow-form = collectionJoinCost true 5;
     witnessed-fold-cost-partialAttrsOf-attrs-100 = witnessedFoldCost "partialAttrsOf-attrs" 100;
     witnessed-fold-cost-partialAttrsOf-attrs-200 = witnessedFoldCost "partialAttrsOf-attrs" 200;
     witnessed-fold-cost-door-shared-100 = witnessedFoldCost "door-shared" 100;

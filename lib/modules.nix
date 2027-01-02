@@ -817,7 +817,36 @@ let
         r = interface.importedMerge a b;
       in
       if r == null then
-        null
+        (
+          # A collection its entries can read (lib/types.nix `collectionOf`) below a foreign decider: the decider's relation
+          # would rebuild its own plain container, so it declines the pair, and the collection's relation is asked instead.
+          # The wrappers above it are joined by their own relation over one element, which decides their parameters alone.
+          if b ? collects then
+            relationMergeWithin rewrites b a
+          else if !(interface.importedDecidable b && interface.collections.held b) then
+            null
+          else
+            let
+              ea = interface.carriedAt "element" a;
+              eb = interface.carriedAt "element" b;
+              la = interface.carriedAt "alternatives" a;
+              lb = interface.carriedAt "alternatives" b;
+            in
+            if ea != null && eb != null then
+              let
+                wrapper = interface.rebuiltOverAt "element" ea b;
+                joined = if wrapper == null then null else interface.importedMerge a wrapper;
+                met = mergeTypesWithin ea eb;
+              in
+              if joined == null || met == null then null else interface.rebuiltOverAt "element" met joined.merged
+            else if la != null && lb != null && (a.name or null) == (b.name or null) then
+              let
+                met = builtins.genList (i: mergeTypesWithin (builtins.elemAt la i) (builtins.elemAt lb i)) 2;
+              in
+              if builtins.any (x: x == null) met then null else interface.rebuiltOverAt "alternatives" met a
+            else
+              null
+        )
       # a join taken past the witness (it renames an operand, `importedMerge`'s answer `holds`) is met here
       # holding every operand's fold
       else if r.holds or false then
@@ -6913,6 +6942,17 @@ let
               inherit loc defs;
             }
           ]
+        else if t ? collection then
+          # A collection its entries can read is a node wherever it stands, so that they have it as their host.
+          [
+            {
+              key = pos;
+              type = t;
+              member = t;
+              container = true;
+              inherit loc defs;
+            }
+          ]
         else if under != null && pos == [ ] then
           # AT THE WALK'S OWN ROOT (an option's position, or a container node's), UNDER A CONTAINER THAT
           # ADDED NO STEP (`unique`, `coercedTo`): the position is the one read, and its container's fold is
@@ -9231,11 +9271,39 @@ let
             inherit (p) _file content srcClass;
           }
         else if !(interface.isNesting member) && p.mode == "container" then
-          containerNode self id
+          (
+            if member ? collection then
+              # a collection its entries can read (lib/types.nix `collectionOf`): the container node over the tied
+              # member, whose own value is the view its children are handed
+              let
+                tied = member.collection node.value;
+                node = containerNode (
+                  self
+                  // {
+                    getHostAt =
+                      _:
+                      p
+                      // {
+                        inherit (tied) member;
+                        group = p.group // {
+                          tied = true;
+                        };
+                      };
+                  }
+                ) id;
+              in
+              node // { inherit (tied) value; }
+            else
+              containerNode self id
+          )
         else if !(interface.isNesting member) then
           throw "gen-merge: `evalModuleTree': option `${showOption p.loc}': the fold of the tree holding it did not select a nested tree at this position${
             if isAttrs member then " (it folds as `${member.name or "<unnamed>"}')" else ""
           }, so this nested tree is a candidate and is never evaluated"
+        # An entry of such a collection reads the names of its arguments, so that a refusal of theirs (a name given twice)
+        # does not wait for a module that takes one; under the bridge the entry's root reads them.
+        else if p.group ? tied && builtins.seq n.specialArgs false then
+          null
         # The child of a PARTIAL nesting type (`nests.partial`, lib/types.nix `partialSubmodule`) is driven on a
         # partial knot, built here so that only a partial child pays for it, and selected as the call's head so
         # that every other child pays no argument for the choice. With an empty seed too: its declared defaults
