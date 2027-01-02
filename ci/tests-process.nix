@@ -117,7 +117,7 @@
           # so no gate reading this program's exit or its line can be satisfied by it.
           cellBlocks="foreign-chain-cost shared-choice-cost one-record-demand bytes-instrument contribution-growth outer-options-read rename-cycle-read undeclared-gen-abort nullor-chain engine-option-names mt-regress
             own-check-reads candidate-modules phrase-cycle foreign-knot name-keyset cyclic-derive key-walk-wide
-            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
+            prefix-keyed identity-walk identity-walk-list identity-chain-cost met-cost witnessed-fold-cost collection-join-cost spine-cost foreign-share-cost import-chain-cost staged-cost closure-walk empty-read-cost decl-sites-cost sole-site-cost carried-demand-cost served-group-cost childfold-cost decl-share-cost
             graph-cost reuse-cost either-gate-cost door-cost native-cursor role-fold union-fold either-chain union-choice freeform-question nullor-tail nullor-first-force stock-abort stock-frame nesting-elide generated-differential-rows"
           allBlocks="modules-sh nixos-bar hm-bar fp-bar ${pkgs.lib.concatStringsSep " " benches} $cellBlocks"
           tpsel_partial=0 tpsel_picked="" tpsel_skipped="" tpsel_selected=" "
@@ -1029,6 +1029,26 @@
             per=$(((thunks - t100) / 100))
             [ "$per" -le "$max" ] || die "witnessed-fold-cost-$shape-200" "a witnessed fold ($shape) costs $per thunks per option, over its bound $max"
             echo "witnessed-fold-cost $shape: $per thunks per option (bound $max)"
+          done
+          endblk; fi
+
+          if sel collection-join-cost; then blk collection-join-cost 4
+          # ADR-0032: what a collection its entries can read (`types.collectionOf`) adds to a declaration joined through
+          # containers, gen's `k` deep around one and nixpkgs' around the other, as thunks over the same program with a
+          # plain `attrsOf`, at 5 and at 10 containers. The element pair is met once at each level: met a second time
+          # (`elementRelIn`, lib/types.nix) the work doubles with every level, and 10 deep the form costs 70 times the
+          # plain program. The bounds are the landed figures, in THUNKS; an optimization lowers them in the same change.
+          for bound in shallow:1495 deep:-5; do
+            at=''${bound%%:*} max=''${bound#*:} infix=""
+            [ "$at" = deep ] || infix="$at-"
+            thunksOf "collection-join-cost-''${infix}plain"
+            [ "$val" = "14" ] || die "collection-join-cost-''${infix}plain" "expected value 14, got '$val'"
+            plain=$thunks
+            thunksOf "collection-join-cost-''${infix}form"
+            [ "$val" = "14" ] || die "collection-join-cost-''${infix}form" "expected value 14, got '$val'"
+            over=$((thunks - plain))
+            [ "$over" -le "$max" ] || die "collection-join-cost-''${infix}form" "a joined collection ($at) costs $over thunks over the plain container's $plain, over its bound $max"
+            echo "collection-join-cost $at: $over thunks over the plain container's $plain (bound $max)"
           done
           endblk; fi
 

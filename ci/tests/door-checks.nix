@@ -112,6 +112,7 @@ in
     test-the-vocabulary-holds-the-declared-doors = {
       expr = ownTypesDoors;
       expected = [
+        "collectionOf"
         "deriveType"
         "unique"
       ];

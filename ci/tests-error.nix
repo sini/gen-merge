@@ -28,6 +28,7 @@
     ./tests-error/caller-admits-and-fold.nix
     ./tests-error/cannest-held-shape.nix
     ./tests-error/carriage-and-verify.nix
+    ./tests-error/collection-view.nix
     ./tests-error/declaration-merge.nix
     ./tests-error/declared-leaf-merge.nix
     ./tests-error/declaration-misuse-walk.nix

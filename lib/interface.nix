@@ -11091,6 +11091,41 @@ let
       t.functor.payload.elemType
     else
       null;
+  # What a collection its entries can read (lib/types.nix `collectionOf`) asks of the types around it, below the
+  # containers and unions that wrap them. `args`: the module arguments an entry type's caller stated on it, in gen's
+  # words or the protocol's. `held`: does the type hold such a collection?
+  collections = {
+    args =
+      t:
+      t.specialArgs or ((t.functor.payload or null).specialArgs or (
+        let
+          el = carriedAt "element" t;
+        in
+        if el == null then { } else collections.args el
+      )
+      );
+    held =
+      let
+        held =
+          fuel: t:
+          isAttrs t
+          && (
+            t ? collects
+            ||
+              fuel > 0
+              && (
+                held (fuel - 1) (carriedAt "element" t)
+                || (
+                  let
+                    al = carriedAt "alternatives" t;
+                  in
+                  al != null && builtins.any (held (fuel - 1)) al
+                )
+              )
+          );
+      in
+      held importedTypeWalkFuel;
+  };
   # A foreign record rebuilt over another value at `role`, by its own published constructor; `null` where
   # its functor states no payload to rebuild.
   #
@@ -12801,6 +12836,7 @@ in
     meetOf
     metWith
     carriedAt
+    collections
     carriedAtDepth
     joinInPartnerRelation
     rebuiltOverAt
