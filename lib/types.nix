@@ -417,6 +417,27 @@ let
     else
       t;
 
+  # `identified` over one member, whose list is built where the mint is read.
+  identifiedOver =
+    ctor: element: mkArgs: t:
+    if types ? mkIdentity then
+      let
+        ids = types.mkIdentity (if builtins.match "[^.]*" ctor == null then ctor else "gen-merge.${ctor}") [
+          element
+        ] mkArgs [ ] (t.name or ctor);
+      in
+      t
+      // {
+        __mint = ids.__mint;
+        __payload = ids.__payload;
+        __sealed = ids.__sealed;
+        __okAt = ids.__okAt;
+        __typeSelf = null;
+        ${if types ? typeWitness then "__witness" else null} = typeWitness;
+      }
+    else
+      t;
+
   # mkOptionType — the (loc,defs) custom-merge escape hatch (spec §1 item 6). Its descriptor is
   # written in the FOREIGN protocol's words (`check`, `merge`, `emptyValue`, …) because that is what
   # a nixpkgs `mkOptionType` drop-in means, so it is exactly a round trip through the boundary: the
@@ -1764,16 +1785,18 @@ let
                 )
               ) defs
             );
-          called = refusingOutside "listOf" admits (
+          called =
             if interface.owesThroughForeign element then
-              loc: defs: map homedFoldElement (split loc defs)
+              refusingOutside "listOf" admits (loc: defs: map homedFoldElement (split loc defs))
             else
-              loc: defs: map foldElement (split loc defs)
-          );
-          thread = exactThread element;
+              loc: defs:
+              if all (d: isList d.value) defs then
+                map foldElement (split loc defs)
+              else
+                refusingOutside "listOf" admits null loc defs;
         in
         defineType (
-          identified "listOf" [ element ] head [ ] {
+          identifiedOver "listOf" element head {
             name = "listOf";
             inherit admits;
             whenEmpty = emptyList;
@@ -1821,7 +1844,15 @@ let
             mergeDefs = {
               __functor = _: called;
               container = "listOf";
-              threaded = ev: refusingOutside "listOf" admits (loc: defs: map (thread ev) (split loc defs));
+              threaded =
+                (
+                  thread: ev: loc: defs:
+                  if all (d: isList d.value) defs then
+                    map (thread ev) (split loc defs)
+                  else
+                    refusingOutside "listOf" admits null loc defs
+                )
+                  (exactThread element);
             };
           }
         );
@@ -1863,12 +1894,6 @@ let
       # definition that is not an attrset is one this type cannot consume. Bound once: the fold's
       # domain check reads this same binding and refuses the definition by name.
       admits = isAttrs;
-      at = loc: k: ds: {
-        step = [ k ];
-        loc = loc ++ [ k ];
-        defs = ds;
-        type = element;
-      };
       # Selected ONCE, when the type is built, and not per call. `attrsOf` keeps only a key some
       # definition still defines after discharge (its key set forces each definition to WHNF);
       # `lazyAttrsOf` keeps every key. Both read `defsByKey`.
@@ -1883,14 +1908,29 @@ let
             let
               ds = byKey.${k};
             in
-            optional (isDefinedBy ds) (at loc k ds)
+            if isDefinedBy ds then
+              [
+                {
+                  step = [ k ];
+                  loc = loc ++ [ k ];
+                  defs = ds;
+                  type = element;
+                }
+              ]
+            else
+              [ ]
           ) (attrNames byKey)
         else
           loc: defs:
           let
             byKey = defsByKey defs;
           in
-          map (k: at loc k byKey.${k}) (attrNames byKey);
+          map (k: {
+            step = [ k ];
+            loc = loc ++ [ k ];
+            defs = byKey.${k};
+            type = element;
+          }) (attrNames byKey);
       # Both containers' THREADED fold reads the split: the lazy one's key
       # set is every key, so its values stay unforced until read, as its called fold's are.
       #
@@ -1900,7 +1940,6 @@ let
       # node, so that fold sets no mark (decided once, when the type is built). A container node
       # exists only under an accessor that states `containerNodes` (a gen evaluation's key walk);
       # under the bridge each element folds inline, one root evaluation per nested tree.
-      marks = tyName == "lazyAttrsOf" && !(interface.isNesting element);
       thread = if tyName == "attrsOf" then exactThread element else threadElement;
       # THE DIRECT FOLD. At an accessor's root, the key walk has already applied
       # the split of an `attrsOf` whose element nests directly, and keeps one record per element:
@@ -1941,49 +1980,71 @@ let
                 }) (builtins.attrValues (ev.child { positions = true; }))
               )
           )
-        else
-          ev:
-          refusingOutside tyName admits (
-            loc: defs:
-            let
-              ev' = if marks && ev.containerNodes then ev // { under = true; } else ev;
-            in
+        else if tyName == "attrsOf" || interface.isNesting element then
+          ev: loc: defs:
+          if all (d: isAttrs d.value) defs then
             listToAttrs (
               map (e: {
                 name = head e.step;
-                value = thread ev' e;
+                value = thread ev e;
               }) (split loc defs)
             )
-          );
+          else
+            refusingOutside tyName admits null loc defs
+        else
+          ev: loc: defs:
+          if all (d: isAttrs d.value) defs then
+            (
+              ev:
+              listToAttrs (
+                map (e: {
+                  name = head e.step;
+                  value = thread ev e;
+                }) (split loc defs)
+              )
+            )
+              (if ev.containerNodes then ev // { under = true; } else ev)
+          else
+            refusingOutside tyName admits null loc defs;
       # The CALLED fold, selected once when the type is built (below).
-      called = refusingOutside tyName admits (
+      called =
         if tyName == "attrsOf" && interface.owesThroughForeign element then
-          loc: defs:
-          listToAttrs (
-            map (e: {
-              name = head e.step;
-              value = homedFoldElement e;
-            }) (split loc defs)
+          refusingOutside tyName admits (
+            loc: defs:
+            listToAttrs (
+              map (e: {
+                name = head e.step;
+                value = homedFoldElement e;
+              }) (split loc defs)
+            )
           )
         else if interface.owesThroughForeign element then
-          loc: defs:
-          builtins.mapAttrs (
-            k: mergeDefs (loc ++ [ k ]) (interface.homedAt "evalModuleTree" (loc ++ [ k ]) element)
-          ) (defsByKey defs)
+          refusingOutside tyName admits (
+            loc: defs:
+            builtins.mapAttrs (
+              k: mergeDefs (loc ++ [ k ]) (interface.homedAt "evalModuleTree" (loc ++ [ k ]) element)
+            ) (defsByKey defs)
+          )
         else if tyName == "attrsOf" then
           loc: defs:
-          listToAttrs (
-            map (e: {
-              name = head e.step;
-              value = foldElement e;
-            }) (split loc defs)
-          )
+          if all (d: isAttrs d.value) defs then
+            listToAttrs (
+              map (e: {
+                name = head e.step;
+                value = foldElement e;
+              }) (split loc defs)
+            )
+          else
+            refusingOutside tyName admits null loc defs
         else
-          loc: defs: builtins.mapAttrs (k: mergeDefs (loc ++ [ k ]) element) (defsByKey defs)
-      );
+          loc: defs:
+          if all (d: isAttrs d.value) defs then
+            builtins.mapAttrs (k: mergeDefs (loc ++ [ k ]) element) (defsByKey defs)
+          else
+            refusingOutside tyName admits null loc defs;
     in
     define (
-      identified tyName [ element ] head [ ] {
+      identifiedOver tyName element head {
         name = tyName;
         inherit admits;
         whenEmpty = emptySet;
@@ -2415,6 +2476,22 @@ let
           })"
         else
           interface.importedHeadJudge self.element loc defs;
+      foldNull =
+        split: foldE: loc: defs:
+        let
+          elements = split loc defs;
+          e = head elements;
+        in
+        if elements == [ ] then
+          null
+        else if e.type == null then
+          throw "gen-merge: option `${showOption loc}' is defined both null and not null (${
+            concatStringsSep ", " (map (d: toString (d.file or "<def>")) defs)
+          })"
+        else
+          # `loc`, not `e.loc`: the position adds no step, so the two are one value, and a select per link would
+          # chain k selections under the leaf's refusal, each a max-call-depth frame on Determinate.
+          foldE loc e.type e.defs;
       nullRefuses =
         t: loc: defs:
         let
@@ -2438,35 +2515,19 @@ let
             let
               nulls = length (filter (d: d.value == null) defs);
             in
-            optional (nulls != length defs) {
-              step = [ ];
-              inherit loc defs;
-              type = if nulls == 0 then element else null;
-            };
-          foldWith =
-            foldE: loc: defs:
-            let
-              elements = split loc defs;
-              e = head elements;
-            in
-            if elements == [ ] then
-              null
-            else if e.type == null then
-              throw "gen-merge: option `${showOption loc}' is defined both null and not null (${
-                concatStringsSep ", " (map (d: toString (d.file or "<def>")) defs)
-              })"
+            if nulls != length defs then
+              [
+                {
+                  step = [ ];
+                  inherit loc defs;
+                  type = if nulls == 0 then element else null;
+                }
+              ]
             else
-              # `loc`, not `e.loc`: the position adds no step, so the two are one value, and a select per link would
-              # chain k selections under the leaf's refusal, each a max-call-depth frame on Determinate.
-              foldE loc e.type e.defs;
-          # The element folds the definitions as the option's passes resolved them, with no second property pass
-          # (`mergeDefsResolved`): nixpkgs' `elemType.merge loc defs`. The threaded fold keeps its own.
-          called = foldWith (
-            if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved
-          );
+              [ ];
         in
         defineType (
-          identified "nullOr" [ element ] head [ ] {
+          identifiedOver "nullOr" element head {
             name = "nullOr";
             # A nullable option nobody defined IS null. Distinct from the containers only in which empty
             # value it names.
@@ -2507,9 +2568,29 @@ let
             # what this fold would do with the definitions whole. All null is taken (the fold serves
             # null), null beside a value is refused, and a set with no null is the element's to judge.
             mergeDefs = {
-              __functor = _: called;
+              # The element folds the definitions as the option's passes resolved them, with no second property pass
+              # (`mergeDefsResolved`): nixpkgs' `elemType.merge loc defs`. The threaded fold keeps its own.
+              __functor = (called: _: called) (
+                if interface.owesThroughForeign element then
+                  foldNull split homedFoldResolved
+                else
+                  loc: defs:
+                  if defs != [ ] && (head defs).value != null && all (d: d.value != null) defs then
+                    mergeDefsResolved loc element defs
+                  else if builtins.length defs == 1 || all (d: d.value == null) defs then
+                    null
+                  else
+                    foldNull split mergeDefsResolved loc defs
+              );
               container = "nullOr";
-              threaded = ev: foldWith (mergeDefsThreaded ev);
+              threaded =
+                ev: loc: defs:
+                if defs != [ ] && (head defs).value != null && all (d: d.value != null) defs then
+                  mergeDefsThreaded ev loc element defs
+                else if builtins.length defs == 1 || all (d: d.value == null) defs then
+                  null
+                else
+                  foldNull split (mergeDefsThreaded ev) loc defs;
               headJudge = {
                 __functor = nullJudged;
                 refuses = nullRefuses;
@@ -2530,68 +2611,76 @@ let
       (
         { message }:
         let
+          conflict =
+            loc: defs:
+            throw "The option `${showOption loc}' is defined multiple times while it's expected to be unique.\n${message}\nDefinition values:${(import ./definition-text.nix).values prelude defs}\nUse `genMerge.mkForce value` or `genMerge.mkDefault value` to change the priority on any of these definitions.";
+          arguments = ids: {
+            inherit message;
+            element = head ids;
+          };
           wrap =
             element:
-            let
-              singleton = defs: length defs == 1;
-              split =
-                loc: defs:
-                optional (singleton defs) {
-                  step = [ ];
-                  inherit loc defs;
-                  type = element;
-                };
-              conflict =
-                loc: defs:
-                throw "The option `${showOption loc}' is defined multiple times while it's expected to be unique.\n${message}\nDefinition values:${(import ./definition-text.nix).values prelude defs}\nUse `genMerge.mkForce value` or `genMerge.mkDefault value` to change the priority on any of these definitions.";
-              foldWith =
-                fold: loc: defs:
-                if singleton defs then
-                  fold loc element defs
-                else
-                  refusingOutside "unique" (isValid element) conflict loc defs;
-              called = foldWith (
-                if interface.owesThroughForeign element then homedFoldResolved else mergeDefsResolved
-              );
-            in
             defineType (
-              identified "unique" [ element ]
-                (ids: {
-                  inherit message;
-                  element = head ids;
-                })
-                [ ]
-                {
-                  name = "unique";
-                  whenEmpty = element.whenEmpty or (interface.importedEmpty element);
-                  carries.element = element;
-                  recarry = c: wrap (c.element or (throw (import ./carries-text.nix "unique" "element")));
-                  typeMergeRel = {
-                    exact = true;
-                    __functor = _: elementRel "unique" wrap element;
-                    rewrites = mkMerge: elementRelIn mkMerge null "unique" wrap element;
-                  };
-                  substructure = {
-                    forward = null;
-                    modules = interface.spineModules interface.importedTypeWalkFuel element;
-                    declares = interface.spineDeclares interface.importedTypeWalkFuel element;
-                    rebuild =
-                      m:
-                      uniq (
-                        if carriesSub element then
-                          interface.rebuildClosed.element element ((subOf element).rebuild m)
-                        else
-                          element
-                      );
-                  };
-                  admits = isValid element;
-                  inherit split;
-                  mergeDefs = {
-                    __functor = _: called;
-                    container = "unique";
-                    threaded = ev: foldWith (mergeDefsThreaded ev);
-                  };
-                }
+              identifiedOver "unique" element arguments {
+                name = "unique";
+                whenEmpty = element.whenEmpty or (interface.importedEmpty element);
+                carries.element = element;
+                recarry = c: wrap (c.element or (throw (import ./carries-text.nix "unique" "element")));
+                typeMergeRel = {
+                  exact = true;
+                  __functor = _: elementRel "unique" wrap element;
+                  rewrites = mkMerge: elementRelIn mkMerge null "unique" wrap element;
+                };
+                substructure = {
+                  forward = null;
+                  modules = interface.spineModules interface.importedTypeWalkFuel element;
+                  declares = interface.spineDeclares interface.importedTypeWalkFuel element;
+                  rebuild =
+                    m:
+                    uniq (
+                      if carriesSub element then
+                        interface.rebuildClosed.element element ((subOf element).rebuild m)
+                      else
+                        element
+                    );
+                };
+                admits = isValid element;
+                split =
+                  loc: defs:
+                  if length defs == 1 then
+                    [
+                      {
+                        step = [ ];
+                        inherit loc defs;
+                        type = element;
+                      }
+                    ]
+                  else
+                    [ ];
+                mergeDefs = {
+                  __functor = (called: _: called) (
+                    if interface.owesThroughForeign element then
+                      loc: defs:
+                      if length defs == 1 then
+                        homedFoldResolved loc element defs
+                      else
+                        refusingOutside "unique" (isValid element) conflict loc defs
+                    else
+                      loc: defs:
+                      if length defs == 1 then
+                        mergeDefsResolved loc element defs
+                      else
+                        refusingOutside "unique" (isValid element) conflict loc defs
+                  );
+                  container = "unique";
+                  threaded =
+                    ev: loc: defs:
+                    if length defs == 1 then
+                      mergeDefsThreaded ev loc element defs
+                    else
+                      refusingOutside "unique" (isValid element) conflict loc defs;
+                };
+              }
             );
         in
         wrap
@@ -2653,11 +2742,7 @@ let
       # Does a member union still admit by its members alone? Compared by slot, so nothing is forced.
       asBuilt =
         let
-          read =
-            { admits, ... }:
-            {
-              a = admits;
-            };
+          read = { admits, ... }: [ admits ];
         in
         t: !(t ? verify) && t ? admits && ({ choose, ... }: read t == read choose) t;
       # Is its check its own, all that membership reads past the members?
@@ -3081,6 +3166,20 @@ let
           )
         else
           null;
+      # A union's members introduce no path level, so it declares nothing of its own — stated
+      # rather than inherited, because the pair lives in `carries` and this does not read it.
+      bare = {
+        declares = _prefix: { };
+        modules = null;
+        rebuild = _m: null;
+      };
+      itself = ids: ids;
+      recarried =
+        c:
+        if isAttrs c && c ? alternatives && isList c.alternatives && length c.alternatives == 2 then
+          either (head c.alternatives) (elemAt c.alternatives 1)
+        else
+          throw (import ./carries-text.nix "either" "alternatives");
       build =
         # `role`: `null`, or the selector the rehome producer alone supplies (`union.rebuild`)
         role: a: b:
@@ -3111,9 +3210,14 @@ let
             if defs == [ ] then
               false
             else if
-              all (d: isValid a d.value) defs
+              all ({ value, ... }: isValid a value) defs
               && (
-                a ? choose && (a.check or null) == (a._checkWitness or false) || refusesWhole a loc defs == null
+                a ? typeMergeRel
+                && !(
+                  a ? mergeDefs.headJudge || a ? verify && a ? carries || (a.mergeDefs.container or null) == "unique"
+                )
+                || a ? choose && (a.check or null) == (a._checkWitness or false)
+                || refusesWhole a loc defs == null
               )
             then
               (
@@ -3123,9 +3227,14 @@ let
                   true
               )
             else if
-              all (d: isValid b d.value) defs
+              all ({ value, ... }: isValid b value) defs
               && (
-                b ? choose && (b.check or null) == (b._checkWitness or false) || refusesWhole b loc defs == null
+                b ? typeMergeRel
+                && !(
+                  b ? mergeDefs.headJudge || b ? verify && b ? carries || (b.mergeDefs.container or null) == "unique"
+                )
+                || b ? choose && (b.check or null) == (b._checkWitness or false)
+                || refusesWhole b loc defs == null
               )
             then
               (
@@ -3150,17 +3259,12 @@ let
               };
           admits = v: isValid a v || isValid b v;
           self = defineType (
-            identified "either" members (ids: ids) [ ] {
+            identified "either" members itself [ ] {
               name = "either";
               # The members are carried POSITIONALLY, not as a set — `either str int` and `either int str`
               # are distinct types, and two `either`s merge iff both members merge pairwise.
               carries.alternatives = members;
-              recarry =
-                c:
-                if isAttrs c && c ? alternatives && isList c.alternatives && length c.alternatives == 2 then
-                  either (head c.alternatives) (elemAt c.alternatives 1)
-                else
-                  throw (import ./carries-text.nix "either" "alternatives");
+              recarry = recarried;
               # ★ ONE CARVE-OUT, against a RAW FOREIGN partner (nixpkgs' `either`, whose relation is in its
               # `typeMerge` and not its functor): the partner rebuilt from its published functor decides
               # (`interface.joinInRebuiltPartner`), as `elementRel`'s carve-out does for a container. The
@@ -3199,13 +3303,7 @@ let
                   else
                     eitherMemberwise mkMerge a b other;
               };
-              substructure = {
-                # A union's members introduce no path level, so it declares nothing of its own — stated
-                # rather than inherited, because the pair lives in `carries` and this does not read it.
-                declares = _prefix: { };
-                modules = null;
-                rebuild = _m: null;
-              };
+              substructure = bare;
               inherit admits;
               # A UNION'S FOLD IS TOTAL: every definition is merged through a member that accepts it, or the
               # merge refuses by name. Choosing the member from the FIRST definition's shape and then merging
