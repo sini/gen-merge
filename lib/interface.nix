@@ -245,6 +245,8 @@ let
     derived = exportFields ++ [
       "_checkWitness"
       "_substSubModulesWitness"
+      "_mergeWitness"
+      "_asBuilt"
       "phraseClass"
       "__phraseWithin"
     ];
@@ -488,6 +490,9 @@ let
         phrase = [
           "description"
           "descriptionClass"
+          # the slot's mark is what `kept` empties, never what the record is; its `merge` is compared itself
+          "_mergeWitness"
+          "_asBuilt"
         ];
         own = [
           "description"
@@ -520,7 +525,10 @@ let
             if a.getSubModules == null then m.getSubModules or null else a.getSubModules;
           # and the rebuild's empty value, never a `//` the rebuild drops
           ${if a ? emptyValue then "emptyValue" else null} = keptEmpty m;
+          # the rebuild states no merge an author replaced. A leaf's slot is put back; a container's or a union's is marked
+          # empty, for a merge replaced at it or below it, and no author's merge is read for that here (`standing`)
           ${if builtins.isList (a._protoLeafMerge or false) then "merge" else null} = head a._protoLeafMerge;
+          ${if a ? _mergeWitness then "_mergeWitness" else null} = [ ];
           ${if a ? description then "description" else null} =
             if a.description == b.description or null then a.description else m.description or a.description;
           ${if a ? descriptionClass then "descriptionClass" else null} =
@@ -896,12 +904,25 @@ let
           && (t.mergeDefs.completed._checkWitness or null) != t._checkWitness
       )
     then
-      (
-        if t.check ? __verifyProjection then
-          checkedFold (t // { check = t.check.__verifyProjection; }) (t.mergeDefs or leafFold)
-        else
-          checkedFold t (t.mergeDefs or leafFold)
-      )
+      checkedFold
+        (if t.check ? __verifyProjection then t // { check = t.check.__verifyProjection; } else t)
+        (
+          # nixpkgs' `addCheck` rewrites a union's merge with its check, so only what is below it is asked
+          (
+            if
+              t ? _mergeWitness
+              && (
+                t ? mergeDefs.headJudge
+                || t._mergeWitness == [ ]
+                || ({ merge, ... }: [ merge ] != t._mergeWitness) t
+              )
+              && (t._asBuilt or null) != null
+            then
+              constructed t
+            else
+              t
+          ).mergeDefs or leafFold
+        )
     else if (t._protoLeafMerge or false) != false then
       null
     # ★ A FOLD A GEN LEAF STATES. A gen-types record not yet completed here (its
@@ -1337,10 +1358,27 @@ let
         else
           rebuildClosed.guard.refuses t loc defs r.value
       )
-    else if t ? mergeDefs.headJudge then
+    else if
+      t ? mergeDefs.headJudge
+      && !(
+        t ? _mergeWitness
+        && (
+          if t ? mergeDefs.headJudge then
+            t.merge != t._mergeWitness
+          else
+            ({ merge, ... }: [ merge ] != t._mergeWitness) t
+        )
+      )
+    then
       t.mergeDefs.headJudge
-    else if !(t ? typeMergeRel) && isV2 t then
-      loc: defs: (v2Result (t.merge.v2 { inherit loc defs; })).headError.message or null
+    else if t ? mergeDefs.headJudge && !(judgesItself t) then
+      if (t._asBuilt or null) != null then importedHeadJudge (constructed t) else t.mergeDefs.headJudge
+    else if isV2 t && (!(t ? typeMergeRel) || judgesItself t) then
+      loc: defs:
+      if t ? _mergeWitness && constructors.union.refusesPast loc defs t then
+        importedHeadJudge (constructed t) loc defs
+      else
+        (v2Result (t.merge.v2 { inherit loc defs; })).headError.message or null
     else
       _: _: null;
 
@@ -2935,18 +2973,46 @@ let
               (
                 if (door != "mkOptionType") then
                   let
+                    # a union's or a nullable's slot is the record's own `merge`, a container's the rebuild's
                     homed =
                       rebuilt
                       // (
-                        if unstated.success && unstated.value then
+                        # A walk for a merge replaced below (`asBuilt`) asks the members as nixpkgs states them: asked of the
+                        # rebuild, they would be re-homed first. So no member of gen's own, no merge below is another's
+                        if
+                          r.container != "either"
+                          && unstated.success
+                          && unstated.value
+                          && !(r.element ? _mergeWitness || rebuilt ? mergeDefs.headJudge)
+                        then
+                          {
+                            inherit check;
+                            _asBuilt = null;
+                            importedTypeWalkFuel = { };
+                            homedTypeAnswers = answers;
+                          }
+                        else if r.container != "either" then
+                          {
+                            inherit check;
+                            ${if r.element ? _mergeWitness then null else "_asBuilt"} = null;
+                            ${if rebuilt ? mergeDefs.headJudge then "merge" else null} = merge;
+                            ${if rebuilt ? mergeDefs.headJudge then "_mergeWitness" else null} = merge;
+                            ${if unstated.success && unstated.value then "importedTypeWalkFuel" else null} = { };
+                            homedTypeAnswers = answers;
+                          }
+                        else if unstated.success && unstated.value then
                           {
                             inherit check merge;
+                            _mergeWitness = merge;
+                            _asBuilt = if holdsSlot r then rebuilt._asBuilt else null;
                             importedTypeWalkFuel = { };
                             homedTypeAnswers = answers;
                           }
                         else
                           {
                             inherit check merge;
+                            _mergeWitness = merge;
+                            _asBuilt = if holdsSlot r then rebuilt._asBuilt else null;
                             homedTypeAnswers = answers;
                           }
                       );
@@ -11849,6 +11915,10 @@ let
 
   # Singleton lists use slot identity in equality while a rebound slot can fall through to comparison.
   savedMerge = { merge, ... }: [ merge ];
+  # does a union's role hold a gen member with a saved slot?
+  holdsSlot =
+    { alternatives, ... }:
+    elemAt alternatives 0 ? _mergeWitness || elemAt alternatives 1 ? _mergeWitness;
   declaredFold =
     # Bind the slot at the call so the comparison can reuse the exported value.
     t@{ merge, ... }:
@@ -11860,6 +11930,236 @@ let
       if [ merge ] == t._protoLeafMerge then null else false
     else
       importedFold t;
+
+  # A CONTAINER OR A UNION WHOSE AUTHOR REPLACED `merge` (`t // { merge = ...; }`) FOLDS BY THAT MERGE, as nixpkgs
+  # folds it. A reader asks first, inline for cost, whether the slot is still the one saved at the export
+  # (`_mergeWitness`), which allocates no thunk and compares no two functions, and where it is not folds by what
+  # `standing` answers: the author's operation, or the record as its constructors built it. WHERE AN AUTHOR'S MERGE IS
+  # NOT RUN, NO REPLACED MERGE BELOW IT RUNS: the constructor's fold was never written to hold one's answer.
+  # Does a reader fold `t`, which holds a saved slot, by what `standing` answers? Three hot readers restate it inline
+  # (`modules.nix` `ownFold`, `threadedWith` and the option's own fold). A union's `merge` is a set, whose slots compare as they are; a
+  # container's is a function, compared as the one element of a list.
+  reread =
+    t:
+    if t._mergeWitness == [ ] then
+      (t._asBuilt or true) != null
+    else if t ? mergeDefs.headJudge then
+      t.merge != t._mergeWitness
+    else
+      ({ merge, ... }: [ merge ] != t._mergeWitness) t;
+  standing =
+    t:
+    if t._mergeWitness != [ ] && authored t then
+      builtins.removeAttrs t [
+        "_mergeWitness"
+        "_asBuilt"
+      ]
+      // {
+        mergeDefs = {
+          # a property that the passes left inside another's content is the constructor's to answer for: the base merge an
+          # author calls would discharge it a second time
+          __functor =
+            _: loc: defs:
+            if
+              prelude.any (
+                d:
+                builtins.elem (d.value._type or null) [
+                  "if"
+                  "merge"
+                  "order"
+                  "override"
+                ]
+              ) defs
+              || constructors.union.refusesPast loc defs t
+            then
+              (constructed t).mergeDefs loc defs
+            else
+              authoredFold t loc defs;
+          inherit (t.mergeDefs) completed;
+        };
+      }
+    else if (t._asBuilt or true) != null then
+      constructed t
+    else
+      t;
+  # Not the author's: a record stating a module set, which nixpkgs rebuilds without the override; a merge this library
+  # wrapped (`__verifiedMerge`); a rewritten `check`, whose own arm folds it; a v2 merge on `unique`, which nixpkgs
+  # refuses as incoherent; a fold edited beside it (`mergeDefs`), which is authoritative; and a record one of whose members owes a `verify`. A walk that throws counts as owing.
+  authored =
+    t:
+    (t.check or null) == (t._checkWitness or false)
+    && !(t.merge ? __verifiedMerge)
+    && !(t.merge ? v2 && (t.mergeDefs.container or null) == "unique")
+    && t.mergeDefs == (t.mergeDefs.completed.mergeDefs or null)
+    && (builtins.tryEval ((t.getSubModules or null) == null && !(membersOwe t))).value;
+  # May a member below `t` refuse a value by a `verify` its author stated (`replacesVerify`)? No merge but gen's asks
+  # it: an author's merge handed the raw definitions may return one the member refuses, and a refusal laid on the
+  # definitions beforehand reaches the siblings, because a container reads each to know its keys. A record stating a
+  # module set may hold one at any option of it, and answers yes; so does a walk out of fuel, so a type that closes on
+  # itself ends at its first path.
+  membersOwe =
+    let
+      go =
+        fuel: m:
+        isAttrs m
+        && (
+          if (m._type or null) == "option" then
+            go fuel (m.type or null)
+          else
+            fuel <= 0
+            || isNesting m
+            || (m.getSubModules or null) != null
+            || replacesVerify m
+            # and one whose merge is not run may not be dropped by one that is
+            || m ? _mergeWitness && m.merge ? v2 && (m.mergeDefs.container or null) == "unique"
+            || prelude.any (go (fuel - 1)) (declaredWrapped m)
+        );
+    in
+    t: prelude.any (go importedTypeWalkFuel) (declaredWrapped t);
+  # A v2 merge answers head and value in one call. Over
+  # a constructor that publishes no head (a list, an attribute set) the author had none to hand on, so there, and for
+  # any other merge, each definition passes the check first.
+  authoredFold =
+    t:
+    if isV2 t && t ? mergeDefs.headJudge then
+      v2Fold t
+    else
+      checkedFold t (if isV2 t then v2Fold t else t.merge);
+  # What `t`'s constructor builds over its members with every merge an author replaced below it put back, or `null` where
+  # none was replaced. The export keeps the answer (`_asBuilt`), so a type is walked once however often it is folded, and
+  # a type that closes on itself meets its own answer there. A slot this file did not write is an author's and is not
+  # read: nixpkgs' rebuild of a type declared again reads none. An ordinary type is read whole by a walk that allocates no
+  # thunk. One deeper than `importedTypeWalkFuel`, or that closes on itself, is read level by level, each record once; past
+  # 256 records the merges below are put back unasked, which is the same value for more work. A record that `homedAt` wrote
+  # is not read past: each level of a nixpkgs type is re-homed in its turn and asks of its own members there, where a walk
+  # from above would home element after element of a self-referential type.
+  asBuilt =
+    let
+      own = m: m._mergeWitness != [ ] && reread m;
+      # a walk that ends at its first path: `false` where it read the whole type and found nothing, which is every
+      # ordinary type's answer, and `true` where it found a merge or ran out of depth
+      some =
+        fuel:
+        let
+          next = some (fuel - 1);
+          visit =
+            if fuel <= 0 then
+              (_: true)
+            else
+              m:
+              isAttrs m
+              && m ? _mergeWitness
+              && !(m ? homedTypeAnswers)
+              && (
+                m._mergeWitness != [ ]
+                && (
+                  if m ? mergeDefs.headJudge then
+                    m.merge != m._mergeWitness
+                  else
+                    ({ merge, ... }: [ merge ] != m._mergeWitness) m
+                )
+                || next m
+              );
+        in
+        { carries, ... }:
+        if carries ? element then
+          ({ element, ... }: visit element) carries
+        else
+          builtins.any visit (carries.alternatives or [ ]);
+      deep = some importedTypeWalkFuel;
+      # asked only then, level by level. A record is known by the slot saved at its export, so a type that closes on
+      # itself ends where it meets a slot again; a type declared again saved none, and ends by the count
+      found =
+        seen: level:
+        builtins.any own level
+        || length seen >= 256
+        || (
+          let
+            new =
+              builtins.foldl'
+                (
+                  acc: m:
+                  if m._mergeWitness != [ ] && builtins.elem m._mergeWitness acc.seen then
+                    acc
+                  else
+                    {
+                      seen = acc.seen ++ [ m._mergeWitness ];
+                      level = acc.level ++ [ m ];
+                    }
+                )
+                {
+                  inherit seen;
+                  level = [ ];
+                }
+                level;
+          in
+          new.level != [ ] && found new.seen (builtins.concatMap below new.level)
+        );
+      below =
+        { carries, ... }:
+        filter (m: isAttrs m && m ? _mergeWitness && !(m ? homedTypeAnswers)) (
+          carries.alternatives or [ carries.element or null ]
+        );
+    in
+    t:
+    # a slot that throws is an author's
+    if t ? recarry && !(builtins.tryEval (!(deep t && found [ ] (below t)))).value then
+      t.recarry (
+        builtins.mapAttrs (_: c: if isList c then map constructed c else constructed c) t.carries
+      )
+    else
+      null;
+  # A gen container or union folded by its constructor alone: no slot for a reader to ask again, and where a merge below
+  # it was replaced, the parts its constructor built without it. A record whose fold was edited keeps its edit.
+  constructed =
+    t:
+    if !(isAttrs t && t ? _mergeWitness) then
+      t
+    else
+      builtins.removeAttrs t [
+        "_mergeWitness"
+        "_asBuilt"
+      ]
+      // (
+        if (t._asBuilt or null) == null || t.mergeDefs != (t.mergeDefs.completed.mergeDefs or null) then
+          { }
+        else
+          builtins.intersectAttrs {
+            mergeDefs = null;
+            carries = null;
+            split = null;
+            choose = null;
+            nestedTypes = null;
+            functor = null;
+            substructure = null;
+          } t._asBuilt
+      );
+  # The record a freeform site folds by. nixpkgs hands a freeform merge one definition for each key, and gen's site one
+  # for each module, so an author's merge that would receive those is not run: the type's own, and below a union, a
+  # nullable or a `unique`, whose members fold the same definitions, its members'.
+  perModule =
+    t:
+    if
+      t ? _mergeWitness
+      && (
+        reread t
+        ||
+          (t.mergeDefs.container or null) != "attrsOf"
+          && (t.mergeDefs.container or null) != "lazyAttrsOf"
+          && (t._asBuilt or null) != null
+      )
+    then
+      constructed t
+    else
+      t;
+  # A record whose AUTHOR states the v2 head: a union's or a nullable's own is the slot saved, and a container's own
+  # merge states none.
+  judgesItself =
+    t:
+    t ? _mergeWitness
+    && t._mergeWitness != [ ]
+    && (if t ? mergeDefs.headJudge then reread t else t.merge ? v2)
+    && authored t;
 
   # isOptionType — the DUAL of the `_type = "option-type"` stamp `exportType` applies below, asked
   # here rather than spelled at the asking site. The engine needs it at the declaration boundary,
@@ -12399,7 +12699,16 @@ let
         _type = "option-type";
         descriptionClass = phrase.class;
         # a record stating its `name` keeps it, and only a nameless one is published as `raw`
-        ${if t ? name then null else "name"} = "raw";
+        # the same slot states, of a container or a union, its fold without the merges replaced below it (`asBuilt`)
+        ${
+          if !(t ? name) then
+            "name"
+          else if t ? mergeDefs && (t ? split || t ? choose) then
+            "_asBuilt"
+          else
+            null
+        } =
+          if t ? name then asBuilt t else "raw";
         # ★★ THE CALLER'S FUNCTOR IS REPUBLISHED WITH ITS NAME INTACT, AND THAT NAME GOVERNS. The
         # derivation above is what a type with no stated relation is published as; overwriting a
         # stated one with it is name-only identity re-imposed at a KEYING site with the
@@ -12610,8 +12919,19 @@ let
         # it on the gen path, which reads `mergeDefs` directly; it is read on the FOREIGN path,
         # where a completed record stripped of its gen half would otherwise re-enter the core's own
         # fold through the type. The field retires with the completion, not with the engine's read.
-        ${if t ? mergeDefs then "_protoLeafMerge" else null} = false;
-        ${if t ? mergeDefs then null else "_protoLeafMerge"} = savedMerge exported;
+        ${if t ? mergeDefs && t ? _protoLeafMerge then "_protoLeafMerge" else null} = false;
+        # A container's or a union's own slot, saved as a leaf's is: its readers fold by `mergeDefs`, so a `//` that
+        # replaced `merge` is told by the slot alone (`authoredFold`).
+        ${
+          if !(t ? mergeDefs) then
+            "_protoLeafMerge"
+          else if t ? split || t ? choose then
+            "_mergeWitness"
+          else
+            null
+        } =
+          # a union's is a set, whose slots compare as they are
+          if t ? mergeDefs.headJudge then exported.merge else savedMerge exported;
       };
     in
     if !(t ? typeMergeRel) then
@@ -12688,6 +13008,12 @@ in
     importedFold
     statedLeafFold
     declaredFold
+    authored
+    constructed
+    judgesItself
+    perModule
+    reread
+    standing
     importedHeldAt
     importedWalkDeclares
     importedMerge

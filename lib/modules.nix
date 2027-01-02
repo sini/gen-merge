@@ -4954,7 +4954,20 @@ let
         || type ? __threadedForeign
         || type ? __openForeign
       then
-        type.mergeDefs
+        if
+          type ? _mergeWitness
+          && (
+            if type._mergeWitness == [ ] then
+              (type._asBuilt or true) != null
+            else if type ? mergeDefs.headJudge then
+              type.merge != type._mergeWitness
+            else
+              ({ merge, ... }: [ merge ] != type._mergeWitness) type
+          )
+        then
+          (interface.standing type).mergeDefs
+        else
+          type.mergeDefs
       else
         (
           if type ? admits then
@@ -5047,7 +5060,9 @@ let
   # so a change here is a change there.
   rawFold =
     type:
-    if type ? mergeDefs then
+    if type ? _mergeWitness then
+      (interface.perModule type).mergeDefs
+    else if type ? mergeDefs then
       type.mergeDefs.unchecked or type.mergeDefs
     else
       let
@@ -6285,6 +6300,18 @@ let
             then
               threadedUnder ev
             else if
+              t ? _mergeWitness
+              && (
+                if t._mergeWitness == [ ] then
+                  (t._asBuilt or true) != null
+                else if t ? mergeDefs.headJudge then
+                  t.merge != t._mergeWitness
+                else
+                  ({ merge, ... }: [ merge ] != t._mergeWitness) t
+              )
+            then
+              bound ev (interface.standing t)
+            else if
               ev ? emptyChild
               && t ? nests
               && (t.mergeDefs.completed or null) != null
@@ -6738,6 +6765,16 @@ let
       throw "gen-merge: declares a `scope' whose mkCandidates cannot be applied";
   keyWalk =
     let
+      # A type homed at its position, and where its `merge` was replaced the record its fold reads. Homing returns a
+      # record holding a saved slot, gen's own, as it is.
+      settledAt =
+        loc: t:
+        if !(isAttrs t && t ? _mergeWitness) then
+          interface.homedAt "evalModuleTree" loc t
+        else if interface.reread t then
+          interface.standing t
+        else
+          t;
       # INVARIANT REFUSALS of the key walk (ADR-0039). Below a step under an
       # over-approximating container, every position `containerAt` holds is a container node, a union with
       # a container member included, so the walk never keys such a container in place. These are reached
@@ -6746,7 +6783,7 @@ let
       stepContainerInvariantRefusal =
         group: under: t:
         "gen-merge: nta: option `${showOption group}': invariant: the key walk reached `${t.name or "<container>"}' of nested trees below a step under `${under}' as no container node, where `containerAt' makes it one; the walk and `containerAt' disagree. This is a gen-merge defect";
-      # WHERE HOMING RETURNS A TYPE UNCHANGED, read off the type alone: `interface.homedAt`'s first arm, its tests in
+      # WHERE `settledAt` RETURNS A TYPE UNCHANGED, read off the type alone: `interface.homedAt`'s first arm, its tests in
       # its order (gen's own record, a nesting one, or a record holding an answer the engine writes). Its `loc` reaches
       # only refusal text, and this arm raises none, so a walk passing the type itself where this holds reads what the
       # per-key call returns, and a walk calling `homedAt` where it fails names the key in any refusal
@@ -6754,8 +6791,7 @@ let
       homedAsIs =
         e:
         !(isAttrs e)
-        || e ? verify
-        || e ? carries
+        || (e ? verify || e ? carries) && !(e ? _mergeWitness && interface.reread e)
         || e ? __threadedForeign
         || e ? __openForeign
         || e ? importedTypeWalkFuel && (e.importedTypeWalkFuel == { } || e.importedTypeWalkFuel ? fuel)
@@ -6777,7 +6813,12 @@ let
           let
             c = strategies.union.ending t loc (plainDefs defs);
           in
-          if c == null then null else chosenAt loc defs (interface.homedAt "evalModuleTree" loc c)
+          if c == null then
+            null
+          else
+            chosenAt loc defs (
+              if isAttrs c && c ? _mergeWitness then settledAt loc c else interface.homedAt "evalModuleTree" loc c
+            )
         else
           t;
       # A definition list as a fold reads it, without the walk's addresses.
@@ -6795,9 +6836,7 @@ let
         if !(isAttrs t) then
           null
         else if t ? choose then
-          memberChain (interface.homedAt "evalModuleTree" loc (
-            strategies.union.ending t loc (plainDefs defs)
-          )) rel loc defs
+          memberChain (settledAt loc (strategies.union.ending t loc (plainDefs defs))) rel loc defs
         else if interface.isNesting t || !(t ? split) then
           (if rel == [ ] then t else null)
         else
@@ -6809,7 +6848,7 @@ let
           if es == [ ] then
             (if rel == [ ] then t else null)
           else
-            memberChain (interface.homedAt "evalModuleTree" e.loc e.type) (drop (length e.step) rel) e.loc (
+            memberChain (settledAt e.loc e.type) (drop (length e.step) rel) e.loc (
               addressedDefs (map (d: d // { at = [ ]; }) e.defs)
             );
       # A UNION's keys (v10, S1 RULED (ii)): each member that may nest, in order, at the union's own
@@ -6948,9 +6987,9 @@ let
               in
               concatMap (
                 k:
-                keyWalk "lazyAttrsOf" group (
-                  if asIs then element else interface.homedAt "evalModuleTree" (loc ++ [ k ]) element
-                ) (pos ++ [ k ]) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
+                keyWalk "lazyAttrsOf" group (if asIs then element else settledAt (loc ++ [ k ]) element) (
+                  pos ++ [ k ]
+                ) (loc ++ [ k ]) (addressedDefs defsByKey.${k})
               ) (attrNames defsByKey)
             else
               [ ]
@@ -7003,10 +7042,7 @@ let
           (
             if (t.mergeDefs.container or null) == "nullOr" && t ? carries.element then
               keyWalk under group (
-                if homedAsIs t.carries.element then
-                  t.carries.element
-                else
-                  interface.homedAt "evalModuleTree" loc t.carries.element
+                if homedAsIs t.carries.element then t.carries.element else settledAt loc t.carries.element
               ) pos loc (filter (d: d.value != null) defs)
             else
               throw (stepContainerInvariantRefusal group under t)
@@ -7037,7 +7073,7 @@ let
                 ]
               else
                 keyWalk (if exact then null else name) group (
-                  if homedAsIs e.type then e.type else interface.homedAt "evalModuleTree" e.loc e.type
+                  if homedAsIs e.type then e.type else settledAt e.loc e.type
                 ) (pos ++ e.step) e.loc
             )
               (
@@ -7314,7 +7350,8 @@ let
                           && interface.reachesModuleSet type
                       )
                     then
-                      type
+                      # the walk keys what the fold reads
+                      if type ? _mergeWitness && interface.reread type then interface.standing type else type
                     else
                       (
                         if args.stock or false then
@@ -7793,7 +7830,27 @@ let
                 if optDecl.type ? carries.element && interface.chainEndsAtLeaf optDecl.type then
                   optDecl.type
                 else
-                  threadedIn mode parent key optDecl.type
+                  threadedIn mode parent key (
+                    if
+                      optDecl.type ? _mergeWitness
+                      && (
+                        if optDecl.type ? mergeDefs.headJudge then
+                          optDecl.type.merge != optDecl.type._mergeWitness
+                        else
+                          (
+                            { type, ... }:
+                            if type._mergeWitness == [ ] then
+                              (type._asBuilt or true) != null
+                            else
+                              ({ merge, ... }: [ merge ] != type._mergeWitness) type
+                          )
+                            optDecl
+                      )
+                    then
+                      interface.standing optDecl.type
+                    else
+                      optDecl.type
+                  )
               else if optDecl ? type && interface.homedLeaf optDecl.type then
                 optDecl.type
               else
@@ -11431,22 +11488,26 @@ let
                         inherit result;
                       } "freeform")
                       (
-                        (
-                          if knot.stock or false then
-                            (
-                              if stockDoor != null then
-                                interface.homedAt stockDoor
-                              else
-                                interface.homedAt {
-                                  __toString = _: "evalModuleTree";
-                                  stock = true;
-                                }
-                            )
-                          else
-                            interface.homedAt "evalModuleTree"
-                        )
-                          prefix
-                          freeform
+                        # gen's own record homes to itself
+                        if freeform ? _mergeWitness then
+                          interface.perModule freeform
+                        else
+                          (
+                            if knot.stock or false then
+                              (
+                                if stockDoor != null then
+                                  interface.homedAt stockDoor
+                                else
+                                  interface.homedAt {
+                                    __toString = _: "evalModuleTree";
+                                    stock = true;
+                                  }
+                              )
+                            else
+                              interface.homedAt "evalModuleTree"
+                          )
+                            prefix
+                            freeform
                       )
                   else
                     freeform

@@ -2417,7 +2417,7 @@ let
   # Private to the boundary. The public either accepts ordinary operands only.
   union = {
     rebuild = left: unions.build left (left false);
-    inherit (unions) ending refusesWhole;
+    inherit (unions) ending refusesPast refusesWhole;
     # A UNION'S CHECKED MEMBERSHIP, AS A VALUE (P3 row 34): `true` or `false`, or the defect of the first member that is no
     # type which `v`'s path reaches. One walk, composed through each member union's own. The published `check` refuses a
     # defect loc-less (`lib/interface.nix` `exportTypeWith`); a fold reading a check defers it to its own fold, which names
@@ -2618,8 +2618,23 @@ let
             inherit message;
             element = head ids;
           };
+          # nixpkgs' `unique` states its element's `check` as its own, so a head that an author's merge states below it may
+          # refuse more, and may not accept what that `check` refuses. May the element's head be an author's? A nullable
+          # hands on its element's.
+          recovers =
+            e:
+            e ? _mergeWitness
+            && e ? mergeDefs.headJudge
+            && (e.check or null) == (e._checkWitness or null)
+            && (
+              interface.reread e
+              || !(e ? choose) && e ? carries.element._mergeWitness && recovers e.carries.element
+            );
           wrap =
             element:
+            let
+              checked = recovers element;
+            in
             defineType (
               identifiedOver "unique" element arguments {
                 name = "unique";
@@ -2662,13 +2677,19 @@ let
                     if interface.owesThroughForeign element then
                       loc: defs:
                       if length defs == 1 then
-                        homedFoldResolved loc element defs
+                        if checked then
+                          interface.checkedFold element (loc: homedFoldResolved loc element) loc defs
+                        else
+                          homedFoldResolved loc element defs
                       else
                         refusingOutside "unique" (isValid element) conflict loc defs
                     else
                       loc: defs:
                       if length defs == 1 then
-                        mergeDefsResolved loc element defs
+                        if checked then
+                          interface.checkedFold element (loc: mergeDefsResolved loc element) loc defs
+                        else
+                          mergeDefsResolved loc element defs
                       else
                         refusingOutside "unique" (isValid element) conflict loc defs
                   );
@@ -2676,7 +2697,10 @@ let
                   threaded =
                     ev: loc: defs:
                     if length defs == 1 then
-                      mergeDefsThreaded ev loc element defs
+                      if checked then
+                        interface.checkedFold element (loc: mergeDefsThreaded ev loc element) loc defs
+                      else
+                        mergeDefsThreaded ev loc element defs
                     else
                       refusingOutside "unique" (isValid element) conflict loc defs;
                 };
@@ -2756,23 +2780,44 @@ let
         !(t ? verify)
         && ownCheck t
         && t._checkWitness == t.choose.fold.completed._checkWitness
-        && t.mergeDefs == t.choose.fold;
+        && t.mergeDefs == t.choose.fold
+        # its `merge` is a set, whose slots compare as they are
+        && (!(t ? _mergeWitness) || t.merge == t._mergeWitness);
       # The first member to admit ONE value, down every member union, as the choice of it; no head judgement is asked. A
       # copy that judges or folds for itself ends the walk; what it states is held against its constructor before a union
       # around it has answered, so an abort in a slot nothing may read is no answer here. A layer spends one call frame (`let`, never an applied
       # lambda), under the two asking `admits` spends, so a chain reaches as deep as it did (`either-chain`).
       reach =
-        { left, right, ... }:
+        {
+          left,
+          right,
+          behind,
+          ...
+        }:
         v:
         let
           below = reach left.choose v;
         in
         if !(left ? choose.fold && asBuilt left) then
-          (if isValid left v then true else reachLast right v)
+          (
+            if isValid left v then
+              true
+            else if behind then
+              unasked
+            else
+              reachLast right v
+          )
         else if below == null then
-          reachLast right v
+          (if behind then unasked else reachLast right v)
         else if !(builtins.tryEval (stands left)).value then
-          (if isValid left v then true else reachLast right v)
+          (
+            if isValid left v then
+              true
+            else if behind then
+              unasked
+            else
+              reachLast right v
+          )
         else if builtins.isBool below then
           {
             within = left;
@@ -2805,7 +2850,9 @@ let
         loc: defs:
         (
           choice:
-          if
+          if choice == unasked then
+            choice
+          else if
             choice != null
             &&
               refusesWhole (
@@ -2847,7 +2894,7 @@ let
               ) (length defs);
               choice =
                 if stands t then
-                  settleTallied a b
+                  settleTallied t.choose.behind a b
                 else if refusesWhole t loc defs == null then
                   "itself"
                 else
@@ -2868,11 +2915,13 @@ let
             asked = if t ? mergeDefs.headJudge then refuses else null;
           };
       settleTallied =
-        a: b:
+        behind: a: b:
         if all (v: v) a.valid && (if a ? choice then a.choice != null else a.refuses == null) then
           handed true a
         else if a ? choice && all (v: v) a.valid && builtins.seq a.asked false then
           null
+        else if behind then
+          unasked
         else if all (v: v) b.valid && (if b ? choice then b.choice != null else b.refuses == null) then
           handed false b
         else
@@ -2891,12 +2940,19 @@ let
           m.choice;
       # The same choice over several definitions: a member union is tallied, any other is asked in place.
       settleMany =
-        { left, right, ... }:
+        {
+          left,
+          right,
+          behind,
+          ...
+        }:
         loc: defs:
         (
           first:
           if first != null then
             first
+          else if behind then
+            unasked
           else if right ? choose.fold then
             (m: if all (v: v) m.valid && takes m then handed false m else null) (tally right loc defs)
           else if all (d: isValid right d.value) defs && refusesWhole right loc defs == null then
@@ -3023,7 +3079,7 @@ let
               (
                 if !(m ? choice) then
                   interface.importedHeadJudge m.t loc defs
-                else if !(builtins.tryEval (stands m.t)).value then
+                else if m.choice == unasked || !(builtins.tryEval (stands m.t)).value then
                   interface.importedHeadJudge m.t loc defs
                 else if takes m then
                   null
@@ -3041,9 +3097,14 @@ let
           "${one a loc defs}; ${one b loc defs}"
         else
           "${many loc defs (tally a loc defs)}; ${many loc defs (tally b loc defs)}";
+      # The members worded are the constructors' where the union keeps their answer: no author's head is asked for the text.
       refused =
-        a: b: loc: defs:
-        throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${refusal a b loc defs})";
+        self: loc: defs:
+        throw "gen-merge: option `${showOption loc}' has definitions no single `either' member accepts (${wording self loc defs})";
+      wording =
+        self: loc: defs:
+        (ms: refusal (head ms) (elemAt ms 1) loc defs)
+          (if keeps self loc defs then interface.constructed self else self).carries.alternatives;
       # WHETHER a type's head judgement refuses the set, read to the judgement's head and no further: its text is a
       # second question, and an abort in it is not an abort in the judgement (`interface.importedHeadJudge` answers
       # both at once). A judgement a constructor publishes as a record says so itself (`mergeDefs.headJudge.refuses`);
@@ -3061,20 +3122,36 @@ let
             true
           else
             interface.importedHeadJudge t loc defs
-        else if t ? mergeDefs.headJudge then
+        else if
+          t ? mergeDefs.headJudge
+          && !(
+            t ? _mergeWitness
+            && (
+              if t ? mergeDefs.headJudge then
+                t.merge != t._mergeWitness
+              else
+                ({ merge, ... }: [ merge ] != t._mergeWitness) t
+            )
+          )
+        then
           stated t
-        else if !(t ? typeMergeRel) && t ? merge.v2 then
+        else if t ? mergeDefs.headJudge && !(interface.judgesItself t) then
+          if (t._asBuilt or null) != null then refusesWhole (interface.constructed t) else stated t
+        else if t ? merge.v2 && (!(t ? typeMergeRel) || interface.judgesItself t) then
           # a v2 answer is read through the closed pattern nixpkgs reads it by, as the boundary reads one
           loc: defs:
-          (
-            {
-              headError,
-              value,
-              valueMeta,
-            }:
-            if headError == null then null else true
-          )
-            (t.merge.v2 { inherit loc defs; })
+          if t ? _mergeWitness && refusesPast loc defs t then
+            refusesWhole (interface.constructed t) loc defs
+          else
+            (
+              {
+                headError,
+                value,
+                valueMeta,
+              }:
+              if headError == null then null else true
+            )
+              (t.merge.v2 { inherit loc defs; })
         else
           _: _: null;
       stated =
@@ -3104,14 +3181,146 @@ let
           || read t.mergeDefs == read t.choose.fold
         );
       refuses =
-        { choose, ... }:
+        { choose, ... }@t:
         loc: defs:
-        if choose.judgeAt loc defs != null then
+        if
+          !(
+            builtins.elem (choose.judgeAt loc defs) unsettled && refusesAt t loc defs (choose.judgeAt loc defs)
+          )
+        then
           null
         else
           builtins.seq (tally choose.left loc defs).asked (
             builtins.seq (tally choose.right loc defs).asked true
           );
+      # DOES A UNION PASS OVER, BY ITS `check`, A MEMBER WHOSE AUTHOR STATES A V2 HEAD? nixpkgs asks that member's head, which may
+      # take what the `check` refuses, so the member this union goes on to is not the one nixpkgs takes. It then keeps its
+      # constructors' answer.
+      passesHead =
+        loc: defs: t:
+        if t ? carries.alternatives then
+          defs != [ ]
+          && (
+            let
+              a = head t.carries.alternatives;
+              b = elemAt t.carries.alternatives 1;
+              last = if all (d: isValid b d.value) defs then within b else headed loc defs b;
+              # an unmodified union alone is read past
+              within =
+                m: m ? carries.alternatives && m ? _mergeWitness && !(interface.reread m) && passesHead loc defs m;
+            in
+            if all (d: isValid a d.value) defs then
+              within a || last && refusesWhole a loc defs != null
+            else
+              headed loc defs a || last
+          )
+        else
+          t ? mergeDefs.container
+          && (t.mergeDefs.container == "nullOr" || t.mergeDefs.container == "unique")
+          && t ? carries.element.carries
+          && passesHead loc defs t.carries.element;
+      # May `m` hold such a head, of its author's or of a member that it answers for? Read from the type alone.
+      mayHead =
+        m:
+        if m ? _mergeWitness then
+          # a re-homed record is nixpkgs' own, and answers for its members alone
+          !(m ? homedTypeAnswers)
+          && (
+            if m ? mergeDefs.headJudge then
+              m.merge != m._mergeWitness
+            else
+              ({ merge, ... }: [ merge ] != m._mergeWitness) m
+          )
+          && m._mergeWitness != [ ]
+          && m.merge ? v2
+          ||
+            m ? choose
+            && (
+              # a re-homed union's `choose` names no member
+              if m ? choose.left then
+                mayHead m.choose.left || mayHead m.choose.right
+              else
+                mayHead (head m.carries.alternatives) || mayHead (elemAt m.carries.alternatives 1)
+            )
+          ||
+            # the cheap half of the question first: only a nullable is empty at null
+            (m.whenEmpty.value or true) == null
+            && (m.mergeDefs.container or null) == "nullOr"
+            && m.carries.element ? _mergeWitness
+            # one that closes on itself through a nullable is not walked: it may
+            && (
+              m.carries.element ? choose
+              || (m.carries.element.mergeDefs.container or null) == "nullOr"
+              || mayHead m.carries.element
+            )
+        else
+          !(m ? typeMergeRel) && m ? merge.v2;
+      # May `m` fold otherwise than its constructors do? The cheap half: one over a member of its own may
+      moves =
+        m:
+        m ? _mergeWitness
+        && (
+          if m ? homedTypeAnswers then
+            (m._asBuilt or null) != null
+          else
+            m ? choose || ({ merge, ... }: [ merge ] != m._mergeWitness) m || m ? carries.element._mergeWitness
+        );
+      # Does the union keep its constructors' answer to these definitions?
+      keeps =
+        self: loc: defs:
+        (self._asBuilt or null) != null && passesHead loc defs self;
+      # An author's merge over `t` is not handed the refusal of a union that passed over such a member: nixpkgs made none.
+      refusesPast =
+        loc: defs: t:
+        passesHead loc defs t && refusesWhole (interface.constructed t) loc defs != null;
+      # What a walk answers where it would go past such a member: the union that asked settles it whole (`askedWhole`).
+      unasked = "unasked";
+      # Such an answer, of a union that keeps no constructor's: the member that takes the definitions, asked whole.
+      askedWhole =
+        self: loc: defs: choice:
+        if choice == null then
+          null
+        else
+          chosen (head self.carries.alternatives) (elemAt self.carries.alternatives 1) loc defs;
+      threadedWhole =
+        self: ev: loc: defs: choice:
+        if keeps self loc defs then
+          (interface.constructed self).mergeDefs.threaded ev loc defs
+        else
+          (m: if m == null then refused self loc defs else mergeDefsThreaded ev loc m defs) (
+            askedWhole self loc defs choice
+          );
+      # May `b`, where it is taken, fold otherwise than its constructors do, and `a` before it hold an author's v2 head? A
+      # re-homed `b` that holds no replaced merge is told apart inline by the callers, for cost
+      standsBehind =
+        a: b: b ? _mergeWitness && !(a ? typeMergeRel && !(a ? _mergeWitness)) && moves b && mayHead a;
+      # What a walk answers where no member is settled on, and whether the union then refuses. The list is read by `elem`, so
+      # a judgement binds nothing where a member is.
+      unsettled = [
+        null
+        unasked
+      ];
+      refusesAt =
+        self: loc: defs: choice:
+        if keeps self loc defs then
+          refusesWhole (interface.constructed self) loc defs != null
+        else
+          askedWhole self loc defs choice == null;
+      # Does the head of `m`, whose `check` refused the definitions, take them nevertheless? Only an author's can, and nixpkgs
+      # asks it of a union, and of a nullable over no null, through their members. A head that throws does not refuse.
+      headed =
+        loc: defs: m:
+        if m ? _mergeWitness && (m._mergeWitness == [ ] || !(interface.reread m)) then
+          if m ? carries.alternatives then
+            headed loc defs (head m.carries.alternatives) || headed loc defs (elemAt m.carries.alternatives 1)
+          else
+            (m.mergeDefs.container or null) == "nullOr"
+            && all (d: d.value != null) defs
+            && headed loc defs m.carries.element
+        else
+          (m ? _mergeWitness || !(m ? typeMergeRel))
+          && m ? merge.v2
+          && !(builtins.tryEval ((m.merge.v2 { inherit loc defs; }).headError != null)).value;
       # A choice handed up, as the member it ends at.
       memberOf = choice: if choice.left then choice.within.choose.left else choice.within.choose.right;
       # The member a union's fold ends at, past every member union whose choice stands (the key walk). Any other union
@@ -3119,9 +3328,11 @@ let
       ending =
         let
           named =
-            t: choice:
+            t: loc: defs: choice:
             if choice == null then
               null
+            else if choice == unasked then
+              (if keeps t loc defs then interface.constructed t else askedWhole t loc defs choice)
             else if builtins.isBool choice then
               (if choice then t.choose.left else t.choose.right)
             else
@@ -3143,7 +3354,7 @@ let
             then
               t.choose.left
             else
-              named t (settleFirst t.choose.left t.choose.right loc defs)
+              named t loc defs (settleFirst t.choose.left t.choose.right loc defs)
           )
         else if
           all (d: isValid t.choose.right d.value) defs
@@ -3162,7 +3373,7 @@ let
             then
               t.choose.right
             else
-              named t (settleWhole false t.choose.right loc defs)
+              named t loc defs (settleWhole false t.choose.right loc defs)
           )
         else
           null;
@@ -3214,7 +3425,9 @@ let
               && (
                 a ? typeMergeRel
                 && !(
-                  a ? mergeDefs.headJudge || a ? verify && a ? carries || (a.mergeDefs.container or null) == "unique"
+                  a ? mergeDefs.headJudge
+                  || a ? verify && a ? carries
+                  || a ? _mergeWitness && (a.merge ? v2 || (a.mergeDefs.container or null) == "unique")
                 )
                 || a ? choose && (a.check or null) == (a._checkWitness or false)
                 || refusesWhole a loc defs == null
@@ -3227,11 +3440,20 @@ let
                   true
               )
             else if
+              b ? _mergeWitness
+              && !(b ? homedTypeAnswers && (b._asBuilt or null) == null)
+              && !(a ? typeMergeRel && !(a ? _mergeWitness))
+              && (self.choose.behind or (standsBehind a b))
+            then
+              unasked
+            else if
               all ({ value, ... }: isValid b value) defs
               && (
                 b ? typeMergeRel
                 && !(
-                  b ? mergeDefs.headJudge || b ? verify && b ? carries || (b.mergeDefs.container or null) == "unique"
+                  b ? mergeDefs.headJudge
+                  || b ? verify && b ? carries
+                  || b ? _mergeWitness && (b.merge ? v2 || (b.mergeDefs.container or null) == "unique")
                 )
                 || b ? choose && (b.check or null) == (b._checkWitness or false)
                 || refusesWhole b loc defs == null
@@ -3255,6 +3477,12 @@ let
                 left = a;
                 right = b;
                 inherit admits judgeAt;
+                # asked once for the type, where the first member is passed over (`passesHead`)
+                behind =
+                  b ? _mergeWitness
+                  && !(b ? homedTypeAnswers && (b._asBuilt or null) == null)
+                  && standsBehind a b
+                  && self._asBuilt != null;
                 fold = self.mergeDefs;
               };
           admits = v: isValid a v || isValid b v;
@@ -3341,7 +3569,12 @@ let
                       else if choice == false then
                         called loc b defs
                       else if !(isAttrs choice) then
-                        refused a b loc defs
+                        if keeps self loc defs then
+                          (interface.constructed self).mergeDefs loc defs
+                        else
+                          (m: if m == null then refused self loc defs else called loc m defs) (
+                            askedWhole self loc defs choice
+                          )
                       # the end member, folded as the union that selected it folds it
                       else
                         resolvedBy choice.within.choose.left choice.within.choose.right loc (memberOf choice) defs
@@ -3374,10 +3607,17 @@ let
                             mergeDefsThreaded ev loc a defs
                           else
                             mergeDefsThreaded ev loc m defs
+                        else if m == unasked then
+                          threadedWhole self ev loc defs m
                         else if isValid b (head defs).value && refusesWhole b loc defs == null then
-                          mergeDefsThreaded ev loc b defs
+                          if
+                            b ? _mergeWitness && !(b ? homedTypeAnswers && (b._asBuilt or null) == null) && standsBehind a b
+                          then
+                            threadedWhole self ev loc defs unasked
+                          else
+                            mergeDefsThreaded ev loc b defs
                         else
-                          refused a b loc defs
+                          refused self loc defs
                       )
                         (
                           let
@@ -3410,7 +3650,16 @@ let
                               if !(y ? verify || y ? admits || y ? check) && interface.typeDefect y != null then
                                 y
                               else if refusesWhole y loc defs == null then
-                                y
+                                (
+                                  if
+                                    y ? _mergeWitness
+                                    && !(y ? homedTypeAnswers && (y._asBuilt or null) == null)
+                                    && standsBehind (head a.carries.alternatives) y
+                                  then
+                                    unasked
+                                  else
+                                    y
+                                )
                               else
                                 false
                             else
@@ -3434,7 +3683,16 @@ let
                             then
                               false
                             else if refusesWhole y loc defs == null then
-                              y
+                              (
+                                if
+                                  y ? _mergeWitness
+                                  && !(y ? homedTypeAnswers && (y._asBuilt or null) == null)
+                                  && standsBehind (head a.carries.alternatives) y
+                                then
+                                  unasked
+                                else
+                                  y
+                              )
                             else
                               false
                           else
@@ -3450,7 +3708,15 @@ let
                         result = if all (d: isValid a d.value) defs && member != null then true else judgeAt loc defs;
                       in
                       if result == null then
-                        refused a b loc defs
+                        refused self loc defs
+                      else if
+                        result == unasked
+                        ||
+                          result == true
+                          && member != null
+                          && standsBehind (head a.carries.alternatives) (elemAt a.carries.alternatives 1)
+                      then
+                        threadedWhole self ev loc defs unasked
                       else if result != true then
                         mergeDefsThreaded ev loc b defs
                       else if
@@ -3477,7 +3743,7 @@ let
                       else if choice == false then
                         mergeDefsThreaded ev loc b defs
                       else if !(isAttrs choice) then
-                        refused a b loc defs
+                        threadedWhole self ev loc defs choice
                       # A union between is no node of its own: one that is a container makes every union holding it one
                       # (`modules.nix` `containerAt`), and this fold is past that reading at this position. A definition
                       # still carrying a property takes the passes at every step, so it goes through the member itself.
@@ -3487,7 +3753,12 @@ let
                         mergeDefsThreaded ev loc (choose loc defs) defs
                     )
                       (judgeAt loc defs);
-                headJudge = loc: defs: if judgeAt loc defs == null then refusal a b loc defs else null;
+                headJudge =
+                  loc: defs:
+                  if builtins.elem (judgeAt loc defs) unsettled && refusesAt self loc defs (judgeAt loc defs) then
+                    wording self loc defs
+                  else
+                    null;
               };
             }
           );
@@ -3495,7 +3766,12 @@ let
         self;
     in
     {
-      inherit build ending refusesWhole;
+      inherit
+        build
+        ending
+        refusesPast
+        refusesWhole
+        ;
     };
 
   either = unions.build null;
