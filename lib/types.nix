@@ -458,8 +458,9 @@ let
             };
           # the import door strips the check-witness pair as protocol names; a rewriting descriptor's
           # pair is carried past it, so the completion re-ties no witness it did not derive
-          ${if interface.rewritesCheck descriptor then "check" else null} = descriptor.check;
-          ${if interface.rewritesCheck descriptor then "_checkWitness" else null} = descriptor._checkWitness;
+          ${if interface.rewroteCheck descriptor then "check" else null} = descriptor.check;
+          ${if interface.rewroteCheck descriptor then "_checkWitness" else null} =
+            (interface.normalizeRewrittenCheck descriptor)._checkWitness;
         }
       );
     in
@@ -562,12 +563,12 @@ let
                   deriveTypeCore (
                     if
                       base ? typeMergeRel
-                      && (base ? _checkWitness && base ? check && base.check != base._checkWitness)
+                      && interface.rewroteCheck base
                       && !(
                         builtins.isFunction (base.__typeSelf or null) && interface.departsOnlyOutside { check = null; } base
                       )
                     then
-                      interface.rebuildClosed.own base base
+                      (b: interface.rebuildClosed.own b b) (interface.normalizeRewrittenCheck base)
                     else
                       base
                   ) (o // { inherit id; })
@@ -583,7 +584,7 @@ let
       key = spec.key or null;
       fields = spec.fields or (_: { });
       gen =
-        if base ? typeMergeRel && !(interface.rewritesCheck base) then
+        if base ? typeMergeRel && !(interface.rewroteCheck base) then
           base
         else
           let
@@ -608,7 +609,7 @@ let
       # A witnessed rewrite of the base's `check` is its STATED domain, not this boundary's output
       # (the export keeps it as it keeps its own): the pair crosses the cut.
       stated =
-        if interface.rewritesCheck gen || gen ? _checkWitness && (gen ? split || gen ? choose) then
+        if interface.rewroteCheck gen || gen ? _checkWitness && (gen ? split || gen ? choose) then
           [
             "check"
             "_checkWitness"
@@ -1916,7 +1917,14 @@ let
           tyName == "attrsOf"
           && interface.isNesting element
           && !(element ? verify)
-          && !(element ? _checkWitness && element ? check && element.check != element._checkWitness)
+          && !(
+            element ? _checkWitness
+            && element ? check
+            && (
+              element.check != element._checkWitness
+              || (element.mergeDefs.completed._checkWitness or null) != element._checkWitness
+            )
+          )
           # a nesting fold that is not the one its record was completed with folds by the engine's element path, which
           # owes the record's check (`modules.nix` `threadedAs`)
           && element.mergeDefs == (element.mergeDefs.completed.mergeDefs or null)
@@ -2337,7 +2345,12 @@ let
       t.admits v
       && (
         !(t ? _checkWitness && t ? check)
-        || t.check == t._checkWitness
+        ||
+          t.check == t._checkWitness
+          && (
+            !(t ? split || t ? choose || t ? nests || t ? mergeDefs.completed)
+            || (t.mergeDefs.completed._checkWitness or null) == t._checkWitness
+          )
         ||
           (
             t ? mergeDefs.headJudge
@@ -2374,7 +2387,16 @@ let
               && (m ? carries.alternatives || (m.mergeDefs.container or null) == "nullOr" && m ? carries.element)
             )
           then
-            if !(m ? _checkWitness && m ? check) || m.check == m._checkWitness then
+            if
+              !(m ? _checkWitness && m ? check)
+              ||
+                m.check == m._checkWitness
+                && (
+                  m ? verify
+                  || !(m ? split || m ? choose || m ? nests || m ? mergeDefs.completed)
+                  || (m.mergeDefs.completed._checkWitness or null) == m._checkWitness
+                )
+            then
               union.checkedMembership m v
             else
               (x: if builtins.isString x then x else m.check v) (union.checkedMembership m v)
@@ -3868,10 +3890,12 @@ in
             defineType (
               interface.keepStamp (
                 if
-                  (t ? _checkWitness && t ? check && t.check != t._checkWitness)
+                  interface.rewroteCheck t
                   && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
                 then
-                  (s: interface.rebuildClosed.own s s) (interface.rebuildClosed.stated t)
+                  (s: interface.rebuildClosed.own s s) (
+                    interface.rebuildClosed.stated (interface.normalizeRewrittenCheck t)
+                  )
                 else
                   t
               )
@@ -3887,10 +3911,12 @@ in
     # `interface.rebuildClosed.root` states `t`'s own check per definition and that `verify` on the merged value
     # instead
     else if
-      (t ? _checkWitness && t ? check && t.check != t._checkWitness)
+      interface.rewroteCheck t
       && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
     then
-      defineType (interface.keepStamp (interface.rebuildClosed.own t t))
+      (t': defineType (interface.keepStamp (interface.rebuildClosed.own t' t'))) (
+        interface.normalizeRewrittenCheck t
+      )
     # a `//` copy of a completed record whose `admits` is not the slot its fold was completed with (the fold's
     # completion record, `mergeDefs.completed`, compared by the slot's pointer) states a domain its fold never closed
     # over: it is the check rewrite it states, `check && admits` as `addCheck` conjoins, and is closed over that check
@@ -3946,10 +3972,12 @@ in
               mkOptionType (
                 if
                   t ? typeMergeRel
-                  && (t ? _checkWitness && t ? check && t.check != t._checkWitness)
+                  && interface.rewroteCheck t
                   && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
                 then
-                  (s: interface.rebuildClosed.own s s) (interface.rebuildClosed.stated t)
+                  (s: interface.rebuildClosed.own s s) (
+                    interface.rebuildClosed.stated (interface.normalizeRewrittenCheck t)
+                  )
                 else
                   t
               )
@@ -3959,10 +3987,10 @@ in
     # a gen record whose check a caller rewrote since its completion is closed over it first, as `defineType` closes one
     else if
       t ? typeMergeRel
-      && (t ? _checkWitness && t ? check && t.check != t._checkWitness)
+      && interface.rewroteCheck t
       && !(builtins.isFunction (t.__typeSelf or null) && interface.departsOnlyOutside { check = null; } t)
     then
-      mkOptionType (interface.rebuildClosed.own t t)
+      (t': mkOptionType (interface.rebuildClosed.own t' t')) (interface.normalizeRewrittenCheck t)
     # a `//` copy of a completed record restating its `admits`, or a foldless one stating it, is the check rewrite it
     # states, as `defineType` reads it
     else if

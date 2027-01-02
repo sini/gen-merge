@@ -4941,7 +4941,7 @@ let
         && (
           type.check != type._checkWitness
           ||
-            (type ? split || type ? choose)
+            (type ? split || type ? choose || type ? nests || type ? mergeDefs.completed)
             && !(type ? verify)
             && (type.mergeDefs.completed._checkWitness or null) != type._checkWitness
         )
@@ -6131,13 +6131,25 @@ let
       let
         mergeDefs =
           if type.mergeDefs ? threadedReported then
-            {
-              # the strict fold owes the record's check where a wrapper rewrote it (the check branch's own test, gen-types'
-              # `rewritesCheck` restated inline for cost, judged as that branch judges it), and under the provenance test
+            let
+              # the strict and reporting folds owe the record's check where a wrapper rewrote it
+              # (`interface.rewroteCheck` restated inline for cost), and under the provenance test
               # below, as the check branch does
+              rewrote =
+                type ? _checkWitness
+                && type ? check
+                && (
+                  type.check != type._checkWitness
+                  ||
+                    !(type ? verify)
+                    && (type ? split || type ? choose || type ? nests || type ? mergeDefs.completed)
+                    && (type.mergeDefs.completed._checkWitness or null) != type._checkWitness
+                );
+            in
+            {
               __functor =
                 _:
-                if type ? _checkWitness && type ? check && type.check != type._checkWitness then
+                if rewrote then
                   interface.checkedFold (
                     if type.check ? __verifyProjection then type // { check = type.check.__verifyProjection; } else type
                   ) (type.mergeDefs.threaded ev)
@@ -6153,7 +6165,7 @@ let
               # `reported` is the record's own reporting fold, which the reporting caller reads: a rewritten check is
               # judged over it, and a rewritten fold alone keeps it raw, since it then serves nixpkgs' value
               reported =
-                if type ? _checkWitness && type ? check && type.check != type._checkWitness then
+                if rewrote then
                   s:
                   interface.checkedFold (
                     if type.check ? __verifyProjection then type // { check = type.check.__verifyProjection; } else type
@@ -6171,7 +6183,7 @@ let
             && (
               type.check != type._checkWitness
               ||
-                (type ? split || type ? choose)
+                (type ? split || type ? choose || type ? nests || type ? mergeDefs.completed)
                 && !(type ? verify)
                 && (type.mergeDefs.completed._checkWitness or null) != type._checkWitness
               # a nesting fold is the record's own only while it is the fold the record was completed with

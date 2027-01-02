@@ -895,7 +895,7 @@ let
       && (
         t.check != t._checkWitness
         ||
-          (t ? split || t ? choose)
+          (t ? split || t ? choose || t ? nests || t ? mergeDefs.completed)
           && !(t ? verify)
           && (t.mergeDefs.completed._checkWitness or null) != t._checkWitness
       )
@@ -1251,9 +1251,44 @@ let
   # cost (`importedFold`, `modules.nix` `ownFold` and `threadedAs`, `types.nix` `isValid`), and the
   # library's construction door holds their spelling to this test (`lib/default.nix`).
 
+  # Whether a completed fold-bearing record's `check` departs from the witness its completion
+  # built: either a single-slot rewrite (`rewritesCheck`: `check != _checkWitness`), or a pair
+  # rewrite (`witnessedCheck` or bare-function `{ check = f; _checkWitness = f; }`) stating no
+  # `verify`, where `_checkWitness` no longer equals `mergeDefs.completed._checkWitness`. Hot
+  # per-fold sites (`importedFold`, `ownFold`, `threadedAsWith`, `attrsOfWith`, `isValid`) restate
+  # this exact predicate inline to avoid per-fold environment allocation.
+  rewroteCheck =
+    t:
+    t ? _checkWitness
+    && t ? check
+    && (
+      t.check != t._checkWitness
+      ||
+        !(t ? verify)
+        && (t ? split || t ? choose || t ? nests || t ? mergeDefs.completed)
+        && (t.mergeDefs.completed._checkWitness or null) != t._checkWitness
+    );
+
+  # Restore a pair-rewritten record's `_checkWitness` to its completion's witness before re-export,
+  # so `exportTypeWith` preserves the rewrite as `check != _checkWitness` without reading
+  # `mergeDefs.completed` inside `exportTypeWith`. Single-slot rewrites pass through unchanged.
+  normalizeRewrittenCheck =
+    t:
+    if
+      t ? _checkWitness
+      && t ? check
+      && t.check == t._checkWitness
+      && !(t ? verify)
+      && t ? mergeDefs.completed
+      && t.mergeDefs.completed ? _checkWitness
+    then
+      t // { _checkWitness = t.mergeDefs.completed._checkWitness; }
+    else
+      t;
+
   # Whether a value is inside a record's rewritten `check` as well as its gen domain: the member
   # choice of a union asks both (`types.isValid`), and the member's fold applies it (`checkedFold`).
-  admitsCarried = t: v: !(rewritesCheck t) || t.check v;
+  admitsCarried = t: v: !(rewroteCheck t) || t.check v;
 
   # What value does this type supply when nothing defined it? `{ }` is "it declares none" and is a
   # different fact from `{ value = null; }`, which is a declared null.
@@ -4873,7 +4908,7 @@ let
       e: r:
       let
         c =
-          if (rewritesCheck e || !(e ? _checkWitness) && !(e ? typeMergeRel)) && isAttrs r then
+          if (rewroteCheck e || !(e ? _checkWitness) && !(e ? typeMergeRel)) && isAttrs r then
             carryBy false e r
           else
             r;
@@ -11634,12 +11669,12 @@ let
         else
           { refused = nestingImportRefusal "mkOptionType" null t; }
       )
-    else if t ? carries && t ? __typeSelf && isNesting t && rewritesCheck t then
+    else if t ? carries && t ? __typeSelf && isNesting t && rewroteCheck t then
       (
         let
           # the caller's record as itself, its check stated where nixpkgs' fold reads it
           rehomed = restamp t (
-            t
+            normalizeRewrittenCheck t
             // {
               merge = if isV2 t then rebuildClosed.verifiedMerge.lifted t.check t.merge else t.merge;
             }
@@ -12244,6 +12279,19 @@ let
       check =
         if t ? _checkWitness && t.check != t._checkWitness then
           t.check
+        # A metadata-only re-export (`defineType (sub // { z = 1; })`, `defineType (attrs // { z = 1; })`)
+        # keeps its existing `mergeDefs.completed` (not re-tied by `readsMintedNode`), so reusing the
+        # intact completion witness preserves `exported._checkWitness == mergeDefs.completed._checkWitness`.
+        else if
+          t ? _checkWitness
+          && !(t ? verify)
+          && !(t ? split || t ? choose)
+          && t ? check
+          && t.check == t._checkWitness
+          && t ? mergeDefs.completed
+          && (t.mergeDefs.completed._checkWitness or null) == t._checkWitness
+        then
+          t.check
         else
           witnessRecord (
             if t ? verify && t ? admits then
@@ -12720,6 +12768,8 @@ in
     importedWrapped
     isOptionType
     rewritesCheck
+    rewroteCheck
+    normalizeRewrittenCheck
     stampOk
     keepStamp
     carriedCopy
