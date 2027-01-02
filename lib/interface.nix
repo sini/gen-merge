@@ -524,7 +524,10 @@ let
             if a.getSubModules == null then m.getSubModules or null else a.getSubModules;
           # and the rebuild's empty value, never a `//` the rebuild drops
           ${if a ? emptyValue then "emptyValue" else null} = keptEmpty m;
-          ${if builtins.isList (a._protoLeafMerge or false) then "merge" else null} = head a._protoLeafMerge;
+          ${
+            if builtins.isList (a._protoLeafMerge or false) && a._protoLeafMerge != [ ] then "merge" else null
+          } =
+            head a._protoLeafMerge;
           ${if a ? description then "description" else null} =
             if a.description == b.description or null then a.description else m.description or a.description;
           ${if a ? descriptionClass then "descriptionClass" else null} =
@@ -898,6 +901,14 @@ let
           (t ? split || t ? choose || t ? nests || t ? mergeDefs.completed)
           && !(t ? verify)
           && (t.mergeDefs.completed._checkWitness or null) != t._checkWitness
+        ||
+          builtins.isList (t._protoLeafMerge or false)
+          && !(t ? mergeDefs)
+          && !(t ? __meetJoin)
+          && !(t ? verify && !(t ? functor))
+          && !(
+            builtins.length t._protoLeafMerge == 2 && (builtins.elemAt t._protoLeafMerge 1) == t._checkWitness
+          )
       )
     then
       (
@@ -1251,11 +1262,14 @@ let
   # cost (`importedFold`, `modules.nix` `ownFold` and `threadedAs`, `types.nix` `isValid`), and the
   # library's construction door holds their spelling to this test (`lib/default.nix`).
 
-  # Whether a completed fold-bearing record's `check` departs from the witness its completion
-  # built: either a single-slot rewrite (`rewritesCheck`: `check != _checkWitness`), or a pair
-  # rewrite (`witnessedCheck` or bare-function `{ check = f; _checkWitness = f; }`) stating no
-  # `verify`, where `_checkWitness` no longer equals `mergeDefs.completed._checkWitness`. Hot
-  # per-fold sites (`importedFold`, `ownFold`, `threadedAsWith`, `attrsOfWith`, `isValid`) restate
+  # Whether a completed record's `check` departs from the witness its completion built:
+  # - a single-slot rewrite (`rewritesCheck`: `check != _checkWitness`);
+  # - a pair rewrite (`witnessedCheck`, bare function, 3-field coherent, or borrowed witness) on a
+  #   fold-bearing record stating no `verify`, where `_checkWitness != mergeDefs.completed._checkWitness`;
+  # - a pair rewrite on a completed foldless record carrying the two-slot `[ merge _checkWitness ]`
+  #   completion payload in `_protoLeafMerge`, where `_checkWitness` departs from slot 1 (excluding
+  #   unexported `verify`-bearing door inputs whose `functor` was stripped, e.g. `gen-schema` `refined`).
+  # Hot per-fold sites (`importedFold`, `ownFold`, `threadedAsWith`, `attrsOfWith`, `isValid`) restate
   # this exact predicate inline to avoid per-fold environment allocation.
   rewroteCheck =
     t:
@@ -1267,11 +1281,22 @@ let
         !(t ? verify)
         && (t ? split || t ? choose || t ? nests || t ? mergeDefs.completed)
         && (t.mergeDefs.completed._checkWitness or null) != t._checkWitness
+      ||
+        builtins.isList (t._protoLeafMerge or false)
+        && !(t ? mergeDefs)
+        && !(t ? __meetJoin)
+        && !(t ? verify && !(t ? functor))
+        && !(
+          builtins.length t._protoLeafMerge == 2 && (builtins.elemAt t._protoLeafMerge 1) == t._checkWitness
+        )
     );
 
-  # Restore a pair-rewritten record's `_checkWitness` to its completion's witness before re-export,
-  # so `exportTypeWith` preserves the rewrite as `check != _checkWitness` without reading
-  # `mergeDefs.completed` inside `exportTypeWith`. Single-slot rewrites pass through unchanged.
+  # Restore a pair-rewritten record's `_checkWitness` to its real constructor completion witness
+  # before re-export (`mergeDefs.completed._checkWitness` on fold-bearing types; slot 1 of the
+  # two-slot `_protoLeafMerge` payload on foldless leaves), so `exportTypeWith` preserves the rewrite
+  # as `check != _checkWitness` without reading `mergeDefs.completed` inside `exportTypeWith` or
+  # fabricating a witness. Single-slot rewrites and records without a valid completion anchor pass
+  # through unchanged.
   normalizeRewrittenCheck =
     t:
     if
@@ -1283,6 +1308,48 @@ let
       && t.mergeDefs.completed ? _checkWitness
     then
       t // { _checkWitness = t.mergeDefs.completed._checkWitness; }
+    else if
+      t ? _checkWitness
+      && t ? check
+      && t.check == t._checkWitness
+      && builtins.isList (t._protoLeafMerge or false)
+      && builtins.length t._protoLeafMerge == 2
+      && !(t ? mergeDefs)
+      && !(t ? __meetJoin)
+      && !(t ? verify && !(t ? functor))
+      && (builtins.elemAt t._protoLeafMerge 1) != t._checkWitness
+    then
+      t // { _checkWitness = builtins.elemAt t._protoLeafMerge 1; }
+    # An unvouched foldless leaf (`_protoLeafMerge` list with length != 2: older one-slot pin,
+    # empty or extra-slot list) has no authentic completion witness to restore; drop the unvouched
+    # pair and fold its stated `check` into `verify` rather than fabricating a witness.
+    else if
+      t ? _checkWitness
+      && t ? check
+      && t.check == t._checkWitness
+      && builtins.isList (t._protoLeafMerge or false)
+      && builtins.length t._protoLeafMerge != 2
+      && !(t ? mergeDefs)
+      && !(t ? __meetJoin)
+      && !(t ? verify && !(t ? functor))
+    then
+      builtins.removeAttrs t [
+        "_checkWitness"
+        "_protoLeafMerge"
+      ]
+      // {
+        verify =
+          v:
+          let
+            r = if t ? verify then t.verify v else null;
+          in
+          if r != null then
+            r
+          else if (t.check.__verifyProjection or t.check) v then
+            null
+          else
+            "not of type `${nameOf t}'";
+      }
     else
       t;
 
@@ -11856,18 +11923,25 @@ let
         throw (showConflict loc defs);
 
   # An authored leaf fold judges its inputs before invocation; only a replaced verify judges its output.
+  # When a caller also rewrote `check` (including a completion-witness pair rewrite), that rewritten
+  # `check` is enforced alongside any `verify` before invoking `merge`.
   statedLeafFold =
     t: loc: defs:
     let
+      rewrote = rewroteCheck t;
+      checkFn = if t ? check then t.check.__verifyProjection or t.check else null;
       errors = filter (e: e != null) (
         map (
           d:
-          if t ? verify then
-            t.verify d.value
-          else if t.check d.value then
-            null
-          else
+          let
+            ve = if t ? verify then t.verify d.value else null;
+          in
+          if ve != null then
+            ve
+          else if (!(t ? verify) || rewrote) && checkFn != null && !(checkFn d.value) then
             "check failed"
+          else
+            null
         ) defs
       );
       value =
@@ -11890,17 +11964,34 @@ let
     else
       value;
 
-  # Singleton lists use slot identity in equality while a rebound slot can fall through to comparison.
-  savedMerge = { merge, ... }: [ merge ];
+  # Two-slot completion payload: `[ merge _checkWitness ]` uses slot identity on both exported slots
+  # in one list equality, while a rebound or malformed slot falls through safely without indexing
+  # past the list length.
+  savedMerge = { merge, _checkWitness, ... }: [
+    merge
+    _checkWitness
+  ];
   declaredFold =
-    # Bind the slot at the call so the comparison can reuse the exported value.
-    t@{ merge, ... }:
+    # Bind both completion slots at the call so the comparison reuses the exported values.
+    t@{
+      merge,
+      _checkWitness ? null,
+      ...
+    }:
     if
       builtins.isList (t._protoLeafMerge or false)
       && !(t ? __meetJoin)
       && (!(t ? check) || (t.check == t._checkWitness && (t ? verify || !(t ? split || t ? choose))))
     then
-      if [ merge ] == t._protoLeafMerge then null else false
+      if
+        [
+          merge
+          _checkWitness
+        ] == t._protoLeafMerge
+      then
+        null
+      else
+        false
     else
       importedFold t;
 

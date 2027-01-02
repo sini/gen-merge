@@ -73,7 +73,7 @@ let
   # ★ IT IS NOT ALL SUBSTRATE, AND SAYING SO WOULD BE WRONG IN THE DIRECTION THAT MISLEADS. Every
   # class below includes `_protoLeafMerge`, `_checkWitness` and
   # `_substSubModulesWitness`, which the boundary
-  # MINTS (`interface.nix`, `_protoLeafMerge`, saves the merge slot where `t` has no `mergeDefs`) and is never handed — a reader
+  # MINTS (`interface.nix`, `_protoLeafMerge`, saves `[ merge _checkWitness ]` where `t` has no `mergeDefs`) and is never handed — a reader
   # told this set is "what the boundary is handed" would conclude `mkType` stamps the marker, which
   # it does not. The rest of each
   # list IS gen's own record, and `test-the-fourteen-are-minted-at-the-boundary-and-nowhere-else`
@@ -413,8 +413,19 @@ in
     # which is what `mkOptionType { name = …; }` produces, and the shape a `verify`-based proxy for this
     # question gets wrong.
     test-leaf-merge-marker = {
+      # `_protoLeafMerge` carries `[ merge _checkWitness ]` on foldless types (both completion slots).
       expr = builtins.mapAttrs (
-        _n: t@{ merge, ... }: if t._protoLeafMerge == [ merge ] then "saved" else t._protoLeafMerge
+        _n:
+        t@{ merge, _checkWitness, ... }:
+        if
+          t._protoLeafMerge == [
+            merge
+            _checkWitness
+          ]
+        then
+          "saved"
+        else
+          t._protoLeafMerge
       ) completedByClass;
       expected = {
         str = "saved";

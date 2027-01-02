@@ -455,5 +455,249 @@ in
           opaqueVerify = 1;
         };
       };
+
+    # Foldless leaves (`int`, `str`, `raw`, `enum`, authored `defineType`/`mkOptionType`) enforce
+    # all pair rewrites — 2-field `witnessedCheck`, bare-function forge, 3-field coherent
+    # (`isV2MergeCoherent = true`), and borrowed coherent witness — across direct, `attrsOf`
+    # element (`gm` and `np`), and all doors, preserving the real constructor completion witness.
+    test-foldless-leaves-enforce-all-pair-rewrites-and-preserve-real-witness =
+      let
+        w3F = gt.witnessRecord fFalse // {
+          isV2MergeCoherent = true;
+        };
+        borrowed = gt.bool;
+        enumBase = gt.enum "e" [
+          "a"
+          "b"
+        ];
+        defAuth = gt.defineType {
+          name = "authA";
+          admits = v: builtins.isInt v && v > 0;
+        };
+        mkAuth = gt.mkOptionType {
+          name = "authV";
+          verify = v: if builtins.isInt v && v > 0 then null else "pos";
+        };
+        checkLeaf =
+          base: val:
+          let
+            variants = {
+              wit2 = base // gt.witnessedCheck fFalse;
+              forge = base // {
+                check = fFalse;
+                _checkWitness = fFalse;
+              };
+              coh3 = base // {
+                check = w3F;
+                _checkWitness = w3F;
+              };
+              borrowed = base // {
+                check = borrowed.check;
+                _checkWitness = borrowed._checkWitness;
+              };
+            };
+          in
+          builtins.mapAttrs (
+            _: ty:
+            evalGm ty val (v: v) == "REFUSED"
+            && evalGm (gt.attrsOf ty) { k = val; } (v: v.k) == "REFUSED"
+            && evalNp (gt.attrsOf ty) { k = val; } (v: v.k) == "REFUSED"
+            && evalGm (gt.defineType ty) val (v: v) == "REFUSED"
+            && evalGm (gt.mkOptionType ty) val (v: v) == "REFUSED"
+            && evalGm (gt.deriveType { } "d" ty) val (v: v) == "REFUSED"
+          ) variants;
+        defIntCoh3 = gt.defineType (
+          gt.int
+          // {
+            check = w3F;
+            _checkWitness = w3F;
+          }
+        );
+        defRawWit = gt.defineType (gt.raw // gt.witnessedCheck fFalse);
+        defEnumCoh3 = gt.defineType (
+          enumBase
+          // {
+            check = w3F;
+            _checkWitness = w3F;
+          }
+        );
+        allTrue = m: builtins.all (x: x) (builtins.attrValues m);
+      in
+      {
+        expr = {
+          intAllRefused = allTrue (checkLeaf gt.int 1);
+          strAllRefused = allTrue (checkLeaf gt.str "hi");
+          rawAllRefused = allTrue (checkLeaf gt.raw 1);
+          enumAllRefused = allTrue (checkLeaf enumBase "a");
+          defAuthAllRefused = allTrue (checkLeaf defAuth 1);
+          mkAuthAllRefused = allTrue (checkLeaf mkAuth 1);
+          realWitnessInt = defIntCoh3._checkWitness == gt.int._checkWitness;
+          realWitnessRaw = defRawWit._checkWitness == gt.raw._checkWitness;
+          realWitnessEnum = defEnumCoh3._checkWitness == enumBase._checkWitness;
+        };
+        expected = {
+          intAllRefused = true;
+          strAllRefused = true;
+          rawAllRefused = true;
+          enumAllRefused = true;
+          defAuthAllRefused = true;
+          mkAuthAllRefused = true;
+          realWitnessInt = true;
+          realWitnessRaw = true;
+          realWitnessEnum = true;
+        };
+      };
+
+    # Both `check`+`merge` rewrites on foldless leaves, plus malformed/short/extra `_protoLeafMerge`
+    # shapes (never aborting out-of-bounds).
+    test-foldless-check-and-merge-rewrites-and-malformed-leaf-slots =
+      let
+        customMerge = _: _: 99;
+        w3F = gt.witnessRecord fFalse // {
+          isV2MergeCoherent = true;
+        };
+        w3T = gt.witnessRecord fTrue // {
+          isV2MergeCoherent = true;
+        };
+        bothReject = gt.int // gt.witnessedCheck fFalse // { merge = customMerge; };
+        bothCoh3Reject = gt.int // {
+          check = w3F;
+          _checkWitness = w3F;
+          merge = customMerge;
+        };
+        bothAdmit = gt.int // gt.witnessedCheck fTrue // { merge = customMerge; };
+        bothCoh3Admit = gt.int // {
+          check = w3T;
+          _checkWitness = w3T;
+          merge = customMerge;
+        };
+        emptySlot = gt.int // {
+          _protoLeafMerge = [ ];
+        };
+        oneSlot = gt.int // {
+          _protoLeafMerge = [ gt.int.merge ];
+        };
+        extraSlot = gt.int // {
+          _protoLeafMerge = gt.int._protoLeafMerge ++ [ "extra" ];
+        };
+        boolSlot = gt.int // {
+          _protoLeafMerge = true;
+        };
+        oneSlotWitFalse = oneSlot // gt.witnessedCheck fFalse;
+        oneSlotWitTrue = oneSlot // gt.witnessedCheck fTrue;
+        oneSlotCoh3False = oneSlot // {
+          check = w3F;
+          _checkWitness = w3F;
+        };
+        emptySlotWitFalse = emptySlot // gt.witnessedCheck fFalse;
+        extraSlotWitFalse = extraSlot // gt.witnessedCheck fFalse;
+      in
+      {
+        expr = {
+          bothReject = evalGm bothReject 1 (v: v);
+          bothCoh3Reject = evalGm bothCoh3Reject 1 (v: v);
+          bothAdmit = evalGm bothAdmit 1 (v: v);
+          bothCoh3Admit = evalGm bothCoh3Admit 1 (v: v);
+          emptySlotOk = evalGm emptySlot 1 (v: v);
+          emptySlotBad = evalGm emptySlot "x" (v: v);
+          emptySlotElem = evalGm (gt.attrsOf emptySlot) { k = 1; } (v: v.k);
+          emptySlotWitFalse = evalGm emptySlotWitFalse 1 (v: v);
+          oneSlotOk = evalGm oneSlot 1 (v: v);
+          oneSlotBad = evalGm oneSlot "x" (v: v);
+          oneSlotElem = evalGm (gt.attrsOf oneSlot) { k = 1; } (v: v.k);
+          oneSlotWitFalseRaw = evalGm oneSlotWitFalse 1 (v: v);
+          oneSlotWitFalseElem = evalGm (gt.attrsOf oneSlotWitFalse) { k = 1; } (v: v.k);
+          oneSlotWitFalseDoor = evalGm (gt.defineType oneSlotWitFalse) 1 (v: v);
+          oneSlotCoh3FalseRaw = evalGm oneSlotCoh3False 1 (v: v);
+          oneSlotWitTrueRaw = evalGm oneSlotWitTrue 1 (v: v);
+          oneSlotWitTrueElem = evalGm (gt.attrsOf oneSlotWitTrue) { k = 1; } (v: v.k);
+          extraSlotOk = evalGm extraSlot 1 (v: v);
+          extraSlotBad = evalGm extraSlot "x" (v: v);
+          extraSlotElem = evalGm (gt.attrsOf extraSlot) { k = 1; } (v: v.k);
+          extraSlotWitFalse = evalGm extraSlotWitFalse 1 (v: v);
+          boolSlotOk = evalGm boolSlot 1 (v: v);
+          boolSlotBad = evalGm boolSlot "x" (v: v);
+        };
+        expected = {
+          bothReject = "REFUSED";
+          bothCoh3Reject = "REFUSED";
+          bothAdmit = 99;
+          bothCoh3Admit = 99;
+          emptySlotOk = 1;
+          emptySlotBad = "REFUSED";
+          emptySlotElem = 1;
+          emptySlotWitFalse = "REFUSED";
+          oneSlotOk = 1;
+          oneSlotBad = "REFUSED";
+          oneSlotElem = 1;
+          oneSlotWitFalseRaw = "REFUSED";
+          oneSlotWitFalseElem = "REFUSED";
+          oneSlotWitFalseDoor = "REFUSED";
+          oneSlotCoh3FalseRaw = "REFUSED";
+          oneSlotWitTrueRaw = 1;
+          oneSlotWitTrueElem = 1;
+          extraSlotOk = 1;
+          extraSlotBad = "REFUSED";
+          extraSlotElem = 1;
+          extraSlotWitFalse = "REFUSED";
+          boolSlotOk = 1;
+          boolSlotBad = "REFUSED";
+        };
+      };
+
+    # Foldless laziness, union fallthrough, honest rebinds, and metadata-only door re-exports.
+    test-foldless-laziness-union-fallthrough-and-metadata-reexport =
+      let
+        enumBase = gt.enum "e" [
+          "a"
+          "b"
+        ];
+        evLazy = gm.evalModuleTree { } [
+          {
+            options.a = gm.mkOption { type = gt.int; };
+            options.unreadBad = gm.mkOption {
+              type = gt.int // gt.witnessedCheck fFalse;
+            };
+            config.a = 7;
+            config.unreadBad = abort "UNREAD_FOLDLESS_OPTION";
+          }
+        ];
+      in
+      {
+        expr = {
+          unreadFoldless = safe evLazy.config.a;
+          unionFallthrough = evalGm (gt.either (gt.int // gt.witnessedCheck fFalse) gt.str) "ok" (v: v);
+          unionRejected = evalGm (gt.either (gt.int // gt.witnessedCheck fFalse) gt.str) 1 (v: v);
+          honestRebindInt = evalGm (
+            gt.int
+            // {
+              inherit (gt.int) check _checkWitness;
+            }
+          ) 1 (v: v);
+          honestRebindRaw = evalGm (
+            gt.raw
+            // {
+              inherit (gt.raw) check _checkWitness;
+            }
+          ) 1 (v: v);
+          metaIntOk = evalGm (gt.defineType (gt.int // { z = 1; })) 1 (v: v);
+          metaIntBad = evalGm (gt.defineType (gt.int // { z = 1; })) "x" (v: v);
+          metaRawOk = evalGm (gt.defineType (gt.raw // { z = 1; })) 1 (v: v);
+          metaEnumOk = evalGm (gt.defineType (enumBase // { z = 1; })) "a" (v: v);
+          metaEnumBad = evalGm (gt.defineType (enumBase // { z = 1; })) "c" (v: v);
+        };
+        expected = {
+          unreadFoldless = 7;
+          unionFallthrough = "ok";
+          unionRejected = "REFUSED";
+          honestRebindInt = 1;
+          honestRebindRaw = 1;
+          metaIntOk = 1;
+          metaIntBad = "REFUSED";
+          metaRawOk = 1;
+          metaEnumOk = "a";
+          metaEnumBad = "REFUSED";
+        };
+      };
   };
 }

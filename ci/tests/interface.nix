@@ -607,7 +607,14 @@ in
       expr =
         let
           r = V.defineType { typeMergeRel = _: { }; };
-          hasSavedMerge = r@{ merge, ... }: r._protoLeafMerge == [ merge ];
+          # `_protoLeafMerge` carries both completion slots `[ merge _checkWitness ]` so foldless
+          # leaves detect pair rewrites of `check`/`_checkWitness` as well as `merge` replacements.
+          hasSavedMerge =
+            r@{ merge, _checkWitness, ... }:
+            r._protoLeafMerge == [
+              merge
+              _checkWitness
+            ];
         in
         {
           inherit (r) name deprecationMessage;

@@ -2329,7 +2329,7 @@ let
       && (!(t ? admits) || t.admits v)
       && (
         !(t ? _checkWitness && t ? check)
-        || t.check == t._checkWitness
+        || (t.check == t._checkWitness && (t ? mergeDefs || t ? __meetJoin || !(interface.rewroteCheck t)))
         ||
           (
             t ? mergeDefs.headJudge
@@ -2351,6 +2351,7 @@ let
             !(t ? split || t ? choose || t ? nests || t ? mergeDefs.completed)
             || (t.mergeDefs.completed._checkWitness or null) == t._checkWitness
           )
+          && (t ? mergeDefs || t ? __meetJoin || !(interface.rewroteCheck t))
         ||
           (
             t ? mergeDefs.headJudge
