@@ -5242,19 +5242,17 @@ let
     carry: coreShortCircuit: resolved: loc: type: rawDefs:
     if resolved || !coreShortCircuit && all (d: !(d.value ? _type) && !(d ? priority)) rawDefs then
       let
-        sorted = rawDefs;
-        typeDefs = rawDefs;
         fold = ownFold type;
         result =
-          if sorted == [ ] then
+          if rawDefs == [ ] then
             emptyValueOr type "gen-merge: option `${showOption loc}' has no definitions after priority resolution"
           else if fold != null then
-            fold loc typeDefs
+            fold loc rawDefs
           # The element twin of `mergeOptionWith`'s door: a container demands its element's fold here,
           # and a value that is not a type lands on this arm. No caller of this fold means "untyped" by
           # `null`, so null is judged with the rest.
           else if type ? verify || interface.typeDefect type == null then
-            mergeLeaf loc sorted
+            mergeLeaf loc rawDefs
           else
             throw (elementTypeRefusal loc type);
       in
@@ -5303,9 +5301,9 @@ let
                   type
           )
         )
-        && !(all (d: type.admits d.value) typeDefs)
+        && !(all (d: type.admits d.value) rawDefs)
       then
-        refusingOutside (interface.nameOf type) type.admits null loc typeDefs
+        refusingOutside (interface.nameOf type) type.admits null loc rawDefs
       else
         result
     else
@@ -6128,7 +6126,7 @@ let
   threadedAsWith =
     carry: ev: type:
     if isAttrs type && type ? mergeDefs.threaded then
-      let
+      {
         mergeDefs =
           if type.mergeDefs ? threadedReported then
             {
@@ -6206,18 +6204,20 @@ let
           else if carry > 0 && !(type ? verify) && (type.mergeDefs.container or null) == "nullOr" then
             (
               loc: defs:
-              let
-                elements = type.split loc defs;
-                e = head elements;
-                # `loc`, not `e.loc`: the position adds no step (`types.nix` `nullOr`)
-                r = mergeDefsThreadedCarrying ev loc e.type e.defs;
-              in
-              if elements == [ ] || e.type == null then
-                type.mergeDefs.threaded ev loc defs
-              else if carry == 2 && r ? __genHeadError then
-                throw r.__genHeadError.message
+              # the element its own fold reads, where no definition is null; the position adds no step. Compared here, so a
+              # leaf at the end of a chain is forced one frame above its own fold
+              if
+                defs != [ ]
+                && (head defs).value != null
+                && all (d: d.value != null) defs
+                && type.mergeDefs.headJudge.element != null
+              then
+                let
+                  r = mergeDefsThreadedCarrying ev loc type.mergeDefs.headJudge.element defs;
+                in
+                if carry == 2 && r ? __genHeadError then throw r.__genHeadError.message else r
               else
-                r
+                type.mergeDefs.threaded ev loc defs
             )
           else
             type.mergeDefs.threaded ev;
@@ -6244,14 +6244,8 @@ let
             { value = type.mergeDefs.threaded (interface.emptyAccessor ev) [ ] [ ]; }
           else
             whenEmptyOf type;
-      in
-      if type ? verify then
-        {
-          inherit mergeDefs whenEmpty;
-          inherit (type) verify;
-        }
-      else
-        { inherit mergeDefs whenEmpty; }
+        ${if type ? verify then "verify" else null} = type.verify;
+      }
     else
       type;
   # Under `lazyAttrsOf`'s fold (`ev.under`, set by that fold alone), a position the key walk made a
@@ -6273,37 +6267,41 @@ let
       # environment of `threadedAs` alone
       threadedWith =
         bound: fold: ev: loc: type:
-        let
-          t = interface.homedAt "evalModuleTree" loc type;
-        in
-        fold loc (
-          if
-            (
-              if ev.under or false then
-                containerAt loc t
-              else
-                (ev.exactAt or null) != null && unionNodeAt ev loc t
-            )
-          then
-            threadedUnder ev
-          else if
-            ev ? emptyChild
-            && t ? nests
-            && (t.mergeDefs.completed or null) != null
-            && t.nests != (t.mergeDefs.completed.nests or null)
-          then
-            bound (
-              ev
-              // {
-                child =
-                  site: ev.child (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
-                emptyChild =
-                  site: ev.emptyChild (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
-              }
-            ) t
-          else
-            bound ev t
-        );
+        # gen's own leaf homes to itself and holds no sibling to thread
+        if type ? typeMergeRel && !(type ? carries || type ? nests || type ? mergeDefs) then
+          fold loc type
+        else
+          let
+            t = interface.homedAt "evalModuleTree" loc type;
+          in
+          fold loc (
+            if
+              (
+                if ev.under or false then
+                  containerAt loc t
+                else
+                  (ev.exactAt or null) != null && unionNodeAt ev loc t
+              )
+            then
+              threadedUnder ev
+            else if
+              ev ? emptyChild
+              && t ? nests
+              && (t.mergeDefs.completed or null) != null
+              && t.nests != (t.mergeDefs.completed.nests or null)
+            then
+              bound (
+                ev
+                // {
+                  child =
+                    site: ev.child (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+                  emptyChild =
+                    site: ev.emptyChild (if isAttrs site && site ? nests then site // { inherit (t) nests; } else site);
+                }
+              ) t
+            else
+              bound ev t
+          );
     in
     threadedWith;
   mergeDefsThreaded = threadedWith threadedAs mergeDefs;

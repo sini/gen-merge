@@ -1529,8 +1529,8 @@
           done
           chainK=""
           echo "container-member: primops $cm1 / $cm4 / $cm16 at 1 / 4 / 16 items"
-          [ "$((cm4 - cm1))" -eq 381 ] && [ "$((cm16 - cm4))" -eq 1524 ] \
-            || die container-member "expected 127 primops per item, got increments $((cm4 - cm1)) and $((cm16 - cm4))"
+          [ "$((cm4 - cm1))" -eq 375 ] && [ "$((cm16 - cm4))" -eq 1500 ] \
+            || die container-member "expected 125 primops per item, got increments $((cm4 - cm1)) and $((cm16 - cm4))"
           # THE RECURSIVE UNION'S FOLD (den-hoag-6hfcj; the union-fold cost spec, §3a-C2): Home Manager's `languages`
           # shape, nixpkgs' toml value type under `addCheck … isAttrs`, folded by this engine on the seam and by nixpkgs
           # itself over the same value (`tests-process-fold-cells.nix`). Every point reports calls, thunks, bytes and primop
@@ -1564,7 +1564,7 @@
           # union-fold-pin: the diagnosis micro (lead 0, n = 60), nrFunctionCalls and nrThunks pinned exactly per family.
           # Each pin is below this point's figure at the base without held answers (Nix 835659 calls and 529677 thunks), where every type-only
           # predicate was asked once per value node.
-          pc=$(ufFam 499072 499072 499073) pt=$(ufFam 389280 389280 389280)
+          pc=$(ufFam 484869 484869 484870) pt=$(ufFam 381613 381613 381613)
           ufInt "the $fam calls pin" "$pc"
           ufInt "the $fam thunks pin" "$pt"
           [ "$uc_gen_w0_n60" = "$pc" ] || die uf-gen-w0-n60 "union-fold-pin: $uc_gen_w0_n60 calls on $fam, pinned at $pc"
