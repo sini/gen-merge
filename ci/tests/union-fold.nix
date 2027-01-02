@@ -55,7 +55,7 @@ let
   censusRule = {
     from = "homedTypeAnswers = answers;";
     to = "homedTypeAnswers = answers;\n                            homedTypeCensus = throw \"union-fold census: a whole re-homed record was forced\";";
-    n = 2;
+    n = 1;
   };
   readerRule = {
     from = "        under: group: t: pos: loc: defs:\n        if !(isAttrs t) then\n";

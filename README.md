@@ -1124,7 +1124,40 @@ withdrawn, and a consumer that needs one gets a parameter of its own, not this s
 
 ### When a container merge is skipped
 
-A container with a member that defines `verify` can ignore your custom `merge`, even when every member passes. For example, a merge intended to swap two strings may leave them in their original order. These workarounds assume `types` and `mkOption` come from gen-merge, `lib` is nixpkgs’ library, and the input contains both keys. With `labels = { a = "p"; b = "q"; };`, both examples produce `{ a = "q"; b = "p"; }`.
+`t // { merge = loc: defs: …; }` on a `listOf`, `attrsOf`, `lazyAttrsOf`, `either`, `oneOf`, `nullOr` or `uniq` runs
+your merge, at the option and as a member of another container, as nixpkgs runs it. Call `t.merge loc defs` inside it for
+the constructor's own fold. What your merge returns is the value: a raw definition that it hands back is not read by the
+members' types again. In these cases the constructor's fold runs and your merge is ignored, without a message:
+
+- **A member defines `verify`,** at any depth, even when every member passes. Only the constructor's fold asks a member's
+  `verify`.
+- **A union holds a nested tree** (a `submodule`, gen's or nixpkgs', or another type that states a module set), or your
+  type closes on itself, or it nests deeper than 32 levels.
+- **The type's `check` was rewritten too,** by nixpkgs' `addCheck` or `// { check = …; }`.
+- **The type is an evaluation's `freeformType`.** A merge on the freeform type itself is ignored; one on its element runs.
+- **The option is declared by two modules** with a type that has to be rebuilt. nixpkgs' rebuild drops your merge as well.
+- **The merge is a `merge.v2` on `uniq` or `unique` itself,** which nixpkgs refuses. A plain `merge` there runs.
+- **A union passes over a member whose `merge.v2` would take the definitions.** gen asks a member's `check` first, and
+  nixpkgs the member's `merge.v2`. In `either a b`, where `a`'s `check` refuses a value that its `merge.v2` accepts, gen
+  does not take `a`, and gives what `either` gives with no merge replaced. State what `a` accepts in its type instead.
+
+Where your merge is ignored, a replaced merge below it is ignored as well.
+
+With `labels = { a = "p"; b = "q"; };`, each example below produces `{ a = "q"; b = "p"; }`. They assume that `types` and
+`mkOption` come from gen-merge and that the input has both keys.
+
+**Use a plain member type.** The merge then runs, and an integer is still refused.
+
+```nix
+options.labels = mkOption {
+  type = let plain = types.attrsOf types.str;
+  in plain // {
+    merge = loc: defs:
+      let labels = plain.merge loc defs;
+      in labels // { a = labels.b; b = labels.a; };
+  };
+};
+```
 
 **Keep the check and move the transform to the option.** Use this when the transform needs only the merged value. An empty string fails with `expected a nonempty label`.
 
@@ -1137,18 +1170,15 @@ options.labels = mkOption {
 };
 ```
 
-**Use a plain member type.** Use this only if the extra verification is unnecessary. Use nixpkgs’ `attrsOf` and `str` here. Gen can skip the override on its own `types.attrsOf types.str`. With nixpkgs’ types, the merge swaps the labels and accepts empty strings while still rejecting integers.
+### When a `merge.v2` refuses
 
-```nix
-options.labels = mkOption {
-  type = let plain = lib.types.attrsOf lib.types.str;
-  in plain // {
-    merge = loc: defs:
-      let labels = plain.merge loc defs;
-      in labels // { a = labels.b; b = labels.a; };
-  };
-};
-```
+A `merge.v2` refuses definitions by returning a `headError`. Whatever consumes that merge refuses with its text: the
+option, `uniq` and `unique`, `nullOr`, and a merge that calls it as its base. nixpkgs' `uniq` serves the value and never
+asks. A union goes on to its next member, and a branch that is not taken is not asked. To serve a value after all, remove
+the refusal, or recover in a `merge.v2` of your own: return `headError = null` with a value that does not read the refused
+one. Erasing the `headError` alone (`r // { headError = null; }`) is not a recovery, because the refused value is then read
+and refuses. Below `uniq` a recovery is served only for definitions that the type's `check` accepts. An evaluation error
+inside the merge or the data stays that error.
 
 ## The protocol boundary — `lib/interface.nix`
 
